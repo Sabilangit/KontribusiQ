@@ -1,0 +1,97 @@
+/* Kerangka aplikasi: sidebar + header (dibangun oleh topbar.js) */
+[hidden] { display: none !important; }
+body.no-scroll { overflow: hidden; }
+
+.app-shell {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.app-shell > main.page {
+  grid-column: 2; grid-row: 2; min-width: 0;
+  width: auto; max-width: 84rem; margin: 0;
+  padding: var(--s-5) var(--s-6) var(--s-8);
+}
+
+/* ---------- Sidebar ---------- */
+.sidebar {
+  grid-column: 1; grid-row: 1 / span 2; align-self: start;
+  position: sticky; top: 0; z-index: 60;
+  display: flex; flex-direction: column;
+  height: 100vh; height: 100dvh; overflow-y: auto;
+  padding: var(--s-4) var(--s-3);
+  background: var(--surface); border-right: 1px solid var(--border);
+}
+.sidebar-top {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s-2);
+  padding: var(--s-1) var(--s-2) var(--s-5);
+}
+.sidebar-label {
+  margin: 0 var(--s-2) var(--s-2); color: var(--text-2);
+  font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+}
+.side-nav { display: grid; gap: 2px; }
+.side-link {
+  display: flex; align-items: center; gap: var(--s-3);
+  min-height: 2.75rem; padding: 0 var(--s-3); border-radius: var(--r-control);
+  color: var(--text-2); font-size: var(--fs-sm); font-weight: 500; text-decoration: none;
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.side-link .icon { width: 1.125rem; height: 1.125rem; }
+.side-link:hover { background: var(--surface-sunken); color: var(--text); }
+.side-link[aria-current="page"] { background: var(--primary-soft); color: var(--primary-hover); font-weight: 600; }
+.side-logout { width: 100%; background: transparent; border: 0; cursor: pointer; text-align: left; font-family: inherit; }
+.sidebar-bottom { margin-top: auto; display: grid; gap: var(--s-2); padding-top: var(--s-4); }
+.side-user {
+  display: flex; align-items: center; gap: var(--s-3); min-width: 0;
+  padding: var(--s-3); background: var(--surface-sunken); border-radius: var(--r-panel);
+}
+.side-user div { min-width: 0; }
+.side-user strong { display: block; overflow: hidden; font-size: var(--fs-sm); text-overflow: ellipsis; white-space: nowrap; }
+.side-user .peran { font-size: var(--fs-xs); color: var(--text-2); }
+.side-close { display: none; }
+
+/* ---------- Header ---------- */
+.appbar {
+  grid-column: 2; grid-row: 1; position: sticky; top: 0; z-index: 40;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s-4);
+  min-height: 4.25rem; padding: 0 var(--s-6);
+  background: var(--surface); border-bottom: 1px solid var(--border);
+}
+.appbar-kiri { display: flex; align-items: center; gap: var(--s-3); min-width: 0; }
+.appbar-konteks { display: flex; align-items: center; gap: var(--s-2); min-width: 0; color: var(--text-2); font-size: var(--fs-sm); }
+.appbar-konteks strong { overflow: hidden; color: var(--text); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.appbar-konteks span { white-space: nowrap; }
+.appbar-aksi { display: flex; align-items: center; gap: var(--s-2); }
+.icon-link {
+  position: relative; display: grid; place-items: center; width: 2.75rem; height: 2.75rem;
+  background: transparent; border: 0; border-radius: var(--r-control);
+  color: var(--text); text-decoration: none; cursor: pointer;
+}
+.icon-link:hover { background: var(--surface-sunken); color: var(--text); }
+.icon-link .count {
+  position: absolute; top: 2px; right: 0; display: grid; place-items: center;
+  min-width: 1.25rem; height: 1.25rem; padding: 0 5px; border-radius: 99px;
+  background: var(--error); color: #ffffff; font-size: var(--fs-xs); font-weight: 700; line-height: 1;
+}
+.menu-btn { display: none; }
+.scrim { display: none; }
+
+/* ---------- HP dan tablet: sidebar menjadi laci ---------- */
+@media (max-width: 1023px) {
+  .app-shell { grid-template-columns: minmax(0, 1fr); }
+  .sidebar {
+    position: fixed; top: 0; bottom: 0; left: 0; height: auto;
+    width: min(18rem, 85vw); box-shadow: var(--shadow-pop);
+    transform: translateX(-100%);
+    transition: transform var(--t-base) var(--ease);
+  }
+  .sidebar[data-open="true"] { transform: none; }
+  .scrim { display: block; position: fixed; inset: 0; z-index: 55; background: rgb(15 23 42 / 0.45); }
+  .appbar { grid-column: 1; padding: 0 var(--s-4); }
+  .app-shell > main.page { grid-column: 1; padding: var(--s-5) var(--s-4) var(--s-7); }
+  .menu-btn { display: grid; }
+  .side-close { display: grid; }
+}

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Masuk — KontribusiQ</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="design.css">
+  <link rel="stylesheet" href="auth-page.css">
+</head>
+<body>
+  <a class="skip-link" href="#konten">Lewati ke formulir</a>
+  <div class="auth">
+    <aside class="auth-aside on-dark" aria-label="Tentang KontribusiQ">
+      <a class="brand" href="/" aria-label="KontribusiQ, kembali ke beranda">
+        <span class="brand-mark" aria-hidden="true">Q</span><span>Kontribusi<span class="brand-q">Q</span></span>
+      </a>
+      <div>
+        <p class="auth-headline">Setiap kontribusi tercatat. Setiap anggota terlihat.</p>
+        <ul class="auth-points">
+          <li>Tugas dan progres tersimpan sebagai riwayat.</li>
+          <li>Penilaian antaranggota bersifat anonim.</li>
+          <li>Skor kontribusi hanya rekomendasi; nilai akhir tetap ditentukan dosen.</li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="auth-main" id="konten">
+      <div class="auth-bar">
+        <a class="brand auth-brand-mobile" href="/" aria-label="KontribusiQ, kembali ke beranda">
+          <span class="brand-mark" aria-hidden="true">Q</span><span>Kontribusi<span class="brand-q">Q</span></span>
+        </a>
+        <a class="btn btn-quiet btn-sm" href="/"><svg class="icon" aria-hidden="true"><use href="icons.svg#arrow-left"/></svg>Beranda</a>
+      </div>
+
+      <div class="auth-card">
+        <h1>Masuk</h1>
+        <p class="auth-lead">Gunakan email dan password akunmu untuk melihat proyek dan tugas kelompok.</p>
+
+        <div id="pesan" role="alert"></div>
+
+        <form id="authForm" data-mode="login" novalidate>
+          <div class="field">
+            <label class="field-label" for="email">Email</label>
+            <input class="input" id="email" name="email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" required>
+          </div>
+          <div class="field">
+            <label class="field-label" for="password">Password</label>
+            <input class="input" id="password" name="password" type="password" autocomplete="current-password" required>
+          </div>
+          <button class="btn btn-primary btn-block" type="submit">Masuk</button>
+        </form>
+
+        <p class="auth-switch">Belum punya akun? <a href="daftar.html">Daftar</a></p>
+      </div>
+    </main>
+  </div>
+
+  <script src="ui.js"></script>
+  <script src="auth.js"></script>
+</body>
+</html>

@@ -1,0 +1,613 @@
+/* Halaman detail proyek: kerangka, header, tab, tab Tugas dan Anggota.
+   Tab Penilaian, Kontribusi, dan Aktivitas ada di proyek-laporan.js. */
+
+// Komponen bersama (juga dipakai proyek-laporan.js). Dibuat sebelum await pertama.
+window.Proyek = (() => {
+  const badge = (label, kelas, namaIkon) =>
+    el("span", { class: ("badge " + (kelas || "")).trim() }, namaIkon ? UI.ikon(namaIkon) : null, label);
+
+  function progres(persen, nama, satuan = "%") {
+    const p = Math.max(0, Math.min(100, Number(persen) || 0));
+    return el("div", { class: "progress" },
+      el("div", {
+        class: "progress-track", role: "progressbar", "aria-label": "Progres " + nama,
+        "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(p),
+      }, el("span", { class: "progress-fill" + (p >= 100 ? " done" : ""), style: "width:" + p + "%" })),
+      el("span", { class: "progress-val" }, p + satuan));
+  }
+
+  function skeleton(jumlah) {
+    return el("div", { class: "skeleton-list", "aria-hidden": "true" },
+      ...Array.from({ length: jumlah }, () => el("span", { class: "skeleton" })));
+  }
+
+  function kosong(namaIkon, teks, aksi) {
+    return el("div", { class: "empty" }, UI.ikon(namaIkon), el("p", {}, teks), aksi || null);
+  }
+
+  function alertGalat(teks, aksi) {
+    const k = el("div", { class: "alert alert-error" }, UI.ikon("alert-circle"), el("p", {}, teks));
+    if (aksi) k.append(aksi);
+    return k;
+  }
+
+  function formatWaktu(s) {
+    return new Date(s.replace(" ", "T") + "Z").toLocaleString("id-ID");
+  }
+
+  function unduh(id) {
+    return el("div", { class: "aksi" },
+      el("a", { class: "btn btn-secondary btn-sm", href: `/api/projects/${id}/report/pdf` }, UI.ikon("download"), "Unduh PDF"),
+      el("a", { class: "btn btn-secondary btn-sm", href: `/api/projects/${id}/report/excel` }, UI.ikon("download"), "Unduh Excel"));
+  }
+
+  return { tabs: {}, ctx: null, komponen: { badge, progres, skeleton, kosong, alertGalat, formatWaktu, unduh } };
+})();
+
+(async () => {
+  const P = window.Proyek;
+  const { badge, progres, skeleton, kosong, alertGalat, formatWaktu } = P.komponen;
+  const user = await Topbar.pasang({ aktif: "proyek" });
+
+  const $ = (i) => document.getElementById(i);
+  const id = Number(new URLSearchParams(location.search).get("id"));
+  const statusMuat = $("statusMuat");
+  const projHead = $("projHead");
+  const tabsWrap = $("tabsWrap");
+  const tablist = $("tablist");
+  const tabpanels = $("tabpanels");
+
+  const URUTAN = ["tugas", "anggota", "penilaian", "kontribusi", "aktivitas"];
+  const LABEL_TAB = { tugas: "Tugas", anggota: "Anggota", penilaian: "Penilaian", kontribusi: "Kontribusi", aktivitas: "Aktivitas" };
+  const LABEL_PERAN = { ketua: "Ketua", anggota: "Anggota" };
+  const STATUS_TUGAS = {
+    belum_dimulai: { label: "Belum dimulai", kelas: "", ikon: null },
+    sedang_dikerjakan: { label: "Sedang dikerjakan", kelas: "badge-info", ikon: null },
+    selesai: { label: "Selesai", kelas: "badge-success", ikon: "check" },
+  };
+  const PETA_GALAT_TUGAS = {
+    "Judul tugas wajib diisi.": "judul",
+    "Judul maksimal 150 karakter.": "judul",
+    "PIC harus anggota proyek ini.": "pic_id",
+    "Bobot harus bilangan bulat 1 sampai 10.": "bobot",
+    "Deadline harus berformat YYYY-MM-DD.": "deadline",
+  };
+  const PETA_GALAT_ANGGOTA = {
+    "Email anggota wajib diisi.": "email",
+    "Tidak ada akun mahasiswa dengan email itu. Minta dia daftar dulu.": "email",
+    "Dia sudah jadi anggota proyek ini.": "email",
+  };
+  const PETA_GALAT_PROGRES = {
+    "Persentase harus bilangan bulat 0 sampai 100.": "persen",
+    "Catatan progres wajib diisi.": "catatan",
+    "Catatan maksimal 1000 karakter.": "catatan",
+    "Tautan bukti harus diawali http:// atau https://.": "bukti_url",
+    "Screenshot harus berupa gambar PNG, JPG, atau WEBP.": "screenshot",
+    "Ukuran screenshot maksimal 2 MB.": "screenshot",
+  };
+  const MAKS_FILE = 2 * 1024 * 1024;
+
+  const ctx = {
+    id, user,
+    project: null, anggota: [], tugas: [],
+    hariIni: new Date().toISOString().slice(0, 10),
+    muatUtama, tandaiKotor,
+  };
+  P.ctx = ctx;
+
+  let tabAktif = "tugas";
+  let dibangun = false;
+  const kotor = new Set(URUTAN);
+  const terbuka = new Map(); // id tugas -> Set("progres" | "riwayat")
+
+  const alertDi = (wadah, teks) => wadah.replaceChildren(alertGalat(teks));
+  const terlambat = (t) => t.persen < 100 && t.deadline && t.deadline < ctx.hariIni;
+
+  function inisial(nama) {
+    const b = nama.trim().split(/\s+/).filter(Boolean);
+    return ((b[0] || "?").charAt(0) + (b[1] || "").charAt(0)).toUpperCase();
+  }
+
+  // ---------- Header ----------
+  function progresProyek() {
+    const total = ctx.tugas.reduce((s, t) => s + t.bobot, 0);
+    if (total === 0) return null;
+    return Math.round((ctx.tugas.reduce((s, t) => s + t.bobot * t.persen, 0) / total) * 10) / 10;
+  }
+
+  // Status proyek diturunkan dari data tugas (bukan field dari server).
+  function statusProyek() {
+    const n = ctx.tugas.length;
+    if (n === 0) return { label: "Belum ada tugas", kelas: "", ikon: null };
+    if (ctx.tugas.some(terlambat)) return { label: "Ada keterlambatan", kelas: "badge-warning", ikon: "alert-triangle" };
+    if (ctx.tugas.every((t) => t.persen >= 100)) return { label: "Selesai", kelas: "badge-success", ikon: "check" };
+    return { label: "Berjalan", kelas: "badge-info", ikon: null };
+  }
+
+  function tampilHeader() {
+    const p = ctx.project;
+    document.title = p.nama + " — KontribusiQ";
+    $("crumbNama").textContent = p.nama;
+        Topbar.setKonteks(p.nama, p.peran_proyek === "ketua" ? "Ketua pada proyek ini" : p.peran_proyek === "anggota" ? "Anggota" : "Pemantau");
+    $("projNama").textContent = p.nama;
+
+    const s = statusProyek();
+    const lencana = [badge(s.label, s.kelas, s.ikon)];
+    if (p.peran_proyek) lencana.push(badge(LABEL_PERAN[p.peran_proyek], p.peran_proyek === "ketua" ? "badge-primary" : ""));
+    $("projBadges").replaceChildren(...lencana);
+
+    const desk = $("projDeskripsi");
+    desk.textContent = p.deskripsi || "";
+    desk.hidden = !p.deskripsi;
+
+    const selesai = ctx.tugas.filter((t) => t.persen >= 100).length;
+    const meta = (namaIkon, teks) => el("li", {}, UI.ikon(namaIkon), teks);
+    $("projMeta").replaceChildren(
+      meta("clock", "Deadline: " + formatTanggal(p.deadline)),
+      meta("users", ctx.anggota.length + " anggota"),
+      meta("file-text", `${ctx.tugas.length} tugas, ${selesai} selesai`));
+
+    const pp = progresProyek();
+    $("projProgres").replaceChildren(
+      el("p", { class: "proj-progress-label" }, "Progres proyek"),
+      pp === null ? el("span", { class: "muted" }, "Belum ada tugas") : progres(pp, p.nama));
+
+    projHead.hidden = false;
+  }
+
+  // ---------- Tab Tugas ----------
+  function formProgres(t) {
+    const fid = "fp-" + t.id;
+    const kolom = (nama, label, kontrol, petunjuk) =>
+      el("div", { class: "field" },
+        el("label", { class: "field-label", for: fid + "-" + nama }, label),
+        kontrol, petunjuk || null);
+
+    const persen = el("input", { class: "input", id: fid + "-persen", name: "persen", type: "number", inputmode: "numeric" });
+    persen.value = String(Number(t.persen) || 0);
+    const catatan = el("textarea", { class: "input", id: fid + "-catatan", name: "catatan", rows: "3", maxlength: "1000" });
+    const bukti = el("input", { class: "input", id: fid + "-bukti", name: "bukti_url", type: "url", placeholder: "https://..." });
+    const gambar = el("input", {
+      class: "input", id: fid + "-gambar", name: "screenshot", type: "file",
+      accept: "image/png,image/jpeg,image/webp", "aria-describedby": fid + "-hint",
+    });
+    const hint = el("p", { class: "field-hint", id: fid + "-hint" }, "PNG, JPG, atau WEBP, maksimal 2 MB.");
+    const kirim = el("button", { class: "btn btn-primary btn-sm", type: "submit" }, "Kirim progres");
+    const pesan = el("div", { role: "alert" });
+
+    const form = el("form", { class: "form-progres", id: fid, novalidate: "" },
+      pesan,
+      kolom("persen", "Persentase selesai (0 sampai 100)", persen),
+      kolom("catatan", "Catatan progres", catatan),
+      kolom("bukti", "Tautan bukti (opsional)", bukti),
+      kolom("gambar", "Screenshot bukti (opsional)", gambar, hint),
+      kirim);
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      UI.bersihkanGalat(form);
+      pesan.replaceChildren();
+
+      const galat = {};
+      const angka = Number(persen.value);
+      if (persen.value.trim() === "" || !Number.isInteger(angka) || angka < 0 || angka > 100) {
+        galat.persen = "Persentase harus bilangan bulat 0 sampai 100.";
+      }
+      if (!catatan.value.trim()) galat.catatan = "Catatan progres wajib diisi.";
+      const berkas = gambar.files[0];
+      if (berkas && berkas.size > MAKS_FILE) galat.screenshot = "Ukuran screenshot maksimal 2 MB.";
+      if (Object.keys(galat).length) {
+        UI.tampilGalat(form, galat);
+        return;
+      }
+
+      const fd = new FormData();
+      fd.append("persen", persen.value);
+      fd.append("catatan", catatan.value);
+      fd.append("bukti_url", bukti.value);
+      if (berkas) fd.append("screenshot", berkas);
+
+      UI.sibuk(kirim, true);
+      try {
+        const res = await fetch(`/api/projects/${id}/tasks/${t.id}/progress`, { method: "POST", body: fd });
+        if (res.status === 401) {
+          location.href = "/masuk.html?lanjut=1";
+          return;
+        }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "Terjadi kesalahan.");
+        UI.toast("Progres berhasil dikirim.", "success");
+        await muatUtama();
+      } catch (err) {
+        const k = PETA_GALAT_PROGRES[err.message];
+        if (k) UI.tampilGalat(form, { [k]: err.message });
+        else alertDi(pesan, err.message);
+        UI.sibuk(kirim, false);
+      }
+    });
+    return form;
+  }
+
+  function barisLog(l, taskId) {
+    const urlGambar = `/api/projects/${id}/tasks/${taskId}/progress/${l.id}/file`;
+    return el("div", { class: "log-baris" },
+      el("div", { class: "log-atas" }, el("strong", {}, l.pengirim), badge(l.persen + "%")),
+      el("p", {}, l.catatan),
+      l.bukti_url
+        ? el("a", { href: l.bukti_url, target: "_blank", rel: "noopener noreferrer" }, "Lihat bukti (tautan)")
+        : null,
+      Number(l.ada_screenshot) === 1
+        ? el("a", { href: urlGambar, target: "_blank", rel: "noopener noreferrer" },
+            el("img", { class: "shot", src: urlGambar, alt: "Screenshot bukti progres", loading: "lazy" }))
+        : null,
+      el("small", {}, formatWaktu(l.created_at)));
+  }
+
+  function barisRiwayat(r) {
+    const teks = r.field === "dibuat"
+      ? `${r.diubah_oleh} membuat tugas: ${r.nilai_baru}`
+      : `${r.diubah_oleh} mengubah ${r.field} dari "${r.nilai_lama || "(kosong)"}" menjadi "${r.nilai_baru || "(kosong)"}"`;
+    return el("p", { class: "riwayat-baris" }, teks, el("small", {}, formatWaktu(r.waktu)));
+  }
+
+  function barisTugas(t) {
+    const ketua = ctx.project.peran_proyek === "ketua";
+    const s = STATUS_TUGAS[t.status] || STATUS_TUGAS.belum_dimulai;
+    const late = terlambat(t);
+    const set = terbuka.get(t.id) || new Set();
+
+    const isiProgres = el("div", {});
+    const isiRiwayat = el("div", {});
+    const secProgres = el("section", { id: "dp-" + t.id, hidden: "" }, el("h3", {}, "Log progres"), isiProgres);
+    const secRiwayat = el("section", { id: "dr-" + t.id, hidden: "" }, el("h3", {}, "Riwayat perubahan tugas"), isiRiwayat);
+    const detail = el("tr", { class: "detail-row", hidden: "" },
+      el("td", { colspan: "7" }, el("div", { class: "detail" }, secProgres, secRiwayat)));
+
+    async function muatProgres() {
+      isiProgres.replaceChildren(skeleton(3));
+      try {
+        const { progres: logs } = await api(`/api/projects/${id}/tasks/${t.id}/progress`);
+        const bagian = [];
+        if (user.id === t.pic_id) bagian.push(formProgres(t));
+        bagian.push(logs.length
+          ? el("div", {}, ...logs.map((l) => barisLog(l, t.id)))
+          : kosong("clock", "Belum ada log progres."));
+        isiProgres.replaceChildren(...bagian);
+      } catch (e) {
+        isiProgres.replaceChildren(alertGalat(e.message));
+      }
+    }
+
+    async function muatRiwayat() {
+      isiRiwayat.replaceChildren(skeleton(3));
+      try {
+        const { riwayat } = await api(`/api/projects/${id}/tasks/${t.id}/history`);
+        isiRiwayat.replaceChildren(...riwayat.map(barisRiwayat));
+      } catch (e) {
+        isiRiwayat.replaceChildren(alertGalat(e.message));
+      }
+    }
+
+    function toggle(tombol, sec, kunci, muat) {
+      tombol.addEventListener("click", async () => {
+        const buka = sec.hidden;
+        sec.hidden = !buka;
+        tombol.setAttribute("aria-expanded", String(buka));
+        detail.hidden = secProgres.hidden && secRiwayat.hidden;
+        const s2 = terbuka.get(t.id) || new Set();
+        if (buka) s2.add(kunci);
+        else s2.delete(kunci);
+        terbuka.set(t.id, s2);
+        if (buka) await muat();
+      });
+    }
+
+    const bProgres = el("button", {
+      type: "button", class: "btn btn-quiet btn-sm toggle-btn", "aria-expanded": "false",
+      "aria-controls": "dp-" + t.id, "aria-label": "Progres tugas " + t.judul,
+    }, "Progres", UI.ikon("chevron-down"));
+    const bRiwayat = el("button", {
+      type: "button", class: "btn btn-quiet btn-sm toggle-btn", "aria-expanded": "false",
+      "aria-controls": "dr-" + t.id, "aria-label": "Riwayat tugas " + t.judul,
+    }, "Riwayat", UI.ikon("chevron-down"));
+    toggle(bProgres, secProgres, "progres", muatProgres);
+    toggle(bRiwayat, secRiwayat, "riwayat", muatRiwayat);
+
+    let bUbah = null;
+    if (ketua) {
+      bUbah = el("button", { type: "button", class: "btn btn-quiet btn-sm", "aria-label": "Ubah tugas " + t.judul }, "Ubah");
+      bUbah.addEventListener("click", () => bukaDialogTugas(t));
+    }
+
+    // Pulihkan bagian yang sedang terbuka setelah data dimuat ulang.
+    if (set.has("progres")) {
+      secProgres.hidden = false;
+      detail.hidden = false;
+      bProgres.setAttribute("aria-expanded", "true");
+      muatProgres();
+    }
+    if (set.has("riwayat")) {
+      secRiwayat.hidden = false;
+      detail.hidden = false;
+      bRiwayat.setAttribute("aria-expanded", "true");
+      muatRiwayat();
+    }
+
+    const ringkas = el("tr", {},
+      el("th", { scope: "row", class: "cell-nama" },
+        el("strong", {}, t.judul),
+        t.deskripsi ? el("small", { class: "desk" }, t.deskripsi) : null),
+      el("td", { "data-label": "PIC" }, t.pic_nama),
+      el("td", { "data-label": "Bobot" }, String(t.bobot)),
+      el("td", { "data-label": "Deadline" },
+        el("span", { class: "due" + (late ? " late" : "") },
+          late ? UI.ikon("alert-triangle") : null,
+          late ? "Terlambat · " + formatTanggal(t.deadline) : formatTanggal(t.deadline))),
+      el("td", { "data-label": "Progres" }, progres(t.persen, t.judul)),
+      el("td", { "data-label": "Status" }, badge(s.label, s.kelas, s.ikon)),
+      el("td", { class: "aksi-sel", "data-label": "Aksi" }, bProgres, bRiwayat, bUbah));
+
+    return [ringkas, detail];
+  }
+
+  function th(teks, kelas) {
+    const a = { scope: "col" };
+    if (kelas) a.class = kelas;
+    return el("th", a, teks);
+  }
+
+  const tabTugas = {
+    boleh: () => true,
+    render(panel) {
+      const ketua = ctx.project.peran_proyek === "ketua";
+      let tombolTambah = null;
+      if (ketua) {
+        tombolTambah = el("button", { type: "button", class: "btn btn-primary btn-sm" }, UI.ikon("plus"), "Tambah tugas");
+        tombolTambah.addEventListener("click", () => bukaDialogTugas(null));
+      }
+      const isi = ctx.tugas.length
+        ? el("div", { class: "panel table-panel" },
+            el("table", { class: "table tugas-table" },
+              el("thead", {}, el("tr", {},
+                th("Tugas"), th("PIC"), th("Bobot"), th("Deadline"), th("Progres", "col-progres"), th("Status"), th("Aksi"))),
+              el("tbody", {}, ...ctx.tugas.flatMap(barisTugas))))
+        : el("div", { class: "panel" },
+            kosong("file-text", ketua ? "Belum ada tugas. Tambahkan tugas pertama untuk membagi pekerjaan." : "Belum ada tugas."));
+      panel.replaceChildren(
+        el("div", { class: "panel-toolbar" }, el("h2", {}, `Tugas (${ctx.tugas.length})`), tombolTambah),
+        isi);
+    },
+  };
+
+  // ---------- Tab Anggota ----------
+  const tabAnggota = {
+    boleh: () => true,
+    render(panel) {
+      const ketua = ctx.project.peran_proyek === "ketua";
+      let tombolTambah = null;
+      if (ketua) {
+        tombolTambah = el("button", { type: "button", class: "btn btn-primary btn-sm" }, UI.ikon("plus"), "Tambah anggota");
+        tombolTambah.addEventListener("click", bukaDialogAnggota);
+      }
+      const baris = ctx.anggota.map((a) =>
+        el("div", { class: "member-row" },
+          el("span", { class: "avatar", "aria-hidden": "true" }, inisial(a.nama)),
+          el("div", { class: "member-info" }, el("strong", {}, a.nama), el("small", {}, a.email)),
+          badge(LABEL_PERAN[a.peran_proyek] || a.peran_proyek, a.peran_proyek === "ketua" ? "badge-primary" : "")));
+      panel.replaceChildren(
+        el("div", { class: "panel-toolbar" }, el("h2", {}, `Anggota (${ctx.anggota.length})`), tombolTambah),
+        el("div", { class: "member-list" }, ...baris));
+    },
+  };
+
+  const TAB = Object.assign({ tugas: tabTugas, anggota: tabAnggota }, P.tabs);
+
+  // ---------- Tab: kerangka ----------
+  function tandaiKotor(kunci) {
+    kunci.forEach((k) => kotor.add(k));
+    if (dibangun && kunci.includes(tabAktif)) aktifkan(tabAktif);
+  }
+
+  function dariHash() {
+    const k = location.hash.replace("#", "");
+    return tablist.querySelector("#tab-" + k) ? k : "tugas";
+  }
+
+  async function aktifkan(kunci) {
+    tabAktif = kunci;
+    tablist.querySelectorAll("[role=tab]").forEach((tab) => {
+      const aktif = tab.id === "tab-" + kunci;
+      tab.setAttribute("aria-selected", String(aktif));
+      tab.tabIndex = aktif ? 0 : -1;
+      if (aktif) tab.scrollIntoView({ inline: "nearest", block: "nearest" });
+    });
+    tabpanels.querySelectorAll("[role=tabpanel]").forEach((p) => {
+      p.hidden = p.id !== "panel-" + kunci;
+    });
+    if (kotor.has(kunci)) {
+      kotor.delete(kunci);
+      await TAB[kunci].render($("panel-" + kunci), ctx);
+    }
+  }
+
+  function bangunTabs() {
+    const tersedia = URUTAN.filter((k) => TAB[k] && TAB[k].boleh(ctx));
+    tablist.replaceChildren(...tersedia.map((k) => {
+      const tab = el("button", {
+        role: "tab", type: "button", class: "tab", id: "tab-" + k,
+        "aria-controls": "panel-" + k, "aria-selected": "false", tabindex: "-1",
+      }, LABEL_TAB[k]);
+      tab.addEventListener("click", () => {
+        location.hash = k;
+      });
+      return tab;
+    }));
+    tabpanels.replaceChildren(...tersedia.map((k) =>
+      el("div", { role: "tabpanel", id: "panel-" + k, class: "tabpanel", "aria-labelledby": "tab-" + k, tabindex: "0", hidden: "" })));
+
+    tablist.addEventListener("keydown", (e) => {
+      const tabs = [...tablist.querySelectorAll("[role=tab]")];
+      const i = tabs.indexOf(document.activeElement);
+      if (i < 0) return;
+      let j = null;
+      if (e.key === "ArrowRight") j = (i + 1) % tabs.length;
+      else if (e.key === "ArrowLeft") j = (i - 1 + tabs.length) % tabs.length;
+      else if (e.key === "Home") j = 0;
+      else if (e.key === "End") j = tabs.length - 1;
+      if (j === null) return;
+      e.preventDefault();
+      tabs[j].focus();
+      location.hash = tabs[j].id.replace("tab-", "");
+    });
+    window.addEventListener("hashchange", () => aktifkan(dariHash()));
+
+    tabsWrap.hidden = false;
+    dibangun = true;
+  }
+
+  // ---------- Muat data ----------
+  async function muatUtama() {
+    const [{ project, anggota }, { tugas }] = await Promise.all([
+      api("/api/projects/" + id),
+      api("/api/projects/" + id + "/tasks"),
+    ]);
+    ctx.project = project;
+    ctx.anggota = anggota;
+    ctx.tugas = tugas;
+    tampilHeader();
+    tandaiKotor(["tugas", "anggota", "kontribusi", "aktivitas"]);
+  }
+
+  // ---------- Dialog tugas ----------
+  const dlgTugas = $("dlgTugas");
+  const formTugas = $("formTugas");
+  const pesanTugas = $("pesanTugas");
+  const simpanTugas = $("simpanTugas");
+  let editId = null;
+
+  function bukaDialogTugas(t) {
+    editId = t ? t.id : null;
+    formTugas.reset();
+    UI.bersihkanGalat(formTugas);
+    pesanTugas.replaceChildren();
+    formTugas.elements.pic_id.replaceChildren(
+      el("option", { value: "" }, "Pilih PIC..."),
+      ...ctx.anggota.map((a) => el("option", { value: String(a.id) }, a.nama)));
+    if (t) {
+      formTugas.elements.judul.value = t.judul;
+      formTugas.elements.deskripsi.value = t.deskripsi;
+      formTugas.elements.pic_id.value = String(t.pic_id);
+      formTugas.elements.bobot.value = t.bobot;
+      formTugas.elements.deadline.value = t.deadline || "";
+    }
+    $("judulDlgTugas").textContent = t ? "Ubah tugas" : "Tambah tugas";
+    simpanTugas.textContent = t ? "Simpan perubahan" : "Tambah tugas";
+    dlgTugas.showModal();
+    formTugas.elements.judul.focus();
+  }
+
+  UI.pasangDialog(dlgTugas);
+  $("batalTugas").addEventListener("click", () => dlgTugas.close());
+  $("tutupTugas").addEventListener("click", () => dlgTugas.close());
+
+  formTugas.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    UI.bersihkanGalat(formTugas);
+    pesanTugas.replaceChildren();
+
+    const data = Object.fromEntries(new FormData(formTugas));
+    const galat = {};
+    if (!data.judul.trim()) galat.judul = "Judul tugas wajib diisi.";
+    if (!data.pic_id) galat.pic_id = "Pilih penanggung jawab tugas.";
+    const bobot = Number(data.bobot);
+    if (data.bobot === "" || !Number.isInteger(bobot) || bobot < 1 || bobot > 10) {
+      galat.bobot = "Bobot harus bilangan bulat 1 sampai 10.";
+    }
+    if (Object.keys(galat).length) {
+      UI.tampilGalat(formTugas, galat);
+      return;
+    }
+
+    UI.sibuk(simpanTugas, true);
+    try {
+      const url = `/api/projects/${id}/tasks` + (editId ? "/" + editId : "");
+      await api(url, { method: editId ? "PATCH" : "POST", body: data });
+      dlgTugas.close();
+      UI.toast(editId ? "Perubahan tugas disimpan." : `Tugas "${data.judul.trim()}" ditambahkan.`, "success");
+      await muatUtama();
+    } catch (err) {
+      const kolom = PETA_GALAT_TUGAS[err.message];
+      if (kolom) UI.tampilGalat(formTugas, { [kolom]: err.message });
+      else alertDi(pesanTugas, err.message);
+    } finally {
+      UI.sibuk(simpanTugas, false);
+    }
+  });
+
+  // ---------- Dialog anggota ----------
+  const dlgAnggota = $("dlgAnggota");
+  const formAnggota = $("formAnggota");
+  const pesanAnggota = $("pesanAnggota");
+  const simpanAnggota = $("simpanAnggota");
+
+  function bukaDialogAnggota() {
+    formAnggota.reset();
+    UI.bersihkanGalat(formAnggota);
+    pesanAnggota.replaceChildren();
+    dlgAnggota.showModal();
+    formAnggota.elements.email.focus();
+  }
+
+  UI.pasangDialog(dlgAnggota);
+  $("batalAnggota").addEventListener("click", () => dlgAnggota.close());
+  $("tutupAnggota").addEventListener("click", () => dlgAnggota.close());
+
+  formAnggota.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    UI.bersihkanGalat(formAnggota);
+    pesanAnggota.replaceChildren();
+
+    const data = Object.fromEntries(new FormData(formAnggota));
+    if (!data.email.trim()) {
+      UI.tampilGalat(formAnggota, { email: "Email anggota wajib diisi." });
+      return;
+    }
+
+    UI.sibuk(simpanAnggota, true);
+    try {
+      const hasil = await api(`/api/projects/${id}/members`, { method: "POST", body: data });
+      dlgAnggota.close();
+      UI.toast(`${hasil.anggota.nama} berhasil ditambahkan.`, "success");
+      await muatUtama();
+    } catch (err) {
+      const kolom = PETA_GALAT_ANGGOTA[err.message];
+      if (kolom) UI.tampilGalat(formAnggota, { [kolom]: err.message });
+      else alertDi(pesanAnggota, err.message);
+    } finally {
+      UI.sibuk(simpanAnggota, false);
+    }
+  });
+
+  // ---------- Mulai ----------
+  async function mulai() {
+    if (!id) {
+      statusMuat.replaceChildren(alertGalat("Proyek tidak ditemukan."));
+      return;
+    }
+    try {
+      await muatUtama();
+    } catch (e) {
+      const ulang = el("button", { type: "button", class: "btn btn-secondary btn-sm" }, "Coba lagi");
+      ulang.addEventListener("click", () => {
+        statusMuat.replaceChildren();
+        mulai();
+      });
+      statusMuat.replaceChildren(alertGalat(e.message, ulang));
+      return;
+    }
+    bangunTabs();
+    aktifkan(dariHash());
+  }
+
+  mulai();
+})();

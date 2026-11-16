@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard — KontribusiQ</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="design.css">
+  <link rel="stylesheet" href="shell.css">
+  <link rel="stylesheet" href="layout.css">
+  <link rel="stylesheet" href="dash.css">
+</head>
+<body>
+  <a class="skip-link" href="#konten">Lewati ke konten utama</a>
+  <div id="topbar"></div>
+
+  <main class="page" id="konten">
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <span id="crumbRuang">Ruang mahasiswa</span><span aria-hidden="true">/</span><span aria-current="page">Dashboard</span>
+    </nav>
+    <h1 class="dash-title" id="judul">Dashboard</h1>
+    <p class="dash-lead" id="sapaan"></p>
+
+    <nav class="pills" id="pills" aria-label="Bagian dashboard">
+      <a class="pill pill-primary" href="#hProyek">Proyek saya</a>
+      <a class="pill" href="#hTugas">Tugas terdekat</a>
+      <a class="pill" href="#hPerhatian">Perlu perhatian</a>
+    </nav>
+
+    <div id="statusMuat" role="status"></div>
+
+    <dl class="kpis" id="kpis"></dl>
+
+    <div class="dash-cols" id="dashCols">
+      <section class="panel" aria-labelledby="hTugas">
+        <div class="panel-head">
+          <div>
+            <h2 id="hTugas">Prioritas tugas</h2>
+            <p class="panel-sub">Pekerjaan dengan deadline terdekat</p>
+          </div>
+        </div>
+        <div class="panel-body" id="daftarTugasSaya"></div>
+      </section>
+
+      <div class="dash-side">
+        <section class="panel" aria-labelledby="hPerhatian">
+          <div class="panel-head">
+            <h2 id="hPerhatian">Perlu perhatian</h2>
+            <span class="badge badge-error" id="jumlahPerhatian" hidden></span>
+          </div>
+          <div class="panel-body" id="daftarPerhatian"></div>
+        </section>
+        <section class="panel" aria-labelledby="hProgres">
+          <div class="panel-head"><h2 id="hProgres">Progres pekerjaanmu</h2></div>
+          <div class="panel-body" id="progresSaya"></div>
+        </section>
+      </div>
+    </div>
+
+    <section class="panel note-card" id="catatan">
+      <strong>Progres bukan skor kontribusi.</strong>
+      <p>Progres menunjukkan kemajuan pekerjaanmu. Skor kontribusi dihitung terpisah dan hanya dilihat oleh ketua kelompok dan dosen.</p>
+    </section>
+
+    <section class="panel table-panel" aria-labelledby="hProyek">
+      <div class="panel-head">
+        <h2 id="hProyek">Proyek</h2>
+        <button class="btn btn-primary btn-sm" id="btnProyekBaru" type="button" hidden>
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#plus"/></svg>Proyek baru
+        </button>
+      </div>
+      <div id="daftarProyek"></div>
+    </section>
+  </main>
+
+  <dialog class="dialog" id="dlgProyek" aria-labelledby="judulDlgProyek">
+    <div class="dialog-head">
+      <h2 id="judulDlgProyek">Proyek baru</h2>
+      <button class="icon-btn" id="tutupProyek" type="button" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
+    </div>
+    <form id="formProyek" novalidate>
+      <div class="dialog-body">
+        <div id="pesanProyek" role="alert"></div>
+        <div class="field">
+          <label class="field-label" for="proyekNama">Nama proyek</label>
+          <input class="input" id="proyekNama" name="nama" type="text" maxlength="100" autocomplete="off" required autofocus>
+        </div>
+        <div class="field">
+          <label class="field-label" for="proyekDeskripsi">Deskripsi <span class="opsional">(opsional)</span></label>
+          <textarea class="input" id="proyekDeskripsi" name="deskripsi" rows="3"></textarea>
+        </div>
+        <div class="field">
+          <label class="field-label" for="proyekDeadline">Deadline <span class="opsional">(opsional)</span></label>
+          <input class="input" id="proyekDeadline" name="deadline" type="date">
+        </div>
+      </div>
+      <div class="dialog-foot">
+        <button class="btn btn-secondary" id="batalProyek" type="button">Batal</button>
+        <button class="btn btn-primary" type="submit">Buat proyek</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="ui.js"></script>
+  <script src="app.js"></script>
+  <script src="topbar.js"></script>
+  <script src="dashboard.js"></script>
+</body>
+</html>

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Detail Proyek — KontribusiQ</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="design.css">
+  <link rel="stylesheet" href="shell.css">
+  <link rel="stylesheet" href="layout.css">
+  <link rel="stylesheet" href="proyek.css">
+</head>
+<body>
+  <a class="skip-link" href="#konten">Lewati ke konten utama</a>
+  <div id="topbar"></div>
+
+  <main class="page" id="konten">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="/dashboard.html">Dashboard</a>
+      <svg class="icon" aria-hidden="true"><use href="icons.svg#chevron-right"/></svg>
+      <span id="crumbNama" aria-current="page">Proyek</span>
+    </nav>
+
+    <div id="statusMuat" role="status"></div>
+
+    <header class="proj-head" id="projHead" hidden>
+      <div class="proj-title">
+        <h1 id="projNama"></h1>
+        <div class="proj-badges" id="projBadges"></div>
+      </div>
+      <p class="proj-desc" id="projDeskripsi" hidden></p>
+      <ul class="proj-meta" id="projMeta"></ul>
+      <div class="proj-progress" id="projProgres"></div>
+    </header>
+
+    <div id="tabsWrap" hidden>
+      <div class="tablist" role="tablist" aria-label="Bagian proyek" id="tablist"></div>
+      <div id="tabpanels"></div>
+    </div>
+  </main>
+
+  <dialog class="dialog" id="dlgTugas" aria-labelledby="judulDlgTugas">
+    <div class="dialog-head">
+      <h2 id="judulDlgTugas">Tambah tugas</h2>
+      <button class="icon-btn" id="tutupTugas" type="button" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
+    </div>
+    <form id="formTugas" novalidate>
+      <div class="dialog-body">
+        <div id="pesanTugas" role="alert"></div>
+        <div class="field">
+          <label class="field-label" for="tugasJudul">Judul tugas</label>
+          <input class="input" id="tugasJudul" name="judul" type="text" maxlength="150" autocomplete="off" required>
+        </div>
+        <div class="field">
+          <label class="field-label" for="tugasDeskripsi">Deskripsi <span class="opsional">(opsional)</span></label>
+          <textarea class="input" id="tugasDeskripsi" name="deskripsi" rows="3"></textarea>
+        </div>
+        <div class="field">
+          <label class="field-label" for="tugasPic">PIC (penanggung jawab)</label>
+          <select class="input" id="tugasPic" name="pic_id" required></select>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label class="field-label" for="tugasBobot">Bobot (1 sampai 10)</label>
+            <input class="input" id="tugasBobot" name="bobot" type="number" inputmode="numeric" aria-describedby="hintBobot" required>
+            <p class="field-hint" id="hintBobot">Makin besar, makin berpengaruh pada skor.</p>
+          </div>
+          <div class="field">
+            <label class="field-label" for="tugasDeadline">Deadline <span class="opsional">(opsional)</span></label>
+            <input class="input" id="tugasDeadline" name="deadline" type="date">
+          </div>
+        </div>
+      </div>
+      <div class="dialog-foot">
+        <button class="btn btn-secondary" id="batalTugas" type="button">Batal</button>
+        <button class="btn btn-primary" id="simpanTugas" type="submit">Tambah tugas</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="dialog" id="dlgAnggota" aria-labelledby="judulDlgAnggota">
+    <div class="dialog-head">
+      <h2 id="judulDlgAnggota">Tambah anggota</h2>
+      <button class="icon-btn" id="tutupAnggota" type="button" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
+    </div>
+    <form id="formAnggota" novalidate>
+      <div class="dialog-body">
+        <div id="pesanAnggota" role="alert"></div>
+        <div class="field">
+          <label class="field-label" for="anggotaEmail">Email anggota</label>
+          <input class="input" id="anggotaEmail" name="email" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="hintAnggota" required>
+          <p class="field-hint" id="hintAnggota">Masukkan email akun mahasiswa yang sudah terdaftar.</p>
+        </div>
+      </div>
+      <div class="dialog-foot">
+        <button class="btn btn-secondary" id="batalAnggota" type="button">Batal</button>
+        <button class="btn btn-primary" id="simpanAnggota" type="submit">Tambah anggota</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="ui.js"></script>
+  <script src="app.js"></script>
+  <script src="topbar.js"></script>
+  <script src="proyek.js"></script>
+  <script src="proyek-laporan.js"></script>
+</body>
+</html>
