@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kelola Akun — KontribusiQ</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="design.css">
+  <link rel="stylesheet" href="shell.css">
+  <link rel="stylesheet" href="layout.css">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <a class="skip-link" href="#konten">Lewati ke konten utama</a>
+  <div id="topbar"></div>
+
+  <main class="page" id="konten">
+    <div class="page-head">
+      <div>
+        <h1>Kelola akun</h1>
+        <p class="page-sub">Buat akun dosen dan lihat semua pengguna sistem.</p>
+      </div>
+    </div>
+
+    <div id="statusMuat" role="status"></div>
+
+    <div class="admin-grid">
+      <section class="panel" aria-labelledby="hBuat">
+        <div class="panel-head"><h2 id="hBuat">Buat akun dosen</h2></div>
+        <div class="panel-body admin-form">
+          <div class="alert alert-info">
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#info"/></svg>
+            <p>Dosen tidak bisa mendaftar sendiri. Berikan email dan password awal ini kepada dosen. Fitur ganti password belum tersedia.</p>
+          </div>
+          <div id="pesanDosen" role="alert"></div>
+          <form id="formDosen" novalidate>
+            <div class="field">
+              <label class="field-label" for="dosenNama">Nama lengkap</label>
+              <input class="input" id="dosenNama" name="nama" type="text" autocomplete="off" required>
+            </div>
+            <div class="field">
+              <label class="field-label" for="dosenEmail">Email</label>
+              <input class="input" id="dosenEmail" name="email" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+            </div>
+            <div class="field">
+              <label class="field-label" for="dosenPassword">Password awal</label>
+              <input class="input" id="dosenPassword" name="password" type="text" autocomplete="off" aria-describedby="hintDosen" required>
+              <p class="field-hint" id="hintDosen">Minimal 8 karakter. Password ditampilkan agar bisa kamu berikan ke dosen.</p>
+            </div>
+            <button class="btn btn-primary" type="submit">Buat akun dosen</button>
+          </form>
+        </div>
+      </section>
+
+      <section class="panel table-panel" aria-labelledby="hPengguna">
+        <div class="panel-head">
+          <h2 id="hPengguna">Semua pengguna</h2>
+          <span class="badge" id="jumlahPengguna" hidden></span>
+        </div>
+        <div id="daftarPengguna"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="ui.js"></script>
+  <script src="app.js"></script>
+  <script src="topbar.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>

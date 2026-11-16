@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="KontribusiQ membantu kelompok membagi tugas, mencatat log progres, dan memahami kontribusi setiap anggota secara lebih transparan.">
+  <meta name="theme-color" content="#2b4bc9">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="id_ID">
+  <meta property="og:site_name" content="KontribusiQ">
+  <meta property="og:title" content="KontribusiQ — Kerja Kelompok, Kontribusi Terukur">
+  <meta property="og:description" content="Setiap anggota punya peran. Setiap progres punya catatan. Kelola tugas kelompok dengan lebih terarah dan transparan.">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="KontribusiQ — Kerja Kelompok, Kontribusi Terukur">
+  <meta name="twitter:description" content="Bagi tugas, catat progres, dan pahami kontribusi setiap anggota kelompok.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <title>KontribusiQ — Kerja Kelompok, Kontribusi Terukur</title>
+  <script>document.documentElement.classList.add("js");</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="design.css">
+  <link rel="stylesheet" href="landing.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Lewati ke konten utama</a>
+
+  <header class="site-header">
+    <nav class="nav container" aria-label="Navigasi utama">
+      <a class="brand" href="#beranda" aria-label="KontribusiQ, ke bagian atas">
+        <span class="brand-mark" aria-hidden="true">Q</span><span>Kontribusi<span class="brand-q">Q</span></span>
+      </a>
+      <button class="btn btn-secondary btn-sm menu-toggle" id="menuToggle" type="button" aria-expanded="false" aria-controls="navLinks">
+        <svg class="icon i-menu" aria-hidden="true"><use href="icons.svg#menu"/></svg>
+        <svg class="icon i-tutup" aria-hidden="true"><use href="icons.svg#x"/></svg>
+        <span class="sr-only">Buka menu</span>
+      </button>
+      <div class="nav-links" id="navLinks">
+        <a class="nav-link" href="#masalah">Masalah</a>
+        <a class="nav-link" href="#fitur">Fitur</a>
+        <a class="nav-link" href="#cara-kerja">Cara kerja</a>
+        <a class="nav-link" href="#peran">Peran</a>
+        <div class="nav-actions">
+          <a class="btn btn-secondary btn-sm" href="masuk.html">Masuk</a>
+          <a class="btn btn-primary btn-sm" href="daftar.html">Daftar</a>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main-content">
+    <section class="hero" id="beranda">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <h1>Kerja kelompok,<br><span class="hl">kontribusi terukur.</span></h1>
+          <p class="lead">Setiap anggota punya peran. Setiap progres punya catatan. Bantu kelompok bekerja lebih terarah dan membuat kontribusi terlihat jelas.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="daftar.html">Buat akun <svg class="icon" aria-hidden="true"><use href="icons.svg#arrow-right"/></svg></a>
+            <a class="btn btn-secondary" href="masuk.html">Masuk</a>
+          </div>
+          <p class="hero-note">Untuk mahasiswa, ketua kelompok, dan dosen. <a href="#cara-kerja">Lihat cara kerja</a></p>
+        </div>
+
+        <figure class="preview">
+          <div class="preview-head">
+            <span class="preview-title">Laporan kontribusi</span>
+            <span class="badge badge-info">Contoh data</span>
+          </div>
+          <div class="preview-body">
+            <div class="alert alert-warning">
+              <svg class="icon" aria-hidden="true"><use href="icons.svg#alert-triangle"/></svg>
+              <p>1 tugas melewati deadline dan belum selesai.</p>
+            </div>
+            <table>
+              <caption class="sr-only">Contoh skor kontribusi tiga anggota kelompok</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Anggota</th>
+                  <th scope="col" class="num hide-sm">Tugas</th>
+                  <th scope="col" class="num hide-sm">Waktu</th>
+                  <th scope="col" class="num hide-sm">Penilaian</th>
+                  <th scope="col">Skor total</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">Anggota A</th>
+                  <td class="num hide-sm">90</td><td class="num hide-sm">100</td><td class="num hide-sm">80</td>
+                  <td><div class="total"><strong>88</strong><span class="mini-bar" aria-hidden="true"><i style="width:88%"></i></span></div></td>
+                </tr>
+                <tr>
+                  <th scope="row">Anggota B</th>
+                  <td class="num hide-sm">70</td><td class="num hide-sm">50</td><td class="num hide-sm">75</td>
+                  <td><div class="total"><strong>68</strong><span class="mini-bar" aria-hidden="true"><i style="width:68%"></i></span></div></td>
+                </tr>
+                <tr>
+                  <th scope="row">Anggota C</th>
+                  <td class="num hide-sm">40</td><td class="num hide-sm">0</td><td class="num hide-sm">60</td>
+                  <td><div class="total"><strong>40</strong><span class="mini-bar" aria-hidden="true"><i style="width:40%"></i></span></div></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <figcaption>Contoh tampilan dengan data fiktif. Skor total = tugas 40% + ketepatan waktu 20% + penilaian rekan 40%. Hasilnya rekomendasi, bukan nilai akhir.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="band band-surface" id="masalah">
+      <div class="container">
+        <div class="split">
+          <h2>Kerja bareng seharusnya adil untuk semua.</h2>
+          <div class="prose">
+            <p>Dalam tugas kelompok, pembagian kerja dan perkembangan tugas sering tersebar di berbagai percakapan. Akibatnya, kontribusi setiap anggota sulit dilihat secara utuh.</p>
+            <p><strong>KontribusiQ membantu merapikan proses tersebut</strong> melalui pencatatan tugas, log progres, dan evaluasi kontribusi yang lebih terstruktur.</p>
+          </div>
+        </div>
+        <ol class="issues">
+          <li><h3>Pembagian tidak jelas</h3><p>Siapa mengerjakan apa bisa terlupakan ketika hanya dibicarakan lewat chat.</p></li>
+          <li><h3>Progres sulit dipantau</h3><p>Perkembangan dan hambatan tugas tidak selalu terlihat oleh seluruh tim.</p></li>
+          <li><h3>Kontribusi tak terlihat</h3><p>Hasil akhir kelompok belum tentu menggambarkan usaha setiap anggota.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="band" id="fitur">
+      <div class="container">
+        <div class="section-head">
+          <h2>Semua proses kerja tim, lebih terorganisir.</h2>
+          <p>Fitur yang membantu kelompok mencatat pekerjaan dan memahami kontribusi setiap anggota.</p>
+        </div>
+
+        <article class="feature-main feature">
+          <div>
+            <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="icons.svg#folder"/></svg></div>
+            <h3>Proyek dan pembagian tugas</h3>
+            <p>Buat proyek kelompok, tetapkan penanggung jawab, bobot tugas, dan tenggat dalam satu alur yang jelas. Setiap perubahan pembagian tugas tercatat.</p>
+          </div>
+          <div>
+            <ul class="task-list">
+              <li><div><strong>Riset kebutuhan</strong><small>PIC: Anggota A · Bobot 4</small></div><span class="badge badge-success"><svg class="icon" aria-hidden="true"><use href="icons.svg#check"/></svg>Selesai</span></li>
+              <li><div><strong>Rancangan sistem</strong><small>PIC: Anggota B · Bobot 6</small></div><span class="badge badge-success"><svg class="icon" aria-hidden="true"><use href="icons.svg#check"/></svg>Selesai</span></li>
+              <li><div><strong>Dokumentasi</strong><small>PIC: Anggota C · Bobot 3</small></div><span class="badge badge-info">Sedang dikerjakan</span></li>
+            </ul>
+            <p class="contoh">Contoh tampilan dengan data fiktif.</p>
+          </div>
+        </article>
+
+        <div class="feature-grid">
+          <article class="feature">
+            <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="icons.svg#clock"/></svg></div>
+            <h3>Log progres</h3>
+            <p>Catat pembaruan pekerjaan, persentase progres, dan riwayat aktivitas setiap anggota. Bukti bisa berupa tautan atau screenshot.</p>
+          </article>
+          <article class="feature">
+            <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="icons.svg#star"/></svg></div>
+            <h3>Penilaian antaranggota</h3>
+            <p>Setiap anggota menilai rekannya secara anonim dengan skor 1 sampai 5. Rata-rata baru ditampilkan setelah minimal dua orang menilai.</p>
+          </article>
+          <article class="feature">
+            <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="icons.svg#bar-chart-2"/></svg></div>
+            <h3>Skor kontribusi</h3>
+            <p>Ringkasan kontribusi dihitung dari penyelesaian tugas berbobot (40%), ketepatan waktu (20%), dan penilaian rekan (40%).</p>
+          </article>
+          <article class="feature">
+            <div class="feature-icon"><svg class="icon" aria-hidden="true"><use href="icons.svg#file-text"/></svg></div>
+            <h3>Dashboard dan laporan</h3>
+            <p>Pantau progres proyek, lihat pengingat deadline, dan unduh laporan kontribusi dalam format PDF atau Excel.</p>
+          </article>
+        </div>
+
+        <div class="alert alert-info scope">
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#info"/></svg>
+          <p>Skor kontribusi merupakan bahan pertimbangan. Penetapan nilai akhir tetap menjadi keputusan dosen.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="band band-surface" id="cara-kerja">
+      <div class="container split">
+        <div>
+          <h2>Dari pembagian tugas hingga evaluasi.</h2>
+          <div class="prose"><p>Proses kolaborasi dirangkum dalam langkah yang mudah diikuti.</p></div>
+        </div>
+        <ol class="steps">
+          <li><h3>Buat proyek</h3><p>Ketua membuat proyek kelompok dan mengatur anggota serta tenggat.</p></li>
+          <li><h3>Bagikan tugas</h3><p>Tentukan penanggung jawab, bobot, dan target penyelesaian setiap tugas.</p></li>
+          <li><h3>Catat progres</h3><p>Anggota memperbarui progres melalui log yang tersimpan sebagai riwayat.</p></li>
+          <li><h3>Evaluasi kontribusi</h3><p>Penilaian rekan dan data tugas dirangkum menjadi informasi kontribusi.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="band" id="peran">
+      <div class="container split">
+        <div>
+          <h2>Kolaborasi jelas di setiap sisi.</h2>
+          <div class="prose"><p>KontribusiQ menghadirkan informasi yang relevan bagi orang-orang yang terlibat dalam tugas kelompok.</p></div>
+        </div>
+        <ul class="roles">
+          <li><h3>Mahasiswa / Anggota</h3><p>Melihat tugas yang menjadi tanggung jawab, mencatat perkembangan pekerjaan, dan menilai rekan secara anonim.</p></li>
+          <li><h3>Ketua Kelompok</h3><p>Membuat proyek, menambah anggota, membagikan tugas, serta memantau progres dan laporan kontribusi kelompok.</p></li>
+          <li><h3>Dosen / Asisten Dosen</h3><p>Memantau perkembangan semua kelompok dan melihat laporan kontribusi sebagai bahan evaluasi. Akun dosen dibuat oleh admin.</p></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="cta on-dark">
+      <div class="container cta-inner">
+        <div>
+          <h2>Karena setiap kontribusi layak untuk terlihat.</h2>
+          <p>Bangun proses kerja kelompok yang lebih terarah, transparan, dan bertanggung jawab.</p>
+        </div>
+        <div class="cta-actions">
+          <a class="btn btn-light" href="daftar.html">Buat akun</a>
+          <a class="btn btn-outline-light" href="masuk.html">Masuk</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-main">
+      <a class="brand" href="#beranda" aria-label="KontribusiQ, ke bagian atas">
+        <span class="brand-mark" aria-hidden="true">Q</span><span>Kontribusi<span class="brand-q">Q</span></span>
+      </a>
+      <p>Kerja kelompok, kontribusi terukur.</p>
+      <nav class="footer-links" aria-label="Navigasi footer">
+        <a href="#fitur">Fitur</a>
+        <a href="#cara-kerja">Cara kerja</a>
+        <a href="#peran">Peran</a>
+        <a href="masuk.html">Masuk</a>
+        <a href="daftar.html">Daftar</a>
+      </nav>
+    </div>
+    <div class="container footer-bottom">
+      <span>© <span id="year">2026</span> KontribusiQ. Aplikasi manajemen kontribusi kelompok.</span>
+      <span>Dibuat untuk kolaborasi akademik.</span>
+    </div>
+  </footer>
+
+  <script src="landing.js"></script>
+</body>
+</html>
