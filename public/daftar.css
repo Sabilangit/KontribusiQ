@@ -1,0 +1,15 @@
+/* Halaman daftar: Proyek Saya, Tugas Saya, Notifikasi */
+.head-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s-4); }
+button.pill { font-family: inherit; cursor: pointer; }
+.pill[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: #ffffff; }
+.pill[aria-pressed="true"]:hover { background: var(--primary-hover); border-color: var(--primary-hover); color: #ffffff; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); margin-bottom: var(--s-4); }
+.search { position: relative; flex: 1 1 16rem; min-width: 12rem; }
+.search .icon {
+  position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+  width: 1.125rem; height: 1.125rem; color: var(--text-2); pointer-events: none;
+}
+.search .input { padding-left: 2.5rem; }
+.toolbar select.input { width: auto; min-width: 11rem; }
+.hasil-info { margin: var(--s-3) 0 0; color: var(--text-2); font-size: var(--fs-sm); }
+.panel .panel-body.daftar-isi { padding-top: var(--s-2); }

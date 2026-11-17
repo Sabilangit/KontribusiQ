@@ -10,12 +10,12 @@
   };
   const DASH = { kunci: "dashboard", href: "/dashboard.html", ikon: "layout-dashboard" };
   // Hanya menu yang benar-benar berfungsi. Tiga tautan "#..." akan jadi halaman sendiri di R8.
-  const MENU = {
+    const MENU = {
     mahasiswa: [
       { ...DASH, teks: "Dashboard" },
-      { kunci: "proyek", teks: "Proyek Saya", href: "/dashboard.html#hProyek", ikon: "folder" },
-      { kunci: "tugas", teks: "Tugas Saya", href: "/dashboard.html#hTugas", ikon: "check-square" },
-      { kunci: "notifikasi", teks: "Notifikasi", href: "/dashboard.html#hPerhatian", ikon: "bell" },
+      { kunci: "proyek", teks: "Proyek Saya", href: "/proyek-saya.html", ikon: "folder" },
+      { kunci: "tugas", teks: "Tugas Saya", href: "/tugas-saya.html", ikon: "check-square" },
+      { kunci: "notifikasi", teks: "Notifikasi", href: "/notifikasi.html", ikon: "bell" },
     ],
     dosen: [
       { ...DASH, teks: "Dashboard" },
@@ -116,7 +116,7 @@
     belEl = null;
     if (user.role === "mahasiswa") {
       hitungEl = h("span", { class: "count", hidden: "" }, "0");
-      belEl = h("a", { class: "icon-link", href: "/dashboard.html#hPerhatian", "aria-label": "Pengingat" }, UI.ikon("bell"), hitungEl);
+      belEl = h("a", { class: "icon-link", href: "/notifikasi.html", "aria-label": "Pengingat" }, UI.ikon("bell"), hitungEl);
       aksi.append(belEl);
     }
 

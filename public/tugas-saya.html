@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tugas Saya — KontribusiQ</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="design.css">
+  <link rel="stylesheet" href="shell.css">
+  <link rel="stylesheet" href="layout.css">
+  <link rel="stylesheet" href="dash.css">
+  <link rel="stylesheet" href="daftar.css">
+</head>
+<body>
+  <a class="skip-link" href="#konten">Lewati ke konten utama</a>
+  <div id="topbar"></div>
+
+  <main class="page" id="konten">
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <span>Ruang mahasiswa</span><span aria-hidden="true">/</span><span aria-current="page">Tugas Saya</span>
+    </nav>
+    <h1 class="dash-title">Tugas saya.</h1>
+    <p class="dash-lead">Semua tugas yang kamu pegang sebagai penanggung jawab (PIC), dari semua proyek.</p>
+
+    <div class="pills" id="pillsStatus" role="group" aria-label="Filter berdasarkan status"></div>
+
+    <div class="toolbar">
+      <div class="search">
+        <label class="sr-only" for="cari">Cari tugas</label>
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#search"/></svg>
+        <input class="input" id="cari" type="search" placeholder="Cari tugas atau proyek..." autocomplete="off">
+      </div>
+    </div>
+
+    <div id="statusMuat" role="status"></div>
+
+    <section class="panel table-panel" aria-label="Daftar tugas">
+      <div id="daftar"></div>
+    </section>
+    <p class="hasil-info" id="hasil" aria-live="polite"></p>
+  </main>
+
+  <script src="ui.js"></script>
+  <script src="app.js"></script>
+  <script src="topbar.js"></script>
+  <script src="komponen.js"></script>
+  <script src="tugas-saya.js"></script>
+</body>
+</html>
