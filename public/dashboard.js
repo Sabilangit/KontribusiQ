@@ -309,6 +309,8 @@
     }
   });
 
+  if (!lihatSemua && location.hash === "#proyek-baru") bukaDialog();
+
   tampilMuat();
   muat();
 })();

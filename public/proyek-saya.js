@@ -1,0 +1,140 @@
+(async () => {
+  const user = await Topbar.pasang({ aktif: "proyek" });
+  if (user.role !== "mahasiswa") {
+    location.href = "/dashboard.html";
+    return;
+  }
+
+  const $ = (id) => document.getElementById(id);
+  const { LABEL_PERAN, badge, tgl, progres, skeleton, kosong, alertGalat, statusProyek, pill } = K;
+  const daftar = $("daftar");
+  const hasil = $("hasil");
+  const statusMuat = $("statusMuat");
+
+  const PERAN = [["semua", "Semua"], ["ketua", "Sebagai ketua"], ["anggota", "Sebagai anggota"]];
+  const state = { peran: "semua", status: "semua", urut: "deadline", q: "" };
+  let semua = [];
+  let tombolPil = [];
+
+  function urutkan(a) {
+    return [...a].sort((x, y) => {
+      if (state.urut === "nama") return x.nama.localeCompare(y.nama, "id");
+      if (state.urut === "progres") {
+        return (x.progres_persen ?? 101) - (y.progres_persen ?? 101) || x.nama.localeCompare(y.nama, "id");
+      }
+      const dx = x.deadline || "9999-12-31";
+      const dy = y.deadline || "9999-12-31";
+      return dx.localeCompare(dy) || x.nama.localeCompare(y.nama, "id");
+    });
+  }
+
+  function tabel(items) {
+    const baris = items.map((p) => {
+      const s = statusProyek(p);
+      return el("tr", {},
+        el("th", { scope: "row", class: "cell-nama" },
+          el("a", { href: "/proyek.html?id=" + p.id }, p.nama),
+          el("small", {}, `${p.jumlah_anggota} anggota`)),
+        el("td", { "data-label": "Progres" },
+          p.progres_persen === null ? el("span", { class: "muted" }, "Belum ada tugas") : progres(p.progres_persen, p.nama)),
+        el("td", { "data-label": "Deadline" }, tgl(p.deadline)),
+        el("td", { "data-label": "Status" }, badge(s.label, s.kelas, s.ikon)),
+        el("td", { "data-label": "Peran" },
+          badge(LABEL_PERAN[p.peran_proyek] || p.peran_proyek, p.peran_proyek === "ketua" ? "badge-primary" : "")),
+        el("td", { "data-label": "Aksi" },
+          el("a", { class: "btn btn-quiet btn-sm", href: "/proyek.html?id=" + p.id, "aria-label": "Detail proyek " + p.nama },
+            "Detail", UI.ikon("arrow-right"))));
+    });
+    return el("table", { class: "table" },
+      el("thead", {}, el("tr", {},
+        el("th", { scope: "col" }, "Proyek"),
+        el("th", { scope: "col", class: "col-progres" }, "Progres"),
+        el("th", { scope: "col" }, "Deadline"),
+        el("th", { scope: "col" }, "Status"),
+        el("th", { scope: "col" }, "Peran"),
+        el("th", { scope: "col" }, "Aksi"))),
+      el("tbody", {}, ...baris));
+  }
+
+  function reset() {
+    state.peran = "semua";
+    state.status = "semua";
+    state.urut = "deadline";
+    state.q = "";
+    $("cari").value = "";
+    $("filterStatus").value = "semua";
+    $("urut").value = "deadline";
+    render();
+  }
+
+  function render() {
+    tombolPil.forEach(([k, b]) => b.setAttribute("aria-pressed", String(state.peran === k)));
+
+    if (!semua.length) {
+      const buat = el("a", { class: "btn btn-primary btn-sm", href: "/dashboard.html#proyek-baru" }, UI.ikon("plus"), "Buat proyek pertama");
+      daftar.replaceChildren(kosong("folder", "Belum ada proyek. Buat proyek pertamamu untuk mulai mencatat tugas.", buat));
+      hasil.textContent = "";
+      return;
+    }
+
+    const q = state.q;
+    const items = urutkan(semua.filter((p) =>
+      (state.peran === "semua" || p.peran_proyek === state.peran) &&
+      (state.status === "semua" || statusProyek(p).kunci === state.status) &&
+      (!q || p.nama.toLowerCase().includes(q))));
+
+    if (!items.length) {
+      const ulang = el("button", { type: "button", class: "btn btn-secondary btn-sm" }, "Reset filter");
+      ulang.addEventListener("click", reset);
+      daftar.replaceChildren(kosong("search", "Tidak ada proyek yang cocok dengan filter atau kata kunci.", ulang));
+    } else {
+      daftar.replaceChildren(tabel(items));
+    }
+    hasil.textContent = `Menampilkan ${items.length} dari ${semua.length} proyek`;
+  }
+
+  function bangunPil() {
+    const n = (k) => (k === "semua" ? semua.length : semua.filter((p) => p.peran_proyek === k).length);
+    tombolPil = PERAN.map(([k, label]) => {
+      const b = pill(`${label} (${n(k)})`, state.peran === k);
+      b.addEventListener("click", () => {
+        state.peran = k;
+        render();
+      });
+      return [k, b];
+    });
+    $("pillsPeran").replaceChildren(...tombolPil.map(([, b]) => b));
+  }
+
+  $("cari").addEventListener("input", (e) => {
+    state.q = e.target.value.trim().toLowerCase();
+    render();
+  });
+  $("filterStatus").addEventListener("change", (e) => {
+    state.status = e.target.value;
+    render();
+  });
+  $("urut").addEventListener("change", (e) => {
+    state.urut = e.target.value;
+    render();
+  });
+
+  async function muat(paksa = false) {
+    statusMuat.replaceChildren();
+    daftar.replaceChildren(el("div", { class: "panel-body" }, skeleton(4)));
+    try {
+      const d = await Topbar.dashboard(paksa);
+      semua = d.proyek;
+      bangunPil();
+      render();
+    } catch (e) {
+      const ulang = el("button", { type: "button", class: "btn btn-secondary btn-sm" }, "Coba lagi");
+      ulang.addEventListener("click", () => muat(true));
+      statusMuat.replaceChildren(alertGalat("Proyek gagal dimuat: " + e.message, ulang));
+      daftar.replaceChildren();
+      hasil.textContent = "";
+    }
+  }
+
+  muat();
+})();

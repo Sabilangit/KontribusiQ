@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notifikasi — KontribusiQ</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="design.css">
+  <link rel="stylesheet" href="shell.css">
+  <link rel="stylesheet" href="layout.css">
+  <link rel="stylesheet" href="dash.css">
+  <link rel="stylesheet" href="daftar.css">
+</head>
+<body>
+  <a class="skip-link" href="#konten">Lewati ke konten utama</a>
+  <div id="topbar"></div>
+
+  <main class="page" id="konten">
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <span>Ruang mahasiswa</span><span aria-hidden="true">/</span><span aria-current="page">Notifikasi</span>
+    </nav>
+    <h1 class="dash-title">Notifikasi.</h1>
+    <p class="dash-lead">Pengingat dihitung otomatis dari deadline dan progres tugas setiap kali halaman dibuka. Tidak ada pengiriman lewat email atau notifikasi push.</p>
+
+    <div class="pills" id="pillsJenis" role="group" aria-label="Filter berdasarkan jenis"></div>
+
+    <div id="statusMuat" role="status"></div>
+
+    <section class="panel" aria-label="Daftar pengingat">
+      <div class="panel-body daftar-isi" id="daftar"></div>
+    </section>
+    <p class="hasil-info" id="hasil" aria-live="polite"></p>
+  </main>
+
+  <script src="ui.js"></script>
+  <script src="app.js"></script>
+  <script src="topbar.js"></script>
+  <script src="komponen.js"></script>
+  <script src="notifikasi.js"></script>
+</body>
+</html>
