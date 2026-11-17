@@ -5,7 +5,7 @@ window.DashboardAdmin = async (user) => {
   const LABEL = { mahasiswa: "mahasiswa", dosen: "dosen", admin: "admin" };
 
   const statusMuat = el("div", { role: "status" });
-  const kpis = el("dl", { class: "kpis" });
+  const kpis = el("dl", { class: "kpis kpis-admin" });
   const isiAktivitas = el("div", { class: "panel-body" });
   const isiProyek = el("div", { class: "panel-body" });
 
@@ -44,11 +44,17 @@ window.DashboardAdmin = async (user) => {
 
   function tampilKpi(users) {
     const n = (r) => users.filter((u) => u.role === r).length;
+    const batas = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const baru = users.filter((u) => {
+      const dibuat = new Date(String(u.created_at).replace(" ", "T") + "Z");
+      return !Number.isNaN(dibuat.getTime()) && dibuat.getTime() >= batas;
+    }).length;
     kpis.replaceChildren(
       kpi("Total pengguna", users.length),
       kpi("Mahasiswa", n("mahasiswa")),
       kpi("Dosen", n("dosen")),
-      kpi("Admin", n("admin")));
+      kpi("Admin", n("admin")),
+      kpi("Pengguna baru 7 hari", baru));
   }
 
   function tampilAktivitas(users) {
@@ -69,16 +75,38 @@ window.DashboardAdmin = async (user) => {
 
   function tampilProyek(d) {
     const r = d.ringkasan;
-    isiProyek.replaceChildren(
+    const bermasalah = d.proyek
+      .filter((p) => p.tugas_terlambat > 0)
+      .sort((a, b) => b.tugas_terlambat - a.tugas_terlambat);
+
+    const ringkasan = el("div", { class: "grp" },
       el("div", { class: "angka-besar" }, String(r.proyek)),
       el("p", { class: "grp-help" }, `${r.tugas} tugas, ${r.tugas_selesai} selesai, ${r.tugas_terlambat} terlambat`),
       el("a", { class: "btn btn-secondary btn-sm", href: "/daftar-proyek.html", style: "margin-top:var(--s-3)" }, "Daftar proyek"));
+
+    if (!bermasalah.length) {
+      isiProyek.replaceChildren(
+        ringkasan,
+        el("p", { class: "grp-help", style: "margin-top:var(--s-4)" },
+          "Tidak ada proyek dengan tugas terlambat."));
+      return;
+    }
+
+    isiProyek.replaceChildren(
+      ringkasan,
+      el("h3", { style: "margin-top:var(--s-4)" }, `${bermasalah.length} proyek bermasalah`),
+      ...bermasalah.slice(0, 5).map((p) =>
+        el("a", { class: "task-row", href: "/proyek.html?id=" + p.id },
+          el("div", { class: "task-top" },
+            el("strong", {}, p.nama),
+            el("span", { class: "badge badge-error" }, `${p.tugas_terlambat} terlambat`)))));
   }
 
   function tampilMuat() {
     statusMuat.replaceChildren();
     kpis.replaceChildren(
-      ...["Total pengguna", "Mahasiswa", "Dosen", "Admin"].map((l) => el("div", { class: "kpi" }, el("dt", {}, l), el("dd", {}, "–"))));
+      ...["Total pengguna", "Mahasiswa", "Dosen", "Admin", "Pengguna baru 7 hari"]
+        .map((l) => el("div", { class: "kpi" }, el("dt", {}, l), el("dd", {}, "–"))));
     isiAktivitas.replaceChildren(skeleton(4));
     isiProyek.replaceChildren(skeleton(2));
   }
