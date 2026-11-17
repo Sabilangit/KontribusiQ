@@ -1,10 +1,9 @@
 const db = require("./db");
 
-function requireLogin(req, res, next) {
-  if (!req.session.userId) return res.status(401).json({ error: "Belum login." });
-  const user = db
-    .prepare("SELECT id, nama, email, role FROM users WHERE id = ?")
-    .get(req.session.userId);
+async function requireLogin(req, res, next) {
+  const userId = req.session && req.session.userId;
+  if (!userId) return res.status(401).json({ error: "Belum login." });
+  const user = await db.get("SELECT id, nama, email, role FROM users WHERE id = ?", userId);
   if (!user) return res.status(401).json({ error: "Belum login." });
   req.user = user;
   next();

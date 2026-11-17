@@ -1,107 +1,62 @@
-const Database = require("better-sqlite3");
-const path = require("path");
-const fs = require("fs");
+// Netlify Database (Postgres). Tables are created by the migrations in
+// netlify/database/migrations, generated from db/schema.ts.
+const { getDatabase } = require("@netlify/database");
 
-const dataDir = path.join(__dirname, "data");
-if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir);
-
-const db = new Database(path.join(dataDir, "kontribusiq.db"));
-db.pragma("journal_mode = WAL");
-db.pragma("foreign_keys = ON");
-
-db.exec(`
-  CREATE TABLE IF NOT EXISTS progress_logs (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    task_id    INTEGER NOT NULL REFERENCES tasks(id),
-    user_id    INTEGER NOT NULL REFERENCES users(id),
-    persen     INTEGER NOT NULL CHECK (persen BETWEEN 0 AND 100),
-    catatan    TEXT NOT NULL,
-    bukti_url  TEXT,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-`);
-
-db.exec(`
-  CREATE TABLE IF NOT EXISTS users (
-    id            INTEGER PRIMARY KEY AUTOINCREMENT,
-    nama          TEXT NOT NULL,
-    email         TEXT NOT NULL UNIQUE,
-    password_hash TEXT NOT NULL,
-    role          TEXT NOT NULL CHECK (role IN ('mahasiswa', 'dosen', 'admin')),
-    created_at    TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-
-  CREATE TABLE IF NOT EXISTS projects (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    nama       TEXT NOT NULL,
-    deskripsi  TEXT NOT NULL DEFAULT '',
-    deadline   TEXT,
-    created_by INTEGER NOT NULL REFERENCES users(id),
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-
-  CREATE TABLE IF NOT EXISTS project_members (
-    project_id   INTEGER NOT NULL REFERENCES projects(id),
-    user_id      INTEGER NOT NULL REFERENCES users(id),
-    peran_proyek TEXT NOT NULL CHECK (peran_proyek IN ('ketua', 'anggota')),
-    joined_at    TEXT NOT NULL DEFAULT (datetime('now')),
-    PRIMARY KEY (project_id, user_id)
-  );
-
-  CREATE TABLE IF NOT EXISTS tasks (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    project_id INTEGER NOT NULL REFERENCES projects(id),
-    judul      TEXT NOT NULL,
-    deskripsi  TEXT NOT NULL DEFAULT '',
-    pic_id     INTEGER NOT NULL REFERENCES users(id),
-    bobot      INTEGER NOT NULL CHECK (bobot BETWEEN 1 AND 10),
-    deadline   TEXT,
-    status     TEXT NOT NULL DEFAULT 'belum_dimulai'
-               CHECK (status IN ('belum_dimulai', 'sedang_dikerjakan', 'selesai')),
-    created_by INTEGER NOT NULL REFERENCES users(id),
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-
-  CREATE TABLE IF NOT EXISTS task_history (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    task_id     INTEGER NOT NULL REFERENCES tasks(id),
-    diubah_oleh INTEGER NOT NULL REFERENCES users(id),
-    field       TEXT NOT NULL,
-    nilai_lama  TEXT,
-    nilai_baru  TEXT,
-    waktu       TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-`);
-
-db.exec(`
-  CREATE TABLE IF NOT EXISTS progress_logs (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    task_id    INTEGER NOT NULL REFERENCES tasks(id),
-    user_id    INTEGER NOT NULL REFERENCES users(id),
-    persen     INTEGER NOT NULL CHECK (persen BETWEEN 0 AND 100),
-    catatan    TEXT NOT NULL,
-    bukti_url  TEXT,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-`);
-
-const kolomProgres = db.prepare("PRAGMA table_info(progress_logs)").all();
-if (!kolomProgres.some((k) => k.name === "bukti_file")) {
-  db.exec("ALTER TABLE progress_logs ADD COLUMN bukti_file TEXT");
+let pool;
+function ambilPool() {
+  if (!pool) pool = getDatabase().pool;
+  return pool;
 }
 
-db.exec(`
-  CREATE TABLE IF NOT EXISTS peer_ratings (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    project_id INTEGER NOT NULL REFERENCES projects(id),
-    rater_id   INTEGER NOT NULL REFERENCES users(id),
-    ratee_id   INTEGER NOT NULL REFERENCES users(id),
-    skor       INTEGER NOT NULL CHECK (skor BETWEEN 1 AND 5),
-    created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-    UNIQUE (project_id, rater_id, ratee_id),
-    CHECK (rater_id <> ratee_id)
+// Ubah placeholder "?" menjadi $1, $2, ... untuk Postgres.
+function siapkan(teks) {
+  let n = 0;
+  return teks.replace(/\?/g, () => "$" + ++n);
+}
+
+function buatKlien(jalankan) {
+  const query = (teks, params = []) => jalankan(siapkan(teks), params);
+  return {
+    all: async (teks, ...params) => (await query(teks, params)).rows,
+    get: async (teks, ...params) => (await query(teks, params)).rows[0],
+    run: (teks, ...params) => query(teks, params),
+  };
+}
+
+const db = buatKlien((teks, params) => ambilPool().query(teks, params));
+
+// Jalankan beberapa query dalam satu transaksi.
+db.transaction = async (kerja) => {
+  const klien = await ambilPool().connect();
+  try {
+    await klien.query("BEGIN");
+    const hasil = await kerja(buatKlien((teks, params) => klien.query(teks, params)));
+    await klien.query("COMMIT");
+    return hasil;
+  } catch (e) {
+    await klien.query("ROLLBACK").catch(() => {});
+    throw e;
+  } finally {
+    klien.release();
+  }
+};
+
+// Tanggal hari ini (UTC) dalam format YYYY-MM-DD.
+db.hariIni = () => new Date().toISOString().slice(0, 10);
+
+// Ambil proyek + peran user di proyek itu. Dosen/admin boleh melihat semua proyek.
+db.ambilAkses = async (projectId, user) => {
+  if (!Number.isInteger(projectId)) return null;
+  const project = await db.get("SELECT * FROM projects WHERE id = ?", projectId);
+  if (!project) return null;
+  const anggota = await db.get(
+    "SELECT peran_proyek FROM project_members WHERE project_id = ? AND user_id = ?",
+    projectId,
+    user.id
   );
-`);
+  const bolehLihat = anggota || user.role === "dosen" || user.role === "admin";
+  if (!bolehLihat) return null;
+  return { project, peranProyek: anggota ? anggota.peran_proyek : null };
+};
 
 module.exports = db;
