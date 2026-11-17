@@ -1,0 +1,21 @@
+/* Dashboard dosen, Daftar Proyek, Laporan Kontribusi */
+.grp { padding: var(--s-4) 0; border-bottom: 1px solid var(--border); }
+.grp:last-of-type { border-bottom: 0; }
+.grp h3 { margin-bottom: var(--s-2); font-size: var(--fs-md); letter-spacing: -0.01em; }
+.grp h3 a { color: var(--text); text-decoration: none; }
+.grp h3 a:hover { text-decoration: underline; }
+.late-text { display: flex; align-items: flex-start; gap: var(--s-2); margin: 0 0 var(--s-3); color: var(--error); font-size: var(--fs-sm); font-weight: 600; }
+.late-text .icon { width: 1rem; height: 1rem; margin-top: 2px; }
+.grp-progres { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); margin: var(--s-3) 0; font-size: var(--fs-sm); font-weight: 600; }
+.grp-progres .progress { flex: 1; min-width: 9rem; max-width: 18rem; }
+.grp-help { margin: 0; color: var(--text-2); font-size: var(--fs-sm); }
+
+.act-item { display: grid; gap: 2px; padding: var(--s-3) 0; border-bottom: 1px solid var(--border); color: var(--text); text-decoration: none; }
+.act-item:last-of-type { border-bottom: 0; }
+.act-item time { color: var(--text-2); font-size: var(--fs-xs); }
+.act-text { font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.act-meta { color: var(--text-2); font-size: var(--fs-xs); }
+.act-item:hover .act-text { text-decoration: underline; }
+
+.aksi-unduh { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.info-bawah { margin-top: var(--s-4); }

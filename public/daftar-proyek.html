@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Daftar Proyek — KontribusiQ</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="design.css">
+  <link rel="stylesheet" href="shell.css">
+  <link rel="stylesheet" href="layout.css">
+  <link rel="stylesheet" href="dash.css">
+  <link rel="stylesheet" href="daftar.css">
+  <link rel="stylesheet" href="dosen.css">
+</head>
+<body>
+  <a class="skip-link" href="#konten">Lewati ke konten utama</a>
+  <div id="topbar"></div>
+
+  <main class="page" id="konten">
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <span id="crumbRuang">Ruang dosen</span><span aria-hidden="true">/</span><span aria-current="page">Daftar Proyek</span>
+    </nav>
+    <h1 class="dash-title">Daftar proyek.</h1>
+    <p class="dash-lead">Semua proyek kelompok mahasiswa. Buka proyek untuk melihat tugas, skor kontribusi, dan riwayat aktivitas.</p>
+
+    <div class="pills" id="pillsStatus" role="group" aria-label="Filter berdasarkan status"></div>
+
+    <div class="toolbar">
+      <div class="search">
+        <label class="sr-only" for="cari">Cari proyek</label>
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#search"/></svg>
+        <input class="input" id="cari" type="search" placeholder="Cari proyek..." autocomplete="off">
+      </div>
+      <div>
+        <label class="sr-only" for="urut">Urutkan</label>
+        <select class="input" id="urut">
+          <option value="deadline">Urutkan: deadline terdekat</option>
+          <option value="nama">Urutkan: nama A–Z</option>
+          <option value="progres">Urutkan: progres terendah</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="statusMuat" role="status"></div>
+
+    <section class="panel table-panel" aria-label="Daftar proyek">
+      <div id="daftar"></div>
+    </section>
+    <p class="hasil-info" id="hasil" aria-live="polite"></p>
+    <p class="hasil-info">Dosen dan admin hanya memantau. Perubahan tugas dilakukan oleh ketua kelompok.</p>
+  </main>
+
+  <script src="ui.js"></script>
+  <script src="app.js"></script>
+  <script src="topbar.js"></script>
+  <script src="komponen.js"></script>
+  <script src="daftar-proyek.js"></script>
+</body>
+</html>

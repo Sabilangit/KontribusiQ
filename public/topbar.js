@@ -5,12 +5,12 @@
   const LABEL_RUANG = { mahasiswa: "Ruang mahasiswa", dosen: "Dosen pengampu", admin: "Administrasi" };
   const KONTEKS_AWAL = {
     mahasiswa: ["Semua proyek", "Mahasiswa"],
-    dosen: ["Semua proyek", "Dosen"],
+    dosen: ["Semua proyek", "Akses pemantauan"],
     admin: ["Administrasi sistem", "Data pengguna"],
   };
   const DASH = { kunci: "dashboard", href: "/dashboard.html", ikon: "layout-dashboard" };
   // Hanya menu yang benar-benar berfungsi. Tiga tautan "#..." akan jadi halaman sendiri di R8.
-    const MENU = {
+      const MENU = {
     mahasiswa: [
       { ...DASH, teks: "Dashboard" },
       { kunci: "proyek", teks: "Proyek Saya", href: "/proyek-saya.html", ikon: "folder" },
@@ -19,7 +19,8 @@
     ],
     dosen: [
       { ...DASH, teks: "Dashboard" },
-      { kunci: "proyek", teks: "Semua Proyek", href: "/dashboard.html#hProyek", ikon: "folder" },
+      { kunci: "proyek", teks: "Daftar Proyek", href: "/daftar-proyek.html", ikon: "folder" },
+      { kunci: "laporan", teks: "Laporan Kontribusi", href: "/laporan.html", ikon: "file-text" },
     ],
     admin: [
       { ...DASH, teks: "Dashboard Admin" },

@@ -1,5 +1,6 @@
 (async () => {
   const user = await Topbar.pasang({ aktif: "dashboard" });
+    if (user.role === "dosen") return window.DashboardDosen(user);
   const lihatSemua = user.role !== "mahasiswa";
 
   const $ = (id) => document.getElementById(id);
