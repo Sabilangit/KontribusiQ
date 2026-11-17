@@ -1,7 +1,8 @@
-/* Halaman Kelola akun */
+/* Halaman Kelola Pengguna */
 .admin-grid { display: grid; gap: var(--s-5); align-items: start; }
-@media (min-width: 1024px) { .admin-grid { grid-template-columns: 5fr 7fr; } }
+@media (min-width: 1024px) { .admin-grid { grid-template-columns: 7fr 5fr; } }
 .admin-form { padding-top: var(--s-4); }
 .admin-form .alert { margin-bottom: var(--s-4); }
 .admin-form #pesanDosen:not(:empty) { margin-bottom: var(--s-4); }
 .admin-form .btn { margin-top: var(--s-2); }
+.angka-besar { color: var(--primary); font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Kelola Akun — KontribusiQ</title>
+  <title>Kelola Pengguna — KontribusiQ</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -11,6 +11,8 @@
   <link rel="stylesheet" href="design.css">
   <link rel="stylesheet" href="shell.css">
   <link rel="stylesheet" href="layout.css">
+  <link rel="stylesheet" href="dash.css">
+  <link rel="stylesheet" href="daftar.css">
   <link rel="stylesheet" href="admin.css">
 </head>
 <body>
@@ -18,16 +20,38 @@
   <div id="topbar"></div>
 
   <main class="page" id="konten">
-    <div class="page-head">
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <span>Administrasi</span><span aria-hidden="true">/</span><span aria-current="page">Kelola Pengguna</span>
+    </nav>
+    <div class="head-row">
       <div>
-        <h1>Kelola akun</h1>
-        <p class="page-sub">Buat akun dosen dan lihat semua pengguna sistem.</p>
+        <h1 class="dash-title">Kelola pengguna.</h1>
+        <p class="dash-lead">Lihat semua akun dan buat akun dosen. Admin tidak mengubah pekerjaan akademik mahasiswa.</p>
       </div>
+      <a class="btn btn-primary" id="btnBuatDosen" href="#hBuat">
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#plus"/></svg>Buat akun dosen
+      </a>
     </div>
+
+    <div class="pills" id="pillsPeran" role="group" aria-label="Filter berdasarkan peran"></div>
 
     <div id="statusMuat" role="status"></div>
 
     <div class="admin-grid">
+      <div>
+        <div class="toolbar">
+          <div class="search">
+            <label class="sr-only" for="cari">Cari pengguna</label>
+            <svg class="icon" aria-hidden="true"><use href="icons.svg#search"/></svg>
+            <input class="input" id="cari" type="search" placeholder="Cari nama atau email..." autocomplete="off">
+          </div>
+        </div>
+        <section class="panel table-panel" aria-label="Daftar pengguna">
+          <div id="daftarPengguna"></div>
+        </section>
+        <p class="hasil-info" id="hasil" aria-live="polite"></p>
+      </div>
+
       <section class="panel" aria-labelledby="hBuat">
         <div class="panel-head"><h2 id="hBuat">Buat akun dosen</h2></div>
         <div class="panel-body admin-form">
@@ -54,20 +78,13 @@
           </form>
         </div>
       </section>
-
-      <section class="panel table-panel" aria-labelledby="hPengguna">
-        <div class="panel-head">
-          <h2 id="hPengguna">Semua pengguna</h2>
-          <span class="badge" id="jumlahPengguna" hidden></span>
-        </div>
-        <div id="daftarPengguna"></div>
-      </section>
     </div>
   </main>
 
   <script src="ui.js"></script>
   <script src="app.js"></script>
   <script src="topbar.js"></script>
+  <script src="komponen.js"></script>
   <script src="admin.js"></script>
 </body>
 </html>

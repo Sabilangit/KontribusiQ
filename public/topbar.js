@@ -10,7 +10,7 @@
   };
   const DASH = { kunci: "dashboard", href: "/dashboard.html", ikon: "layout-dashboard" };
   // Hanya menu yang benar-benar berfungsi. Tiga tautan "#..." akan jadi halaman sendiri di R8.
-      const MENU = {
+        const MENU = {
     mahasiswa: [
       { ...DASH, teks: "Dashboard" },
       { kunci: "proyek", teks: "Proyek Saya", href: "/proyek-saya.html", ikon: "folder" },
@@ -24,7 +24,8 @@
     ],
     admin: [
       { ...DASH, teks: "Dashboard Admin" },
-      { kunci: "admin", teks: "Kelola Akun", href: "/admin.html", ikon: "users" },
+      { kunci: "admin", teks: "Kelola Pengguna", href: "/admin.html", ikon: "users" },
+      { kunci: "proyek", teks: "Daftar Proyek", href: "/daftar-proyek.html", ikon: "folder" },
     ],
   };
 

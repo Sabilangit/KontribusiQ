@@ -6,71 +6,109 @@
   }
 
   const $ = (id) => document.getElementById(id);
-  const statusMuat = $("statusMuat");
+  const { badge, skeleton, kosong, alertGalat, tgl, pill } = K;
   const daftar = $("daftarPengguna");
-  const jumlah = $("jumlahPengguna");
+  const hasil = $("hasil");
+  const statusMuat = $("statusMuat");
   const form = $("formDosen");
   const pesan = $("pesanDosen");
 
   const LABEL_PERAN = { mahasiswa: "Mahasiswa", dosen: "Dosen", admin: "Admin" };
   const KELAS_PERAN = { mahasiswa: "", dosen: "badge-info", admin: "badge-primary" };
+  const FILTER = [["semua", "Semua"], ["mahasiswa", "Mahasiswa"], ["dosen", "Dosen"], ["admin", "Admin"]];
   const PETA_GALAT = {
     "Format email tidak valid.": "email",
     "Email sudah terdaftar.": "email",
     "Password minimal 8 karakter.": "password",
   };
+  const state = { filter: "semua", q: "" };
+  let semua = [];
+  let tombolPil = [];
 
-  const badge = (label, kelas) => el("span", { class: ("badge " + (kelas || "")).trim() }, label);
-
-  function alertGalat(teks, aksi) {
-    const k = el("div", { class: "alert alert-error" }, UI.ikon("alert-circle"), el("p", {}, teks));
-    if (aksi) k.append(aksi);
-    return k;
-  }
-
-  function skeleton(jumlahBaris) {
-    return el("div", { class: "panel-body" },
-      el("div", { class: "skeleton-list", "aria-hidden": "true" },
-        ...Array.from({ length: jumlahBaris }, () => el("span", { class: "skeleton" }))));
-  }
-
-  function tanggal(s) {
-    return new Date(s.replace(" ", "T") + "Z").toLocaleDateString("id-ID", {
-      day: "2-digit", month: "2-digit", year: "numeric",
-    });
-  }
-
-  function tampil(users) {
-    jumlah.textContent = users.length + " pengguna";
-    jumlah.hidden = false;
-    const baris = users.map((u) =>
+  function tabel(items) {
+    const baris = items.map((u) =>
       el("tr", {},
         el("th", { scope: "row", class: "cell-nama" },
           el("strong", {}, u.nama),
           u.id === user.id ? badge("Kamu", "badge-primary") : null,
           el("small", {}, u.email)),
         el("td", { "data-label": "Peran" }, badge(LABEL_PERAN[u.role] || u.role, KELAS_PERAN[u.role])),
-        el("td", { "data-label": "Dibuat" }, tanggal(u.created_at))));
-    daftar.replaceChildren(
-      el("table", { class: "table" },
-        el("thead", {}, el("tr", {},
-          el("th", { scope: "col" }, "Pengguna"),
-          el("th", { scope: "col" }, "Peran"),
-          el("th", { scope: "col" }, "Dibuat"))),
-        el("tbody", {}, ...baris)));
+        el("td", { "data-label": "Dibuat" }, tgl(u.created_at.slice(0, 10)))));
+    return el("table", { class: "table" },
+      el("thead", {}, el("tr", {},
+        el("th", { scope: "col" }, "Pengguna"),
+        el("th", { scope: "col" }, "Peran"),
+        el("th", { scope: "col" }, "Dibuat"))),
+      el("tbody", {}, ...baris));
   }
+
+  function reset() {
+    state.filter = "semua";
+    state.q = "";
+    $("cari").value = "";
+    render();
+  }
+
+  function render() {
+    tombolPil.forEach(([k, b]) => b.setAttribute("aria-pressed", String(state.filter === k)));
+
+    if (!semua.length) {
+      daftar.replaceChildren(kosong("users", "Belum ada pengguna."));
+      hasil.textContent = "";
+      return;
+    }
+    const q = state.q;
+    const items = semua.filter((u) =>
+      (state.filter === "semua" || u.role === state.filter) &&
+      (!q || u.nama.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)));
+
+    if (!items.length) {
+      const ulang = el("button", { type: "button", class: "btn btn-secondary btn-sm" }, "Reset filter");
+      ulang.addEventListener("click", reset);
+      daftar.replaceChildren(kosong("search", "Tidak ada pengguna yang cocok dengan filter atau kata kunci.", ulang));
+    } else {
+      daftar.replaceChildren(tabel(items));
+    }
+    hasil.textContent = `Menampilkan ${items.length} dari ${semua.length} pengguna`;
+  }
+
+  function bangunPil() {
+    tombolPil = FILTER.map(([k, label]) => {
+      const n = k === "semua" ? semua.length : semua.filter((u) => u.role === k).length;
+      const b = pill(`${label} (${n})`, state.filter === k);
+      b.addEventListener("click", () => {
+        state.filter = k;
+        render();
+      });
+      return [k, b];
+    });
+    $("pillsPeran").replaceChildren(...tombolPil.map(([, b]) => b));
+  }
+
+  $("cari").addEventListener("input", (e) => {
+    state.q = e.target.value.trim().toLowerCase();
+    render();
+  });
+
+  // Tombol pintasan: gulung ke form lalu fokus ke kolom nama.
+  $("btnBuatDosen").addEventListener("click", () => {
+    setTimeout(() => $("dosenNama").focus(), 50);
+  });
 
   async function muat() {
     statusMuat.replaceChildren();
-    daftar.replaceChildren(skeleton(4));
+    daftar.replaceChildren(el("div", { class: "panel-body" }, skeleton(4)));
     try {
       const { users } = await api("/api/admin/users");
-      tampil(users);
+      semua = users;
+      bangunPil();
+      render();
     } catch (e) {
       const ulang = el("button", { type: "button", class: "btn btn-secondary btn-sm" }, "Coba lagi");
       ulang.addEventListener("click", muat);
       statusMuat.replaceChildren(alertGalat("Daftar pengguna gagal dimuat: " + e.message, ulang));
       daftar.replaceChildren();
+      hasil.textContent = "";
     }
   }
 
@@ -94,9 +132,9 @@
     const kirim = form.querySelector("button[type=submit]");
     UI.sibuk(kirim, true);
     try {
-      const hasil = await api("/api/admin/users", { method: "POST", body: data });
+      const hasilBuat = await api("/api/admin/users", { method: "POST", body: data });
       form.reset();
-      UI.toast(`Akun dosen ${hasil.user.nama} berhasil dibuat.`, "success");
+      UI.toast(`Akun dosen ${hasilBuat.user.nama} berhasil dibuat.`, "success");
       form.elements.nama.focus();
       await muat();
     } catch (err) {
