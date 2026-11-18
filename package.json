@@ -6,7 +6,8 @@
   "scripts": {
     "build": "echo \"No build step needed: static files are served from public/\"",
     "start": "node server.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test",
+    "migrate:firebase": "node migrate-to-firebase.js"
   },
   "keywords": [],
   "author": "",
@@ -14,11 +15,19 @@
   "type": "commonjs",
   "dependencies": {
     "bcryptjs": "^3.0.3",
-    "better-sqlite3": "^13.0.3",
+    "cloudinary": "^2.11.0",
+    "dotenv": "^18.0.10",
     "exceljs": "^4.4.0",
     "express": "^5.3.0",
     "express-session": "^1.19.0",
+    "firebase-admin": "^14.5.1",
     "multer": "^2.5.0",
     "pdfkit": "^0.20.2"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "better-sqlite3": "^13.2.0"
   }
 }

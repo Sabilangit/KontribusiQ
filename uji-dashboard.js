@@ -1,4 +1,4 @@
-const db = require("./db");
+const { update } = require("./store");
 const base = "http://localhost:3000/api";
 let lulus = 0;
 let gagal = 0;
@@ -85,7 +85,9 @@ const tgl = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10
     langkah.push(await kirim(b, t2, 40));
     langkah.push(await kirim(b, t3, 100));
 
-    db.prepare("UPDATE tasks SET created_at = datetime('now', '-5 days') WHERE id = ?").run(t5.data.tugas.id);
+    await update("tasks", t5.data.tugas.id, {
+      created_at: new Date(Date.now() - 5 * 86400000).toISOString().replace("T", " ").slice(0, 19),
+    });
 
     cek("Skenario uji berhasil disiapkan (proyek, 5 tugas, 2 progres, T5 dimundurkan 5 hari)",
       pr.status === 201 && langkah.every((x) => x.status === 200 || x.status === 201),

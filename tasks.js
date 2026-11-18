@@ -1,38 +1,32 @@
 const express = require("express");
-const db = require("./db");
+const { get, list, nextId, createMany, transaction, ref, now, getMember } = require("./store");
 const { requireLogin } = require("./middleware");
 
 const router = express.Router({ mergeParams: true });
 router.use(requireLogin);
 
-const SQL_TUGAS = `SELECT t.*, u.nama AS pic_nama,
-  COALESCE((SELECT persen FROM progress_logs WHERE task_id = t.id ORDER BY id DESC LIMIT 1), 0) AS persen
-  FROM tasks t JOIN users u ON u.id = t.pic_id`;
 const LABEL = { judul: "judul", deskripsi: "deskripsi", pic_id: "PIC", bobot: "bobot", deadline: "deadline" };
 
-function ambilAkses(projectId, user) {
-  const project = db.prepare("SELECT * FROM projects WHERE id = ?").get(projectId);
+async function ambilAkses(projectId, user) {
+  const project = await get("projects", projectId);
   if (!project) return null;
-  const anggota = db
-    .prepare("SELECT peran_proyek FROM project_members WHERE project_id = ? AND user_id = ?")
-    .get(projectId, user.id);
+  const anggota = await getMember(projectId, user.id);
   const bolehLihat = anggota || user.role === "dosen" || user.role === "admin";
   if (!bolehLihat) return null;
   return { project, peranProyek: anggota ? anggota.peran_proyek : null };
 }
 
-function namaUser(id) {
-  const u = db.prepare("SELECT nama FROM users WHERE id = ?").get(id);
-  return u ? u.nama : "?";
+async function namaUser(id) {
+  const user = await get("users", id);
+  return user ? user.nama : "?";
 }
 
-function tampil(field, nilai) {
+async function tampil(field, nilai) {
   if (nilai === null || nilai === undefined) return "";
   return field === "pic_id" ? namaUser(nilai) : String(nilai);
 }
 
-// parsial = true dipakai saat edit: hanya field yang dikirim yang diperiksa.
-function validasi(body, projectId, parsial) {
+async function validasi(body, projectId, parsial) {
   const hasil = {};
   if (!parsial || body.judul !== undefined) {
     const judul = String(body.judul || "").trim();
@@ -45,9 +39,7 @@ function validasi(body, projectId, parsial) {
   }
   if (!parsial || body.pic_id !== undefined) {
     const picId = Number(body.pic_id);
-    const anggota =
-      Number.isInteger(picId) &&
-      db.prepare("SELECT 1 FROM project_members WHERE project_id = ? AND user_id = ?").get(projectId, picId);
+    const anggota = Number.isInteger(picId) && (await getMember(projectId, picId));
     if (!anggota) return { error: "PIC harus anggota proyek ini." };
     hasil.pic_id = picId;
   }
@@ -59,100 +51,140 @@ function validasi(body, projectId, parsial) {
     hasil.bobot = bobot;
   }
   if (!parsial || body.deadline !== undefined) {
-    const d = body.deadline ? String(body.deadline).trim() : null;
-    if (d && (!/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(Date.parse(d)))) {
+    const deadline = body.deadline ? String(body.deadline).trim() : null;
+    if (deadline && (!/^\d{4}-\d{2}-\d{2}$/.test(deadline) || isNaN(Date.parse(deadline)))) {
       return { error: "Deadline harus berformat YYYY-MM-DD." };
     }
-    hasil.deadline = d;
+    hasil.deadline = deadline;
   }
   return { hasil };
 }
 
-router.post("/", (req, res) => {
-  const akses = ambilAkses(Number(req.params.projectId), req.user);
+async function tampilkanTugas(task) {
+  const [pic, logs] = await Promise.all([
+    get("users", task.pic_id),
+    list("progress_logs", [["task_id", "==", task.id]]),
+  ]);
+  logs.sort((a, b) => b.id - a.id);
+  return { ...task, pic_nama: pic ? pic.nama : "?", persen: logs.length ? logs[0].persen : 0 };
+}
+
+router.post("/", async (req, res) => {
+  const akses = await ambilAkses(Number(req.params.projectId), req.user);
   if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
   if (akses.peranProyek !== "ketua") {
     return res.status(403).json({ error: "Hanya ketua kelompok yang bisa membuat tugas." });
   }
 
-  const v = validasi(req.body, akses.project.id, false);
+  const v = await validasi(req.body, akses.project.id, false);
   if (v.error) return res.status(400).json({ error: v.error });
-  const t = v.hasil;
+  const values = v.hasil;
+  const id = await nextId("tasks");
+  const created_at = now();
+  const detailDibuat = `${values.judul} (PIC: ${await namaUser(values.pic_id)}, bobot ${values.bobot})`;
+  const [task] = await createMany([
+    {
+      name: "tasks",
+      id,
+      data: {
+        project_id: akses.project.id,
+        ...values,
+        status: "belum_dimulai",
+        created_by: req.user.id,
+        created_at,
+      },
+    },
+    {
+      name: "task_history",
+      data: {
+        task_id: id,
+        diubah_oleh: req.user.id,
+        field: "dibuat",
+        nilai_lama: null,
+        nilai_baru: detailDibuat,
+        waktu: created_at,
+      },
+    },
+  ]);
 
-  const buat = db.transaction(() => {
-    const info = db
-      .prepare(
-        "INSERT INTO tasks (project_id, judul, deskripsi, pic_id, bobot, deadline, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)"
-      )
-      .run(akses.project.id, t.judul, t.deskripsi, t.pic_id, t.bobot, t.deadline, req.user.id);
-    const id = Number(info.lastInsertRowid);
-    db.prepare(
-      "INSERT INTO task_history (task_id, diubah_oleh, field, nilai_lama, nilai_baru) VALUES (?, ?, 'dibuat', NULL, ?)"
-    ).run(id, req.user.id, `${t.judul} (PIC: ${namaUser(t.pic_id)}, bobot ${t.bobot})`);
-    return id;
-  });
-
-  const tugas = db.prepare(SQL_TUGAS + " WHERE t.id = ?").get(buat());
-  res.status(201).json({ tugas });
+  res.status(201).json({ tugas: await tampilkanTugas(task) });
 });
 
-router.get("/", (req, res) => {
-  const akses = ambilAkses(Number(req.params.projectId), req.user);
+router.get("/", async (req, res) => {
+  const akses = await ambilAkses(Number(req.params.projectId), req.user);
   if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
-  const tugas = db
-    .prepare(SQL_TUGAS + " WHERE t.project_id = ? ORDER BY t.deadline IS NULL, t.deadline, t.id")
-    .all(akses.project.id);
+  const tasks = await list("tasks", [["project_id", "==", akses.project.id]]);
+  const tugas = await Promise.all(tasks.map(tampilkanTugas));
+  tugas.sort(
+    (a, b) =>
+      Number(a.deadline === null) - Number(b.deadline === null) ||
+      String(a.deadline || "").localeCompare(String(b.deadline || "")) ||
+      a.id - b.id
+  );
   res.json({ tugas });
 });
 
-router.patch("/:taskId", (req, res) => {
-  const akses = ambilAkses(Number(req.params.projectId), req.user);
+router.patch("/:taskId", async (req, res) => {
+  const akses = await ambilAkses(Number(req.params.projectId), req.user);
   if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
   if (akses.peranProyek !== "ketua") {
     return res.status(403).json({ error: "Hanya ketua kelompok yang bisa mengubah tugas." });
   }
 
-  const lama = db
-    .prepare("SELECT * FROM tasks WHERE id = ? AND project_id = ?")
-    .get(Number(req.params.taskId), akses.project.id);
-  if (!lama) return res.status(404).json({ error: "Tugas tidak ditemukan." });
-
-  const v = validasi(req.body, akses.project.id, true);
+  const lama = await get("tasks", Number(req.params.taskId));
+  if (!lama || lama.project_id !== akses.project.id) {
+    return res.status(404).json({ error: "Tugas tidak ditemukan." });
+  }
+  const v = await validasi(req.body, akses.project.id, true);
   if (v.error) return res.status(400).json({ error: v.error });
 
-  const perubahan = Object.entries(v.hasil).filter(([k, nilai]) => lama[k] !== nilai);
+  const perubahan = Object.entries(v.hasil).filter(([key, value]) => lama[key] !== value);
   if (!perubahan.length) return res.status(400).json({ error: "Tidak ada perubahan." });
 
-  const simpan = db.transaction(() => {
-    const sets = perubahan.map(([k]) => `${k} = ?`).join(", ");
-    db.prepare(`UPDATE tasks SET ${sets} WHERE id = ?`).run(...perubahan.map(([, n]) => n), lama.id);
-    for (const [k, nilai] of perubahan) {
-      db.prepare(
-        "INSERT INTO task_history (task_id, diubah_oleh, field, nilai_lama, nilai_baru) VALUES (?, ?, ?, ?, ?)"
-      ).run(lama.id, req.user.id, LABEL[k], tampil(k, lama[k]), tampil(k, nilai));
-    }
+  const changes = Object.fromEntries(perubahan);
+  const timestamp = now();
+  const historyIds = await Promise.all(perubahan.map(() => nextId("task_history")));
+  const entries = await Promise.all(
+    perubahan.map(async ([key, value], index) => ({
+      ref: ref("task_history", historyIds[index]),
+      value: {
+        id: historyIds[index],
+        task_id: lama.id,
+        diubah_oleh: req.user.id,
+        field: LABEL[key],
+        nilai_lama: await tampil(key, lama[key]),
+        nilai_baru: await tampil(key, value),
+        waktu: timestamp,
+      },
+    }))
+  );
+  await transaction((tx) => {
+    tx.update(ref("tasks", lama.id), changes);
+    for (const entry of entries) tx.create(entry.ref, entry.value);
   });
-  simpan();
-
-  const tugas = db.prepare(SQL_TUGAS + " WHERE t.id = ?").get(lama.id);
-  res.json({ tugas });
+  res.json({ tugas: await tampilkanTugas(await get("tasks", lama.id)) });
 });
 
-router.get("/:taskId/history", (req, res) => {
-  const akses = ambilAkses(Number(req.params.projectId), req.user);
+router.get("/:taskId/history", async (req, res) => {
+  const akses = await ambilAkses(Number(req.params.projectId), req.user);
   if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
-  const tugas = db
-    .prepare("SELECT id FROM tasks WHERE id = ? AND project_id = ?")
-    .get(Number(req.params.taskId), akses.project.id);
-  if (!tugas) return res.status(404).json({ error: "Tugas tidak ditemukan." });
+  const task = await get("tasks", Number(req.params.taskId));
+  if (!task || task.project_id !== akses.project.id) {
+    return res.status(404).json({ error: "Tugas tidak ditemukan." });
+  }
 
-  const riwayat = db
-    .prepare(
-      `SELECT h.field, h.nilai_lama, h.nilai_baru, h.waktu, u.nama AS diubah_oleh
-       FROM task_history h JOIN users u ON u.id = h.diubah_oleh
-       WHERE h.task_id = ? ORDER BY h.id`
-    )
-    .all(tugas.id);
+  const history = await list("task_history", [["task_id", "==", task.id]]);
+  const riwayat = await Promise.all(
+    history
+      .sort((a, b) => a.id - b.id)
+      .map(async (item) => ({
+        field: item.field,
+        nilai_lama: item.nilai_lama,
+        nilai_baru: item.nilai_baru,
+        waktu: item.waktu,
+        diubah_oleh: await namaUser(item.diubah_oleh),
+      }))
+  );
   res.json({ riwayat });
 });
 

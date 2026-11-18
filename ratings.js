@@ -1,48 +1,50 @@
 const express = require("express");
-const db = require("./db");
+const { get, list, nextId, put, now, getMember } = require("./store");
 const { requireLogin } = require("./middleware");
 
 const router = express.Router({ mergeParams: true });
 router.use(requireLogin);
 
 const MIN_PENILAI = 2;
+const ratingKey = (projectId, raterId, rateeId) => `${projectId}_${raterId}_${rateeId}`;
 
-function ambilAkses(projectId, user) {
-  const project = db.prepare("SELECT * FROM projects WHERE id = ?").get(projectId);
+async function ambilAkses(projectId, user) {
+  const project = await get("projects", projectId);
   if (!project) return null;
-  const anggota = db
-    .prepare("SELECT peran_proyek FROM project_members WHERE project_id = ? AND user_id = ?")
-    .get(projectId, user.id);
+  const anggota = await getMember(projectId, user.id);
   const bolehLihat = anggota || user.role === "dosen" || user.role === "admin";
   if (!bolehLihat) return null;
   return { project, peranProyek: anggota ? anggota.peran_proyek : null };
 }
 
-// Rekan yang bisa saya nilai + skor yang sudah saya beri (hanya milik saya sendiri).
-router.get("/mine", (req, res) => {
-  const akses = ambilAkses(Number(req.params.projectId), req.user);
+router.get("/mine", async (req, res) => {
+  const akses = await ambilAkses(Number(req.params.projectId), req.user);
   if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
   if (!akses.peranProyek) {
     return res.status(403).json({ error: "Hanya anggota proyek yang bisa menilai." });
   }
 
-  const rekan = db
-    .prepare(
-      `SELECT u.id, u.nama, r.skor
-       FROM project_members m
-       JOIN users u ON u.id = m.user_id
-       LEFT JOIN peer_ratings r
-         ON r.project_id = m.project_id AND r.ratee_id = m.user_id AND r.rater_id = ?
-       WHERE m.project_id = ? AND m.user_id <> ?
-       ORDER BY u.nama`
+  const memberships = await list("project_members", [["project_id", "==", akses.project.id]]);
+  const rekan = (
+    await Promise.all(
+      memberships
+        .filter((member) => member.user_id !== req.user.id)
+        .map(async (member) => {
+          const [user, rating] = await Promise.all([
+            get("users", member.user_id),
+            get("peer_ratings", ratingKey(akses.project.id, req.user.id, member.user_id)),
+          ]);
+          return user ? { id: user.id, nama: user.nama, skor: rating ? rating.skor : null } : null;
+        })
     )
-    .all(req.user.id, akses.project.id, req.user.id);
+  )
+    .filter(Boolean)
+    .sort((a, b) => a.nama.localeCompare(b.nama));
   res.json({ rekan });
 });
 
-// Rekap per anggota. Identitas penilai tidak pernah ikut dikirim.
-router.get("/summary", (req, res) => {
-  const akses = ambilAkses(Number(req.params.projectId), req.user);
+router.get("/summary", async (req, res) => {
+  const akses = await ambilAkses(Number(req.params.projectId), req.user);
   if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
 
   const boleh =
@@ -53,32 +55,42 @@ router.get("/summary", (req, res) => {
       .json({ error: "Hanya ketua kelompok, dosen, atau admin yang bisa melihat rekap penilaian." });
   }
 
-  const baris = db
-    .prepare(
-      `SELECT u.id, u.nama, m.peran_proyek,
-              COUNT(r.id) AS jumlah_penilai, AVG(r.skor) AS rata
-       FROM project_members m
-       JOIN users u ON u.id = m.user_id
-       LEFT JOIN peer_ratings r ON r.project_id = m.project_id AND r.ratee_id = m.user_id
-       WHERE m.project_id = ?
-       GROUP BY u.id
-       ORDER BY u.nama`
+  const [memberships, ratings] = await Promise.all([
+    list("project_members", [["project_id", "==", akses.project.id]]),
+    list("peer_ratings", [["project_id", "==", akses.project.id]]),
+  ]);
+  const anggota = (
+    await Promise.all(
+      memberships.map(async (membership) => {
+        const user = await get("users", membership.user_id);
+        const memberRatings = ratings.filter((rating) => rating.ratee_id === membership.user_id);
+        return user
+          ? {
+              id: user.id,
+              nama: user.nama,
+              peran_proyek: membership.peran_proyek,
+              jumlah_penilai: memberRatings.length,
+              rata_rata:
+                memberRatings.length >= MIN_PENILAI
+                  ? Math.round(
+                      (memberRatings.reduce((sum, rating) => sum + rating.skor, 0) /
+                        memberRatings.length) *
+                        100
+                    ) / 100
+                  : null,
+            }
+          : null;
+      })
     )
-    .all(akses.project.id);
+  )
+    .filter(Boolean)
+    .sort((a, b) => a.nama.localeCompare(b.nama));
 
-  const anggota = baris.map((b) => ({
-    id: b.id,
-    nama: b.nama,
-    peran_proyek: b.peran_proyek,
-    jumlah_penilai: b.jumlah_penilai,
-    rata_rata: b.jumlah_penilai >= MIN_PENILAI ? Math.round(b.rata * 100) / 100 : null,
-  }));
   res.json({ min_penilai: MIN_PENILAI, anggota });
 });
 
-// Beri atau ubah skor untuk satu rekan.
-router.put("/:rateeId", (req, res) => {
-  const akses = ambilAkses(Number(req.params.projectId), req.user);
+router.put("/:rateeId", async (req, res) => {
+  const akses = await ambilAkses(Number(req.params.projectId), req.user);
   if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
   if (!akses.peranProyek) {
     return res.status(403).json({ error: "Hanya anggota proyek yang bisa menilai." });
@@ -88,31 +100,35 @@ router.put("/:rateeId", (req, res) => {
   if (rateeId === req.user.id) {
     return res.status(400).json({ error: "Kamu tidak bisa menilai diri sendiri." });
   }
-  const anggota = db
-    .prepare("SELECT 1 FROM project_members WHERE project_id = ? AND user_id = ?")
-    .get(akses.project.id, rateeId);
-  if (!anggota) return res.status(404).json({ error: "Anggota tidak ditemukan di proyek ini." });
+  if (!(await getMember(akses.project.id, rateeId))) {
+    return res.status(404).json({ error: "Anggota tidak ditemukan di proyek ini." });
+  }
 
-  const mentah = (req.body || {}).skor;
-  const skor = Number(mentah);
+  const rawScore = (req.body || {}).skor;
+  const score = Number(rawScore);
   if (
-    mentah === undefined ||
-    mentah === null ||
-    String(mentah).trim() === "" ||
-    !Number.isInteger(skor) ||
-    skor < 1 ||
-    skor > 5
+    rawScore === undefined ||
+    rawScore === null ||
+    String(rawScore).trim() === "" ||
+    !Number.isInteger(score) ||
+    score < 1 ||
+    score > 5
   ) {
     return res.status(400).json({ error: "Skor harus bilangan bulat 1 sampai 5." });
   }
 
-  db.prepare(
-    `INSERT INTO peer_ratings (project_id, rater_id, ratee_id, skor) VALUES (?, ?, ?, ?)
-     ON CONFLICT (project_id, rater_id, ratee_id)
-     DO UPDATE SET skor = excluded.skor, updated_at = datetime('now')`
-  ).run(akses.project.id, req.user.id, rateeId, skor);
-
-  res.json({ ratee_id: rateeId, skor });
+  const key = ratingKey(akses.project.id, req.user.id, rateeId);
+  const existing = await get("peer_ratings", key);
+  await put("peer_ratings", key, {
+    id: existing ? existing.id : await nextId("peer_ratings"),
+    project_id: akses.project.id,
+    rater_id: req.user.id,
+    ratee_id: rateeId,
+    skor: score,
+    created_at: existing ? existing.created_at : now(),
+    updated_at: now(),
+  });
+  res.json({ ratee_id: rateeId, skor: score });
 });
 
 module.exports = router;

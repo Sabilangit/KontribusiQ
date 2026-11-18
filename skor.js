@@ -1,4 +1,4 @@
-const db = require("./db");
+const { get, list } = require("./store");
 
 const BOBOT = { tugas: 0.4, waktu: 0.2, penilaian: 0.4 };
 const MIN_PENILAI = 2;
@@ -7,96 +7,101 @@ const SELISIH_TANDAI = 3;
 const bulat1 = (x) => Math.round(x * 10) / 10;
 const bulat2 = (x) => Math.round(x * 100) / 100;
 
-function hitungKontribusi(projectId) {
-  const anggota = db
-    .prepare(
-      `SELECT u.id, u.nama, m.peran_proyek
-       FROM project_members m JOIN users u ON u.id = m.user_id
-       WHERE m.project_id = ? ORDER BY u.nama`
+async function hitungKontribusi(projectId) {
+  const [memberships, tasks, ratings] = await Promise.all([
+    list("project_members", [["project_id", "==", projectId]]),
+    list("tasks", [["project_id", "==", projectId]]),
+    list("peer_ratings", [["project_id", "==", projectId]]),
+  ]);
+  const anggota = (
+    await Promise.all(
+      memberships.map(async (membership) => {
+        const user = await get("users", membership.user_id);
+        return user ? { id: user.id, nama: user.nama, peran_proyek: membership.peran_proyek } : null;
+      })
     )
-    .all(projectId);
+  ).filter(Boolean);
 
-  const semuaTugas = db
-    .prepare(
-      `SELECT t.id, t.pic_id, t.bobot, t.deadline,
-              COALESCE((SELECT persen FROM progress_logs WHERE task_id = t.id ORDER BY id DESC LIMIT 1), 0) AS persen
-       FROM tasks t WHERE t.project_id = ?`
-    )
-    .all(projectId);
-
-  const hariIni = db.prepare("SELECT date('now') AS d").get().d;
-
-  // Waktu tugas mencapai 100% (tanpa dikoreksi turun lagi sesudahnya).
-  const selesaiPada = db.prepare(
-    `SELECT MIN(created_at) AS waktu FROM progress_logs
-     WHERE task_id = ? AND persen = 100
-       AND id > COALESCE((SELECT MAX(id) FROM progress_logs WHERE task_id = ? AND persen < 100), 0)`
+  const hariIni = new Date().toISOString().slice(0, 10);
+  const progressByTask = new Map();
+  await Promise.all(
+    tasks.map(async (task) => {
+      const logs = await list("progress_logs", [["task_id", "==", task.id]]);
+      progressByTask.set(task.id, logs.sort((a, b) => a.id - b.id));
+    })
   );
-
-  const semuaNilai = db
-    .prepare("SELECT ratee_id, skor FROM peer_ratings WHERE project_id = ?")
-    .all(projectId);
-
-  const hasil = anggota.map((a) => {
-    const milik = semuaTugas.filter((t) => t.pic_id === a.id);
-
-    // 1) Penyelesaian tugas berbobot
-    const totalBobot = milik.reduce((s, t) => s + t.bobot, 0);
-    const skorTugas =
-      totalBobot > 0 ? bulat1(milik.reduce((s, t) => s + t.bobot * t.persen, 0) / totalBobot) : null;
-
-    // 2) Ketepatan waktu
-    let tepat = 0;
-    let terlambat = 0;
-    for (const t of milik) {
-      if (!t.deadline) continue;
-      if (t.persen >= 100) {
-        const w = selesaiPada.get(t.id, t.id).waktu;
-        const tanggal = w ? w.slice(0, 10) : null;
-        if (tanggal && tanggal <= t.deadline) tepat++;
-        else terlambat++;
-      } else if (hariIni > t.deadline) {
-        terlambat++;
-      }
-    }
-    const skorWaktu =
-      tepat + terlambat > 0 ? bulat1((tepat / (tepat + terlambat)) * 100) : null;
-
-    // 3) Penilaian rekan (anonim, minimal MIN_PENILAI orang)
-    const skors = semuaNilai.filter((r) => r.ratee_id === a.id).map((r) => r.skor);
-    const cukup = skors.length >= MIN_PENILAI;
-    const rata = cukup ? skors.reduce((s, x) => s + x, 0) / skors.length : null;
-    const skorPenilaian = rata === null ? null : bulat1((rata / 5) * 100);
-    const perluDiperiksa = cukup && Math.max(...skors) - Math.min(...skors) >= SELISIH_TANDAI;
-
-    // Total: bobot dihitung ulang dari komponen yang punya data.
-    const komponen = [
-      ["tugas", skorTugas],
-      ["waktu", skorWaktu],
-      ["penilaian", skorPenilaian],
-    ].filter(([, s]) => s !== null);
-    const jumlahBobot = komponen.reduce((s, [k]) => s + BOBOT[k], 0);
-    const total = komponen.length
-      ? bulat1(komponen.reduce((s, [k, v]) => s + BOBOT[k] * v, 0) / jumlahBobot)
-      : null;
-
-    return {
-      id: a.id,
-      nama: a.nama,
-      peran_proyek: a.peran_proyek,
-      tugas: { jumlah: milik.length, skor: skorTugas },
-      waktu: { tepat, terlambat, skor: skorWaktu },
-      penilaian: {
-        jumlah_penilai: skors.length,
-        rata_rata: rata === null ? null : bulat2(rata),
-        skor: skorPenilaian,
-        perlu_diperiksa: perluDiperiksa,
-      },
-      skor_total: total,
-      lengkap: komponen.length === 3,
-    };
+  const semuaTugas = tasks.map((task) => {
+    const logs = progressByTask.get(task.id) || [];
+    return { ...task, persen: logs.length ? logs[logs.length - 1].persen : 0, logs };
   });
 
+  const hasil = await Promise.all(
+    anggota.map(async (member) => {
+      const milik = semuaTugas.filter((task) => task.pic_id === member.id);
+
+      const totalBobot = milik.reduce((sum, task) => sum + task.bobot, 0);
+      const skorTugas =
+        totalBobot > 0
+          ? bulat1(milik.reduce((sum, task) => sum + task.bobot * task.persen, 0) / totalBobot)
+          : null;
+
+      let tepat = 0;
+      let terlambat = 0;
+      for (const task of milik) {
+        if (!task.deadline) continue;
+        if (task.persen >= 100) {
+          const lastIncomplete = task.logs.reduce(
+            (last, log, index) => (log.persen < 100 ? index : last),
+            -1
+          );
+          const completion = task.logs.find(
+            (log, index) => log.persen === 100 && index > lastIncomplete
+          );
+          const completedDate = completion ? completion.created_at.slice(0, 10) : null;
+          if (completedDate && completedDate <= task.deadline) tepat++;
+          else terlambat++;
+        } else if (hariIni > task.deadline) {
+          terlambat++;
+        }
+      }
+      const skorWaktu =
+        tepat + terlambat > 0 ? bulat1((tepat / (tepat + terlambat)) * 100) : null;
+
+      const skors = ratings.filter((rating) => rating.ratee_id === member.id).map((rating) => rating.skor);
+      const cukup = skors.length >= MIN_PENILAI;
+      const rata = cukup ? skors.reduce((sum, score) => sum + score, 0) / skors.length : null;
+      const skorPenilaian = rata === null ? null : bulat1((rata / 5) * 100);
+      const perluDiperiksa = cukup && Math.max(...skors) - Math.min(...skors) >= SELISIH_TANDAI;
+
+      const komponen = [
+        ["tugas", skorTugas],
+        ["waktu", skorWaktu],
+        ["penilaian", skorPenilaian],
+      ].filter(([, score]) => score !== null);
+      const jumlahBobot = komponen.reduce((sum, [key]) => sum + BOBOT[key], 0);
+      const total = komponen.length
+        ? bulat1(komponen.reduce((sum, [key, value]) => sum + BOBOT[key] * value, 0) / jumlahBobot)
+        : null;
+
+      return {
+        id: member.id,
+        nama: member.nama,
+        peran_proyek: member.peran_proyek,
+        tugas: { jumlah: milik.length, skor: skorTugas },
+        waktu: { tepat, terlambat, skor: skorWaktu },
+        penilaian: {
+          jumlah_penilai: skors.length,
+          rata_rata: rata === null ? null : bulat2(rata),
+          skor: skorPenilaian,
+          perlu_diperiksa: perluDiperiksa,
+        },
+        skor_total: total,
+        lengkap: komponen.length === 3,
+      };
+    })
+  );
+
+  hasil.sort((a, b) => a.nama.localeCompare(b.nama));
   return {
     bobot: { tugas: 40, waktu: 20, penilaian: 40 },
     min_penilai: MIN_PENILAI,

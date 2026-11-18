@@ -1,7 +1,7 @@
 const express = require("express");
 const PDFDocument = require("pdfkit");
 const ExcelJS = require("exceljs");
-const db = require("./db");
+const { get, list, getMember } = require("./store");
 const { requireLogin } = require("./middleware");
 const { hitungKontribusi } = require("./skor");
 
@@ -16,20 +16,18 @@ const LABEL_STATUS = {
 const LABEL_JENIS = { progres: "Progres", tugas: "Tugas", anggota: "Anggota" };
 const MAKS_PDF = 100;
 
-function ambilAkses(projectId, user) {
-  const project = db.prepare("SELECT * FROM projects WHERE id = ?").get(projectId);
+async function ambilAkses(projectId, user) {
+  const project = await get("projects", projectId);
   if (!project) return null;
-  const anggota = db
-    .prepare("SELECT peran_proyek FROM project_members WHERE project_id = ? AND user_id = ?")
-    .get(projectId, user.id);
+  const anggota = await getMember(projectId, user.id);
   const bolehLihat = anggota || user.role === "dosen" || user.role === "admin";
   if (!bolehLihat) return null;
   return { project, peranProyek: anggota ? anggota.peran_proyek : null };
 }
 
 // Cek akses; kalau ditolak, jawaban error langsung dikirim dan hasilnya null.
-function ambilLaporan(req, res) {
-  const akses = ambilAkses(Number(req.params.projectId), req.user);
+async function ambilLaporan(req, res) {
+  const akses = await ambilAkses(Number(req.params.projectId), req.user);
   if (!akses) {
     res.status(404).json({ error: "Proyek tidak ditemukan." });
     return null;
@@ -43,56 +41,94 @@ function ambilLaporan(req, res) {
   return susunLaporan(akses.project);
 }
 
-function susunLaporan(project) {
+async function susunLaporan(project) {
   const projectId = project.id;
-  const kontribusi = hitungKontribusi(projectId);
-  const hariIni = db.prepare("SELECT date('now') AS d").get().d;
-
-  const tugas = db
-    .prepare(
-      `SELECT t.judul, t.deskripsi, t.bobot, t.deadline, t.status, u.nama AS pic_nama,
-              COALESCE((SELECT persen FROM progress_logs WHERE task_id = t.id ORDER BY id DESC LIMIT 1), 0) AS persen
-       FROM tasks t JOIN users u ON u.id = t.pic_id
-       WHERE t.project_id = ?
-       ORDER BY t.deadline IS NULL, t.deadline, t.id`
-    )
-    .all(projectId);
-
-  const progres = db
-    .prepare(
-      `SELECT l.created_at AS waktu, u.nama AS oleh, t.judul AS tugas, l.persen, l.catatan, l.bukti_url,
-              (l.bukti_file IS NOT NULL) AS ada_screenshot
-       FROM progress_logs l
-       JOIN tasks t ON t.id = l.task_id
-       JOIN users u ON u.id = l.user_id
-       WHERE t.project_id = ?`
-    )
-    .all(projectId);
-
-  const perubahan = db
-    .prepare(
-      `SELECT h.waktu, u.nama AS oleh, t.judul AS tugas, h.field, h.nilai_lama, h.nilai_baru
-       FROM task_history h
-       JOIN tasks t ON t.id = h.task_id
-       JOIN users u ON u.id = h.diubah_oleh
-       WHERE t.project_id = ?`
-    )
-    .all(projectId);
-
-  const gabung = db
-    .prepare(
-      `SELECT m.joined_at AS waktu, u.nama, m.peran_proyek
-       FROM project_members m JOIN users u ON u.id = m.user_id
-       WHERE m.project_id = ?`
-    )
-    .all(projectId);
+  const [kontribusi, allTasks, memberships] = await Promise.all([
+    hitungKontribusi(projectId),
+    list("tasks", [["project_id", "==", projectId]]),
+    list("project_members", [["project_id", "==", projectId]]),
+  ]);
+  const hariIni = new Date().toISOString().slice(0, 10);
+  allTasks.sort(
+    (a, b) =>
+      Number(a.deadline === null) - Number(b.deadline === null) ||
+      String(a.deadline || "").localeCompare(String(b.deadline || "")) ||
+      a.id - b.id
+  );
+  const taskById = new Map(allTasks.map((task) => [task.id, task]));
+  const [tugas, progres, perubahan, gabung] = await Promise.all([
+    Promise.all(
+      allTasks.map(async (task) => {
+        const [user, logs] = await Promise.all([
+          get("users", task.pic_id),
+          list("progress_logs", [["task_id", "==", task.id]]),
+        ]);
+        logs.sort((a, b) => b.id - a.id);
+        return {
+          judul: task.judul,
+          deskripsi: task.deskripsi,
+          bobot: task.bobot,
+          deadline: task.deadline,
+          status: task.status,
+          pic_nama: user ? user.nama : "?",
+          persen: logs.length ? logs[0].persen : 0,
+        };
+      })
+    ),
+    Promise.all(
+      allTasks.map(async (task) => {
+        const logs = await list("progress_logs", [["task_id", "==", task.id]]);
+        return Promise.all(
+          logs.map(async (log) => {
+            const user = await get("users", log.user_id);
+            return {
+              waktu: log.created_at,
+              oleh: user ? user.nama : "?",
+              tugas: task.judul,
+              persen: log.persen,
+              catatan: log.catatan,
+              bukti_url: log.bukti_url,
+              ada_screenshot: Boolean(log.bukti_file),
+            };
+          })
+        );
+      })
+    ).then((rows) => rows.flat()),
+    Promise.all(
+      allTasks.map(async (task) => {
+        const history = await list("task_history", [["task_id", "==", task.id]]);
+        return Promise.all(
+          history.map(async (item) => {
+            const user = await get("users", item.diubah_oleh);
+            return {
+              waktu: item.waktu,
+              oleh: user ? user.nama : "?",
+              tugas: task.judul,
+              field: item.field,
+              nilai_lama: item.nilai_lama,
+              nilai_baru: item.nilai_baru,
+            };
+          })
+        );
+      })
+    ).then((rows) => rows.flat()),
+    Promise.all(
+      memberships.map(async (membership) => {
+        const user = await get("users", membership.user_id);
+        return user
+          ? { waktu: membership.joined_at, nama: user.nama, peran_proyek: membership.peran_proyek }
+          : null;
+      })
+    ),
+  ]);
+  const anggotaYangBergabung = gabung.filter(Boolean);
 
   // Riwayat aktivitas. Penilaian rekan sengaja tidak dimasukkan (anonim).
   const aktivitas = [];
   for (const l of progres) {
     let ringkas = `${l.persen}% - ${l.catatan}`;
     if (l.bukti_url) ringkas += ` (bukti: ${l.bukti_url})`;
-    if (Number(l.ada_screenshot) === 1) ringkas += " [ada screenshot]";
+    if (l.ada_screenshot) ringkas += " [ada screenshot]";
     aktivitas.push({ waktu: l.waktu, jenis: "progres", oleh: l.oleh, tugas: l.tugas, ringkas });
   }
   for (const h of perubahan) {
@@ -102,7 +138,7 @@ function susunLaporan(project) {
         : `mengubah ${h.field} dari "${h.nilai_lama || "(kosong)"}" menjadi "${h.nilai_baru || "(kosong)"}"`;
     aktivitas.push({ waktu: h.waktu, jenis: "tugas", oleh: h.oleh, tugas: h.tugas, ringkas });
   }
-  for (const m of gabung) {
+  for (const m of anggotaYangBergabung) {
     aktivitas.push({
       waktu: m.waktu,
       jenis: "anggota",
@@ -276,13 +312,13 @@ async function tulisExcel(res, lap) {
   res.end();
 }
 
-router.get("/", (req, res) => {
-  const lap = ambilLaporan(req, res);
+router.get("/", async (req, res) => {
+  const lap = await ambilLaporan(req, res);
   if (lap) res.json(lap);
 });
 
-router.get("/pdf", (req, res) => {
-  const lap = ambilLaporan(req, res);
+router.get("/pdf", async (req, res) => {
+  const lap = await ambilLaporan(req, res);
   if (!lap) return;
   try {
     res.setHeader("Content-Type", "application/pdf");
@@ -296,7 +332,7 @@ router.get("/pdf", (req, res) => {
 });
 
 router.get("/excel", async (req, res) => {
-  const lap = ambilLaporan(req, res);
+  const lap = await ambilLaporan(req, res);
   if (!lap) return;
   try {
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");

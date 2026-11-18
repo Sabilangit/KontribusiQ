@@ -1,0 +1,54 @@
+# KontribusiQ
+
+KontribusiQ uses an Express backend, Cloud Firestore for application data and sessions, and Cloudinary for progress screenshots. Login remains managed by the app; passwords continue to be hashed with bcrypt. Use Node.js 22 or newer.
+
+## Configure Firebase
+
+1. Create a Firebase project and enable Cloud Firestore.
+2. Copy `.env.example` to `.env` for local development.
+3. Set `FIREBASE_PROJECT_ID` to your Firebase project ID.
+4. For local development, create a service account with Firestore access and set `GOOGLE_APPLICATION_CREDENTIALS` to its JSON file path. Do not commit the key or paste it into source files.
+5. Set a long, random `SESSION_SECRET`.
+
+## Configure Cloudinary
+
+Create a Cloudinary account and set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in the server environment. Keep the API secret private and never expose these values to browser code. Screenshots are uploaded as `authenticated` images. The backend checks login and project access, then streams screenshot bytes from Cloudinary; it never sends Cloudinary media URLs to clients.
+
+The `_sessions` collection stores login sessions. For automatic cleanup, enable Firestore time-to-live (TTL) on its `expiresAt` field; expired sessions are also rejected when accessed.
+
+On Google Cloud Run, use Application Default Credentials by assigning the runtime service account Firestore access. Set `FIREBASE_PROJECT_ID`, the Cloudinary variables, and `SESSION_SECRET` as service environment variables. Do not use the development fallback session secret in production.
+
+The Firestore rules in this repository deny direct client access. The Express backend uses Firebase Admin credentials, so it must continue to enforce authentication and authorization on every API route.
+
+## Run locally
+
+```powershell
+npm install
+npm start
+```
+
+The app listens on the port in `PORT` (3000 by default). It requires Firebase credentials; the local SQLite file is no longer used by the running app.
+
+## Migrate existing SQLite data
+
+Stop the old app and back up `data/kontribusiq.db` and `data/uploads/` first. With Firebase credentials and both Firebase and Cloudinary environment variables configured, run:
+
+```powershell
+npm run migrate:firebase
+```
+
+The importer preserves numeric IDs, hashed passwords, and relationships. Existing screenshots are uploaded to Cloudinary as authenticated images, and their Cloudinary public IDs and image formats are saved in the corresponding Firestore progress documents. The importer refuses to write when a target Firestore collection already contains documents. `--replace` allows documents with matching IDs to be overwritten; it does not delete extra Firestore documents.
+
+The SQLite database is read-only during migration and is not deleted. Keep a separate backup before switching users to the deployed app.
+
+## Deployment
+
+Deploy the included `Dockerfile` as a persistent Node.js web service (for example, Cloud Run) with the environment variables above. On Cloud Run, grant its runtime service account `roles/datastore.user`. Netlify's current `netlify.toml` publishes only the static `public/` directory; it does not run this Express API.
+
+Deploy Firestore rules with the Firebase CLI:
+
+```powershell
+firebase deploy --only firestore:rules
+```
+
+Never deploy a service-account JSON key as part of the public website or commit it to source control.

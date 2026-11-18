@@ -1,19 +1,20 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
-const db = require("./db");
+const { list, createUnique } = require("./store");
 const { requireLogin, requireRole } = require("./middleware");
 
 const router = express.Router();
 router.use(requireLogin, requireRole("admin"));
 
-router.get("/users", (req, res) => {
-  const users = db
-    .prepare("SELECT id, nama, email, role, created_at FROM users ORDER BY id")
-    .all();
+router.get("/users", async (req, res) => {
+  const records = await list("users");
+  const users = records
+    .map(({ id, nama, email, role, created_at }) => ({ id, nama, email, role, created_at }))
+    .sort((a, b) => a.id - b.id);
   res.json({ users });
 });
 
-router.post("/users", (req, res) => {
+router.post("/users", async (req, res) => {
   const nama = String(req.body.nama || "").trim();
   const email = String(req.body.email || "").trim().toLowerCase();
   const password = String(req.body.password || "");
@@ -27,16 +28,17 @@ router.post("/users", (req, res) => {
   if (password.length < 8) {
     return res.status(400).json({ error: "Password minimal 8 karakter." });
   }
-  if (db.prepare("SELECT id FROM users WHERE email = ?").get(email)) {
-    return res.status(409).json({ error: "Email sudah terdaftar." });
-  }
-
-  const info = db
-    .prepare("INSERT INTO users (nama, email, password_hash, role) VALUES (?, ?, ?, 'dosen')")
-    .run(nama, email, bcrypt.hashSync(password, 10));
+  const user = await createUnique("users", {
+    nama,
+    email,
+    password_hash: bcrypt.hashSync(password, 10),
+    role: "dosen",
+    created_at: new Date().toISOString().replace("T", " ").slice(0, 19),
+  }, "email");
+  if (!user) return res.status(409).json({ error: "Email sudah terdaftar." });
 
   res.status(201).json({
-    user: { id: Number(info.lastInsertRowid), nama, email, role: "dosen" },
+    user: { id: user.id, nama, email, role: "dosen" },
   });
 });
 

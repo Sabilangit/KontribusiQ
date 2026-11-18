@@ -1,5 +1,5 @@
 const express = require("express");
-const db = require("./db");
+const { get, list } = require("./store");
 const { requireLogin } = require("./middleware");
 
 const router = express.Router();
@@ -13,104 +13,110 @@ function hariSelisih(a, b) {
   return Math.round((Date.parse(a + "T00:00:00Z") - Date.parse(b + "T00:00:00Z")) / 86400000);
 }
 
-router.get("/", (req, res) => {
+router.get("/", async (req, res) => {
   const user = req.user;
   const lihatSemua = user.role === "dosen" || user.role === "admin";
-  const hariIni = db.prepare("SELECT date('now') AS d").get().d;
-
-  const proyek = lihatSemua
-    ? db.prepare("SELECT p.*, NULL AS peran_proyek FROM projects p ORDER BY p.created_at DESC, p.id DESC").all()
-    : db
-        .prepare(
-          `SELECT p.*, m.peran_proyek FROM projects p
-           JOIN project_members m ON m.project_id = p.id AND m.user_id = ?
-           ORDER BY p.created_at DESC, p.id DESC`
+  const hariIni = new Date().toISOString().slice(0, 10);
+  const memberships = lihatSemua
+    ? null
+    : await list("project_members", [["user_id", "==", user.id]]);
+  const projects = lihatSemua
+    ? await list("projects")
+    : (
+        await Promise.all(
+          memberships.map(async (membership) => {
+            const project = await get("projects", membership.project_id);
+            return project ? { ...project, peran_proyek: membership.peran_proyek } : null;
+          })
         )
-        .all(user.id);
+      ).filter(Boolean);
 
-  const jumlahAnggota = new Map(
-    db
-      .prepare("SELECT project_id, COUNT(*) AS n FROM project_members GROUP BY project_id")
-      .all()
-      .map((r) => [r.project_id, r.n])
-  );
-
-  let tugasSemua = [];
-  if (proyek.length) {
-    const tanda = proyek.map(() => "?").join(",");
-    tugasSemua = db
-      .prepare(
-        `SELECT t.id, t.project_id, t.judul, t.pic_id, t.bobot, t.deadline, t.status, t.created_at,
-                u.nama AS pic_nama,
-                COALESCE((SELECT persen FROM progress_logs WHERE task_id = t.id ORDER BY id DESC LIMIT 1), 0) AS persen,
-                COALESCE((SELECT MAX(created_at) FROM progress_logs WHERE task_id = t.id), t.created_at) AS aktivitas_terakhir
-         FROM tasks t JOIN users u ON u.id = t.pic_id
-         WHERE t.project_id IN (${tanda})
-         ORDER BY t.id`
-      )
-      .all(...proyek.map((p) => p.id));
+  const [memberLists, taskLists] = await Promise.all([
+    Promise.all(projects.map((project) => list("project_members", [["project_id", "==", project.id]]))),
+    Promise.all(projects.map((project) => list("tasks", [["project_id", "==", project.id]]))),
+  ]);
+  const allMemberships = memberLists.flat();
+  const jumlahAnggota = new Map();
+  for (const membership of allMemberships) {
+    jumlahAnggota.set(membership.project_id, (jumlahAnggota.get(membership.project_id) || 0) + 1);
   }
 
-  const namaProyek = new Map(proyek.map((p) => [p.id, p.nama]));
-  const ketuaDi = new Set(proyek.filter((p) => p.peran_proyek === "ketua").map((p) => p.id));
-  const terlambat = (t) => t.persen < 100 && t.deadline && t.deadline < hariIni;
+  const projectTasks = taskLists.flat();
+  const tasks = await Promise.all(
+    projectTasks.map(async (task) => {
+      const [pic, logs] = await Promise.all([
+        get("users", task.pic_id),
+        list("progress_logs", [["task_id", "==", task.id]]),
+      ]);
+      logs.sort((a, b) => b.id - a.id);
+      return {
+        ...task,
+        pic_nama: pic ? pic.nama : "?",
+        persen: logs.length ? logs[0].persen : 0,
+        aktivitas_terakhir: logs.length ? logs[0].created_at : task.created_at,
+      };
+    })
+  );
 
-  // Ringkasan per proyek
-  const daftarProyek = proyek.map((p) => {
-    const tugas = tugasSemua.filter((t) => t.project_id === p.id);
-    const totalBobot = tugas.reduce((s, t) => s + t.bobot, 0);
+  const namaProyek = new Map(projects.map((project) => [project.id, project.nama]));
+  const ketuaDi = new Set(projects.filter((project) => project.peran_proyek === "ketua").map((project) => project.id));
+  const terlambat = (task) => task.persen < 100 && task.deadline && task.deadline < hariIni;
+
+  const daftarProyek = projects.map((project) => {
+    const projectItems = tasks.filter((task) => task.project_id === project.id);
+    const totalBobot = projectItems.reduce((sum, task) => sum + task.bobot, 0);
     return {
-      id: p.id,
-      nama: p.nama,
-      deadline: p.deadline,
-      peran_proyek: p.peran_proyek,
-      jumlah_anggota: jumlahAnggota.get(p.id) || 0,
-      jumlah_tugas: tugas.length,
-      tugas_selesai: tugas.filter((t) => t.persen >= 100).length,
-      tugas_terlambat: tugas.filter(terlambat).length,
+      id: project.id,
+      nama: project.nama,
+      deadline: project.deadline,
+      peran_proyek: project.peran_proyek || null,
+      jumlah_anggota: jumlahAnggota.get(project.id) || 0,
+      jumlah_tugas: projectItems.length,
+      tugas_selesai: projectItems.filter((task) => task.persen >= 100).length,
+      tugas_terlambat: projectItems.filter(terlambat).length,
       progres_persen:
-        totalBobot > 0 ? bulat1(tugas.reduce((s, t) => s + t.bobot * t.persen, 0) / totalBobot) : null,
+        totalBobot > 0
+          ? bulat1(projectItems.reduce((sum, task) => sum + task.bobot * task.persen, 0) / totalBobot)
+          : null,
     };
   });
 
-  // Tugas saya (hanya untuk mahasiswa/ketua)
   const tugasSaya = lihatSemua
     ? []
-    : tugasSemua
-        .filter((t) => t.pic_id === user.id)
-        .map((t) => ({
-          id: t.id,
-          project_id: t.project_id,
-          project_nama: namaProyek.get(t.project_id),
-          judul: t.judul,
-          bobot: t.bobot,
-          deadline: t.deadline,
-          status: t.status,
-          persen: t.persen,
-          sisa_hari: t.deadline ? hariSelisih(t.deadline, hariIni) : null,
+    : tasks
+        .filter((task) => task.pic_id === user.id)
+        .map((task) => ({
+          id: task.id,
+          project_id: task.project_id,
+          project_nama: namaProyek.get(task.project_id),
+          judul: task.judul,
+          bobot: task.bobot,
+          deadline: task.deadline,
+          status: task.status,
+          persen: task.persen,
+          sisa_hari: task.deadline ? hariSelisih(task.deadline, hariIni) : null,
         }))
         .sort(
-          (x, y) =>
-            (x.persen >= 100) - (y.persen >= 100) ||
-            (x.deadline === null) - (y.deadline === null) ||
-            String(x.deadline).localeCompare(String(y.deadline)) ||
-            x.id - y.id
+          (a, b) =>
+            Number(a.persen >= 100) - Number(b.persen >= 100) ||
+            Number(a.deadline === null) - Number(b.deadline === null) ||
+            String(a.deadline || "").localeCompare(String(b.deadline || "")) ||
+            a.id - b.id
         );
 
-  // Notifikasi (dihitung saat dibuka; satu per tugas)
   const notifikasi = [];
   if (!lihatSemua) {
-    for (const t of tugasSemua) {
-      if (t.persen >= 100) continue;
-      const milik = t.pic_id === user.id;
-      if (!milik && !ketuaDi.has(t.project_id)) continue;
+    for (const task of tasks) {
+      if (task.persen >= 100) continue;
+      const milik = task.pic_id === user.id;
+      if (!milik && !ketuaDi.has(task.project_id)) continue;
 
-      const proyekNama = namaProyek.get(t.project_id);
+      const projectName = namaProyek.get(task.project_id);
       const sebut = milik
-        ? `Tugas "${t.judul}" di proyek "${proyekNama}"`
-        : `Tugas "${t.judul}" milik ${t.pic_nama} di proyek "${proyekNama}"`;
-      const sisa = t.deadline ? hariSelisih(t.deadline, hariIni) : null;
-      const diam = hariSelisih(hariIni, t.aktivitas_terakhir.slice(0, 10));
+        ? `Tugas "${task.judul}" di proyek "${projectName}"`
+        : `Tugas "${task.judul}" milik ${task.pic_nama} di proyek "${projectName}"`;
+      const sisa = task.deadline ? hariSelisih(task.deadline, hariIni) : null;
+      const diam = hariSelisih(hariIni, task.aktivitas_terakhir.slice(0, 10));
 
       let jenis = null;
       let pesan = "";
@@ -125,7 +131,7 @@ router.get("/", (req, res) => {
         jenis = "tanpa_pembaruan";
         pesan = `${sebut} belum ada pembaruan selama ${diam} hari.`;
       }
-      if (jenis) notifikasi.push({ jenis, project_id: t.project_id, task_id: t.id, pesan });
+      if (jenis) notifikasi.push({ jenis, project_id: task.project_id, task_id: task.id, pesan });
     }
     const urutan = { terlambat: 0, segera: 1, tanpa_pembaruan: 2 };
     notifikasi.sort((a, b) => urutan[a.jenis] - urutan[b.jenis]);
@@ -136,9 +142,9 @@ router.get("/", (req, res) => {
     peran: user.role,
     ringkasan: {
       proyek: daftarProyek.length,
-      tugas: tugasSemua.length,
-      tugas_selesai: tugasSemua.filter((t) => t.persen >= 100).length,
-      tugas_terlambat: tugasSemua.filter(terlambat).length,
+      tugas: tasks.length,
+      tugas_selesai: tasks.filter((task) => task.persen >= 100).length,
+      tugas_terlambat: tasks.filter(terlambat).length,
     },
     proyek: daftarProyek,
     tugas_saya: tugasSaya,

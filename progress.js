@@ -1,13 +1,10 @@
 const express = require("express");
 const multer = require("multer");
 const crypto = require("crypto");
-const fs = require("fs");
 const path = require("path");
-const db = require("./db");
-const { requireLogin } = require("./middleware");
-
-const UPLOAD_DIR = path.join(__dirname, "data", "uploads");
-fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+const cloudinaryStorage = require("./cloudinary-storage");
+const store = require("./store");
+const { requireLogin: defaultRequireLogin } = require("./middleware");
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -15,15 +12,23 @@ const upload = multer({
 });
 const MIME = { png: "image/png", jpg: "image/jpeg", webp: "image/webp" };
 
+function createRouter({
+  storage = cloudinaryStorage,
+  requireLogin = defaultRequireLogin,
+  get = store.get,
+  list = store.list,
+  transaction = store.transaction,
+  ref = store.ref,
+  now = store.now,
+  getMember = store.getMember,
+} = {}) {
 const router = express.Router({ mergeParams: true });
 router.use(requireLogin);
 
-function ambilAkses(projectId, user) {
-  const project = db.prepare("SELECT * FROM projects WHERE id = ?").get(projectId);
+async function ambilAkses(projectId, user) {
+  const project = await get("projects", projectId);
   if (!project) return null;
-  const anggota = db
-    .prepare("SELECT peran_proyek FROM project_members WHERE project_id = ? AND user_id = ?")
-    .get(projectId, user.id);
+  const anggota = await getMember(projectId, user.id);
   const bolehLihat = anggota || user.role === "dosen" || user.role === "admin";
   if (!bolehLihat) return null;
   return { project, peranProyek: anggota ? anggota.peran_proyek : null };
@@ -35,7 +40,6 @@ function statusDariPersen(persen) {
   return "belum_dimulai";
 }
 
-// Jenis gambar ditentukan dari byte awal file, bukan dari nama atau tipe kiriman browser.
 function jenisGambar(buf) {
   if (buf.length >= 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
     return "png";
@@ -51,18 +55,17 @@ function jenisGambar(buf) {
   return null;
 }
 
-// Cek akses dan PIC dulu, sebelum file apa pun dibaca.
-function cekPic(req, res, next) {
-  const akses = ambilAkses(Number(req.params.projectId), req.user);
+async function cekPic(req, res, next) {
+  const akses = await ambilAkses(Number(req.params.projectId), req.user);
   if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
-  const tugas = db
-    .prepare("SELECT * FROM tasks WHERE id = ? AND project_id = ?")
-    .get(Number(req.params.taskId), akses.project.id);
-  if (!tugas) return res.status(404).json({ error: "Tugas tidak ditemukan." });
-  if (tugas.pic_id !== req.user.id) {
+  const task = await get("tasks", Number(req.params.taskId));
+  if (!task || task.project_id !== akses.project.id) {
+    return res.status(404).json({ error: "Tugas tidak ditemukan." });
+  }
+  if (task.pic_id !== req.user.id) {
     return res.status(403).json({ error: "Hanya PIC tugas ini yang bisa mengirim progres." });
   }
-  req.tugas = tugas;
+  req.tugas = task;
   next();
 }
 
@@ -78,19 +81,18 @@ function terimaFile(req, res, next) {
   });
 }
 
-router.post("/", cekPic, terimaFile, (req, res) => {
-  const tugas = req.tugas;
+router.post("/", cekPic, terimaFile, async (req, res) => {
+  const task = req.tugas;
   const body = req.body || {};
-
-  const mentahPersen = body.persen;
-  const persen = Number(mentahPersen);
+  const rawPercent = body.persen;
+  const percent = Number(rawPercent);
   if (
-    mentahPersen === undefined ||
-    mentahPersen === null ||
-    String(mentahPersen).trim() === "" ||
-    !Number.isInteger(persen) ||
-    persen < 0 ||
-    persen > 100
+    rawPercent === undefined ||
+    rawPercent === null ||
+    String(rawPercent).trim() === "" ||
+    !Number.isInteger(percent) ||
+    percent < 0 ||
+    percent > 100
   ) {
     return res.status(400).json({ error: "Persentase harus bilangan bulat 0 sampai 100." });
   }
@@ -101,104 +103,142 @@ router.post("/", cekPic, terimaFile, (req, res) => {
     return res.status(400).json({ error: "Catatan maksimal 1000 karakter." });
   }
 
-  const mentahBukti = String(body.bukti_url || "").trim();
-  if (mentahBukti) {
-    let valid = mentahBukti.length <= 500;
+  const rawProof = String(body.bukti_url || "").trim();
+  if (rawProof) {
+    let valid = rawProof.length <= 500;
     try {
-      const u = new URL(mentahBukti);
-      if (u.protocol !== "http:" && u.protocol !== "https:") valid = false;
+      const url = new URL(rawProof);
+      if (url.protocol !== "http:" && url.protocol !== "https:") valid = false;
     } catch {
       valid = false;
     }
-    if (!valid) {
-      return res.status(400).json({ error: "Tautan bukti harus diawali http:// atau https://." });
-    }
+    if (!valid) return res.status(400).json({ error: "Tautan bukti harus diawali http:// atau https://." });
   }
-  const bukti = mentahBukti || null;
 
-  let namaFile = null;
+  let cloudinaryId = null;
+  let screenshotFormat = null;
   if (req.file) {
-    const jenis = jenisGambar(req.file.buffer);
-    if (!jenis) {
+    const extension = jenisGambar(req.file.buffer);
+    if (!extension) {
       return res.status(400).json({ error: "Screenshot harus berupa gambar PNG, JPG, atau WEBP." });
     }
-    namaFile = crypto.randomBytes(16).toString("hex") + "." + jenis;
+    screenshotFormat = extension;
+    cloudinaryId = `progress/${crypto.randomBytes(16).toString("hex")}`;
   }
 
-  let lokasiFile = null;
+  let uploadedId = null;
+  if (cloudinaryId) {
+    const uploaded = await storage.upload(req.file.buffer, {
+      publicId: cloudinaryId,
+      format: screenshotFormat,
+    });
+    uploadedId = uploaded.publicId;
+    screenshotFormat = uploaded.format || screenshotFormat;
+  }
+
+  const created_at = now();
+  const record = {
+    task_id: task.id,
+    user_id: req.user.id,
+    persen: percent,
+    catatan,
+    bukti_url: rawProof || null,
+    bukti_file: uploadedId,
+    bukti_format: screenshotFormat,
+    created_at,
+  };
+  let id;
   try {
-    if (namaFile) {
-      lokasiFile = path.join(UPLOAD_DIR, namaFile);
-      fs.writeFileSync(lokasiFile, req.file.buffer, { flag: "wx" });
+    id = await transaction(async (tx) => {
+      const counterRef = ref("_meta", "counter_progress_logs");
+      const taskRef = ref("tasks", task.id);
+      const [counter, currentTask] = await Promise.all([tx.get(counterRef), tx.get(taskRef)]);
+      if (!currentTask.exists) throw new Error("Tugas tidak ditemukan saat menyimpan progres.");
+      const next = (counter.exists ? counter.data().value : 0) + 1;
+      const progressRef = ref("progress_logs", next);
+      tx.set(counterRef, { value: next });
+      tx.create(progressRef, { ...record, id: next });
+      tx.update(taskRef, { status: statusDariPersen(percent) });
+      return next;
+    });
+  } catch (error) {
+    if (uploadedId) {
+      try {
+        await storage.destroy(uploadedId);
+      } catch (cleanupError) {
+        console.error("Gagal membersihkan screenshot setelah progres gagal disimpan.", cleanupError);
+      }
     }
-
-    const simpan = db.transaction(() => {
-      const info = db
-        .prepare(
-          "INSERT INTO progress_logs (task_id, user_id, persen, catatan, bukti_url, bukti_file) VALUES (?, ?, ?, ?, ?, ?)"
-        )
-        .run(tugas.id, req.user.id, persen, catatan, bukti, namaFile);
-      db.prepare("UPDATE tasks SET status = ? WHERE id = ?").run(statusDariPersen(persen), tugas.id);
-      return Number(info.lastInsertRowid);
-    });
-
-    const id = simpan();
-    const progres = db
-      .prepare(
-        "SELECT id, persen, catatan, bukti_url, (bukti_file IS NOT NULL) AS ada_screenshot, created_at FROM progress_logs WHERE id = ?"
-      )
-      .get(id);
-    res.status(201).json({
-      progres,
-      tugas: { id: tugas.id, status: statusDariPersen(persen), persen },
-    });
-  } catch (e) {
-    if (lokasiFile) fs.rmSync(lokasiFile, { force: true });
-    console.error(e);
-    res.status(500).json({ error: "Gagal menyimpan progres." });
+    throw error;
   }
+
+  res.status(201).json({
+    progres: {
+      id,
+      persen: percent,
+      catatan,
+      bukti_url: rawProof || null,
+      ada_screenshot: Boolean(uploadedId),
+      created_at,
+    },
+    tugas: { id: task.id, status: statusDariPersen(percent), persen: percent },
+  });
 });
 
-router.get("/", (req, res) => {
-  const akses = ambilAkses(Number(req.params.projectId), req.user);
+router.get("/", async (req, res) => {
+  const akses = await ambilAkses(Number(req.params.projectId), req.user);
   if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
 
-  const tugas = db
-    .prepare("SELECT id FROM tasks WHERE id = ? AND project_id = ?")
-    .get(Number(req.params.taskId), akses.project.id);
-  if (!tugas) return res.status(404).json({ error: "Tugas tidak ditemukan." });
+  const task = await get("tasks", Number(req.params.taskId));
+  if (!task || task.project_id !== akses.project.id) {
+    return res.status(404).json({ error: "Tugas tidak ditemukan." });
+  }
 
-  const progres = db
-    .prepare(
-      `SELECT l.id, l.persen, l.catatan, l.bukti_url, (l.bukti_file IS NOT NULL) AS ada_screenshot,
-              l.created_at, u.nama AS pengirim
-       FROM progress_logs l JOIN users u ON u.id = l.user_id
-       WHERE l.task_id = ? ORDER BY l.id DESC`
-    )
-    .all(tugas.id);
+  const logs = await list("progress_logs", [["task_id", "==", task.id]]);
+  const progres = await Promise.all(
+    logs
+      .sort((a, b) => b.id - a.id)
+      .map(async (log) => {
+        const user = await get("users", log.user_id);
+        return {
+          id: log.id,
+          persen: log.persen,
+          catatan: log.catatan,
+          bukti_url: log.bukti_url,
+          ada_screenshot: Boolean(log.bukti_file),
+          created_at: log.created_at,
+          pengirim: user ? user.nama : "?",
+        };
+      })
+  );
   res.json({ progres });
 });
 
-router.get("/:logId/file", (req, res) => {
-  const akses = ambilAkses(Number(req.params.projectId), req.user);
+router.get("/:logId/file", async (req, res, next) => {
+  const akses = await ambilAkses(Number(req.params.projectId), req.user);
   if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
 
-  const log = db
-    .prepare(
-      `SELECT l.bukti_file FROM progress_logs l JOIN tasks t ON t.id = l.task_id
-       WHERE l.id = ? AND l.task_id = ? AND t.project_id = ?`
-    )
-    .get(Number(req.params.logId), Number(req.params.taskId), akses.project.id);
-  if (!log || !log.bukti_file) return res.status(404).json({ error: "Screenshot tidak ditemukan." });
+  const task = await get("tasks", Number(req.params.taskId));
+  const log = await get("progress_logs", Number(req.params.logId));
+  if (!task || task.project_id !== akses.project.id || !log || log.task_id !== task.id || !log.bukti_file) {
+    return res.status(404).json({ error: "Screenshot tidak ditemukan." });
+  }
 
-  const nama = path.basename(log.bukti_file);
-  const lokasi = path.join(UPLOAD_DIR, nama);
-  if (!fs.existsSync(lokasi)) return res.status(404).json({ error: "Screenshot tidak ditemukan." });
+  const format = log.bukti_format || path.extname(log.bukti_file).slice(1);
+  const file = await storage.download(log.bukti_file, format);
+  if (!file) return res.status(404).json({ error: "Screenshot tidak ditemukan." });
 
-  res.setHeader("Content-Type", MIME[path.extname(nama).slice(1)] || "application/octet-stream");
+  res.setHeader("Content-Type", MIME[format] || "application/octet-stream");
   res.setHeader("X-Content-Type-Options", "nosniff");
-  res.setHeader("Cache-Control", "private, max-age=3600");
-  res.sendFile(lokasi);
+  res.setHeader("Cache-Control", "private, no-store");
+  file.stream
+    .on("error", next)
+    .pipe(res);
 });
 
+return router;
+}
+
+const router = createRouter();
+router.createRouter = createRouter;
 module.exports = router;
