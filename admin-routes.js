@@ -1,7 +1,7 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const { list, createUnique } = require("./store");
-const { requireLogin, requireRole } = require("./middleware");
+const { requireLogin, requireRole } = require("./auth-middleware");
 
 const router = express.Router();
 router.use(requireLogin, requireRole("admin"));

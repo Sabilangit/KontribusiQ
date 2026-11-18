@@ -2,7 +2,7 @@ const express = require("express");
 const PDFDocument = require("pdfkit");
 const ExcelJS = require("exceljs");
 const { get, list, getMember } = require("./store");
-const { requireLogin } = require("./middleware");
+const { requireLogin } = require("./auth-middleware");
 const { hitungKontribusi } = require("./skor");
 
 const router = express.Router({ mergeParams: true });

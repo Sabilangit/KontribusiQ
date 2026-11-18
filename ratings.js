@@ -1,6 +1,6 @@
 const express = require("express");
 const { get, list, nextId, put, now, getMember } = require("./store");
-const { requireLogin } = require("./middleware");
+const { requireLogin } = require("./auth-middleware");
 
 const router = express.Router({ mergeParams: true });
 router.use(requireLogin);

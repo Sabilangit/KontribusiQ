@@ -4,7 +4,7 @@ const crypto = require("crypto");
 const path = require("path");
 const cloudinaryStorage = require("./cloudinary-storage");
 const store = require("./store");
-const { requireLogin: defaultRequireLogin } = require("./middleware");
+const { requireLogin: defaultRequireLogin } = require("./auth-middleware");
 
 const upload = multer({
   storage: multer.memoryStorage(),

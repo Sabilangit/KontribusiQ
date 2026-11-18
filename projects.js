@@ -2,7 +2,7 @@ const express = require("express");
 const {
   get, list, find, nextId, createMany, createIfMissing, now, memberKey, getMember,
 } = require("./store");
-const { requireLogin, requireRole } = require("./middleware");
+const { requireLogin, requireRole } = require("./auth-middleware");
 
 const router = express.Router();
 router.use(requireLogin);

@@ -1,6 +1,6 @@
 const express = require("express");
 const { get, getMember } = require("./store");
-const { requireLogin } = require("./middleware");
+const { requireLogin } = require("./auth-middleware");
 const { hitungKontribusi } = require("./skor");
 
 const router = express.Router({ mergeParams: true });
