@@ -1,0 +1,318 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// ENUMS
+// ==========================================
+
+enum GlobalRole {
+  MAHASISWA
+  DOSEN
+  ADMIN
+}
+
+enum ProjectRole {
+  KETUA
+  ANGGOTA
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  WAITING_VERIFICATION
+  DONE
+}
+
+enum VerificationDecision {
+  APPROVED
+  REJECTED
+}
+
+enum NotificationType {
+  DEADLINE_REMINDER
+  STALLED_TASK
+  LOW_CONTRIBUTION
+  VERIFICATION_REQUEST
+  VERIFICATION_RESULT
+}
+
+// ==========================================
+// 1. MANAJEMEN PENGGUNA & PROYEK
+// ==========================================
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  nama         String
+  email        String     @unique
+  nim          String?    @unique
+  passwordHash String
+  globalRole   GlobalRole @default(MAHASISWA)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  createdProjects    Proyek[]                @relation("ProjectCreator")
+  memberships        ProjectMember[]
+  assignedTasks      Tugas[]                 @relation("TaskPIC")
+  progressLogs       LogProgress[]
+  verifications      VerifikasiTugas[]
+  taskAuditLogs      RiwayatPerubahanTugas[]
+  ratingEvaluations  RatingSubmission[]      @relation("RatingEvaluator")
+  ratingTargets      RatingSubmission[]      @relation("RatingTarget")
+  receivedScores     PeerRatingScore[]       @relation("ScoreTarget")
+  contributionScores SkorKontribusi[]
+  notifications      Notifikasi[]
+  sentMessages       PesanKelompok[]
+
+  @@map("users")
+}
+
+model MataKuliah {
+  id        String   @id @default(uuid()) @db.Uuid
+  kodeMk    String   @unique
+  namaMk    String
+  semester  String
+  createdAt DateTime @default(now())
+
+  proyek Proyek[]
+
+  @@map("mata_kuliah")
+}
+
+model Proyek {
+  id               String   @id @default(uuid()) @db.Uuid
+  mataKuliahId     String   @db.Uuid
+  creatorId        String   @db.Uuid
+  namaProyek       String
+  deskripsi        String?  @db.Text
+  kodeUndangan     String   @unique
+  tenggatAkhir     DateTime
+  isPeerRatingOpen Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  mataKuliah         MataKuliah         @relation(fields: [mataKuliahId], references: [id])
+  creator            User               @relation("ProjectCreator", fields: [creatorId], references: [id])
+  members            ProjectMember[]
+  tasks              Tugas[]
+  ratingSubmissions  RatingSubmission[]
+  peerRatingScores   PeerRatingScore[]
+  contributionScores SkorKontribusi[]
+  reports            Laporan[]
+  resources          ResourceProyek[]
+  messages           PesanKelompok[]
+
+  @@map("proyek")
+}
+
+model ProjectMember {
+  id               String      @id @default(uuid()) @db.Uuid
+  proyekId         String      @db.Uuid
+  userId           String      @db.Uuid
+  projectRole      ProjectRole @default(ANGGOTA)
+  isCoVerifier     Boolean     @default(false)
+  tanggalBergabung DateTime    @default(now())
+
+  proyek Proyek @relation(fields: [proyekId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([proyekId, userId])
+  @@map("project_members")
+}
+
+// ==========================================
+// 2. PEKERJAAN, LOG APPEND-ONLY & AUDIT TRAIL
+// ==========================================
+
+model Tugas {
+  id          String     @id @default(uuid()) @db.Uuid
+  proyekId    String     @db.Uuid
+  picId       String     @db.Uuid
+  judul       String
+  deskripsi   String?    @db.Text
+  bobot       Float      @default(1.0)
+  deadline    DateTime
+  status      TaskStatus @default(TODO)
+  isStalled   Boolean    @default(false)
+  completedAt DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  proyek        Proyek                  @relation(fields: [proyekId], references: [id], onDelete: Cascade)
+  pic           User                    @relation("TaskPIC", fields: [picId], references: [id])
+  logs          LogProgress[]
+  verifications VerifikasiTugas[]
+  auditHistory  RiwayatPerubahanTugas[]
+
+  @@map("tugas")
+}
+
+model LogProgress {
+  id           String   @id @default(uuid()) @db.Uuid
+  tugasId      String   @db.Uuid
+  userId       String   @db.Uuid
+  parentLogId  String?  @db.Uuid
+  tanggal      DateTime @db.Date
+  uraian       String   @db.Text
+  isSuperseded Boolean  @default(false)
+  waktuInput   DateTime @default(now())
+
+  tugas       Tugas           @relation(fields: [tugasId], references: [id], onDelete: Cascade)
+  penulis     User            @relation(fields: [userId], references: [id])
+  parentLog   LogProgress?    @relation("LogCorrection", fields: [parentLogId], references: [id])
+  corrections LogProgress[]   @relation("LogCorrection")
+  bukti       BuktiProgress[]
+
+  @@index([tugasId, tanggal])
+  @@map("log_progress")
+}
+
+model BuktiProgress {
+  id          String   @id @default(uuid()) @db.Uuid
+  logId       String   @db.Uuid
+  tautanBukti String
+  jenisBukti  String
+  createdAt   DateTime @default(now())
+
+  log LogProgress @relation(fields: [logId], references: [id], onDelete: Cascade)
+
+  @@map("bukti_progress")
+}
+
+model VerifikasiTugas {
+  id              String               @id @default(uuid()) @db.Uuid
+  tugasId         String               @db.Uuid
+  verifikatorId   String               @db.Uuid
+  keputusan       VerificationDecision
+  catatan         String?              @db.Text
+  waktuVerifikasi DateTime             @default(now())
+
+  tugas       Tugas @relation(fields: [tugasId], references: [id], onDelete: Cascade)
+  verifikator User  @relation(fields: [verifikatorId], references: [id])
+
+  @@map("verifikasi_tugas")
+}
+
+model RiwayatPerubahanTugas {
+  id           String   @id @default(uuid()) @db.Uuid
+  tugasId      String   @db.Uuid
+  pelakuId     String   @db.Uuid
+  fieldChanged String
+  nilaiLama    String?
+  nilaiBaru    String?
+  waktu        DateTime @default(now())
+
+  tugas  Tugas @relation(fields: [tugasId], references: [id], onDelete: Cascade)
+  pelaku User  @relation(fields: [pelakuId], references: [id])
+
+  @@map("riwayat_perubahan_tugas")
+}
+
+// ==========================================
+// 3. ZERO-KNOWLEDGE PEER RATING & SKOR
+// ==========================================
+
+model RatingSubmission {
+  id          String   @id @default(uuid()) @db.Uuid
+  proyekId    String   @db.Uuid
+  evaluatorId String   @db.Uuid
+  targetId    String   @db.Uuid
+  submittedAt DateTime @default(now())
+
+  proyek    Proyek @relation(fields: [proyekId], references: [id], onDelete: Cascade)
+  evaluator User   @relation("RatingEvaluator", fields: [evaluatorId], references: [id])
+  target    User   @relation("RatingTarget", fields: [targetId], references: [id])
+
+  @@unique([proyekId, evaluatorId, targetId])
+  @@map("rating_submissions")
+}
+
+model PeerRatingScore {
+  id        String   @id @default(uuid()) @db.Uuid
+  proyekId  String   @db.Uuid
+  targetId  String   @db.Uuid
+  aspek     String
+  nilai     Float
+  createdAt DateTime @default(now())
+
+  proyek Proyek @relation(fields: [proyekId], references: [id], onDelete: Cascade)
+  target User   @relation("ScoreTarget", fields: [targetId], references: [id])
+
+  @@map("peer_rating_scores")
+}
+
+model SkorKontribusi {
+  id            String   @id @default(uuid()) @db.Uuid
+  proyekId      String   @db.Uuid
+  userId        String   @db.Uuid
+  skorTugas     Float    @default(0)
+  skorKecepatan Float    @default(0)
+  skorLog       Float    @default(0)
+  skorRating    Float    @default(0)
+  totalSkor     Float    @default(0)
+  updatedAt     DateTime @updatedAt
+
+  proyek Proyek @relation(fields: [proyekId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@unique([proyekId, userId])
+  @@map("skor_kontribusi")
+}
+
+// ==========================================
+// 4. LAPORAN, NOTIFIKASI & FITUR PENDUKUNG
+// ==========================================
+
+model Laporan {
+  id            String   @id @default(uuid()) @db.Uuid
+  proyekId      String   @db.Uuid
+  format        String
+  tanggalDibuat DateTime @default(now())
+
+  proyek Proyek @relation(fields: [proyekId], references: [id], onDelete: Cascade)
+
+  @@map("laporan")
+}
+
+model Notifikasi {
+  id         String           @id @default(uuid()) @db.Uuid
+  userId     String           @db.Uuid
+  tipe       NotificationType
+  pesan      String           @db.Text
+  statusBaca Boolean          @default(false)
+  waktuKirim DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifikasi")
+}
+
+model ResourceProyek {
+  id        String   @id @default(uuid()) @db.Uuid
+  proyekId  String   @db.Uuid
+  judul     String
+  tautan    String
+  createdAt DateTime @default(now())
+
+  proyek Proyek @relation(fields: [proyekId], references: [id], onDelete: Cascade)
+
+  @@map("resource_proyek")
+}
+
+model PesanKelompok {
+  id         String   @id @default(uuid()) @db.Uuid
+  proyekId   String   @db.Uuid
+  pengirimId String   @db.Uuid
+  isiPesan   String   @db.Text
+  waktuKirim DateTime @default(now())
+
+  proyek   Proyek @relation(fields: [proyekId], references: [id], onDelete: Cascade)
+  pengirim User   @relation(fields: [pengirimId], references: [id])
+
+  @@map("pesan_kelompok")
+}
