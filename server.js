@@ -11,6 +11,7 @@ const contributionRoutes = require("./contribution");
 const reportRoutes = require("./laporan");
 const dashboardRoutes = require("./dashboard");
 const adminRoutes = require("./admin-routes");
+const searchRoutes = require("./search-routes");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -46,6 +47,7 @@ app.use("/api/projects/:projectId/contribution", contributionRoutes);
 app.use("/api/projects/:projectId/report", reportRoutes);
 app.use("/api/projects", projectRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/search", searchRoutes);
 app.use(express.static(path.join(__dirname, "public")));
 
 app.use((error, req, res, next) => {

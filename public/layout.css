@@ -65,6 +65,31 @@ body.no-scroll { overflow: hidden; }
 .appbar-konteks strong { overflow: hidden; color: var(--text); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .appbar-konteks span { white-space: nowrap; }
 .appbar-aksi { display: flex; align-items: center; gap: var(--s-2); }
+.app-search { position: relative; width: min(18rem, 28vw); }
+.app-search-input {
+  width: 100%; height: 2.75rem; padding: 0 var(--s-3);
+  border: 1px solid var(--border); border-radius: var(--r-control);
+  background: var(--surface-sunken); color: var(--text); font: inherit;
+}
+.app-search-input:focus { outline: 2px solid var(--primary-soft); border-color: var(--primary); background: var(--surface); }
+.app-search-results {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 70;
+  width: min(24rem, calc(100vw - 2rem)); max-height: 22rem; overflow-y: auto;
+  padding: var(--s-2); background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--r-panel); box-shadow: var(--shadow-pop);
+}
+.app-search-result { display: grid; gap: 2px; padding: var(--s-3); border-radius: var(--r-control); color: var(--text); text-decoration: none; }
+.app-search-result:hover { background: var(--surface-sunken); }
+.app-search-result strong { font-size: var(--fs-sm); }
+.app-search-result small { color: var(--text-2); }
+.app-search-type { color: var(--primary); font-size: var(--fs-xs); font-weight: 700; }
+.app-search-empty { margin: 0; padding: var(--s-3); color: var(--text-2); font-size: var(--fs-sm); }
+@media (max-width: 639px) {
+  .app-search { width: 2.75rem; }
+  .app-search-input { padding: 0; color: transparent; cursor: pointer; }
+  .app-search-input:focus { position: fixed; left: var(--s-4); right: var(--s-4); z-index: 80; width: auto; color: var(--text); }
+  .app-search-results { position: fixed; left: var(--s-4); right: var(--s-4); top: 4.75rem; width: auto; }
+}
 .icon-link {
   position: relative; display: grid; place-items: center; width: 2.75rem; height: 2.75rem;
   background: transparent; border: 0; border-radius: var(--r-control);

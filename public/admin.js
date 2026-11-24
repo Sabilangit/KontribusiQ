@@ -26,19 +26,60 @@
   let tombolPil = [];
 
   function tabel(items) {
-    const baris = items.map((u) =>
-      el("tr", {},
+    const baris = items.map((u) => {
+      const status = u.status || "aktif";
+      const roleSelect = el("select", { class: "input", "aria-label": "Role " + u.nama });
+      ["mahasiswa", "dosen", "admin"].forEach((role) =>
+        roleSelect.append(el("option", { value: role }, LABEL_PERAN[role])));
+      roleSelect.value = u.role;
+      roleSelect.disabled = u.id === user.id;
+      roleSelect.addEventListener("change", async () => {
+        if (!confirm(`Ubah role ${u.nama} menjadi ${LABEL_PERAN[roleSelect.value]}?`)) {
+          roleSelect.value = u.role;
+          return;
+        }
+        try {
+          await api(`/api/admin/users/${u.id}/role`, { method: "PATCH", body: { role: roleSelect.value } });
+          UI.toast("Role pengguna diperbarui.", "success");
+          await muat();
+        } catch (error) {
+          roleSelect.value = u.role;
+          statusMuat.replaceChildren(alertGalat(error.message));
+        }
+      });
+      const statusButton = el("button", {
+        class: "btn btn-quiet btn-sm",
+        type: "button",
+        disabled: u.id === user.id ? "" : null,
+      }, status === "aktif" ? "Nonaktifkan" : "Aktifkan");
+      statusButton.addEventListener("click", async () => {
+        const next = status === "aktif" ? "nonaktif" : "aktif";
+        if (!confirm(`${next === "aktif" ? "Aktifkan" : "Nonaktifkan"} akun ${u.nama}?`)) return;
+        try {
+          await api(`/api/admin/users/${u.id}/status`, { method: "PATCH", body: { status: next } });
+          UI.toast("Status akun diperbarui.", "success");
+          await muat();
+        } catch (error) {
+          statusMuat.replaceChildren(alertGalat(error.message));
+        }
+      });
+      return el("tr", {},
         el("th", { scope: "row", class: "cell-nama" },
           el("strong", {}, u.nama),
           u.id === user.id ? badge("Kamu", "badge-primary") : null,
           el("small", {}, u.email)),
-        el("td", { "data-label": "Peran" }, badge(LABEL_PERAN[u.role] || u.role, KELAS_PERAN[u.role])),
-        el("td", { "data-label": "Dibuat" }, tgl(u.created_at.slice(0, 10)))));
+        el("td", { "data-label": "Peran" }, roleSelect),
+        el("td", { "data-label": "Status" }, badge(status === "aktif" ? "Aktif" : "Nonaktif", status === "aktif" ? "badge-success" : "badge-error")),
+        el("td", { "data-label": "Dibuat" }, tgl(u.created_at.slice(0, 10))),
+        el("td", { "data-label": "Aksi" }, statusButton));
+    });
     return el("table", { class: "table" },
       el("thead", {}, el("tr", {},
         el("th", { scope: "col" }, "Pengguna"),
         el("th", { scope: "col" }, "Peran"),
-        el("th", { scope: "col" }, "Dibuat"))),
+        el("th", { scope: "col" }, "Status"),
+        el("th", { scope: "col" }, "Dibuat"),
+        el("th", { scope: "col" }, "Aksi"))),
       el("tbody", {}, ...baris));
   }
 

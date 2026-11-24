@@ -1,7 +1,7 @@
 /* Shell aplikasi: sidebar + header.
    Dipakai: const user = await Topbar.pasang({ aktif: "dashboard", konteks: ["Semua proyek", "Mahasiswa"] }); */
 (() => {
-  const LABEL_PERAN = { mahasiswa: "Mahasiswa", dosen: "Dosen", admin: "Admin" };
+  const LABEL_PERAN = { mahasiswa: "Mahasiswa", dosen: "Dosen", ketua: "Ketua", admin: "Admin" };
   const LABEL_RUANG = { mahasiswa: "Ruang mahasiswa", dosen: "Dosen pengampu", admin: "Administrasi" };
   const KONTEKS_AWAL = {
     mahasiswa: ["Semua proyek", "Mahasiswa"],
@@ -9,23 +9,27 @@
     admin: ["Administrasi sistem", "Data pengguna"],
   };
   const DASH = { kunci: "dashboard", href: "/dashboard.html", ikon: "layout-dashboard" };
-  // Hanya menu yang benar-benar berfungsi. Tiga tautan "#..." akan jadi halaman sendiri di R8.
-        const MENU = {
+  const MENU = {
     mahasiswa: [
       { ...DASH, teks: "Dashboard" },
       { kunci: "proyek", teks: "Proyek Saya", href: "/proyek-saya.html", ikon: "folder" },
       { kunci: "tugas", teks: "Tugas Saya", href: "/tugas-saya.html", ikon: "check-square" },
+      { kunci: "profil", teks: "Profil Saya", href: "/profil.html", ikon: "user" },
       { kunci: "notifikasi", teks: "Notifikasi", href: "/notifikasi.html", ikon: "bell" },
     ],
     dosen: [
       { ...DASH, teks: "Dashboard" },
       { kunci: "proyek", teks: "Daftar Proyek", href: "/daftar-proyek.html", ikon: "folder" },
       { kunci: "laporan", teks: "Laporan Kontribusi", href: "/laporan.html", ikon: "file-text" },
+      { kunci: "profil", teks: "Profil Saya", href: "/profil.html", ikon: "user" },
     ],
     admin: [
       { ...DASH, teks: "Dashboard Admin" },
       { kunci: "admin", teks: "Kelola Pengguna", href: "/admin.html", ikon: "users" },
+      { kunci: "mata-kuliah", teks: "Mata Kuliah", href: "/mata-kuliah.html", ikon: "book-open" },
+      { kunci: "hak-akses", teks: "Hak Akses", href: "/hak-akses.html", ikon: "shield" },
       { kunci: "proyek", teks: "Daftar Proyek", href: "/daftar-proyek.html", ikon: "folder" },
+      { kunci: "profil", teks: "Profil Admin", href: "/profil.html", ikon: "user" },
     ],
   };
 
@@ -114,6 +118,56 @@
       h("div", { class: "appbar-konteks" }, judulEl, h("span", { "aria-hidden": "true" }, "/"), subEl));
 
     const aksi = h("div", { class: "appbar-aksi" });
+    const pencarian = h("div", { class: "app-search" },
+      h("label", { class: "sr-only", for: "pencarianGlobal" }, "Cari dalam aplikasi"),
+      h("input", { class: "app-search-input", id: "pencarianGlobal", type: "search", placeholder: "Cari...", autocomplete: "off" }),
+      h("div", { class: "app-search-results", id: "hasilPencarian", hidden: "" }));
+    const inputCari = pencarian.querySelector("input");
+    const hasilCari = pencarian.querySelector(".app-search-results");
+    let timerCari = null;
+    async function cariGlobal() {
+      const q = inputCari.value.trim();
+      if (!q) {
+        hasilCari.hidden = true;
+        hasilCari.replaceChildren();
+        return;
+      }
+      try {
+        const data = await fetch(`/api/search?q=${encodeURIComponent(q)}`).then(async (res) => {
+          const body = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(body.error || "Pencarian gagal.");
+          return body;
+        });
+        hasilCari.hidden = false;
+        if (!data.results.length) {
+          hasilCari.replaceChildren(h("p", { class: "app-search-empty" }, "Tidak ada hasil."));
+          return;
+        }
+        hasilCari.replaceChildren(...data.results.map((item) =>
+          h("a", { class: "app-search-result", href: item.href },
+            h("span", { class: "app-search-type" }, item.type),
+            h("strong", {}, item.label),
+            h("small", {}, item.detail))));
+      } catch (error) {
+        hasilCari.hidden = false;
+        hasilCari.replaceChildren(h("p", { class: "app-search-empty" }, error.message));
+      }
+    }
+    inputCari.addEventListener("input", () => {
+      clearTimeout(timerCari);
+      timerCari = setTimeout(cariGlobal, 250);
+    });
+    inputCari.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        inputCari.value = "";
+        hasilCari.hidden = true;
+        inputCari.blur();
+      }
+    });
+    document.addEventListener("click", (event) => {
+      if (!event.target.closest(".app-search")) hasilCari.hidden = true;
+    });
+    aksi.append(pencarian);
     hitungEl = null;
     belEl = null;
     if (user.role === "mahasiswa") {
@@ -130,10 +184,14 @@
       h("span", { class: "user-name" }, "Akun saya"),
       UI.ikon("chevron-down"));
     const keluarMenu = h("button", { class: "menu-item", type: "button" }, UI.ikon("log-out"), "Keluar");
+    const profilMenu = h("a", { class: "menu-item", href: "/profil.html" }, UI.ikon("user"), "Profil Saya");
+    const passwordMenu = h("a", { class: "menu-item", href: "/profil.html#password" }, UI.ikon("lock"), "Ubah Password");
     const panelAkun = h("div", { class: "menu", id: "menuPengguna", hidden: "" },
       h("div", { class: "menu-info" },
         h("strong", {}, user.nama),
         h("span", {}, (LABEL_PERAN[user.role] || user.role) + " · " + user.email)),
+      profilMenu,
+      passwordMenu,
       keluarMenu);
     aksi.append(h("div", { class: "user-menu" }, tombolAkun, panelAkun));
 

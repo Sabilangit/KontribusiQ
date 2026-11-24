@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Profil Saya — KontribusiQ</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="design.css">
+  <link rel="stylesheet" href="shell.css">
+  <link rel="stylesheet" href="layout.css">
+  <link rel="stylesheet" href="dash.css">
+</head>
+<body>
+  <a class="skip-link" href="#konten">Lewati ke konten utama</a>
+  <div id="topbar"></div>
+  <main class="page" id="konten">
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <span>Akunku</span><span aria-hidden="true">/</span><span aria-current="page">Profil</span>
+    </nav>
+    <div class="head-row">
+      <div>
+        <h1 class="dash-title">Profil saya.</h1>
+        <p class="dash-lead">Kelola identitas dan keamanan akun KontribusiQ.</p>
+      </div>
+    </div>
+    <div class="dash-cols">
+      <section class="panel" aria-labelledby="hProfil">
+        <div class="panel-head"><h2 id="hProfil">Informasi akun</h2></div>
+        <div class="panel-body">
+          <div id="pesanProfil" role="alert"></div>
+          <form id="formProfil" novalidate>
+            <div class="field">
+              <label class="field-label" for="nama">Nama lengkap</label>
+              <input class="input" id="nama" name="nama" type="text" maxlength="100" required>
+            </div>
+            <div class="field">
+              <label class="field-label" for="email">Email</label>
+              <input class="input" id="email" type="email" disabled>
+            </div>
+            <button class="btn btn-primary" type="submit">Simpan profil</button>
+          </form>
+        </div>
+      </section>
+      <section class="panel" id="password" aria-labelledby="hPassword">
+        <div class="panel-head"><h2 id="hPassword">Ubah password</h2></div>
+        <div class="panel-body">
+          <div id="pesanPassword" role="alert"></div>
+          <form id="formPassword" novalidate>
+            <div class="field">
+              <label class="field-label" for="passwordLama">Password lama</label>
+              <input class="input" id="passwordLama" name="password_lama" type="password" autocomplete="current-password" required>
+            </div>
+            <div class="field">
+              <label class="field-label" for="passwordBaru">Password baru</label>
+              <input class="input" id="passwordBaru" name="password_baru" type="password" autocomplete="new-password" minlength="8" required>
+            </div>
+            <button class="btn btn-secondary" type="submit">Ubah password</button>
+          </form>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script src="ui.js"></script>
+  <script src="app.js"></script>
+  <script src="topbar.js"></script>
+  <script src="profil.js"></script>
+</body>
+</html>

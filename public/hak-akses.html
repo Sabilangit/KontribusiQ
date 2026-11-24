@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hak Akses — KontribusiQ</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="design.css">
+  <link rel="stylesheet" href="shell.css">
+  <link rel="stylesheet" href="layout.css">
+  <link rel="stylesheet" href="dash.css">
+  <link rel="stylesheet" href="daftar.css">
+</head>
+<body>
+  <a class="skip-link" href="#konten">Lewati ke konten utama</a>
+  <div id="topbar"></div>
+  <main class="page" id="konten">
+    <nav class="crumbs" aria-label="Breadcrumb"><span>Administrasi</span><span aria-hidden="true">/</span><span aria-current="page">Hak Akses</span></nav>
+    <h1 class="dash-title">Hak akses.</h1>
+    <p class="dash-lead">Ringkasan kewenangan sistem. Perubahan hak sensitif hanya dilakukan pada aturan backend yang terjaga.</p>
+    <section class="panel table-panel">
+      <table class="table">
+        <thead><tr><th>Role</th><th>Lihat</th><th>Buat/ubah</th><th>Batas akses</th></tr></thead>
+        <tbody>
+          <tr><td data-label="Role"><strong>Admin</strong></td><td data-label="Lihat">Pengguna, proyek, mata kuliah</td><td data-label="Buat/ubah">Pengguna dan mata kuliah</td><td data-label="Batas">Tidak mengubah tugas atau penilaian akademik</td></tr>
+          <tr><td data-label="Role"><strong>Dosen</strong></td><td data-label="Lihat">Proyek dalam lingkup pengampu</td><td data-label="Buat/ubah">Tidak mengubah pekerjaan mahasiswa</td><td data-label="Batas">Memantau dan melihat laporan</td></tr>
+          <tr><td data-label="Role"><strong>Ketua</strong></td><td data-label="Lihat">Proyek yang dipimpinnya</td><td data-label="Buat/ubah">Anggota, tugas, dan riwayat proyek</td><td data-label="Batas">Tetap merupakan akun mahasiswa</td></tr>
+          <tr><td data-label="Role"><strong>Mahasiswa</strong></td><td data-label="Lihat">Proyek yang diikuti</td><td data-label="Buat/ubah">Tugas milik sendiri, progres, bukti, rating</td><td data-label="Batas">Tidak lintas proyek atau lintas pengguna</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+  <script src="ui.js"></script><script src="app.js"></script><script src="topbar.js"></script>
+  <script>(async()=>{const u=await Topbar.pasang({aktif:"hak-akses",konteks:["Administrasi","Hak Akses"]});if(u.role!=="admin")location.href="/dashboard.html";})();</script>
+</body>
+</html>
