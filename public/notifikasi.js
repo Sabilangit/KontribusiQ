@@ -4,6 +4,9 @@
     location.href = "/dashboard.html";
     return;
   }
+  if (user.peranNavigasi === "ketua") {
+    document.querySelector(".crumbs span").textContent = "Ruang Ketua / Mahasiswa";
+  }
 
   const $ = (id) => document.getElementById(id);
   const { JENIS_NOTIF, badge, skeleton, kosong, alertGalat, pill } = K;

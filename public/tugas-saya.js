@@ -4,6 +4,9 @@
     location.href = "/dashboard.html";
     return;
   }
+  if (user.peranNavigasi === "ketua") {
+    document.querySelector(".crumbs span").textContent = "Ruang Ketua / Mahasiswa";
+  }
 
   const $ = (id) => document.getElementById(id);
   const { STATUS_TUGAS, badge, tgl, progres, skeleton, kosong, alertGalat, terlambatSaya, pill } = K;
@@ -18,7 +21,8 @@
     ["selesai", "Selesai", (t) => t.status === "selesai"],
     ["terlambat", "Terlambat", terlambatSaya],
   ];
-  const state = { filter: "semua", q: "" };
+  const filterAwal = new URLSearchParams(location.search).get("filter");
+  const state = { filter: FILTER.some(([key]) => key === filterAwal) ? filterAwal : "semua", q: "" };
   let semua = [];
   let tombolPil = [];
 

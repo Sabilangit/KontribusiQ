@@ -21,7 +21,8 @@
     "Email sudah terdaftar.": "email",
     "Password minimal 8 karakter.": "password",
   };
-  const state = { filter: "semua", q: "" };
+  const filterAwal = new URLSearchParams(location.search).get("role");
+  const state = { filter: FILTER.some(([key]) => key === filterAwal) ? filterAwal : "semua", q: "" };
   let semua = [];
   let tombolPil = [];
 
@@ -50,8 +51,8 @@
       const statusButton = el("button", {
         class: "btn btn-quiet btn-sm",
         type: "button",
-        disabled: u.id === user.id ? "" : null,
       }, status === "aktif" ? "Nonaktifkan" : "Aktifkan");
+      statusButton.disabled = u.id === user.id;
       statusButton.addEventListener("click", async () => {
         const next = status === "aktif" ? "nonaktif" : "aktif";
         if (!confirm(`${next === "aktif" ? "Aktifkan" : "Nonaktifkan"} akun ${u.nama}?`)) return;
@@ -186,6 +187,10 @@
       UI.sibuk(kirim, false);
     }
   });
+
+  if (new URLSearchParams(location.search).get("action") === "add") {
+    setTimeout(() => $("dosenNama").focus(), 0);
+  }
 
   muat();
 })();

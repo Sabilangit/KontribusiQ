@@ -9,6 +9,7 @@ body.no-scroll { overflow: hidden; }
   min-height: 100vh;
   min-height: 100dvh;
 }
+body.app-shell.sidebar-collapsed { grid-template-columns: 4.5rem minmax(0, 1fr); }
 .app-shell > main.page {
   grid-column: 2; grid-row: 2; min-width: 0;
   width: auto; max-width: 84rem; margin: 0;
@@ -28,30 +29,63 @@ body.no-scroll { overflow: hidden; }
   display: flex; align-items: center; justify-content: space-between; gap: var(--s-2);
   padding: var(--s-1) var(--s-2) var(--s-5);
 }
+.sidebar-top-actions { display: flex; align-items: center; gap: var(--s-1); }
+.sidebar-collapse { margin: 0; width: 2rem; height: 2rem; }
 .sidebar-label {
   margin: 0 var(--s-2) var(--s-2); color: var(--text-2);
   font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
 }
 .side-nav { display: grid; gap: 2px; }
+.side-entry { display: grid; grid-template-columns: minmax(0, 1fr) 2rem; align-items: center; position: relative; }
 .side-link {
   display: flex; align-items: center; gap: var(--s-3);
-  min-height: 2.75rem; padding: 0 var(--s-3); border-radius: var(--r-control);
+  min-width: 0; min-height: 2.75rem; padding: 0 var(--s-3); border-radius: var(--r-control);
   color: var(--text-2); font-size: var(--fs-sm); font-weight: 500; text-decoration: none;
   transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
 .side-link .icon { width: 1.125rem; height: 1.125rem; }
+.side-link-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-entry > .side-link:only-child { grid-column: 1 / -1; }
 .side-link:hover { background: var(--surface-sunken); color: var(--text); }
 .side-link[aria-current="page"] { background: var(--primary-soft); color: var(--primary-hover); font-weight: 600; }
-.side-logout { width: 100%; background: transparent; border: 0; cursor: pointer; text-align: left; font-family: inherit; }
+.side-toggle {
+  display: grid; place-items: center; width: 2rem; height: 2.5rem;
+  background: transparent; border: 0; border-radius: var(--r-control); color: var(--text-2); cursor: pointer;
+}
+.side-toggle:hover { background: var(--surface-sunken); color: var(--text); }
+.side-toggle .icon { width: 1rem; height: 1rem; transition: transform var(--t-fast) var(--ease); }
+.side-toggle[aria-expanded="true"] .icon { transform: rotate(180deg); }
+.side-subnav { grid-column: 1 / -1; display: grid; gap: 2px; padding: 2px 0 4px 2.25rem; }
+.side-sublink {
+  display: flex; align-items: center; min-height: 2.25rem; padding: 0 var(--s-3);
+  border-radius: var(--r-control); color: var(--text-2); font-size: var(--fs-xs); text-decoration: none;
+}
+.side-sublink:hover { color: var(--text); background: var(--surface-sunken); }
+.side-sublink[aria-current="page"] { background: var(--primary-soft); color: var(--primary-hover); font-weight: 600; }
+.side-sublink.is-disabled { color: var(--text-2); opacity: 0.62; cursor: not-allowed; }
+.side-logout { width: 100%; grid-column: 1 / -1; background: transparent; border: 0; cursor: pointer; text-align: left; font-family: inherit; }
 .sidebar-bottom { margin-top: auto; display: grid; gap: var(--s-2); padding-top: var(--s-4); }
 .side-user {
   display: flex; align-items: center; gap: var(--s-3); min-width: 0;
-  padding: var(--s-3); background: var(--surface-sunken); border-radius: var(--r-panel);
+  padding: var(--s-3); background: var(--surface-sunken); border-radius: var(--r-panel); color: var(--text); text-decoration: none;
 }
 .side-user div { min-width: 0; }
 .side-user strong { display: block; overflow: hidden; font-size: var(--fs-sm); text-overflow: ellipsis; white-space: nowrap; }
 .side-user .peran { font-size: var(--fs-xs); color: var(--text-2); }
 .side-close { display: none; }
+body.sidebar-collapsed .sidebar { padding-inline: var(--s-2); }
+body.sidebar-collapsed .sidebar-top { justify-content: center; padding-inline: 0; }
+body.sidebar-collapsed .brand-text,
+body.sidebar-collapsed .sidebar-label,
+body.sidebar-collapsed .side-link-text,
+body.sidebar-collapsed .side-toggle,
+body.sidebar-collapsed .side-subnav,
+body.sidebar-collapsed .side-user div { display: none; }
+body.sidebar-collapsed .sidebar-top-actions { flex-direction: column; }
+body.sidebar-collapsed .side-entry { display: block; }
+body.sidebar-collapsed .side-link { justify-content: center; padding-inline: 0; }
+body.sidebar-collapsed .side-logout { justify-content: center; }
+body.sidebar-collapsed .side-user { justify-content: center; padding-inline: 0; }
 
 /* ---------- Header ---------- */
 .appbar {
@@ -66,8 +100,9 @@ body.no-scroll { overflow: hidden; }
 .appbar-konteks span { white-space: nowrap; }
 .appbar-aksi { display: flex; align-items: center; gap: var(--s-2); }
 .app-search { position: relative; width: min(18rem, 28vw); }
+.app-search > .icon { position: absolute; z-index: 1; left: var(--s-3); top: 50%; width: 1rem; height: 1rem; color: var(--text-2); transform: translateY(-50%); pointer-events: none; }
 .app-search-input {
-  width: 100%; height: 2.75rem; padding: 0 var(--s-3);
+  width: 100%; height: 2.75rem; padding: 0 var(--s-3) 0 2.25rem;
   border: 1px solid var(--border); border-radius: var(--r-control);
   background: var(--surface-sunken); color: var(--text); font: inherit;
 }
@@ -87,7 +122,8 @@ body.no-scroll { overflow: hidden; }
 @media (max-width: 639px) {
   .app-search { width: 2.75rem; }
   .app-search-input { padding: 0; color: transparent; cursor: pointer; }
-  .app-search-input:focus { position: fixed; left: var(--s-4); right: var(--s-4); z-index: 80; width: auto; color: var(--text); }
+  .app-search-input:focus { position: fixed; top: 0.75rem; left: var(--s-4); right: var(--s-4); z-index: 80; width: auto; padding-left: 2.25rem; color: var(--text); }
+  .app-search:focus-within > .icon { position: fixed; z-index: 81; top: 1.625rem; left: calc(var(--s-4) + var(--s-3)); transform: none; }
   .app-search-results { position: fixed; left: var(--s-4); right: var(--s-4); top: 4.75rem; width: auto; }
 }
 .icon-link {
@@ -107,6 +143,7 @@ body.no-scroll { overflow: hidden; }
 /* ---------- HP dan tablet: sidebar menjadi laci ---------- */
 @media (max-width: 1023px) {
   .app-shell { grid-template-columns: minmax(0, 1fr); }
+  body.app-shell.sidebar-collapsed { grid-template-columns: minmax(0, 1fr); }
   .sidebar {
     position: fixed; top: 0; bottom: 0; left: 0; height: auto;
     width: min(18rem, 85vw); box-shadow: var(--shadow-pop);
@@ -114,9 +151,25 @@ body.no-scroll { overflow: hidden; }
     transition: transform var(--t-base) var(--ease);
   }
   .sidebar[data-open="true"] { transform: none; }
+  body.sidebar-collapsed .sidebar { width: min(18rem, 85vw); padding: var(--s-4) var(--s-3); }
+  body.sidebar-collapsed .sidebar-top { justify-content: space-between; padding: var(--s-1) var(--s-2) var(--s-5); }
+  body.sidebar-collapsed .sidebar-top-actions { flex-direction: row; }
+  body.sidebar-collapsed .brand-text,
+  body.sidebar-collapsed .sidebar-label,
+  body.sidebar-collapsed .side-link-text,
+  body.sidebar-collapsed .side-toggle,
+  body.sidebar-collapsed .side-user div { display: initial; }
+  body.sidebar-collapsed .side-toggle { display: grid; }
+  body.sidebar-collapsed .side-subnav { display: grid; }
+  body.sidebar-collapsed .sidebar-label { display: block; }
+  body.sidebar-collapsed .side-entry { display: grid; }
+  body.sidebar-collapsed .side-link { justify-content: flex-start; padding-inline: var(--s-3); }
+  body.sidebar-collapsed .side-logout { justify-content: flex-start; }
+  body.sidebar-collapsed .side-user { justify-content: flex-start; padding-inline: var(--s-3); }
   .scrim { display: block; position: fixed; inset: 0; z-index: 55; background: rgb(15 23 42 / 0.45); }
   .appbar { grid-column: 1; padding: 0 var(--s-4); }
   .app-shell > main.page { grid-column: 1; padding: var(--s-5) var(--s-4) var(--s-7); }
   .menu-btn { display: grid; }
   .side-close { display: grid; }
+  .sidebar-collapse { display: none; }
 }

@@ -4,6 +4,9 @@
     location.href = "/dashboard.html";
     return;
   }
+  if (user.peranNavigasi === "ketua") {
+    document.querySelector(".crumbs span").textContent = "Ruang Ketua / Mahasiswa";
+  }
 
   const $ = (id) => document.getElementById(id);
   const { LABEL_PERAN, badge, tgl, progres, skeleton, kosong, alertGalat, statusProyek, pill } = K;
@@ -12,7 +15,12 @@
   const statusMuat = $("statusMuat");
 
   const PERAN = [["semua", "Semua"], ["ketua", "Sebagai ketua"], ["anggota", "Sebagai anggota"]];
-  const state = { peran: "semua", status: "semua", urut: "deadline", q: "" };
+  const params = new URLSearchParams(location.search);
+  const filterPeran = PERAN.some(([key]) => key === params.get("peran")) ? params.get("peran") : "semua";
+  const filterStatus = ["semua", "berjalan", "telat", "selesai", "kosong"].includes(params.get("status"))
+    ? params.get("status")
+    : "semua";
+  const state = { peran: filterPeran, status: filterStatus, urut: "deadline", q: "" };
   let semua = [];
   let tombolPil = [];
 
@@ -118,6 +126,7 @@
     state.urut = e.target.value;
     render();
   });
+  $("filterStatus").value = state.status;
 
   async function muat(paksa = false) {
     statusMuat.replaceChildren();

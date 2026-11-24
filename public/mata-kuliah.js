@@ -79,6 +79,10 @@
   $("tutupCourse").addEventListener("click", () => $("dialogCourse").close());
   $("batalCourse").addEventListener("click", () => $("dialogCourse").close());
 
+  if (new URLSearchParams(location.search).get("action") === "add") {
+    $("dialogCourse").showModal();
+  }
+
   $("formCourse").addEventListener("submit", async (event) => {
     event.preventDefault();
     const data = {

@@ -18,7 +18,7 @@
     <nav class="crumbs" aria-label="Breadcrumb"><span>Administrasi</span><span aria-hidden="true">/</span><span aria-current="page">Hak Akses</span></nav>
     <h1 class="dash-title">Hak akses.</h1>
     <p class="dash-lead">Ringkasan kewenangan sistem. Perubahan hak sensitif hanya dilakukan pada aturan backend yang terjaga.</p>
-    <section class="panel table-panel">
+    <section class="panel table-panel" id="roles">
       <table class="table">
         <thead><tr><th>Role</th><th>Lihat</th><th>Buat/ubah</th><th>Batas akses</th></tr></thead>
         <tbody>
@@ -28,6 +28,13 @@
           <tr><td data-label="Role"><strong>Mahasiswa</strong></td><td data-label="Lihat">Proyek yang diikuti</td><td data-label="Buat/ubah">Tugas milik sendiri, progres, bukti, rating</td><td data-label="Batas">Tidak lintas proyek atau lintas pengguna</td></tr>
         </tbody>
       </table>
+    </section>
+    <section class="panel access-note" id="permissions" aria-labelledby="hPermissions">
+      <div class="panel-head"><h2 id="hPermissions">Prinsip permission</h2></div>
+      <div class="panel-body">
+        <p>Endpoint backend tetap menjadi sumber otoritatif untuk autentikasi dan izin. Navigasi ini hanya menampilkan pintasan sesuai role dan tidak memberikan hak akses baru.</p>
+        <p class="muted">Ketua adalah mahasiswa. Hak pengelolaan diverifikasi per proyek melalui keanggotaan proyek.</p>
+      </div>
     </section>
   </main>
   <script src="ui.js"></script><script src="app.js"></script><script src="topbar.js"></script>

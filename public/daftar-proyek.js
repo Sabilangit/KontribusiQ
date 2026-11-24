@@ -19,7 +19,8 @@
     ["selesai", "Selesai"],
     ["kosong", "Belum ada tugas"],
   ];
-  const awal = location.hash.replace("#", "");
+  const params = new URLSearchParams(location.search);
+  const awal = params.get("status") || location.hash.replace("#", "");
   const state = { filter: FILTER.some(([k]) => k === awal) ? awal : "semua", urut: "deadline", q: "" };
   let semua = [];
   let tombolPil = [];

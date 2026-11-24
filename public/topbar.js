@@ -2,34 +2,249 @@
    Dipakai: const user = await Topbar.pasang({ aktif: "dashboard", konteks: ["Semua proyek", "Mahasiswa"] }); */
 (() => {
   const LABEL_PERAN = { mahasiswa: "Mahasiswa", dosen: "Dosen", ketua: "Ketua", admin: "Admin" };
-  const LABEL_RUANG = { mahasiswa: "Ruang mahasiswa", dosen: "Dosen pengampu", admin: "Administrasi" };
+  const LABEL_RUANG = {
+    mahasiswa: "Ruang mahasiswa",
+    ketua: "Ruang Ketua / Mahasiswa · Ketua proyek",
+    dosen: "Dosen pengampu",
+    admin: "Administrasi sistem",
+  };
   const KONTEKS_AWAL = {
     mahasiswa: ["Semua proyek", "Mahasiswa"],
+    ketua: ["Proyek yang dikelola", "Ketua proyek"],
     dosen: ["Semua proyek", "Akses pemantauan"],
     admin: ["Administrasi sistem", "Data pengguna"],
   };
   const DASH = { kunci: "dashboard", href: "/dashboard.html", ikon: "layout-dashboard" };
+  const PROFIL = {
+    kunci: "profil",
+    teks: "Profil Saya",
+    href: "/profil.html",
+    ikon: "user",
+    submenu: [
+      { teks: "Informasi Profil", href: "/profil.html" },
+      { teks: "Pengaturan Akun", href: "/profil.html#password" },
+    ],
+  };
+  const PROFIL_ADMIN = {
+    ...PROFIL,
+    teks: "Profil Admin",
+  };
+  const LOG_PROGRESS = {
+    kunci: "log-progress", teks: "Log Progress", href: "/proyek-saya.html", ikon: "file-text",
+    submenu: [
+      { teks: "Tambah Log Progress", tersedia: false, alasan: "Pilih tugas di detail proyek untuk mencatat log." },
+      { teks: "Riwayat Log", tersedia: false, alasan: "Riwayat tersedia pada detail tugas di proyek." },
+      { teks: "Bukti Progress", tersedia: false, alasan: "Bukti tersedia pada detail tugas di proyek." },
+    ],
+  };
+  const PEER_RATING = {
+    kunci: "peer-rating", teks: "Peer Rating", href: "/proyek-saya.html", ikon: "star",
+    submenu: [
+      { teks: "Beri Penilaian", tersedia: false, alasan: "Penilaian tersedia di tab penilaian proyek." },
+      { teks: "Riwayat Penilaian", tersedia: false, alasan: "Riwayat per proyek belum tersedia." },
+    ],
+  };
+  const CONTRIBUTION = {
+    kunci: "kontribusi", teks: "Kontribusi Saya", href: "/proyek-saya.html", ikon: "bar-chart-2",
+    submenu: [
+      { teks: "Ringkasan Kontribusi", tersedia: false, alasan: "Ringkasan tersedia pada tab kontribusi proyek." },
+      { teks: "Detail Skor", tersedia: false, alasan: "Skor pribadi tidak ditampilkan oleh kebijakan saat ini." },
+    ],
+  };
   const MENU = {
     mahasiswa: [
       { ...DASH, teks: "Dashboard" },
-      { kunci: "proyek", teks: "Proyek Saya", href: "/proyek-saya.html", ikon: "folder" },
-      { kunci: "tugas", teks: "Tugas Saya", href: "/tugas-saya.html", ikon: "check-square" },
-      { kunci: "profil", teks: "Profil Saya", href: "/profil.html", ikon: "user" },
+      {
+        kunci: "proyek", teks: "Proyek Saya", href: "/proyek-saya.html", ikon: "folder-kanban",
+        submenu: [
+          { teks: "Semua Proyek", href: "/proyek-saya.html" },
+          { teks: "Proyek Aktif", href: "/proyek-saya.html?status=berjalan", query: ["status", "berjalan"] },
+          { teks: "Anggota Kelompok", tersedia: false, alasan: "Buka detail proyek untuk melihat anggota." },
+          { teks: "Resource Proyek", tersedia: false, alasan: "Resource proyek belum tersedia." },
+        ],
+      },
+      {
+        kunci: "tugas", teks: "Tugas Saya", href: "/tugas-saya.html", ikon: "clipboard-check",
+        submenu: [
+          { teks: "Semua Tugas", href: "/tugas-saya.html" },
+          { teks: "Tugas Belum Dikerjakan", href: "/tugas-saya.html?filter=belum_dimulai", query: ["filter", "belum_dimulai"] },
+          { teks: "Sedang Dikerjakan", href: "/tugas-saya.html?filter=sedang_dikerjakan", query: ["filter", "sedang_dikerjakan"] },
+          { teks: "Tugas Selesai", href: "/tugas-saya.html?filter=selesai", query: ["filter", "selesai"] },
+          { teks: "Tugas Terlambat", href: "/tugas-saya.html?filter=terlambat", query: ["filter", "terlambat"] },
+          { teks: "Menunggu Verifikasi", tersedia: false, alasan: "Verifikasi tugas belum didukung." },
+        ],
+      },
+      LOG_PROGRESS,
+      PEER_RATING,
+      CONTRIBUTION,
       { kunci: "notifikasi", teks: "Notifikasi", href: "/notifikasi.html", ikon: "bell" },
+      PROFIL,
+    ],
+    ketua: [
+      { ...DASH, teks: "Dashboard" },
+      {
+        kunci: "proyek", teks: "Proyek Saya", href: "/proyek-saya.html", ikon: "folder-kanban",
+        submenu: [
+          { teks: "Semua Proyek", href: "/proyek-saya.html" },
+          { teks: "Proyek yang Dikelola", href: "/proyek-saya.html?peran=ketua", query: ["peran", "ketua"] },
+          { teks: "Detail Proyek", tersedia: false, alasan: "Pilih proyek yang Anda kelola terlebih dahulu." },
+        ],
+      },
+      {
+        kunci: "kelompok", teks: "Kelola Kelompok", href: "/proyek-saya.html?peran=ketua", ikon: "users",
+        submenu: [
+          { teks: "Daftar Anggota", tersedia: false, alasan: "Pilih proyek untuk membuka tab anggota." },
+          { teks: "Undang Anggota", tersedia: false, alasan: "Undang anggota dilakukan dari detail proyek." },
+          { teks: "Pembagian PIC", tersedia: false, alasan: "Pilih proyek untuk mengelola PIC." },
+          { teks: "Tanggung Jawab Anggota", tersedia: false, alasan: "Pilih proyek untuk melihat pembagian tugas." },
+        ],
+      },
+      {
+        kunci: "manajemen-tugas", teks: "Manajemen Tugas", href: "/proyek-saya.html?peran=ketua", ikon: "clipboard-list",
+        submenu: [
+          { teks: "Semua Tugas", tersedia: false, alasan: "Pilih proyek yang dikelola untuk melihat semua tugas." },
+          { teks: "Buat Tugas", tersedia: false, alasan: "Pembuatan tugas tersedia pada detail proyek." },
+          { teks: "Tugas Berjalan", tersedia: false, alasan: "Filter tugas tersedia setelah memilih proyek." },
+          { teks: "Tugas Selesai", tersedia: false, alasan: "Filter tugas tersedia setelah memilih proyek." },
+          { teks: "Tugas Terlambat", tersedia: false, alasan: "Filter tugas tersedia setelah memilih proyek." },
+        ],
+      },
+      {
+        kunci: "monitoring", teks: "Monitoring", href: "/proyek-saya.html?peran=ketua", ikon: "bar-chart-2",
+        submenu: [
+          { teks: "Ringkasan Progress", tersedia: false, alasan: "Progress tersedia di detail proyek." },
+          { teks: "Progress Anggota", tersedia: false, alasan: "Progress anggota tersedia di detail proyek." },
+          { teks: "Tugas Perlu Perhatian", tersedia: false, alasan: "Pilih proyek untuk melihat tugas yang terlambat." },
+        ],
+      },
+      {
+        kunci: "riwayat", teks: "Riwayat Perubahan", href: "/proyek-saya.html?peran=ketua", ikon: "history",
+        submenu: [
+          { teks: "Riwayat Tugas", tersedia: false, alasan: "Riwayat tersedia pada detail setiap tugas." },
+          { teks: "Perubahan PIC", tersedia: false, alasan: "Riwayat tersedia pada detail setiap tugas." },
+          { teks: "Aktivitas Kelompok", tersedia: false, alasan: "Aktivitas tersedia pada detail proyek." },
+        ],
+      },
+      {
+        kunci: "tugas", teks: "Tugas Saya", href: "/tugas-saya.html", ikon: "clipboard-check",
+        submenu: [
+          { teks: "Semua Tugas", href: "/tugas-saya.html" },
+          { teks: "Tugas Aktif", href: "/tugas-saya.html?filter=sedang_dikerjakan", query: ["filter", "sedang_dikerjakan"] },
+          { teks: "Tugas Selesai", href: "/tugas-saya.html?filter=selesai", query: ["filter", "selesai"] },
+        ],
+      },
+      LOG_PROGRESS,
+      PEER_RATING,
+      CONTRIBUTION,
+      {
+        kunci: "laporan", teks: "Laporan Kontribusi", href: "/proyek-saya.html?peran=ketua", ikon: "file-chart",
+        submenu: [
+          { teks: "Ringkasan Laporan", tersedia: false, alasan: "Pilih proyek untuk membuka laporan kontribusi." },
+          { teks: "Detail Kontribusi Anggota", tersedia: false, alasan: "Laporan per proyek memerlukan pilihan proyek." },
+        ],
+      },
+      { kunci: "notifikasi", teks: "Notifikasi", href: "/notifikasi.html", ikon: "bell" },
+      PROFIL,
     ],
     dosen: [
       { ...DASH, teks: "Dashboard" },
-      { kunci: "proyek", teks: "Daftar Proyek", href: "/daftar-proyek.html", ikon: "folder" },
-      { kunci: "laporan", teks: "Laporan Kontribusi", href: "/laporan.html", ikon: "file-text" },
-      { kunci: "profil", teks: "Profil Saya", href: "/profil.html", ikon: "user" },
+      {
+        kunci: "proyek", teks: "Daftar Proyek", href: "/daftar-proyek.html", ikon: "folder-kanban",
+        submenu: [
+          { teks: "Semua Proyek", href: "/daftar-proyek.html" },
+          { teks: "Proyek Aktif", href: "/daftar-proyek.html?status=berjalan", query: ["status", "berjalan"] },
+          { teks: "Detail Proyek", tersedia: false, alasan: "Pilih proyek dari daftar untuk melihat detail." },
+        ],
+      },
+      {
+        kunci: "mahasiswa", teks: "Daftar Mahasiswa", href: "/daftar-proyek.html", ikon: "users",
+        submenu: [
+          { teks: "Semua Mahasiswa", tersedia: false, alasan: "Daftar mahasiswa terpadu belum tersedia." },
+          { teks: "Detail Mahasiswa", tersedia: false, alasan: "Pilih mahasiswa dari anggota proyek." },
+          { teks: "Daftar Kelompok", href: "/daftar-proyek.html" },
+        ],
+      },
+      {
+        kunci: "monitoring", teks: "Monitoring", href: "/daftar-proyek.html?status=telat", ikon: "bar-chart-2",
+        submenu: [
+          { teks: "Ringkasan Monitoring", href: "/dashboard.html" },
+          { teks: "Progress Proyek", href: "/daftar-proyek.html" },
+          { teks: "Progress Kelompok", tersedia: false, alasan: "Pilih proyek untuk melihat progress kelompok." },
+          { teks: "Mahasiswa Perlu Perhatian", href: "/daftar-proyek.html?status=telat", query: ["status", "telat"] },
+          { teks: "Tugas Terlambat", href: "/daftar-proyek.html?status=telat", query: ["status", "telat"] },
+        ],
+      },
+      {
+        kunci: "log-progress", teks: "Log Progress", href: "/daftar-proyek.html", ikon: "file-text",
+        submenu: [
+          { teks: "Semua Log", tersedia: false, alasan: "Pilih proyek untuk melihat log progress." },
+          { teks: "Detail Log", tersedia: false, alasan: "Pilih proyek dan tugas untuk melihat detail log." },
+          { teks: "Riwayat Progress", tersedia: false, alasan: "Riwayat tersedia pada detail tugas di proyek." },
+        ],
+      },
+      {
+        kunci: "riwayat", teks: "Riwayat Perubahan", href: "/daftar-proyek.html", ikon: "history",
+        submenu: [
+          { teks: "Riwayat Tugas", tersedia: false, alasan: "Pilih proyek untuk membuka riwayat tugas." },
+          { teks: "Perubahan PIC", tersedia: false, alasan: "Pilih proyek untuk membuka riwayat perubahan." },
+          { teks: "Aktivitas Proyek", tersedia: false, alasan: "Aktivitas tersedia pada detail proyek." },
+        ],
+      },
+      {
+        kunci: "kontribusi", teks: "Skor Kontribusi", href: "/laporan.html", ikon: "bar-chart-2",
+        submenu: [
+          { teks: "Ringkasan Skor", href: "/laporan.html" },
+          { teks: "Detail Perhitungan", tersedia: false, alasan: "Pilih proyek untuk membuka perhitungan skor." },
+          { teks: "Komponen Penilaian", tersedia: false, alasan: "Komponen dijelaskan pada laporan per proyek." },
+        ],
+      },
+      {
+        kunci: "laporan", teks: "Laporan Kontribusi", href: "/laporan.html", ikon: "file-chart",
+        submenu: [
+          { teks: "Semua Laporan", href: "/laporan.html" },
+          { teks: "Laporan Per Proyek", href: "/laporan.html" },
+          { teks: "Laporan Per Mahasiswa", tersedia: false, alasan: "Filter per mahasiswa belum tersedia." },
+        ],
+      },
+      {
+        kunci: "ekspor", teks: "Ekspor Laporan", href: "/laporan.html", ikon: "download",
+        submenu: [
+          { teks: "Ekspor PDF", tersedia: false, alasan: "Pilih proyek pada halaman laporan untuk mengunduh PDF." },
+          { teks: "Ekspor Excel", tersedia: false, alasan: "Pilih proyek pada halaman laporan untuk mengunduh Excel." },
+        ],
+      },
+      PROFIL,
     ],
     admin: [
       { ...DASH, teks: "Dashboard Admin" },
-      { kunci: "admin", teks: "Kelola Pengguna", href: "/admin.html", ikon: "users" },
-      { kunci: "mata-kuliah", teks: "Mata Kuliah", href: "/mata-kuliah.html", ikon: "book-open" },
-      { kunci: "hak-akses", teks: "Hak Akses", href: "/hak-akses.html", ikon: "shield" },
-      { kunci: "proyek", teks: "Daftar Proyek", href: "/daftar-proyek.html", ikon: "folder" },
-      { kunci: "profil", teks: "Profil Admin", href: "/profil.html", ikon: "user" },
+      {
+        kunci: "admin", teks: "Kelola Pengguna", href: "/admin.html", ikon: "users",
+        submenu: [
+          { teks: "Semua Pengguna", href: "/admin.html" },
+          { teks: "Tambah Dosen", href: "/admin.html?action=add", query: ["action", "add"] },
+          { teks: "Data Mahasiswa", href: "/admin.html?role=mahasiswa", query: ["role", "mahasiswa"] },
+          { teks: "Data Dosen", href: "/admin.html?role=dosen", query: ["role", "dosen"] },
+          { teks: "Data Admin", href: "/admin.html?role=admin", query: ["role", "admin"] },
+          { teks: "Detail Pengguna", tersedia: false, alasan: "Pilih pengguna dari tabel untuk mengelola akun." },
+        ],
+      },
+      {
+        kunci: "mata-kuliah", teks: "Kelola Mata Kuliah", href: "/mata-kuliah.html", ikon: "book-open",
+        submenu: [
+          { teks: "Daftar Mata Kuliah", href: "/mata-kuliah.html" },
+          { teks: "Tambah Mata Kuliah", href: "/mata-kuliah.html?action=add", query: ["action", "add"] },
+          { teks: "Edit Mata Kuliah", tersedia: false, alasan: "Pilih mata kuliah pada daftar untuk mengedit." },
+        ],
+      },
+      {
+        kunci: "hak-akses", teks: "Kelola Hak Akses", href: "/hak-akses.html", ikon: "shield",
+        submenu: [
+          { teks: "Daftar Role", href: "/hak-akses.html#roles" },
+          { teks: "Pengaturan Hak Akses", href: "/hak-akses.html#permissions" },
+          { teks: "Permission", href: "/hak-akses.html#permissions" },
+        ],
+      },
+      PROFIL_ADMIN,
     ],
   };
 
@@ -82,31 +297,113 @@
     if (subEl) subEl.textContent = b;
   }
 
-  function buat(user, aktif, konteks) {
+  function buat(user, aktif, konteks, peranNavigasi) {
     const brand = h("a", { class: "brand", href: "/dashboard.html", "aria-label": "KontribusiQ, ke dashboard" },
       h("span", { class: "brand-mark", "aria-hidden": "true" }, "Q"),
       h("span", { class: "brand-text" }, "Kontribusi", h("span", { class: "brand-q" }, "Q")));
 
-    const links = MENU[user.role].map((m) => {
-      const a = h("a", { class: "side-link", href: m.href }, UI.ikon(m.ikon), m.teks);
-      if (m.kunci === aktif) a.setAttribute("aria-current", "page");
-      return a;
+    const navigasi = MENU[peranNavigasi] || MENU[user.role] || MENU.mahasiswa;
+    const route = new URL(location.href);
+    const cocokRoute = (item) => {
+      if (!item.href) return false;
+      const target = new URL(item.href, location.origin);
+      if (target.pathname !== route.pathname) return false;
+      if (item.query) return route.searchParams.get(item.query[0]) === item.query[1];
+      if (target.hash) return route.hash === target.hash;
+      return !route.search && !route.hash;
+    };
+    const labelSubmenu = (button, label) =>
+      `${button.getAttribute("aria-expanded") === "true" ? "Tutup" : "Buka"} submenu ${label}`;
+    const navItems = navigasi.map((item) => {
+      const currentChild = (item.submenu || []).find(cocokRoute);
+      const selected = item.kunci === aktif || Boolean(currentChild) ||
+        (!item.submenu && item.href && new URL(item.href, location.origin).pathname === route.pathname);
+      const entry = h("div", { class: "side-entry" });
+      const link = h("a", { class: "side-link", href: item.href, title: item.teks },
+        UI.ikon(item.ikon), h("span", { class: "side-link-text" }, item.teks));
+      if (selected) link.setAttribute("aria-current", "page");
+      entry.append(link);
+
+      if (item.submenu) {
+        const groupId = "submenu-" + item.kunci;
+        const toggle = h("button", {
+          class: "side-toggle",
+          type: "button",
+          "aria-label": `${selected || currentChild ? "Tutup" : "Buka"} submenu ${item.teks}`,
+          "aria-expanded": String(Boolean(selected || currentChild)),
+          "aria-controls": groupId,
+          title: `${selected || currentChild ? "Tutup" : "Buka"} submenu ${item.teks}`,
+        }, UI.ikon("chevron-down"));
+        const children = h("div", { class: "side-subnav", id: groupId, role: "group", "aria-label": item.teks });
+        children.hidden = !(selected || currentChild);
+        for (const child of item.submenu) {
+          if (child.href) {
+            const childLink = h("a", { class: "side-sublink", href: child.href, title: child.teks }, child.teks);
+            if (cocokRoute(child)) childLink.setAttribute("aria-current", "page");
+            children.append(childLink);
+          } else {
+            children.append(h("span", {
+              class: "side-sublink is-disabled",
+              title: child.alasan || "Fitur belum tersedia",
+              "aria-disabled": "true",
+            }, child.teks));
+          }
+        }
+        toggle.addEventListener("click", () => {
+          if (document.body.classList.contains("sidebar-collapsed")) {
+            document.body.classList.remove("sidebar-collapsed");
+            localStorage.setItem("kontribusiq-sidebar-collapsed", "false");
+          }
+          const buka = toggle.getAttribute("aria-expanded") !== "true";
+          toggle.setAttribute("aria-expanded", String(buka));
+          toggle.setAttribute("aria-label", labelSubmenu(toggle, item.teks));
+          toggle.title = labelSubmenu(toggle, item.teks);
+          children.hidden = !buka;
+        });
+        entry.append(toggle, children);
+      }
+      return entry;
+    });
+    const tautanAktif = navigasi.find((item) => item.kunci === aktif) ||
+      navigasi.find((item) => (item.submenu || []).some(cocokRoute)) ||
+      navigasi.find((item) => item.href && new URL(item.href, location.origin).pathname === route.pathname);
+    const childAktif = tautanAktif && (tautanAktif.submenu || []).find(cocokRoute);
+    const namaKonteks = childAktif ? childAktif.teks : tautanAktif ? tautanAktif.teks : "";
+    const tombolCollapse = h("button", {
+      class: "icon-btn sidebar-collapse",
+      type: "button",
+      "aria-label": "Perkecil sidebar",
+      title: "Perkecil sidebar",
+    }, UI.ikon("chevron-left"));
+    function aturCollapse(ringkas) {
+      document.body.classList.toggle("sidebar-collapsed", ringkas);
+      tombolCollapse.setAttribute("aria-label", ringkas ? "Perlebar sidebar" : "Perkecil sidebar");
+      tombolCollapse.title = ringkas ? "Perlebar sidebar" : "Perkecil sidebar";
+      tombolCollapse.replaceChildren(UI.ikon(ringkas ? "chevron-right" : "chevron-left"));
+      localStorage.setItem("kontribusiq-sidebar-collapsed", String(ringkas));
+    }
+    aturCollapse(localStorage.getItem("kontribusiq-sidebar-collapsed") === "true");
+    tombolCollapse.addEventListener("click", () => {
+      aturCollapse(!document.body.classList.contains("sidebar-collapsed"));
     });
     const tutup = h("button", { class: "icon-btn side-close", type: "button", "aria-label": "Tutup menu" }, UI.ikon("x"));
-    const keluarSide = h("button", { class: "side-link side-logout", type: "button" }, UI.ikon("log-out"), "Keluar");
+    const keluarSide = h("button", { class: "side-link side-logout", type: "button", title: "Keluar" },
+      UI.ikon("log-out"), h("span", { class: "side-link-text" }, "Keluar"));
 
     const sidebar = h("aside", { class: "sidebar", id: "sidebar", "aria-label": "Menu utama" },
-      h("div", { class: "sidebar-top" }, brand, tutup),
-      h("p", { class: "sidebar-label" }, LABEL_RUANG[user.role] || ""),
-      h("nav", { class: "side-nav", "aria-label": "Navigasi utama" }, ...links),
+      h("div", { class: "sidebar-top" }, brand, h("div", { class: "sidebar-top-actions" }, tombolCollapse, tutup)),
+      h("p", { class: "sidebar-label" }, LABEL_RUANG[peranNavigasi] || LABEL_RUANG[user.role] || ""),
+      h("nav", { class: "side-nav", "aria-label": "Navigasi utama" }, ...navItems),
       h("div", { class: "sidebar-bottom" },
         keluarSide,
-        h("div", { class: "side-user" },
+        h("a", { class: "side-user", href: "/profil.html", title: user.nama },
           h("span", { class: "avatar", "aria-hidden": "true" }, inisial(user.nama)),
-          h("div", {}, h("strong", {}, user.nama), h("span", { class: "peran" }, LABEL_PERAN[user.role] || user.role)))));
+          h("div", {}, h("strong", {}, user.nama),
+            h("span", { class: "peran" },
+              peranNavigasi === "ketua" ? "Mahasiswa · Ketua Proyek" : LABEL_PERAN[user.role] || user.role)))));
 
     // Header
-    const [kj, ks] = konteks || KONTEKS_AWAL[user.role] || ["", ""];
+    const [kj, ks] = konteks || [LABEL_RUANG[peranNavigasi] || LABEL_RUANG[user.role], namaKonteks || (KONTEKS_AWAL[peranNavigasi] || KONTEKS_AWAL[user.role] || ["", ""])[1]];
     judulEl = h("strong", {}, kj);
     subEl = h("span", {}, ks);
     const menuBtn = h("button", {
@@ -120,6 +417,7 @@
     const aksi = h("div", { class: "appbar-aksi" });
     const pencarian = h("div", { class: "app-search" },
       h("label", { class: "sr-only", for: "pencarianGlobal" }, "Cari dalam aplikasi"),
+      UI.ikon("search"),
       h("input", { class: "app-search-input", id: "pencarianGlobal", type: "search", placeholder: "Cari...", autocomplete: "off" }),
       h("div", { class: "app-search-results", id: "hasilPencarian", hidden: "" }));
     const inputCari = pencarian.querySelector("input");
@@ -170,7 +468,7 @@
     aksi.append(pencarian);
     hitungEl = null;
     belEl = null;
-    if (user.role === "mahasiswa") {
+    if (peranNavigasi === "mahasiswa" || peranNavigasi === "ketua") {
       hitungEl = h("span", { class: "count", hidden: "" }, "0");
       belEl = h("a", { class: "icon-link", href: "/notifikasi.html", "aria-label": "Pengingat" }, UI.ikon("bell"), hitungEl);
       aksi.append(belEl);
@@ -181,11 +479,11 @@
       class: "user-btn", type: "button", "aria-expanded": "false", "aria-controls": "menuPengguna",
     },
       h("span", { class: "avatar", "aria-hidden": "true" }, inisial(user.nama)),
-      h("span", { class: "user-name" }, "Akun saya"),
+      h("span", { class: "user-name" }, user.nama),
       UI.ikon("chevron-down"));
     const keluarMenu = h("button", { class: "menu-item", type: "button" }, UI.ikon("log-out"), "Keluar");
     const profilMenu = h("a", { class: "menu-item", href: "/profil.html" }, UI.ikon("user"), "Profil Saya");
-    const passwordMenu = h("a", { class: "menu-item", href: "/profil.html#password" }, UI.ikon("lock"), "Ubah Password");
+    const passwordMenu = h("a", { class: "menu-item", href: "/profil.html#password" }, UI.ikon("settings"), "Pengaturan Akun");
     const panelAkun = h("div", { class: "menu", id: "menuPengguna", hidden: "" },
       h("div", { class: "menu-info" },
         h("strong", {}, user.nama),
@@ -274,14 +572,26 @@
     if (!res.ok) throw new Error("Gagal memuat akun.");
     const { user } = await res.json();
 
+    let peranNavigasi = user.role;
+    if (user.role === "mahasiswa") {
+      try {
+        const data = await dashboard();
+        if (data.proyek.some((project) => project.peran_proyek === "ketua")) peranNavigasi = "ketua";
+      } catch (error) {
+        console.error("Navigasi Ketua gagal dimuat.", error);
+      }
+    }
+
     document.body.classList.add("app-shell");
-    const { sidebar, appbar, scrim } = buat(user, aktif, konteks);
+    const { sidebar, appbar, scrim } = buat(user, aktif, konteks, peranNavigasi);
     wadah.replaceWith(sidebar, appbar, scrim);
 
-    if (user.role === "mahasiswa") {
-      dashboard().then((d) => setPengingat(d.notifikasi.length)).catch(() => {});
+    if (peranNavigasi === "mahasiswa" || peranNavigasi === "ketua") {
+      dashboard().then((d) => setPengingat(d.notifikasi.length)).catch((error) => {
+        console.error("Pengingat gagal dimuat.", error);
+      });
     }
-    return user;
+    return { ...user, peranNavigasi };
   }
 
   window.Topbar = { pasang, setKonteks, setPengingat, dashboard };
