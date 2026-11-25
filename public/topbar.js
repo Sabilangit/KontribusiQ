@@ -20,10 +20,6 @@
     teks: "Profil Saya",
     href: "/profil.html",
     ikon: "user",
-    submenu: [
-      { teks: "Informasi Profil", href: "/profil.html" },
-      { teks: "Pengaturan Akun", href: "/profil.html#password" },
-    ],
   };
   const PROFIL_ADMIN = {
     ...PROFIL,
@@ -47,25 +43,12 @@
   };
   const LOG_PROGRESS = {
     kunci: "log-progress", teks: "Log Progress", href: tujuanProyek("mahasiswa", "tugas", "progress"), ikon: "file-text",
-    submenu: [
-      { teks: "Tambah Log Progress", href: tujuanProyek("mahasiswa", "tugas", "progress"), query: ["action", "progress"] },
-      { teks: "Riwayat Log", href: tujuanProyek("mahasiswa", "tugas", "logs"), query: ["action", "logs"] },
-      { teks: "Bukti Progress", href: tujuanProyek("mahasiswa", "tugas", "resources"), query: ["action", "resources"] },
-    ],
   };
   const PEER_RATING = {
     kunci: "peer-rating", teks: "Peer Rating", href: tujuanProyek("mahasiswa", "penilaian"), ikon: "star",
-    submenu: [
-      { teks: "Beri Penilaian", href: tujuanProyek("mahasiswa", "penilaian") },
-      { teks: "Riwayat Penilaian", href: tujuanProyek("mahasiswa", "penilaian") },
-    ],
   };
   const CONTRIBUTION = {
     kunci: "kontribusi", teks: "Kontribusi Saya", href: tujuanProyek("mahasiswa", "kontribusi"), ikon: "bar-chart-2",
-    submenu: [
-      { teks: "Ringkasan Kontribusi", href: tujuanProyek("mahasiswa", "kontribusi") },
-      { teks: "Detail Skor", href: tujuanProyek("mahasiswa", "kontribusi") },
-    ],
   };
   const MENU = {
     mahasiswa: [
@@ -75,8 +58,6 @@
         submenu: [
           { teks: "Semua Proyek", href: "/proyek-saya.html" },
           { teks: "Proyek Aktif", href: "/proyek-saya.html?status=berjalan", query: ["status", "berjalan"] },
-          { teks: "Anggota Kelompok", href: tujuanProyek("mahasiswa", "anggota"), query: ["focus", "anggota"] },
-          { teks: "Resource Proyek", tersedia: false, alasan: "Penyimpanan dokumen bersama belum tersedia; file bukti hanya melekat pada log progress." },
         ],
       },
       {
@@ -87,7 +68,6 @@
           { teks: "Sedang Dikerjakan", href: "/tugas-saya.html?filter=sedang_dikerjakan", query: ["filter", "sedang_dikerjakan"] },
           { teks: "Tugas Selesai", href: "/tugas-saya.html?filter=selesai", query: ["filter", "selesai"] },
           { teks: "Tugas Terlambat", href: "/tugas-saya.html?filter=terlambat", query: ["filter", "terlambat"] },
-          { teks: "Menunggu Verifikasi", tersedia: false, alasan: "Status verifikasi belum ada pada model tugas. Tugas selesai saat progres mencapai 100%." },
         ],
       },
       LOG_PROGRESS,
@@ -103,7 +83,6 @@
         submenu: [
           { teks: "Semua Proyek", href: "/proyek-saya.html" },
           { teks: "Proyek yang Dikelola", href: "/proyek-saya.html?peran=ketua", query: ["peran", "ketua"] },
-          { teks: "Detail Proyek", href: tujuanProyek("ketua", "tugas"), query: ["focus", "tugas"] },
         ],
       },
       {
@@ -111,8 +90,6 @@
         submenu: [
           { teks: "Daftar Anggota", href: tujuanProyek("ketua", "anggota"), query: ["focus", "anggota"] },
           { teks: "Undang Anggota", href: tujuanProyek("ketua", "anggota", "invite"), query: ["action", "invite"] },
-          { teks: "Pembagian PIC", href: tujuanProyek("ketua", "tugas"), query: ["focus", "tugas"] },
-          { teks: "Tanggung Jawab Anggota", href: tujuanProyek("ketua", "tugas"), query: ["focus", "tugas"] },
         ],
       },
       {
@@ -126,18 +103,9 @@
         ],
       },
       {
-        kunci: "monitoring", teks: "Monitoring", href: tujuanProyek("ketua", "tugas"), ikon: "bar-chart-2",
-        submenu: [
-          { teks: "Ringkasan Progress", href: tujuanProyek("ketua", "tugas"), query: ["focus", "tugas"] },
-          { teks: "Progress Anggota", href: tujuanProyek("ketua", "kontribusi"), query: ["focus", "kontribusi"] },
-          { teks: "Tugas Perlu Perhatian", href: tujuanProyek("ketua", "tugas", null, "terlambat"), query: ["filter", "terlambat"] },
-        ],
-      },
-      {
         kunci: "riwayat", teks: "Riwayat Perubahan", href: tujuanProyek("ketua", "tugas", "history"), ikon: "history",
         submenu: [
           { teks: "Riwayat Tugas", href: tujuanProyek("ketua", "tugas", "history"), query: ["action", "history"] },
-          { teks: "Perubahan PIC", href: tujuanProyek("ketua", "tugas", "history"), query: ["action", "history"] },
           { teks: "Aktivitas Kelompok", href: tujuanProyek("ketua", "aktivitas"), query: ["focus", "aktivitas"] },
         ],
       },
@@ -152,13 +120,7 @@
       LOG_PROGRESS,
       PEER_RATING,
       CONTRIBUTION,
-      {
-        kunci: "laporan", teks: "Laporan Kontribusi", href: tujuanProyek("ketua", "kontribusi"), ikon: "file-chart",
-        submenu: [
-          { teks: "Ringkasan Laporan", href: tujuanProyek("ketua", "kontribusi"), query: ["focus", "kontribusi"] },
-          { teks: "Detail Kontribusi Anggota", href: tujuanProyek("ketua", "kontribusi"), query: ["focus", "kontribusi"] },
-        ],
-      },
+      { kunci: "laporan", teks: "Laporan Kontribusi", href: tujuanProyek("ketua", "kontribusi"), ikon: "file-chart" },
       { kunci: "notifikasi", teks: "Notifikasi", href: "/notifikasi.html", ikon: "bell" },
       PROFIL,
     ],
@@ -169,66 +131,26 @@
         submenu: [
           { teks: "Semua Proyek", href: "/daftar-proyek.html" },
           { teks: "Proyek Aktif", href: "/daftar-proyek.html?status=berjalan", query: ["status", "berjalan"] },
-          { teks: "Detail Proyek", href: tujuanDosen("tugas"), query: ["focus", "tugas"] },
         ],
       },
-      {
-        kunci: "mahasiswa", teks: "Daftar Mahasiswa", href: "/daftar-proyek.html", ikon: "users",
-        submenu: [
-          { teks: "Semua Mahasiswa", href: "/daftar-proyek.html?view=mahasiswa", query: ["view", "mahasiswa"] },
-          { teks: "Detail Mahasiswa", href: "/daftar-proyek.html?view=mahasiswa", query: ["view", "mahasiswa"] },
-          { teks: "Daftar Kelompok", href: "/daftar-proyek.html" },
-        ],
-      },
+      { kunci: "mahasiswa", teks: "Daftar Mahasiswa", href: "/daftar-proyek.html?view=mahasiswa", ikon: "users" },
       {
         kunci: "monitoring", teks: "Monitoring", href: "/daftar-proyek.html?status=telat", ikon: "bar-chart-2",
         submenu: [
-          { teks: "Ringkasan Monitoring", href: "/dashboard.html" },
-          { teks: "Progress Proyek", href: tujuanDosen("tugas") },
-          { teks: "Progress Kelompok", href: tujuanDosen("anggota") },
-          { teks: "Mahasiswa Perlu Perhatian", href: tujuanDosen("tugas", null, "terlambat", "telat"), query: ["filter", "terlambat"] },
-          { teks: "Tugas Terlambat", href: tujuanDosen("tugas", null, "terlambat", "telat"), query: ["filter", "terlambat"] },
+          { teks: "Progress Kelompok", href: tujuanDosen("anggota"), query: ["focus", "anggota"] },
+          { teks: "Mahasiswa Perlu Perhatian", href: tujuanDosen("tugas", null, "terlambat", "telat"), query: [["status", "telat"], ["filter", "terlambat"]] },
         ],
       },
-      {
-        kunci: "log-progress", teks: "Log Progress", href: tujuanDosen("tugas", "logs"), ikon: "file-text",
-        submenu: [
-          { teks: "Semua Log", href: tujuanDosen("tugas", "logs"), query: ["action", "logs"] },
-          { teks: "Detail Log", href: tujuanDosen("tugas", "logs"), query: ["action", "logs"] },
-          { teks: "Riwayat Progress", href: tujuanDosen("aktivitas"), query: ["focus", "aktivitas"] },
-        ],
-      },
+      { kunci: "log-progress", teks: "Log Progress", href: tujuanDosen("tugas", "logs"), ikon: "file-text" },
       {
         kunci: "riwayat", teks: "Riwayat Perubahan", href: tujuanDosen("tugas", "history"), ikon: "history",
         submenu: [
           { teks: "Riwayat Tugas", href: tujuanDosen("tugas", "history"), query: ["action", "history"] },
-          { teks: "Perubahan PIC", href: tujuanDosen("tugas", "history"), query: ["action", "history"] },
           { teks: "Aktivitas Proyek", href: tujuanDosen("aktivitas"), query: ["focus", "aktivitas"] },
         ],
       },
-      {
-        kunci: "kontribusi", teks: "Skor Kontribusi", href: "/laporan.html", ikon: "bar-chart-2",
-        submenu: [
-          { teks: "Ringkasan Skor", href: "/laporan.html" },
-          { teks: "Detail Perhitungan", href: tujuanDosen("kontribusi") },
-          { teks: "Komponen Penilaian", href: tujuanDosen("kontribusi") },
-        ],
-      },
-      {
-        kunci: "laporan", teks: "Laporan Kontribusi", href: "/laporan.html", ikon: "file-chart",
-        submenu: [
-          { teks: "Semua Laporan", href: "/laporan.html" },
-          { teks: "Laporan Per Proyek", href: "/laporan.html" },
-          { teks: "Laporan Per Mahasiswa", href: tujuanDosen("kontribusi") },
-        ],
-      },
-      {
-        kunci: "ekspor", teks: "Ekspor Laporan", href: "/laporan.html", ikon: "download",
-        submenu: [
-          { teks: "Ekspor PDF", href: "/laporan.html" },
-          { teks: "Ekspor Excel", href: "/laporan.html" },
-        ],
-      },
+      { kunci: "kontribusi", teks: "Skor Kontribusi", href: tujuanDosen("kontribusi"), ikon: "bar-chart-2" },
+      { kunci: "laporan", teks: "Laporan Kontribusi", href: "/laporan.html", ikon: "file-chart" },
       { kunci: "notifikasi", teks: "Notifikasi", href: "/notifikasi.html", ikon: "bell" },
       PROFIL,
     ],
@@ -242,7 +164,6 @@
           { teks: "Data Mahasiswa", href: "/admin.html?role=mahasiswa", query: ["role", "mahasiswa"] },
           { teks: "Data Dosen", href: "/admin.html?role=dosen", query: ["role", "dosen"] },
           { teks: "Data Admin", href: "/admin.html?role=admin", query: ["role", "admin"] },
-          { teks: "Detail Pengguna", href: "/admin.html" },
         ],
       },
       {
@@ -250,17 +171,9 @@
         submenu: [
           { teks: "Daftar Mata Kuliah", href: "/mata-kuliah.html" },
           { teks: "Tambah Mata Kuliah", href: "/mata-kuliah.html?action=add", query: ["action", "add"] },
-          { teks: "Edit Mata Kuliah", href: "/mata-kuliah.html" },
         ],
       },
-      {
-        kunci: "hak-akses", teks: "Kelola Hak Akses", href: "/hak-akses.html", ikon: "shield",
-        submenu: [
-          { teks: "Daftar Role", href: "/hak-akses.html#roles" },
-          { teks: "Pengaturan Hak Akses", href: "/hak-akses.html#permissions" },
-          { teks: "Permission", href: "/hak-akses.html#permissions" },
-        ],
-      },
+      { kunci: "hak-akses", teks: "Kelola Hak Akses", href: "/hak-akses.html", ikon: "shield" },
       PROFIL_ADMIN,
     ],
   };
@@ -352,12 +265,21 @@
       if (target.hash) return route.hash === target.hash;
       return !route.search && !route.hash;
     };
+    // Item tanpa submenu hanya aktif bila path dan parameternya sama persis (bukan sekadar satu halaman).
+    const cocokTanpaSubmenu = (item) => {
+      if (!item.href) return false;
+      const target = new URL(item.href, location.origin);
+      if (target.pathname !== route.pathname) return false;
+      if (target.hash && route.hash !== target.hash) return false;
+      return ["status", "peran", "focus", "action", "filter", "view", "role"]
+        .every((key) => route.searchParams.get(key) === target.searchParams.get(key));
+    };
     const labelSubmenu = (button, label) =>
       `${button.getAttribute("aria-expanded") === "true" ? "Tutup" : "Buka"} submenu ${label}`;
     const navItems = navigasi.map((item) => {
       const currentChild = (item.submenu || []).find(cocokRoute);
       const selected = item.kunci === aktif || Boolean(currentChild) ||
-        (!item.submenu && item.href && new URL(item.href, location.origin).pathname === route.pathname);
+        (!item.submenu && cocokTanpaSubmenu(item));
       const entry = h("div", { class: "side-entry" });
       const link = h("a", { class: "side-link", href: item.href, title: item.teks },
         UI.ikon(item.ikon), h("span", { class: "side-link-text" }, item.teks));
