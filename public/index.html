@@ -61,67 +61,78 @@
           <p class="hero-note">Untuk mahasiswa, ketua kelompok, dan dosen. <a href="#cara-kerja">Lihat cara kerja</a></p>
         </div>
 
-        <figure class="contribution-preview" aria-labelledby="preview-title">
+        <figure class="contribution-preview" aria-labelledby="preview-title" data-preview>
           <div class="preview-head">
             <div>
-              <p class="preview-kicker">Rekap kelompok</p>
-              <h2 class="preview-title" id="preview-title">Laporan kontribusi</h2>
+              <p class="preview-kicker">Pratinjau produk</p>
+              <h2 class="preview-title" id="preview-title">Logbook kolaborasi</h2>
             </div>
             <span class="sample-label">Data ilustratif</span>
           </div>
+          <div class="preview-tabs" data-preview-controls role="tablist" aria-label="Pilih tampilan produk" hidden>
+            <button type="button" id="preview-tab-project" role="tab" aria-controls="preview-project" aria-selected="true" tabindex="0">Ringkasan proyek</button>
+            <button type="button" id="preview-tab-logbook" role="tab" aria-controls="preview-logbook" aria-selected="false" tabindex="-1">Logbook aktivitas</button>
+            <button type="button" id="preview-tab-contribution" role="tab" aria-controls="preview-contribution" aria-selected="false" tabindex="-1">Ringkasan kontribusi</button>
+          </div>
           <div class="preview-body">
-            <table>
-              <caption class="sr-only">Contoh rincian kontribusi tiga anggota kelompok. Semua nama dan angka bersifat ilustratif.</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Anggota</th>
-                  <th scope="col">Rincian kontribusi</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <th scope="row">Anggota A</th>
-                  <td>
-                    <div class="member-score">
+            <section class="preview-panel" id="preview-project" role="tabpanel" aria-labelledby="preview-tab-project" tabindex="0">
+              <h3>Rancangan sistem informasi</h3>
+              <p class="preview-panel-copy">Contoh proyek dengan pembagian tugas dan status yang dapat ditinjau.</p>
+              <ul class="preview-task-list">
+                <li><strong>Riset kebutuhan</strong><span>Anggota A</span><span class="task-state"><span class="state-mark" aria-hidden="true"></span>Selesai</span></li>
+                <li><strong>Rancangan sistem</strong><span>Anggota B</span><span class="task-state"><span class="state-mark" aria-hidden="true"></span>Selesai</span></li>
+                <li><strong>Dokumentasi</strong><span>Anggota C</span><span class="task-state task-state-active"><span class="state-mark" aria-hidden="true"></span>Sedang dikerjakan</span></li>
+              </ul>
+            </section>
+            <section class="preview-panel" id="preview-logbook" role="tabpanel" aria-labelledby="preview-tab-logbook" tabindex="0">
+              <h3>Catatan progres</h3>
+              <p class="preview-panel-copy">Contoh riwayat catatan; bukan aktivitas langsung.</p>
+              <ol class="logbook-records">
+                <li><span class="record-mark">01</span><div><strong>Riset kebutuhan</strong><p>Anggota A: Merangkum kebutuhan awal.</p></div><span class="logbook-type">Catatan progres</span></li>
+                <li><span class="record-mark">02</span><div><strong>Rancangan sistem</strong><p>Anggota B: Menyusun rancangan untuk ditinjau kelompok.</p></div><span class="logbook-type">Catatan progres</span></li>
+              </ol>
+            </section>
+            <section class="preview-panel" id="preview-contribution" role="tabpanel" aria-labelledby="preview-tab-contribution" tabindex="0">
+              <h3>Rincian kontribusi</h3>
+              <p class="preview-panel-copy">Contoh data untuk menjelaskan komponen ringkasan.</p>
+              <table>
+                <caption class="sr-only">Contoh rincian kontribusi tiga anggota. Nama dan angka bersifat ilustratif.</caption>
+                <thead>
+                  <tr><th scope="col">Anggota</th><th scope="col">Rincian kontribusi</th></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th scope="row">Anggota A</th>
+                    <td><div class="member-score">
                       <dl class="score-parts">
-                        <div><dt>Tugas</dt><dd>90</dd></div>
-                        <div><dt>Waktu</dt><dd>100</dd></div>
-                        <div><dt>Penilaian</dt><dd>80</dd></div>
+                        <div><dt>Tugas</dt><dd>90</dd></div><div><dt>Waktu</dt><dd>100</dd></div><div><dt>Penilaian</dt><dd>80</dd></div>
                       </dl>
                       <dl class="score-total"><dt>Skor total</dt><dd>88</dd></dl>
-                    </div>
-                  </td>
-                </tr>
-                <tr>
-                  <th scope="row">Anggota B</th>
-                  <td>
-                    <div class="member-score">
+                    </div></td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Anggota B</th>
+                    <td><div class="member-score">
                       <dl class="score-parts">
-                        <div><dt>Tugas</dt><dd>70</dd></div>
-                        <div><dt>Waktu</dt><dd>50</dd></div>
-                        <div><dt>Penilaian</dt><dd>75</dd></div>
+                        <div><dt>Tugas</dt><dd>70</dd></div><div><dt>Waktu</dt><dd>50</dd></div><div><dt>Penilaian</dt><dd>75</dd></div>
                       </dl>
                       <dl class="score-total"><dt>Skor total</dt><dd>68</dd></dl>
-                    </div>
-                  </td>
-                </tr>
-                <tr>
-                  <th scope="row">Anggota C</th>
-                  <td>
-                    <div class="member-score">
+                    </div></td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Anggota C</th>
+                    <td><div class="member-score">
                       <dl class="score-parts">
-                        <div><dt>Tugas</dt><dd>40</dd></div>
-                        <div><dt>Waktu</dt><dd>0</dd></div>
-                        <div><dt>Penilaian</dt><dd>60</dd></div>
+                        <div><dt>Tugas</dt><dd>40</dd></div><div><dt>Waktu</dt><dd>0</dd></div><div><dt>Penilaian</dt><dd>60</dd></div>
                       </dl>
                       <dl class="score-total"><dt>Skor total</dt><dd>40</dd></dl>
-                    </div>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+                    </div></td>
+                  </tr>
+                </tbody>
+              </table>
+            </section>
           </div>
-          <figcaption>Nama dan angka ini ilustrasi. Skor merupakan rekomendasi kontribusi, bukan nilai akhir akademik.</figcaption>
+          <figcaption>Contoh ilustratif, bukan data pengguna atau aktivitas langsung. Skor merupakan rekomendasi kontribusi, bukan nilai akhir akademik.</figcaption>
         </figure>
       </div>
     </section>
@@ -149,12 +160,35 @@
           <h2 id="workflow-title">Dari pembagian tugas hingga evaluasi.</h2>
           <p>Catatan kerja mengikuti proses yang benar-benar dijalani kelompok.</p>
         </div>
-        <ol class="workflow-list">
-          <li><span class="workflow-number" aria-hidden="true">01</span><div><h3>Buat proyek</h3><p>Ketua membuat proyek kelompok dan mengatur anggota serta tenggat.</p></div></li>
-          <li><span class="workflow-number" aria-hidden="true">02</span><div><h3>Bagikan tugas</h3><p>Tentukan penanggung jawab, bobot, dan target penyelesaian setiap tugas.</p></div></li>
-          <li><span class="workflow-number" aria-hidden="true">03</span><div><h3>Catat progres</h3><p>Anggota memperbarui persentase dan catatan pekerjaan dalam riwayat tugas.</p></div></li>
-          <li><span class="workflow-number" aria-hidden="true">04</span><div><h3>Evaluasi kontribusi</h3><p>Data tugas, ketepatan waktu, dan penilaian rekan dirangkum sebagai informasi kontribusi.</p></div></li>
+        <ol class="workflow-list" data-workflow-fallback>
+          <li data-step-artifact="Proyek, anggota, dan tenggat">
+            <span class="workflow-number" aria-hidden="true">01</span><div><h3>Buat proyek</h3><p>Ketua membuat proyek kelompok dan mengatur anggota serta tenggat.</p></div>
+          </li>
+          <li data-step-artifact="Tugas, penanggung jawab, bobot, dan target">
+            <span class="workflow-number" aria-hidden="true">02</span><div><h3>Bagikan tugas</h3><p>Tentukan penanggung jawab, bobot, dan target penyelesaian setiap tugas.</p></div>
+          </li>
+          <li data-step-artifact="Catatan progres, persentase, waktu, dan pengirim">
+            <span class="workflow-number" aria-hidden="true">03</span><div><h3>Catat progres</h3><p>Anggota memperbarui persentase dan catatan pekerjaan dalam riwayat tugas.</p></div>
+          </li>
+          <li data-step-artifact="Ringkasan kontribusi untuk ditinjau">
+            <span class="workflow-number" aria-hidden="true">04</span><div><h3>Evaluasi kontribusi</h3><p>Data tugas, ketepatan waktu, dan penilaian rekan dirangkum sebagai informasi kontribusi.</p></div>
+          </li>
         </ol>
+        <div class="workflow-interactive" data-workflow-interactive hidden>
+          <div class="workflow-stepper" data-workflow-controls role="group" aria-label="Pilih tahap alur kerja"></div>
+          <div class="workflow-detail" id="workflow-detail" role="group" aria-labelledby="workflow-detail-title">
+            <div class="workflow-detail-content" role="status" aria-live="polite" aria-atomic="true">
+              <p class="workflow-detail-label">Tahap terpilih</p>
+              <h3 id="workflow-detail-title" data-workflow-title></h3>
+              <p data-workflow-copy></p>
+              <div class="workflow-artifact"><span>Yang tercatat</span><strong data-workflow-artifact></strong></div>
+            </div>
+            <div class="workflow-actions">
+              <button class="btn btn-secondary btn-sm" type="button" data-workflow-move="-1">Sebelumnya</button>
+              <button class="btn btn-secondary btn-sm" type="button" data-workflow-move="1">Berikutnya</button>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -172,20 +206,28 @@
             <div><span class="ledger-label">Daftar tugas</span><h3>Pekerjaan kelompok</h3></div>
             <span class="sample-label">Data ilustratif</span>
           </div>
-          <ul class="task-records">
-            <li>
+          <div class="member-explorer">
+            <div class="member-explorer-head">
+              <div><span class="ledger-label">Kontribusi per anggota</span><h4>Telusuri catatan tugas</h4></div>
+              <span class="sample-label">Data ilustratif</span>
+            </div>
+            <div class="member-choices" data-member-controls role="group" aria-label="Pilih anggota contoh" hidden></div>
+            <p class="member-summary" data-member-summary role="status" aria-live="polite" aria-atomic="true">Semua catatan contoh terlihat bersama penanggung jawab, bobot, dan status.</p>
+          </div>
+          <ul class="task-records" data-member-records>
+            <li data-member-key="a" data-member-label="Anggota A">
               <span class="record-mark" aria-hidden="true">01</span>
               <div class="record-name"><h4>Riset kebutuhan</h4><p>Penanggung jawab: Anggota A</p></div>
               <span class="record-weight"><span>Bobot</span><strong>4</strong></span>
               <span class="task-state"><span class="state-mark" aria-hidden="true"></span>Selesai</span>
             </li>
-            <li>
+            <li data-member-key="b" data-member-label="Anggota B">
               <span class="record-mark" aria-hidden="true">02</span>
               <div class="record-name"><h4>Rancangan sistem</h4><p>Penanggung jawab: Anggota B</p></div>
               <span class="record-weight"><span>Bobot</span><strong>6</strong></span>
               <span class="task-state"><span class="state-mark" aria-hidden="true"></span>Selesai</span>
             </li>
-            <li>
+            <li data-member-key="c" data-member-label="Anggota C">
               <span class="record-mark" aria-hidden="true">03</span>
               <div class="record-name"><h4>Dokumentasi</h4><p>Penanggung jawab: Anggota C</p></div>
               <span class="record-weight"><span>Bobot</span><strong>3</strong></span>
@@ -223,10 +265,15 @@
           <h2 id="roles-title">Tanggung jawab yang jelas untuk setiap peran.</h2>
           <p>Anggota dan ketua melihat bagian proses yang mereka jalankan.</p>
         </div>
-        <ul class="role-ledger">
-          <li><h3>Mahasiswa / Anggota</h3><p>Melihat tugas yang menjadi tanggung jawab, mencatat perkembangan pekerjaan, dan menilai rekan.</p></li>
-          <li><h3>Ketua Kelompok</h3><p>Membuat proyek, menambah anggota, membagikan tugas, serta memantau progres dan laporan kelompok.</p></li>
-        </ul>
+        <div class="role-explorer">
+          <div class="role-choices" data-role-controls role="group" aria-label="Pilih perspektif pengguna" hidden></div>
+          <p class="role-summary" data-role-summary role="status" aria-live="polite" aria-atomic="true">Ketiga perspektif ditampilkan bersama.</p>
+          <ul class="role-ledger" data-role-panels>
+            <li data-role-key="mahasiswa"><h3>Mahasiswa / Anggota</h3><p>Melihat tugas yang menjadi tanggung jawab, mencatat perkembangan pekerjaan, dan menilai rekan.</p></li>
+            <li data-role-key="ketua"><h3>Ketua Kelompok</h3><p>Membuat proyek, menambah anggota, membagikan tugas, serta memantau progres dan laporan kelompok.</p></li>
+            <li data-role-key="dosen"><h3>Dosen</h3><p>Memantau pekerjaan kelompok dan meninjau laporan kontribusi sebagai bahan evaluasi. Keputusan nilai akhir tetap berada pada dosen.</p></li>
+          </ul>
+        </div>
       </div>
     </section>
 
