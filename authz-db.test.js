@@ -46,6 +46,7 @@ test("lecturer course scoping blocks cross-course and legacy null-course project
       2: { id: 2, nama: "Dosen A", email: "da@x.com", role: "dosen", status: "aktif" },
       3: { id: 3, nama: "Dosen B", email: "db@x.com", role: "dosen", status: "aktif" },
       4: { id: 4, nama: "Admin", email: "adm@x.com", role: "admin", status: "aktif" },
+      5: { id: 5, nama: "Mahasiswa B", email: "mb@x.com", role: "mahasiswa", status: "aktif" },
     },
     courses: {
       10: { id: 10, kode: "IF101", nama: "RPL", dosen_id: 2, aktif: true },
@@ -59,6 +60,7 @@ test("lecturer course scoping blocks cross-course and legacy null-course project
     },
     project_members: {
       "100_1": { project_id: 100, user_id: 1, peran_proyek: "ketua", joined_at: "2026-01-01 00:00:00" },
+      "101_5": { project_id: 101, user_id: 5, peran_proyek: "ketua", joined_at: "2026-01-01 00:00:00" },
       "102_1": { project_id: 102, user_id: 1, peran_proyek: "ketua", joined_at: "2026-01-01 00:00:00" },
     },
   });
@@ -70,6 +72,19 @@ test("lecturer course scoping blocks cross-course and legacy null-course project
 
   const listB = await (await fetch(`${baseUrl}/api/projects`, { headers: { "x-user-id": "3" } })).json();
   assert.deepEqual(listB.projects.map((p) => p.id).sort((a, b) => a - b), [101, 102, 103]);
+
+  const studentsAResponse = await fetch(`${baseUrl}/api/projects/students`, { headers: { "x-user-id": "2" } });
+  assert.equal(studentsAResponse.status, 200);
+  const studentsA = await studentsAResponse.json();
+  assert.deepEqual(studentsA.mahasiswa.map((student) => student.id), [1]);
+  assert.deepEqual(studentsA.mahasiswa[0].proyek.map((project) => project.id), [100, 102]);
+  assert.equal((await fetch(`${baseUrl}/api/projects/students/5`, { headers: { "x-user-id": "2" } })).status, 404);
+  const studentB = await (await fetch(`${baseUrl}/api/projects/students/5`, {
+    headers: { "x-user-id": "3" },
+  })).json();
+  assert.deepEqual(studentB.mahasiswa.proyek.map((project) => project.id), [101]);
+  assert.equal((await fetch(`${baseUrl}/api/projects/students`, { headers: { "x-user-id": "1" } })).status, 403);
+  assert.equal((await fetch(`${baseUrl}/api/projects/students`, { headers: { "x-user-id": "4" } })).status, 403);
 
   assert.equal((await fetch(`${baseUrl}/api/projects/100`, { headers: { "x-user-id": "2" } })).status, 200);
   assert.equal((await fetch(`${baseUrl}/api/projects/101`, { headers: { "x-user-id": "2" } })).status, 404);
@@ -215,6 +230,45 @@ test("peer rating anonymity prevents 3-person group deduction by ketua while pre
   assert.equal(dosenA.penilaian.rata_rata, 3.5);
   assert.equal(dosenA.penilaian.skor, 70);
   assert.equal(dosenA.skor_total, 85);
+});
+
+test("student contribution endpoint returns only the requesting member's own score", async (t) => {
+  const store = createMockStore({
+    users: {
+      1: { id: 1, nama: "Ketua", email: "k@x.com", role: "mahasiswa", status: "aktif" },
+      2: { id: 2, nama: "Anggota A", email: "a@x.com", role: "mahasiswa", status: "aktif" },
+      3: { id: 3, nama: "Anggota B", email: "b@x.com", role: "mahasiswa", status: "aktif" },
+    },
+    projects: {
+      100: { id: 100, nama: "Proyek A", deskripsi: "", deadline: null },
+      101: { id: 101, nama: "Proyek lain", deskripsi: "", deadline: null },
+    },
+    project_members: {
+      "100_1": { project_id: 100, user_id: 1, peran_proyek: "ketua" },
+      "100_2": { project_id: 100, user_id: 2, peran_proyek: "anggota" },
+      "100_3": { project_id: 100, user_id: 3, peran_proyek: "anggota" },
+      "101_3": { project_id: 101, user_id: 3, peran_proyek: "ketua" },
+    },
+    tasks: {
+      1: { id: 1, project_id: 100, judul: "Tugas A", pic_id: 2, bobot: 5, deadline: null },
+      2: { id: 2, project_id: 100, judul: "Tugas B", pic_id: 3, bobot: 5, deadline: null },
+    },
+    progress_logs: {
+      1: { id: 1, task_id: 1, user_id: 2, persen: 80, created_at: "2026-01-01 00:00:00" },
+      2: { id: 2, task_id: 2, user_id: 3, persen: 100, created_at: "2026-01-01 00:00:00" },
+    },
+  });
+  const baseUrl = await listen(t, setupAuthzApp(store));
+
+  const response = await fetch(`${baseUrl}/api/projects/100/contribution`, { headers: { "x-user-id": "2" } });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.deepEqual(result.anggota.map((member) => member.id), [2]);
+  assert.equal(result.anggota[0].tugas.skor, 80);
+
+  assert.equal((await fetch(`${baseUrl}/api/projects/101/contribution`, {
+    headers: { "x-user-id": "2" },
+  })).status, 404);
 });
 
 test("atomic task updates, PIC immutability after progress, atomic course code swap, concurrent rating upsert, and PIC TOCTOU upload cleanup", async (t) => {
@@ -816,11 +870,11 @@ test("admin project-course mapping enforces authz, active course validation, rol
   assert.equal((await fetch(`${baseUrl}/api/projects/102`, { headers: { "x-user-id": "3" } })).status, 200);
 });
 
-test("public/daftar-proyek.js admin course mapping UI, inactive/no-dosen guards, filter preservation, rollback, and dosen isolation", async () => {
+test("public/daftar-proyek.js admin course mapping UI, navigation context, filter preservation, rollback, and dosen isolation", async () => {
   const komponenCode = fs.readFileSync(path.join(__dirname, "public", "komponen.js"), "utf8");
   const daftarCode = fs.readFileSync(path.join(__dirname, "public", "daftar-proyek.js"), "utf8");
 
-  function createHarness({ role, projectsData, coursesData, onPatch, confirmHandler }) {
+  function createHarness({ role, projectsData, coursesData, onPatch, confirmHandler, search = "" }) {
     const byId = new Map();
     const apiCalls = [];
     const patchCalls = [];
@@ -893,7 +947,7 @@ test("public/daftar-proyek.js admin course mapping UI, inactive/no-dosen guards,
         createElement: (tag) => makeNode(tag),
         getElementById: (id) => byId.get(id) || null,
       },
-      location: { search: "", hash: "", href: "" },
+      location: { search, hash: "", href: "" },
       URLSearchParams,
       el: (tag, attrs = {}, ...children) => makeNode(tag, attrs, ...children),
       UI: {
@@ -959,6 +1013,17 @@ test("public/daftar-proyek.js admin course mapping UI, inactive/no-dosen guards,
   const dosenHeaders = dosenH.byId.get("daftar").querySelectorAll("thead")[0].querySelectorAll("th").map((x) => x.textContent);
   assert.deepEqual(dosenHeaders, ["Proyek", "Progres", "Tugas", "Deadline", "Status", "Aksi"]);
   assert.equal(dosenH.byId.get("daftar").querySelectorAll("select").length, 0);
+
+  const focusH = createHarness({
+    role: "dosen",
+    projectsData: makeProjects(),
+    coursesData: baseCourses,
+    search: "?focus=tugas&action=history&filter=terlambat",
+  });
+  await focusH.flush();
+  const focusLink = focusH.byId.get("daftar").querySelectorAll("a")
+    .find((link) => link.attrs.href.startsWith("/proyek.html?id=102"));
+  assert.equal(focusLink.attrs.href, "/proyek.html?id=102&action=history&filter=terlambat#tugas");
 
   // 2. Admin UI renders "Belum dipetakan", course dropdowns, disabled inactive option only for existing legacy value,
   // preserves filter/search/sort across mapping, prompts extra confirmation for no-dosen MK, and rolls back on error/cancel

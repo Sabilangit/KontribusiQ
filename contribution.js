@@ -22,6 +22,16 @@ function createRouter({
   router.get("/", async (req, res) => {
     const akses = await getProjectAccess(req.params.projectId, req.user, deps);
     if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
+
+    if (req.user.role === "mahasiswa" && akses.peranProyek !== "ketua") {
+      if (!akses.peranProyek) return res.status(404).json({ error: "Proyek tidak ditemukan." });
+      const report = await hitungKontribusi(akses.project.id, {
+        viewer: { id: req.user.id, role: req.user.role, peranProyek: akses.peranProyek },
+        deps,
+      });
+      return res.json({ ...report, anggota: report.anggota.filter((member) => member.id === req.user.id) });
+    }
+
     if (!canViewReport(akses, req.user)) {
       return res
         .status(403)

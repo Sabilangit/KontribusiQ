@@ -24,11 +24,49 @@
   const params = new URLSearchParams(location.search);
   const awal = params.get("status") || location.hash.replace("#", "");
   const state = { filter: FILTER.some(([k]) => k === awal) ? awal : "semua", urut: "deadline", q: "" };
+  const rosterView = params.get("view") === "mahasiswa";
+  const studentId = params.get("student");
+  const fokus = ["tugas", "anggota", "penilaian", "kontribusi", "aktivitas"].includes(params.get("focus"))
+    ? params.get("focus")
+    : "";
+  const action = ["progress", "logs", "resources", "history", "invite", "add-task"].includes(params.get("action"))
+    ? params.get("action")
+    : "";
+  const filterTugas = ["belum_dimulai", "sedang_dikerjakan", "selesai", "terlambat"].includes(params.get("filter"))
+    ? params.get("filter")
+    : "";
   let semua = [];
   let courses = [];
   let courseMap = new Map();
   let coursesLoaded = false;
   let tombolPil = [];
+  let semuaMahasiswa = [];
+
+  if (rosterView && user.role !== "dosen") {
+    location.href = "/dashboard.html";
+    return;
+  }
+  if (rosterView) {
+    document.title = `${studentId ? "Detail mahasiswa" : "Daftar mahasiswa"} — KontribusiQ`;
+    $("crumbHalaman").textContent = studentId ? "Detail Mahasiswa" : "Daftar Mahasiswa";
+    $("judulHalaman").textContent = studentId ? "Detail mahasiswa." : "Daftar mahasiswa.";
+    $("deskripsiHalaman").textContent = studentId
+      ? "Informasi akun dan proyek yang dapat dipantau dalam lingkup pengampuan."
+      : "Mahasiswa dalam lingkup proyek yang dapat Anda pantau.";
+    $("pillsStatus").hidden = true;
+    $("urut").parentElement.hidden = true;
+    $("cari").placeholder = "Cari nama atau email mahasiswa...";
+    $("cari").closest(".search").querySelector("label").textContent = "Cari mahasiswa";
+    document.querySelector(".table-panel").setAttribute("aria-label", "Daftar mahasiswa");
+    if (studentId) $("cari").parentElement.hidden = true;
+  }
+
+  function detailHref(projectId) {
+    const query = new URLSearchParams({ id: String(projectId) });
+    if (action) query.set("action", action);
+    if (filterTugas) query.set("filter", filterTugas);
+    return `/proyek.html?${query.toString()}${fokus ? "#" + fokus : ""}`;
+  }
 
   function cocokFilter(p, k) {
     if (k === "semua") return true;
@@ -143,7 +181,7 @@
       const s = statusProyek(p);
       return el("tr", {},
         el("th", { scope: "row", class: "cell-nama" },
-          el("a", { href: "/proyek.html?id=" + p.id }, p.nama),
+          el("a", { href: detailHref(p.id) }, p.nama),
           el("small", {}, `${p.jumlah_anggota} anggota`)),
         tampilKolomCourse ? el("td", { "data-label": "Mata kuliah" }, buatPilihMataKuliah(p)) : null,
         el("td", { "data-label": "Progres" },
@@ -152,7 +190,7 @@
         el("td", { "data-label": "Deadline" }, tgl(p.deadline)),
         el("td", { "data-label": "Status" }, badge(s.label, s.kelas, s.ikon)),
         el("td", { "data-label": "Aksi" },
-          el("a", { class: "btn btn-quiet btn-sm", href: "/proyek.html?id=" + p.id, "aria-label": "Detail proyek " + p.nama },
+          el("a", { class: "btn btn-quiet btn-sm", href: detailHref(p.id), "aria-label": "Detail proyek " + p.nama },
             "Detail", UI.ikon("arrow-right"))));
     });
     return el("table", { class: "table" },
@@ -177,6 +215,10 @@
   }
 
   function render() {
+    if (rosterView) {
+      renderMahasiswa();
+      return;
+    }
     tombolPil.forEach(([k, b]) => b.setAttribute("aria-pressed", String(state.filter === k)));
 
     if (!semua.length) {
@@ -197,6 +239,70 @@
       daftar.replaceChildren(tabel(items));
     }
     hasil.textContent = `Menampilkan ${items.length} dari ${semua.length} proyek`;
+  }
+
+  function renderMahasiswa() {
+    if (studentId) {
+      const student = semuaMahasiswa[0];
+      if (!student) {
+        daftar.replaceChildren(kosong("users", "Mahasiswa tidak ditemukan dalam lingkup pengampuan."));
+        hasil.textContent = "";
+        return;
+      }
+      const kembali = el("a", { class: "btn btn-secondary btn-sm", href: "/daftar-proyek.html?view=mahasiswa" },
+        UI.ikon("arrow-left"), "Kembali ke daftar mahasiswa");
+      const proyek = student.proyek.length
+        ? el("ul", {}, ...student.proyek.map((project) =>
+            el("li", {},
+              el("a", { href: `/proyek.html?id=${project.id}#anggota` }, project.nama),
+              ` · ${project.peran_proyek === "ketua" ? "Ketua" : "Anggota"}`)))
+        : el("p", { class: "muted" }, "Tidak ada proyek dalam lingkup pengampuan.");
+      daftar.replaceChildren(
+        el("section", { class: "panel" },
+          el("div", { class: "panel-head" }, el("h2", {}, student.nama)),
+          el("div", { class: "panel-body" },
+            el("p", {}, student.email),
+            el("p", {}, badge(student.status === "aktif" ? "Aktif" : "Nonaktif", student.status === "aktif" ? "badge-success" : "badge-error")),
+            el("h3", {}, "Proyek dan kelompok"),
+            proyek,
+            kembali)));
+      hasil.textContent = `${student.proyek.length} proyek`;
+      return;
+    }
+
+    const q = state.q;
+    const items = semuaMahasiswa.filter((student) =>
+      !q || `${student.nama} ${student.email}`.toLowerCase().includes(q));
+    if (!items.length) {
+      const ulang = el("button", { type: "button", class: "btn btn-secondary btn-sm" }, "Reset pencarian");
+      ulang.addEventListener("click", () => {
+        state.q = "";
+        $("cari").value = "";
+        renderMahasiswa();
+      });
+      daftar.replaceChildren(kosong("users", "Tidak ada mahasiswa yang cocok dengan kata kunci.", ulang));
+    } else {
+      const baris = items.map((student) =>
+        el("tr", {},
+          el("th", { scope: "row", class: "cell-nama" },
+            el("a", { href: `/daftar-proyek.html?view=mahasiswa&student=${encodeURIComponent(student.id)}` }, student.nama)),
+          el("td", { "data-label": "Email" }, student.email),
+          el("td", { "data-label": "Proyek" },
+            ...student.proyek.map((project, index) => [
+              index ? el("span", {}, ", ") : null,
+              el("a", { href: `/proyek.html?id=${project.id}#anggota` }, project.nama),
+            ]).flat().filter(Boolean)),
+          el("td", { "data-label": "Status" },
+            badge(student.status === "aktif" ? "Aktif" : "Nonaktif", student.status === "aktif" ? "badge-success" : "badge-error"))));
+      daftar.replaceChildren(el("table", { class: "table" },
+        el("thead", {}, el("tr", {},
+          el("th", { scope: "col" }, "Mahasiswa"),
+          el("th", { scope: "col" }, "Email"),
+          el("th", { scope: "col" }, "Proyek"),
+          el("th", { scope: "col" }, "Status"))),
+        el("tbody", {}, ...baris)));
+    }
+    hasil.textContent = `Menampilkan ${items.length} dari ${semuaMahasiswa.length} mahasiswa`;
   }
 
   function bangunPil() {
@@ -225,6 +331,15 @@
     statusMuat.replaceChildren();
     daftar.replaceChildren(el("div", { class: "panel-body" }, skeleton(4)));
     try {
+      if (rosterView) {
+        const path = studentId
+          ? `/api/projects/students/${encodeURIComponent(studentId)}`
+          : "/api/projects/students";
+        const data = await api(path);
+        semuaMahasiswa = studentId ? [data.mahasiswa] : data.mahasiswa;
+        renderMahasiswa();
+        return;
+      }
       if (!isAdmin) {
         const d = await Topbar.dashboard(paksa);
         semua = d.proyek;
@@ -250,7 +365,7 @@
     } catch (e) {
       const ulang = el("button", { type: "button", class: "btn btn-secondary btn-sm" }, "Coba lagi");
       ulang.addEventListener("click", () => muat(true));
-      statusMuat.replaceChildren(alertGalat("Proyek gagal dimuat: " + e.message, ulang));
+      statusMuat.replaceChildren(alertGalat(`${rosterView ? "Mahasiswa" : "Proyek"} gagal dimuat: ${e.message}`, ulang));
       daftar.replaceChildren();
       hasil.textContent = "";
     }

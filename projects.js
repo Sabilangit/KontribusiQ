@@ -42,6 +42,56 @@ function createRouter({
     res.json({ courses });
   });
 
+  async function mahasiswaDalamLingkup(user) {
+    const projects = await getAccessibleProjects(user, deps);
+    const projectsById = new Map(projects.map((project) => [project.id, project]));
+    const projectIds = projects.map((project) => project.id);
+    const memberships = projectIds.length ? await listIn("project_members", "project_id", projectIds) : [];
+    const userMap = await getMany("users", memberships.map((member) => member.user_id));
+    const mahasiswa = new Map();
+
+    for (const membership of memberships) {
+      const userRecord = userMap.get(membership.user_id);
+      const project = projectsById.get(membership.project_id);
+      if (!userRecord || userRecord.role !== "mahasiswa" || !project) continue;
+
+      if (!mahasiswa.has(userRecord.id)) {
+        mahasiswa.set(userRecord.id, {
+          id: userRecord.id,
+          nama: userRecord.nama,
+          email: userRecord.email,
+          status: userRecord.status || "aktif",
+          proyek: [],
+        });
+      }
+      mahasiswa.get(userRecord.id).proyek.push({
+        id: project.id,
+        nama: project.nama,
+        peran_proyek: membership.peran_proyek,
+      });
+    }
+
+    return [...mahasiswa.values()]
+      .map((student) => ({
+        ...student,
+        proyek: student.proyek.sort((a, b) => a.nama.localeCompare(b.nama)),
+      }))
+      .sort((a, b) => a.nama.localeCompare(b.nama));
+  }
+
+  router.get("/students", requireRole("dosen"), async (req, res) => {
+    res.json({ mahasiswa: await mahasiswaDalamLingkup(req.user) });
+  });
+
+  router.get("/students/:studentId", requireRole("dosen"), async (req, res) => {
+    const studentId = validId(req.params.studentId);
+    if (!studentId) return res.status(404).json({ error: "Mahasiswa tidak ditemukan dalam lingkup pengampuan." });
+    const mahasiswa = await mahasiswaDalamLingkup(req.user);
+    const student = mahasiswa.find((item) => item.id === studentId);
+    if (!student) return res.status(404).json({ error: "Mahasiswa tidak ditemukan dalam lingkup pengampuan." });
+    res.json({ mahasiswa: student });
+  });
+
   router.post("/", requireRole("mahasiswa"), async (req, res) => {
     const body = req.body || {};
     const nama = String(body.nama || "").trim();

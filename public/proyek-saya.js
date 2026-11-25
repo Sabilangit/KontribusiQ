@@ -20,9 +20,25 @@
   const filterStatus = ["semua", "berjalan", "telat", "selesai", "kosong"].includes(params.get("status"))
     ? params.get("status")
     : "semua";
+  const fokus = ["tugas", "anggota", "penilaian", "kontribusi", "aktivitas"].includes(params.get("focus"))
+    ? params.get("focus")
+    : "";
+  const action = ["progress", "logs", "resources", "history", "invite", "add-task"].includes(params.get("action"))
+    ? params.get("action")
+    : "";
+  const filterTugas = ["belum_dimulai", "sedang_dikerjakan", "selesai", "terlambat"].includes(params.get("filter"))
+    ? params.get("filter")
+    : "";
   const state = { peran: filterPeran, status: filterStatus, urut: "deadline", q: "" };
   let semua = [];
   let tombolPil = [];
+
+  function detailHref(projectId) {
+    const query = new URLSearchParams({ id: String(projectId) });
+    if (action) query.set("action", action);
+    if (filterTugas) query.set("filter", filterTugas);
+    return `/proyek.html?${query.toString()}${fokus ? "#" + fokus : ""}`;
+  }
 
   function urutkan(a) {
     return [...a].sort((x, y) => {
@@ -41,7 +57,7 @@
       const s = statusProyek(p);
       return el("tr", {},
         el("th", { scope: "row", class: "cell-nama" },
-          el("a", { href: "/proyek.html?id=" + p.id }, p.nama),
+          el("a", { href: detailHref(p.id) }, p.nama),
           el("small", {}, `${p.jumlah_anggota} anggota`)),
         el("td", { "data-label": "Progres" },
           p.progres_persen === null ? el("span", { class: "muted" }, "Belum ada tugas") : progres(p.progres_persen, p.nama)),
@@ -50,7 +66,7 @@
         el("td", { "data-label": "Peran" },
           badge(LABEL_PERAN[p.peran_proyek] || p.peran_proyek, p.peran_proyek === "ketua" ? "badge-primary" : "")),
         el("td", { "data-label": "Aksi" },
-          el("a", { class: "btn btn-quiet btn-sm", href: "/proyek.html?id=" + p.id, "aria-label": "Detail proyek " + p.nama },
+          el("a", { class: "btn btn-quiet btn-sm", href: detailHref(p.id), "aria-label": "Detail proyek " + p.nama },
             "Detail", UI.ikon("arrow-right"))));
     });
     return el("table", { class: "table" },

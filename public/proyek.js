@@ -53,6 +53,13 @@ window.Proyek = (() => {
 
   const $ = (i) => document.getElementById(i);
   const id = Number(new URLSearchParams(location.search).get("id"));
+  const params = new URLSearchParams(location.search);
+  const action = ["progress", "logs", "resources", "history", "invite", "add-task"].includes(params.get("action"))
+    ? params.get("action")
+    : "";
+  let filterTugas = ["belum_dimulai", "sedang_dikerjakan", "selesai", "terlambat"].includes(params.get("filter"))
+    ? params.get("filter")
+    : "semua";
   const statusMuat = $("statusMuat");
   const projHead = $("projHead");
   const tabsWrap = $("tabsWrap");
@@ -273,7 +280,9 @@ window.Proyek = (() => {
       try {
         const { progres: logs } = await api(`/api/projects/${id}/tasks/${t.id}/progress`);
         const bagian = [];
-        if (user.role === "mahasiswa" && user.id === t.pic_id) bagian.push(formProgres(t));
+        if (action !== "resources" && user.role === "mahasiswa" && user.id === t.pic_id) {
+          bagian.push(formProgres(t));
+        }
         bagian.push(logs.length
           ? el("div", {}, ...logs.map((l) => barisLog(l, t.id)))
           : kosong("clock", "Belum ada log progres."));
@@ -325,13 +334,13 @@ window.Proyek = (() => {
     }
 
     // Pulihkan bagian yang sedang terbuka setelah data dimuat ulang.
-    if (set.has("progres")) {
+    if (set.has("progres") || ["progress", "logs", "resources"].includes(action)) {
       secProgres.hidden = false;
       detail.hidden = false;
       bProgres.setAttribute("aria-expanded", "true");
       muatProgres();
     }
-    if (set.has("riwayat")) {
+    if (set.has("riwayat") || action === "history") {
       secRiwayat.hidden = false;
       detail.hidden = false;
       bRiwayat.setAttribute("aria-expanded", "true");
@@ -365,21 +374,39 @@ window.Proyek = (() => {
     boleh: () => true,
     render(panel) {
       const ketua = ctx.project.peran_proyek === "ketua";
+      const filter = el("select", { class: "input", "aria-label": "Filter status tugas" },
+        el("option", { value: "semua" }, "Semua tugas"),
+        el("option", { value: "belum_dimulai" }, "Belum dikerjakan"),
+        el("option", { value: "sedang_dikerjakan" }, "Sedang dikerjakan"),
+        el("option", { value: "selesai" }, "Selesai"),
+        el("option", { value: "terlambat" }, "Terlambat"));
+      filter.value = filterTugas;
+      filter.addEventListener("change", () => {
+        filterTugas = filter.value;
+        tabTugas.render(panel);
+      });
       let tombolTambah = null;
       if (ketua) {
         tombolTambah = el("button", { type: "button", class: "btn btn-primary btn-sm" }, UI.ikon("plus"), "Tambah tugas");
         tombolTambah.addEventListener("click", () => bukaDialogTugas(null));
       }
-      const isi = ctx.tugas.length
+      const cocokFilter = (t) => filterTugas === "semua" ||
+        (filterTugas === "terlambat" ? terlambat(t) : t.status === filterTugas);
+      const tugasTampil = ctx.tugas.filter(cocokFilter);
+      const isi = tugasTampil.length
         ? el("div", { class: "panel table-panel" },
             el("table", { class: "table tugas-table" },
               el("thead", {}, el("tr", {},
                 th("Tugas"), th("PIC"), th("Bobot"), th("Deadline"), th("Progres", "col-progres"), th("Status"), th("Aksi"))),
-              el("tbody", {}, ...ctx.tugas.flatMap(barisTugas))))
+              el("tbody", {}, ...tugasTampil.flatMap(barisTugas))))
         : el("div", { class: "panel" },
-            kosong("file-text", ketua ? "Belum ada tugas. Tambahkan tugas pertama untuk membagi pekerjaan." : "Belum ada tugas."));
+            kosong("file-text", ctx.tugas.length
+              ? "Tidak ada tugas yang cocok dengan filter ini."
+              : ketua ? "Belum ada tugas. Tambahkan tugas pertama untuk membagi pekerjaan." : "Belum ada tugas."));
       panel.replaceChildren(
-        el("div", { class: "panel-toolbar" }, el("h2", {}, `Tugas (${ctx.tugas.length})`), tombolTambah),
+        el("div", { class: "panel-toolbar" },
+          el("h2", {}, `Tugas (${tugasTampil.length} dari ${ctx.tugas.length})`),
+          el("div", { class: "aksi" }, filter, tombolTambah)),
         isi);
     },
   };
@@ -613,6 +640,8 @@ window.Proyek = (() => {
     }
     bangunTabs();
     aktifkan(dariHash());
+    if (ctx.project.peran_proyek === "ketua" && action === "add-task") bukaDialogTugas(null);
+    if (ctx.project.peran_proyek === "ketua" && action === "invite") bukaDialogAnggota();
   }
 
   mulai();

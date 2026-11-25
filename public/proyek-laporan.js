@@ -122,8 +122,12 @@
   }
 
   async function renderKontribusi(panel, ctx) {
-    const aksi = el("div", { class: "aksi" }, tombolUlang("Hitung ulang", () => renderKontribusi(panel, ctx)), unduh(ctx.id));
-    const kepala = toolbar("Laporan kontribusi", aksi);
+    const mahasiswa = ctx.user.role === "mahasiswa" && ctx.project.peran_proyek !== "ketua";
+    const aksi = el("div", { class: "aksi" },
+      tombolUlang("Hitung ulang", () => renderKontribusi(panel, ctx)),
+      mahasiswa ? null : unduh(ctx.id));
+    const judul = mahasiswa ? "Ringkasan kontribusi saya" : "Laporan kontribusi";
+    const kepala = toolbar(judul, aksi);
     panel.replaceChildren(kepala, skeleton(4));
     try {
       const data = await api(`/api/projects/${ctx.id}/contribution`);
@@ -188,6 +192,9 @@
     ctx.project.peran_proyek === "ketua" || ctx.user.role === "dosen" || ctx.user.role === "admin";
 
   P.tabs.penilaian = { boleh: (ctx) => ctx.project.peran_proyek !== null, render: renderPenilaian };
-  P.tabs.kontribusi = { boleh: bolehLaporan, render: renderKontribusi };
+  P.tabs.kontribusi = {
+    boleh: (ctx) => ctx.project.peran_proyek !== null || ctx.user.role === "dosen" || ctx.user.role === "admin",
+    render: renderKontribusi,
+  };
   P.tabs.aktivitas = { boleh: bolehLaporan, render: renderAktivitas };
 })();
