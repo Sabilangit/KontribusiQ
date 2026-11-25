@@ -117,3 +117,18 @@ body.landing-page .lm-rv.lm-in { opacity: 1; transform: none; }
   body.landing-page, body.landing-page * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   body.landing-page .lm-rv { opacity: 1; transform: none; }
 }
+
+/* Perbaikan: reset layout kolom/baris bawaan landing.css (termasuk versi desktop) agar kartu tersusun vertikal */
+body.landing-page .issue-ledger, body.landing-page .role-ledger, body.landing-page .weight-ledger {
+  border-top: 0; margin-top: var(--s-6, 2rem); align-items: stretch;
+}
+body.landing-page .issue-ledger li, body.landing-page .role-ledger li {
+  display: flex; flex-direction: column; align-items: flex-start; gap: .5rem;
+  grid-template-columns: none; border-bottom: 1px solid var(--lm-line);
+}
+body.landing-page .issue-number { grid-row: auto; flex: none; }
+body.landing-page .issue-ledger h3, body.landing-page .role-ledger h3 { font-size: 1.15rem; font-weight: 700; margin: 0; }
+body.landing-page .issue-ledger p, body.landing-page .role-ledger p { grid-column: auto; max-width: none; margin: 0; }
+body.landing-page .weight-ledger > div { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: .25rem; border-bottom: 1px solid var(--lm-line); }
+body.landing-page .weight-ledger dt { order: 2; color: var(--text-2); }
+body.landing-page .weight-ledger dd { order: 1; }
