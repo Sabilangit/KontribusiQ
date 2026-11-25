@@ -1238,7 +1238,7 @@
 
   .landing-page .preview-tabs button {
     padding-inline: var(--s-1);
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
   }
 
   .landing-page .preview-body {
@@ -1265,7 +1265,7 @@
   }
 
   .landing-page .score-parts dt {
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
   }
 
   .landing-page .score-parts dd {
@@ -1415,6 +1415,17 @@
   }
 }
 
+@media (min-width: 768px) and (max-width: 959px) {
+  .landing-page .nav-link {
+    padding-inline: var(--s-2);
+    white-space: nowrap;
+  }
+
+  .landing-page .nav-actions {
+    margin-left: var(--s-2);
+  }
+}
+
 @media (min-width: 960px) {
   .landing-page .hero-grid {
     grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
@@ -1449,6 +1460,435 @@
 @media (min-width: 1280px) {
   .landing-page .container {
     width: min(72rem, calc(100% - 4rem));
+  }
+}
+
+/* Contribution Atlas: editorial rhythm, ruled records, and a single visual trail. */
+.landing-page {
+  --r-control: 4px;
+  --r-panel: 2px;
+}
+
+.landing-page .nav-link[aria-current="location"] {
+  border-radius: 0;
+  box-shadow: inset 0 -2px 0 var(--accent);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.landing-page .hero {
+  background: var(--bg);
+}
+
+.landing-page .hero-copy {
+  max-width: 32rem;
+}
+
+.landing-page .hero-overline {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: 0 0 var(--s-3);
+  color: var(--accent);
+  font-family: var(--landing-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.landing-page .hero-overline::before {
+  width: 2rem;
+  height: 1px;
+  background: currentColor;
+  content: "";
+}
+
+.landing-page .hero h1 {
+  max-width: none;
+  font-size: clamp(2rem, 3.9vw, 3.5rem);
+  line-height: 1.04;
+  letter-spacing: -0.045em;
+}
+
+.landing-page .hero h1 span {
+  color: var(--primary);
+}
+
+.landing-page .hero-grid {
+  gap: clamp(2rem, 4.5vw, 4.5rem);
+}
+
+.landing-page .contribution-preview {
+  border-radius: 2px;
+  box-shadow: 0.5rem 0.5rem 0 var(--border);
+}
+
+.landing-page .preview-head,
+.landing-page .task-ledger-head {
+  flex-wrap: wrap;
+  padding: var(--s-4) var(--s-5);
+}
+
+.landing-page .preview-kicker,
+.landing-page .ledger-label {
+  color: var(--accent);
+  font-family: var(--landing-mono);
+  font-size: 0.6875rem;
+}
+
+.landing-page .preview-title {
+  font-size: 1.375rem;
+  letter-spacing: -0.025em;
+}
+
+.landing-page .sample-label {
+  border-radius: 2px;
+  font-size: 0.6875rem;
+}
+
+.landing-page .preview-tabs {
+  gap: 0;
+  padding: 0 var(--s-4);
+}
+
+.landing-page .preview-tabs button {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  font-size: 0.8125rem;
+}
+
+.landing-page .preview-tabs button[aria-selected="true"] {
+  background: transparent;
+  border-color: var(--accent);
+  box-shadow: none;
+  color: var(--primary);
+}
+
+.landing-page .preview-panel h3 {
+  font-size: 1.125rem;
+}
+
+.landing-page .trail-fallback {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.landing-page .trail-fallback li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: var(--s-2) var(--s-3);
+  padding: 0 0 var(--s-3);
+}
+
+.landing-page .trail-fallback li:not(:last-child)::after {
+  position: absolute;
+  top: 1.75rem;
+  bottom: 0;
+  left: 0.875rem;
+  border-left: 1px solid var(--border);
+  content: "";
+}
+
+.landing-page .trail-marker,
+.landing-page .trail-step-number {
+  color: var(--accent);
+  font-family: var(--landing-mono);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.landing-page .trail-marker {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  background: var(--surface);
+  border: 1px solid var(--accent);
+}
+
+.landing-page .trail-fallback h4,
+.landing-page .trail-detail h4 {
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.landing-page .trail-fallback p {
+  margin: var(--s-1) 0 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.landing-page .trail-stepper {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--s-2);
+  margin-bottom: var(--s-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.landing-page .trail-step {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--s-1);
+  min-width: 0;
+  min-height: 3.5rem;
+  padding: var(--s-2);
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--text-2);
+  font: 500 0.75rem / 1.35 var(--font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.landing-page .trail-step:hover,
+.landing-page .trail-step[aria-pressed="true"] {
+  color: var(--primary);
+}
+
+.landing-page .trail-step[aria-pressed="true"] {
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+
+.landing-page .trail-detail {
+  padding: var(--s-3);
+  background: var(--bg);
+  border-left: 3px solid var(--accent);
+}
+
+.landing-page .trail-detail-label,
+.landing-page .trail-artifact span {
+  margin: 0 0 var(--s-1);
+  color: var(--text-2);
+  font-size: 0.75rem;
+}
+
+.landing-page .trail-detail-content > p:not(.trail-detail-label) {
+  margin: var(--s-1) 0 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.landing-page .trail-artifact {
+  display: grid;
+  gap: var(--s-1);
+  margin-top: var(--s-3);
+  padding-top: var(--s-2);
+  border-top: 1px solid var(--border);
+}
+
+.landing-page .trail-artifact strong {
+  font-size: var(--fs-sm);
+}
+
+.landing-page .trail-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-2);
+  margin-top: var(--s-3);
+}
+
+.landing-page .trail-actions .btn {
+  min-height: 2.75rem;
+}
+
+.landing-page .trail-actions .btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.landing-page .trail-caption {
+  margin: var(--s-3) 0 0;
+  color: var(--text-2);
+  font-size: 0.75rem;
+}
+
+.landing-page .context-heading .section-index {
+  color: var(--accent);
+  font-family: var(--landing-mono);
+  font-size: 0.6875rem;
+}
+
+.landing-page .issue-ledger li {
+  gap: var(--s-2) var(--s-4);
+}
+
+.landing-page .issue-number {
+  color: var(--accent);
+}
+
+.landing-page .section-workflow {
+  background: var(--bg);
+}
+
+.landing-page .workflow-stepper {
+  gap: 0 var(--s-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.landing-page .workflow-step {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+}
+
+.landing-page .workflow-step[aria-pressed="true"] {
+  border-bottom-color: var(--accent);
+  background: transparent;
+  box-shadow: none;
+}
+
+.landing-page .workflow-step-number {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+
+.landing-page .workflow-detail,
+.landing-page .task-ledger {
+  border-radius: 2px;
+}
+
+.landing-page .workflow-detail {
+  border-left: 3px solid var(--primary);
+}
+
+.landing-page .section-evidence,
+.landing-page .section-roles {
+  background: var(--surface);
+}
+
+.landing-page .task-ledger {
+  box-shadow: 0.5rem 0.5rem 0 var(--border);
+}
+
+.landing-page .member-explorer {
+  background: var(--bg);
+}
+
+.landing-page .member-choice,
+.landing-page .role-choice {
+  border-radius: 2px;
+}
+
+.landing-page .role-choice {
+  min-height: 2.75rem;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+}
+
+.landing-page .role-choice[aria-pressed="true"] {
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid var(--accent);
+  box-shadow: none;
+}
+
+.landing-page .weight-ledger dd {
+  font-size: 1.5rem;
+}
+
+.landing-page .weight-ledger div:last-child dd {
+  color: var(--accent);
+}
+
+.landing-page .contribution-controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: var(--s-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.landing-page .contribution-choice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: var(--s-2);
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--text-2);
+  font: 500 0.75rem / 1.3 var(--font);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color var(--t-fast) var(--ease),
+              color var(--t-fast) var(--ease);
+}
+
+.landing-page .contribution-choice:hover {
+  color: var(--primary);
+}
+
+.landing-page .contribution-choice[aria-pressed="true"] {
+  border-bottom-color: var(--accent);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.landing-page .contribution-preview tbody tr[data-contribution-selected="true"] {
+  background: var(--primary-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.landing-page .contribution-summary {
+  margin: 0 0 var(--s-3);
+  color: var(--text-2);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.landing-page .cta {
+  border-top: 4px solid var(--accent);
+}
+
+@media (max-width: 479px) {
+  .landing-page .contribution-choice {
+    padding-inline: var(--s-1);
+    font-size: 0.75rem;
+  }
+}
+
+@media (min-width: 640px) {
+  .landing-page .trail-stepper {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 768px) {
+  .landing-page .section-context,
+  .landing-page .section-roles {
+    background: var(--surface);
+  }
+}
+
+@media (min-width: 960px) {
+  .landing-page .hero-grid {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  }
+
+  .landing-page .hero-copy {
+    padding-block: var(--s-4);
+  }
+
+  .landing-page .workflow-stepper {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 

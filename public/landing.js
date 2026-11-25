@@ -63,6 +63,34 @@
     }
   }
 
+  const sectionNavLinks = Array.from(document.querySelectorAll(".site-header .nav-link[href^='#']"));
+  const navSections = sectionNavLinks
+    .map((link) => document.getElementById(link.hash.slice(1)))
+    .filter(Boolean);
+
+  if (typeof window.IntersectionObserver === "function" && navSections.length > 0) {
+    const setCurrentSection = (sectionId) => {
+      sectionNavLinks.forEach((link) => {
+        if (link.hash === `#${sectionId}`) {
+          link.setAttribute("aria-current", "location");
+        } else {
+          link.removeAttribute("aria-current");
+        }
+      });
+    };
+
+    const sectionObserver = new IntersectionObserver((entries) => {
+      const current = entries
+        .filter((entry) => entry.isIntersecting)
+        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+      if (current) {
+        setCurrentSection(current.target.id);
+      }
+    }, { rootMargin: "-20% 0px -65% 0px", threshold: 0 });
+
+    navSections.forEach((section) => sectionObserver.observe(section));
+  }
+
   const preview = document.querySelector("[data-preview]");
   if (preview) {
     const tablist = preview.querySelector("[data-preview-controls]");
@@ -126,6 +154,201 @@
           setActiveTab(tabs.length - 1, true);
         }
       });
+    }
+
+    const contributionControls = preview.querySelector("[data-contribution-controls]");
+    const contributionSummary = preview.querySelector("[data-contribution-summary]");
+    const contributionRows = Array.from(preview.querySelectorAll("tr[data-contribution-member]"));
+
+    if (contributionControls && contributionSummary && contributionRows.length > 1) {
+      const members = contributionRows.map((row) => ({
+        key: row.dataset.contributionMember,
+        label: row.dataset.contributionLabel,
+        row,
+        parts: Array.from(row.querySelectorAll(".score-parts dd"), (value) => value.textContent.trim()),
+        total: row.querySelector(".score-total dd")?.textContent.trim() || ""
+      }));
+
+      if (members.every((member) => member.key && member.label && member.parts.length === 3 && member.total)) {
+        const buttons = members.map((member) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "contribution-choice";
+          button.dataset.contributionChoice = member.key;
+          button.setAttribute("aria-pressed", "false");
+          button.tabIndex = -1;
+          button.textContent = member.label;
+          contributionControls.append(button);
+          return button;
+        });
+
+        const selectMember = (activeIndex) => {
+          const active = members[activeIndex];
+          buttons.forEach((button, index) => {
+            const isActive = index === activeIndex;
+            button.setAttribute("aria-pressed", String(isActive));
+            button.tabIndex = isActive ? 0 : -1;
+            members[index].row.dataset.contributionSelected = String(isActive);
+          });
+          contributionSummary.textContent =
+            `${active.label}: tugas ${active.parts[0]}, ketepatan waktu ${active.parts[1]}, ` +
+            `penilaian rekan ${active.parts[2]}, skor total ${active.total}. Data ilustratif.`;
+        };
+
+        contributionControls.addEventListener("click", (event) => {
+          if (!(event.target instanceof Element)) {
+            return;
+          }
+          const button = event.target.closest("button[data-contribution-choice]");
+          const index = buttons.indexOf(button);
+          if (index >= 0) {
+            selectMember(index);
+          }
+        });
+
+        contributionControls.addEventListener("keydown", (event) => {
+          const currentButton = event.target instanceof Element
+            ? event.target.closest("button[data-contribution-choice]")
+            : null;
+          const index = buttons.indexOf(currentButton);
+          if (index < 0) {
+            return;
+          }
+
+          let nextIndex = index;
+          if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+            nextIndex = (index + 1) % buttons.length;
+          } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+            nextIndex = (index - 1 + buttons.length) % buttons.length;
+          } else if (event.key === "Home") {
+            nextIndex = 0;
+          } else if (event.key === "End") {
+            nextIndex = buttons.length - 1;
+          } else {
+            return;
+          }
+
+          event.preventDefault();
+          selectMember(nextIndex);
+          buttons[nextIndex].focus();
+        });
+
+        selectMember(0);
+        contributionControls.hidden = false;
+      }
+    }
+  }
+
+  const trailFallback = document.querySelector("[data-trail-fallback]");
+  const trailInteractive = document.querySelector("[data-trail-interactive]");
+
+  if (trailFallback && trailInteractive) {
+    const steps = Array.from(trailFallback.querySelectorAll(":scope > li"));
+    const controls = trailInteractive.querySelector("[data-trail-controls]");
+    const title = trailInteractive.querySelector("[data-trail-title]");
+    const copy = trailInteractive.querySelector("[data-trail-copy]");
+    const artifact = trailInteractive.querySelector("[data-trail-artifact]");
+    const detail = trailInteractive.querySelector("#trail-detail");
+    const moveButtons = Array.from(trailInteractive.querySelectorAll("[data-trail-move]"));
+
+    if (steps.length > 0 && controls && title && copy && artifact && detail && moveButtons.length === 2) {
+      const stepData = steps.map((step) => ({
+        title: step.querySelector("h4")?.textContent.trim() || "",
+        copy: step.querySelector("[data-trail-copy]")?.textContent.trim() || "",
+        artifact: step.dataset.trailArtifact || ""
+      }));
+
+      if (stepData.every((step) => step.title && step.copy && step.artifact)) {
+        const buttons = stepData.map((step, index) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "trail-step";
+          button.dataset.trailStep = String(index);
+          button.setAttribute("aria-controls", detail.id);
+          button.setAttribute("aria-pressed", "false");
+
+          const number = document.createElement("span");
+          number.className = "trail-step-number";
+          number.textContent = String(index + 1).padStart(2, "0");
+
+          const label = document.createElement("span");
+          label.textContent = step.title;
+          button.append(number, label);
+          controls.append(button);
+          return button;
+        });
+
+        let activeStep = 0;
+        const renderStep = (index) => {
+          activeStep = Math.max(0, Math.min(index, stepData.length - 1));
+          buttons.forEach((button, buttonIndex) => {
+            const isActive = buttonIndex === activeStep;
+            button.setAttribute("aria-pressed", String(isActive));
+            button.tabIndex = isActive ? 0 : -1;
+          });
+          title.textContent = stepData[activeStep].title;
+          copy.textContent = stepData[activeStep].copy;
+          artifact.textContent = stepData[activeStep].artifact;
+          moveButtons.forEach((button) => {
+            const direction = Number(button.dataset.trailMove);
+            button.disabled = activeStep + direction < 0 || activeStep + direction >= stepData.length;
+          });
+        };
+
+        controls.addEventListener("click", (event) => {
+          if (!(event.target instanceof Element)) {
+            return;
+          }
+          const button = event.target.closest("button[data-trail-step]");
+          const index = buttons.indexOf(button);
+          if (index >= 0) {
+            renderStep(index);
+          }
+        });
+
+        controls.addEventListener("keydown", (event) => {
+          const currentButton = event.target instanceof Element
+            ? event.target.closest("button[data-trail-step]")
+            : null;
+          const index = buttons.indexOf(currentButton);
+          if (index < 0) {
+            return;
+          }
+
+          let nextIndex = index;
+          if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+            nextIndex = Math.min(index + 1, buttons.length - 1);
+          } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+            nextIndex = Math.max(index - 1, 0);
+          } else if (event.key === "Home") {
+            nextIndex = 0;
+          } else if (event.key === "End") {
+            nextIndex = buttons.length - 1;
+          } else {
+            return;
+          }
+
+          event.preventDefault();
+          renderStep(nextIndex);
+          buttons[nextIndex].focus();
+        });
+
+        trailInteractive.addEventListener("click", (event) => {
+          if (!(event.target instanceof Element)) {
+            return;
+          }
+          const button = event.target.closest("[data-trail-move]");
+          if (!button || button.disabled) {
+            return;
+          }
+          renderStep(activeStep + Number(button.dataset.trailMove));
+          buttons[activeStep].focus();
+        });
+
+        renderStep(0);
+        trailFallback.hidden = true;
+        trailInteractive.hidden = false;
+      }
     }
   }
 

@@ -8,10 +8,13 @@ Landing page statis menggunakan HTML, CSS, dan JavaScript biasa.
 3. Untuk pengembangan, buka folder di VS Code dan jalankan dengan Live Server.
 
 ## Struktur
-- `index.html` — struktur, konten, dan metadata SEO/social sharing.
-- `style.css` — desain, layout responsif, dan animasi.
-- `script.js` — menu mobile, navigasi aktif, dan animasi saat scroll.
+- `index.html` — struktur, konten, dan metadata SEO/social sharing landing page.
+- `design.css` — token dan komponen bersama.
+- `landing.css` — token, layout responsif, visual, dan reduced-motion khusus landing page.
+- `landing-init.js` — menandai progressive enhancement sebelum stylesheet dimuat.
+- `landing.js` — menu, navigasi aktif, preview produk, explorer kontribusi, workflow, dan perspektif peran.
 - `favicon.svg` — ikon tab browser.
+- `icons.svg` — ikon antarmuka.
 - `robots.txt` — aturan crawling dasar.
 
 ## Persiapan publikasi

@@ -40,6 +40,7 @@
         <a class="nav-link" href="#fitur">Fitur</a>
         <a class="nav-link" href="#cara-kerja">Cara kerja</a>
         <a class="nav-link" href="#peran">Peran</a>
+        <a class="nav-link" href="#transparansi">Transparansi</a>
         <div class="nav-actions">
           <a class="btn btn-secondary btn-sm" href="masuk.html">Masuk</a>
           <a class="btn btn-primary btn-sm" href="daftar.html">Daftar</a>
@@ -52,6 +53,7 @@
     <section class="hero" id="beranda" aria-labelledby="hero-title">
       <div class="container hero-grid">
         <div class="hero-copy">
+          <p class="hero-overline">Peta kerja kelompok</p>
           <h1 id="hero-title">Kerja kelompok,<span>kontribusi terukur.</span></h1>
           <p class="lead">Setiap anggota punya peran. Setiap progres punya catatan. Bantu kelompok bekerja lebih terarah dan membuat kontribusi terlihat jelas.</p>
           <div class="hero-actions">
@@ -64,14 +66,14 @@
         <figure class="contribution-preview" aria-labelledby="preview-title" data-preview>
           <div class="preview-head">
             <div>
-              <p class="preview-kicker">Pratinjau produk</p>
-              <h2 class="preview-title" id="preview-title">Logbook kolaborasi</h2>
+              <p class="preview-kicker">Jejak kerja yang terbaca</p>
+              <h2 class="preview-title" id="preview-title">Atlas kontribusi</h2>
             </div>
             <span class="sample-label">Data ilustratif</span>
           </div>
           <div class="preview-tabs" data-preview-controls role="tablist" aria-label="Pilih tampilan produk" hidden>
             <button type="button" id="preview-tab-project" role="tab" aria-controls="preview-project" aria-selected="true" tabindex="0">Ringkasan proyek</button>
-            <button type="button" id="preview-tab-logbook" role="tab" aria-controls="preview-logbook" aria-selected="false" tabindex="-1">Logbook aktivitas</button>
+            <button type="button" id="preview-tab-logbook" role="tab" aria-controls="preview-logbook" aria-selected="false" tabindex="-1">Jejak tugas</button>
             <button type="button" id="preview-tab-contribution" role="tab" aria-controls="preview-contribution" aria-selected="false" tabindex="-1">Ringkasan kontribusi</button>
           </div>
           <div class="preview-body">
@@ -85,23 +87,59 @@
               </ul>
             </section>
             <section class="preview-panel" id="preview-logbook" role="tabpanel" aria-labelledby="preview-tab-logbook" tabindex="0">
-              <h3>Catatan progres</h3>
-              <p class="preview-panel-copy">Contoh riwayat catatan; bukan aktivitas langsung.</p>
-              <ol class="logbook-records">
-                <li><span class="record-mark">01</span><div><strong>Riset kebutuhan</strong><p>Anggota A: Merangkum kebutuhan awal.</p></div><span class="logbook-type">Catatan progres</span></li>
-                <li><span class="record-mark">02</span><div><strong>Rancangan sistem</strong><p>Anggota B: Menyusun rancangan untuk ditinjau kelompok.</p></div><span class="logbook-type">Catatan progres</span></li>
-              </ol>
+              <h3>Jejak satu tugas</h3>
+              <p class="preview-panel-copy">Ikuti contoh data dari tugas dibagikan hingga ringkasan kontribusi.</p>
+              <div class="trail-explorer" data-trail>
+                <ol class="trail-fallback" data-trail-fallback>
+                  <li data-trail-artifact="Tugas, penanggung jawab, bobot, dan tenggat">
+                    <span class="trail-marker" aria-hidden="true">01</span>
+                    <div><h4>Tugas dibagikan</h4><p data-trail-copy>Tugas dibuat dengan penanggung jawab, bobot, dan tenggat.</p></div>
+                  </li>
+                  <li data-trail-artifact="Persentase, catatan, waktu, dan pengirim">
+                    <span class="trail-marker" aria-hidden="true">02</span>
+                    <div><h4>Progres dicatat</h4><p data-trail-copy>Penanggung jawab memperbarui persentase dan menulis catatan pekerjaan.</p></div>
+                  </li>
+                  <li data-trail-artifact="Tautan atau screenshot pada catatan progres">
+                    <span class="trail-marker" aria-hidden="true">03</span>
+                    <div><h4>Bukti dilampirkan</h4><p data-trail-copy>Tautan atau screenshot dapat menyertai catatan progres.</p></div>
+                  </li>
+                  <li data-trail-artifact="Ringkasan kontribusi dalam laporan PDF atau Excel">
+                    <span class="trail-marker" aria-hidden="true">04</span>
+                    <div><h4>Ringkasan ditinjau</h4><p data-trail-copy>Laporan merangkum tugas, ketepatan waktu, dan penilaian rekan untuk ditinjau dosen.</p></div>
+                  </li>
+                </ol>
+                <div class="trail-interactive" data-trail-interactive hidden>
+                  <div class="trail-stepper" data-trail-controls role="group" aria-label="Pilih bagian jejak tugas"></div>
+                  <div class="trail-detail" id="trail-detail" role="group" aria-labelledby="trail-detail-title">
+                    <div class="trail-detail-content" role="status" aria-live="polite" aria-atomic="true">
+                      <p class="trail-detail-label">Bagian terpilih</p>
+                      <h4 id="trail-detail-title" data-trail-title></h4>
+                      <p data-trail-copy></p>
+                      <div class="trail-artifact"><span>Yang tercatat</span><strong data-trail-artifact></strong></div>
+                    </div>
+                    <div class="trail-actions">
+                      <button class="btn btn-secondary btn-sm" type="button" data-trail-move="-1">Sebelumnya</button>
+                      <button class="btn btn-secondary btn-sm" type="button" data-trail-move="1">Berikutnya</button>
+                    </div>
+                  </div>
+                </div>
+                <p class="trail-caption">Ilustrasi alur, bukan aktivitas langsung.</p>
+              </div>
             </section>
             <section class="preview-panel" id="preview-contribution" role="tabpanel" aria-labelledby="preview-tab-contribution" tabindex="0">
               <h3>Rincian kontribusi</h3>
               <p class="preview-panel-copy">Contoh data untuk menjelaskan komponen ringkasan.</p>
+              <div class="contribution-explorer">
+                <div class="contribution-controls" data-contribution-controls role="group" aria-label="Pilih anggota untuk meninjau rincian kontribusi" hidden></div>
+                <p class="contribution-summary" data-contribution-summary role="status" aria-live="polite" aria-atomic="true">Tabel memuat contoh rincian tugas, waktu, penilaian rekan, dan skor total setiap anggota.</p>
+              </div>
               <table>
                 <caption class="sr-only">Contoh rincian kontribusi tiga anggota. Nama dan angka bersifat ilustratif.</caption>
                 <thead>
                   <tr><th scope="col">Anggota</th><th scope="col">Rincian kontribusi</th></tr>
                 </thead>
                 <tbody>
-                  <tr>
+                  <tr data-contribution-member="a" data-contribution-label="Anggota A">
                     <th scope="row">Anggota A</th>
                     <td><div class="member-score">
                       <dl class="score-parts">
@@ -110,7 +148,7 @@
                       <dl class="score-total"><dt>Skor total</dt><dd>88</dd></dl>
                     </div></td>
                   </tr>
-                  <tr>
+                  <tr data-contribution-member="b" data-contribution-label="Anggota B">
                     <th scope="row">Anggota B</th>
                     <td><div class="member-score">
                       <dl class="score-parts">
@@ -119,7 +157,7 @@
                       <dl class="score-total"><dt>Skor total</dt><dd>68</dd></dl>
                     </div></td>
                   </tr>
-                  <tr>
+                  <tr data-contribution-member="c" data-contribution-label="Anggota C">
                     <th scope="row">Anggota C</th>
                     <td><div class="member-score">
                       <dl class="score-parts">
@@ -140,7 +178,10 @@
     <section class="section section-context" id="masalah" aria-labelledby="context-title">
       <div class="container">
         <div class="context-intro">
-          <h2 id="context-title">Kerja kelompok seharusnya bisa ditelusuri.</h2>
+          <div class="context-heading">
+            <p class="section-index">Sebelum ada catatan</p>
+            <h2 id="context-title">Kerja kelompok seharusnya bisa ditelusuri.</h2>
+          </div>
           <div class="prose">
             <p>Pembagian kerja dan perkembangan tugas sering tersebar di percakapan. Tanpa catatan yang utuh, proses di balik hasil akhir sulit dipahami bersama.</p>
             <p>KontribusiQ menyatukan tugas, progres, dan evaluasi dalam alur kerja yang lebih terstruktur.</p>
@@ -319,6 +360,7 @@
         <a href="#fitur">Fitur</a>
         <a href="#cara-kerja">Cara kerja</a>
         <a href="#peran">Peran</a>
+        <a href="#transparansi">Transparansi</a>
         <a href="masuk.html">Masuk</a>
         <a href="daftar.html">Daftar</a>
       </nav>
