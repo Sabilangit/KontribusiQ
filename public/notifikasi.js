@@ -1,11 +1,13 @@
 (async () => {
   const user = await Topbar.pasang({ aktif: "notifikasi" });
-  if (user.role !== "mahasiswa") {
+  if (user.role !== "mahasiswa" && user.role !== "dosen") {
     location.href = "/dashboard.html";
     return;
   }
   if (user.peranNavigasi === "ketua") {
     document.querySelector(".crumbs span").textContent = "Ruang Ketua / Mahasiswa";
+  } else if (user.role === "dosen") {
+    document.querySelector(".crumbs span").textContent = "Dosen pengampu";
   }
 
   const $ = (id) => document.getElementById(id);

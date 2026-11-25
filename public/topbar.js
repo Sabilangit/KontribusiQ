@@ -213,6 +213,7 @@
           { teks: "Ekspor Excel", tersedia: false, alasan: "Pilih proyek pada halaman laporan untuk mengunduh Excel." },
         ],
       },
+      { kunci: "notifikasi", teks: "Notifikasi", href: "/notifikasi.html", ikon: "bell" },
       PROFIL,
     ],
     admin: [
@@ -312,6 +313,7 @@
       if (!item.href) return false;
       const target = new URL(item.href, location.origin);
       if (target.pathname !== route.pathname) return false;
+      if (target.pathname === "/placeholder.html") return target.search === route.search;
       if (item.query) return route.searchParams.get(item.query[0]) === item.query[1];
       if (target.hash) return route.hash === target.hash;
       return !route.search && !route.hash;
@@ -346,11 +348,18 @@
             if (cocokRoute(child)) childLink.setAttribute("aria-current", "page");
             children.append(childLink);
           } else {
-            children.append(h("span", {
-              class: "side-sublink is-disabled",
+            const params = new URLSearchParams({
+              judul: child.teks,
+              alasan: child.alasan || "Fitur ini belum tersedia.",
+            });
+            const placeholderHref = "/placeholder.html?" + params.toString();
+            const childLink = h("a", {
+              class: "side-sublink",
+              href: placeholderHref,
               title: child.alasan || "Fitur belum tersedia",
-              "aria-disabled": "true",
-            }, child.teks));
+            }, child.teks);
+            if (cocokRoute({ href: placeholderHref })) childLink.setAttribute("aria-current", "page");
+            children.append(childLink);
           }
         }
         toggle.addEventListener("click", () => {

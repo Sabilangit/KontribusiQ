@@ -125,14 +125,16 @@ function createRouter({
           );
 
     const notifikasi = [];
-    if (!lihatSemua) {
+    if (!lihatSemua || user.role === "dosen") {
       for (const task of tasks) {
         if (task.persen >= 100) continue;
         const milik = task.pic_id === user.id;
-        if (!milik && !ketuaDi.has(task.project_id)) continue;
+        if (user.role !== "dosen" && !milik && !ketuaDi.has(task.project_id)) continue;
 
         const projectName = namaProyek.get(task.project_id);
-        const sebut = milik
+        const sebut = user.role === "dosen"
+          ? `Tugas "${task.judul}" milik ${task.pic_nama} di proyek "${projectName}"`
+          : milik
           ? `Tugas "${task.judul}" di proyek "${projectName}"`
           : `Tugas "${task.judul}" milik ${task.pic_nama} di proyek "${projectName}"`;
         const sisa = task.deadline ? hariSelisih(task.deadline, hariIni) : null;
