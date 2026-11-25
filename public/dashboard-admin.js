@@ -36,41 +36,32 @@ window.DashboardAdmin = async (user) => {
         el("section", { class: "panel", "aria-labelledby": "hBatas" },
           el("div", { class: "panel-head" }, el("h2", { id: "hBatas" }, "Batas akses")),
           el("div", { class: "panel-body" },
-            el("p", { class: "grp-help", style: "margin:var(--s-3) 0 var(--s-2)" },
+            el("p", { class: "grp-help my-3-2" },
               "Admin membuat akun dosen dan melihat data. Admin tidak mengedit log, rating, tugas, atau skor mahasiswa."))))));
 
   const kpi = (label, nilai) =>
     el("div", { class: "kpi" }, el("dt", {}, label), el("dd", {}, String(nilai)));
 
-  function tampilKpi(users) {
-    const n = (r) => users.filter((u) => u.role === r).length;
-    const batas = Date.now() - 7 * 24 * 60 * 60 * 1000;
-    const baru = users.filter((u) => {
-      const dibuat = new Date(String(u.created_at).replace(" ", "T") + "Z");
-      return !Number.isNaN(dibuat.getTime()) && dibuat.getTime() >= batas;
-    }).length;
+  function tampilKpi(counts) {
     kpis.replaceChildren(
-      kpi("Total pengguna", users.length),
-      kpi("Mahasiswa", n("mahasiswa")),
-      kpi("Dosen", n("dosen")),
-      kpi("Admin", n("admin")),
-      kpi("Pengguna baru 7 hari", baru));
+      kpi("Total pengguna", counts.total),
+      kpi("Mahasiswa", counts.mahasiswa),
+      kpi("Dosen", counts.dosen),
+      kpi("Admin", counts.admin),
+      kpi("Pengguna baru 7 hari", counts.baru_7_hari));
   }
 
-  function tampilAktivitas(users) {
-    if (!users.length) {
+  function tampilAktivitas(terbaru) {
+    if (!terbaru || !terbaru.length) {
       isiAktivitas.replaceChildren(kosong("users", "Belum ada pengguna."));
       return;
     }
-    const terbaru = [...users]
-      .sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : b.id - a.id))
-      .slice(0, 5);
     isiAktivitas.replaceChildren(
       ...terbaru.map((u) =>
         el("div", { class: "act-item" },
-          el("time", {}, tgl(u.created_at.slice(0, 10))),
+          el("time", {}, u.created_at ? tgl(String(u.created_at).slice(0, 10)) : "-"),
           el("span", { class: "act-text" }, `Akun ${LABEL[u.role] || u.role} dibuat: ${u.nama}`))),
-      el("a", { class: "btn btn-secondary btn-sm", href: "/admin.html", style: "margin-top:var(--s-3)" }, "Kelola pengguna"));
+      el("a", { class: "btn btn-secondary btn-sm mt-3", href: "/admin.html" }, "Kelola pengguna"));
   }
 
   function tampilProyek(d) {
@@ -82,19 +73,19 @@ window.DashboardAdmin = async (user) => {
     const ringkasan = el("div", { class: "grp" },
       el("div", { class: "angka-besar" }, String(r.proyek)),
       el("p", { class: "grp-help" }, `${r.tugas} tugas, ${r.tugas_selesai} selesai, ${r.tugas_terlambat} terlambat`),
-      el("a", { class: "btn btn-secondary btn-sm", href: "/daftar-proyek.html", style: "margin-top:var(--s-3)" }, "Daftar proyek"));
+      el("a", { class: "btn btn-secondary btn-sm mt-3", href: "/daftar-proyek.html" }, "Daftar proyek"));
 
     if (!bermasalah.length) {
       isiProyek.replaceChildren(
         ringkasan,
-        el("p", { class: "grp-help", style: "margin-top:var(--s-4)" },
+        el("p", { class: "grp-help mt-4" },
           "Tidak ada proyek dengan tugas terlambat."));
       return;
     }
 
     isiProyek.replaceChildren(
       ringkasan,
-      el("h3", { style: "margin-top:var(--s-4)" }, `${bermasalah.length} proyek bermasalah`),
+      el("h3", { class: "mt-4" }, `${bermasalah.length} proyek bermasalah`),
       ...bermasalah.slice(0, 5).map((p) =>
         el("a", { class: "task-row", href: "/proyek.html?id=" + p.id },
           el("div", { class: "task-top" },
@@ -112,7 +103,7 @@ window.DashboardAdmin = async (user) => {
   }
 
   async function muat(paksa = false) {
-    const [u, d] = await Promise.allSettled([api("/api/admin/users"), Topbar.dashboard(paksa)]);
+    const [u, d] = await Promise.allSettled([api("/api/admin/users/summary"), Topbar.dashboard(paksa)]);
     if (u.status === "rejected") {
       const ulang = el("button", { type: "button", class: "btn btn-secondary btn-sm" }, "Coba lagi");
       ulang.addEventListener("click", () => {
@@ -127,8 +118,8 @@ window.DashboardAdmin = async (user) => {
       return;
     }
     statusMuat.replaceChildren();
-    tampilKpi(u.value.users);
-    tampilAktivitas(u.value.users);
+    tampilKpi(u.value.counts);
+    tampilAktivitas(u.value.terbaru);
     if (d.status === "fulfilled") tampilProyek(d.value);
     else isiProyek.replaceChildren(alertGalat("Data proyek gagal dimuat."));
   }

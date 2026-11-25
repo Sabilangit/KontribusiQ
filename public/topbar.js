@@ -278,6 +278,10 @@
           return new Promise(() => {});
         }
         const data = await res.json().catch(() => ({}));
+        if (res.status === 403 && data.error === "Akun ini tidak aktif.") {
+          location.href = "/masuk.html?nonaktif=1";
+          return new Promise(() => {});
+        }
         if (!res.ok) throw new Error(data.error || "Dashboard gagal dimuat.");
         return data;
       });
@@ -425,7 +429,7 @@
     let timerCari = null;
     async function cariGlobal() {
       const q = inputCari.value.trim();
-      if (!q) {
+      if (q.length < 2) {
         hasilCari.hidden = true;
         hasilCari.replaceChildren();
         return;
@@ -438,14 +442,18 @@
         });
         hasilCari.hidden = false;
         if (!data.results.length) {
-          hasilCari.replaceChildren(h("p", { class: "app-search-empty" }, "Tidak ada hasil."));
+          hasilCari.replaceChildren(h("p", { class: "app-search-empty" }, data.notice || "Tidak ada hasil."));
           return;
         }
-        hasilCari.replaceChildren(...data.results.map((item) =>
+        const nodes = data.results.map((item) =>
           h("a", { class: "app-search-result", href: item.href },
             h("span", { class: "app-search-type" }, item.type),
             h("strong", {}, item.label),
-            h("small", {}, item.detail))));
+            h("small", {}, item.detail)));
+        if (data.truncated && data.notice) {
+          nodes.push(h("p", { class: "app-search-empty" }, data.notice));
+        }
+        hasilCari.replaceChildren(...nodes);
       } catch (error) {
         hasilCari.hidden = false;
         hasilCari.replaceChildren(h("p", { class: "app-search-empty" }, error.message));
@@ -453,7 +461,7 @@
     }
     inputCari.addEventListener("input", () => {
       clearTimeout(timerCari);
-      timerCari = setTimeout(cariGlobal, 250);
+      timerCari = setTimeout(cariGlobal, 350);
     });
     inputCari.addEventListener("keydown", (event) => {
       if (event.key === "Escape") {
@@ -567,6 +575,10 @@
     const res = await fetch("/api/me");
     if (res.status === 401) {
       location.href = "/masuk.html?lanjut=1";
+      return new Promise(() => {});
+    }
+    if (res.status === 403) {
+      location.href = "/masuk.html?nonaktif=1";
       return new Promise(() => {});
     }
     if (!res.ok) throw new Error("Gagal memuat akun.");

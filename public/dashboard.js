@@ -60,11 +60,13 @@
 
   function progres(persen, nama) {
     const p = Math.max(0, Math.min(100, Number(persen) || 0));
+    const fill = el("span", { class: "progress-fill" + (p >= 100 ? " done" : "") });
+    fill.style.width = p + "%";
     return el("div", { class: "progress" },
       el("div", {
         class: "progress-track", role: "progressbar", "aria-label": "Progres " + nama,
         "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(p),
-      }, el("span", { class: "progress-fill" + (p >= 100 ? " done" : ""), style: "width:" + p + "%" })),
+      }, fill),
       el("span", { class: "progress-val" }, p + "%"));
   }
 
@@ -181,7 +183,7 @@
     const pct = Math.round((tugas.reduce((s, t) => s + t.bobot * t.persen, 0) / total) * 10) / 10;
     progresSaya.replaceChildren(
       progres(pct, "pekerjaanmu"),
-      el("p", { class: "panel-sub", style: "margin-top:var(--s-3)" }, "Rata-rata kemajuan semua tugasmu, dihitung berbobot."));
+      el("p", { class: "panel-sub mt-3" }, "Rata-rata kemajuan semua tugasmu, dihitung berbobot."));
   }
 
   // ---------- Tabel proyek ----------
@@ -271,10 +273,25 @@
   }
 
   // ---------- Dialog proyek baru ----------
+  async function muatOpsiMataKuliah() {
+    const select = $("proyekCourse");
+    if (!select) return;
+    try {
+      const { courses } = await api("/api/projects/courses");
+      select.replaceChildren(
+        el("option", { value: "" }, "Belum dipilih"),
+        ...courses.map((c) => el("option", { value: String(c.id) }, `${c.kode} — ${c.nama}`))
+      );
+    } catch {
+      // Tetap biarkan pilihan default bila daftar mata kuliah gagal dimuat.
+    }
+  }
+
   function bukaDialog() {
     formProyek.reset();
     UI.bersihkanGalat(formProyek);
     pesanProyek.replaceChildren();
+    muatOpsiMataKuliah();
     dlg.showModal();
     formProyek.elements.nama.focus();
   }
@@ -302,6 +319,10 @@
       dlg.close();
       formProyek.reset();
       UI.toast(`Proyek "${hasil.project.nama}" berhasil dibuat.`, "success");
+      if (user.role === "mahasiswa" && user.peranNavigasi !== "ketua") {
+        setTimeout(() => location.reload(), 600);
+        return;
+      }
       await muat(true);
     } catch (err) {
       const kolom = PETA_GALAT_PROYEK[err.message];

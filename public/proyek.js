@@ -8,11 +8,13 @@ window.Proyek = (() => {
 
   function progres(persen, nama, satuan = "%") {
     const p = Math.max(0, Math.min(100, Number(persen) || 0));
+    const fill = el("span", { class: "progress-fill" + (p >= 100 ? " done" : "") });
+    fill.style.width = p + "%";
     return el("div", { class: "progress" },
       el("div", {
         class: "progress-track", role: "progressbar", "aria-label": "Progres " + nama,
         "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(p),
-      }, el("span", { class: "progress-fill" + (p >= 100 ? " done" : ""), style: "width:" + p + "%" })),
+      }, fill),
       el("span", { class: "progress-val" }, p + satuan));
   }
 
@@ -69,6 +71,9 @@ window.Proyek = (() => {
     "Judul tugas wajib diisi.": "judul",
     "Judul maksimal 150 karakter.": "judul",
     "PIC harus anggota proyek ini.": "pic_id",
+    "PIC harus akun mahasiswa aktif.": "pic_id",
+    "PIC tidak dapat diubah karena tugas sudah memiliki catatan progres.": "pic_id",
+    "PIC tidak dapat diubah karena tugas sudah selesai.": "pic_id",
     "Bobot harus bilangan bulat 1 sampai 10.": "bobot",
     "Deadline harus berformat YYYY-MM-DD.": "deadline",
   };
@@ -233,7 +238,7 @@ window.Proyek = (() => {
     return el("div", { class: "log-baris" },
       el("div", { class: "log-atas" }, el("strong", {}, l.pengirim), badge(l.persen + "%")),
       el("p", {}, l.catatan),
-      l.bukti_url
+      l.bukti_url && /^https?:\/\//i.test(l.bukti_url)
         ? el("a", { href: l.bukti_url, target: "_blank", rel: "noopener noreferrer" }, "Lihat bukti (tautan)")
         : null,
       Number(l.ada_screenshot) === 1
@@ -268,7 +273,7 @@ window.Proyek = (() => {
       try {
         const { progres: logs } = await api(`/api/projects/${id}/tasks/${t.id}/progress`);
         const bagian = [];
-        if (user.id === t.pic_id) bagian.push(formProgres(t));
+        if (user.role === "mahasiswa" && user.id === t.pic_id) bagian.push(formProgres(t));
         bagian.push(logs.length
           ? el("div", {}, ...logs.map((l) => barisLog(l, t.id)))
           : kosong("clock", "Belum ada log progres."));
@@ -410,7 +415,7 @@ window.Proyek = (() => {
 
   function dariHash() {
     const k = location.hash.replace("#", "");
-    return tablist.querySelector("#tab-" + k) ? k : "tugas";
+    return URUTAN.includes(k) && document.getElementById("tab-" + k) ? k : "tugas";
   }
 
   async function aktifkan(kunci) {
@@ -474,8 +479,9 @@ window.Proyek = (() => {
     ctx.project = project;
     ctx.anggota = anggota;
     ctx.tugas = tugas;
+    if (project.hari_ini) ctx.hariIni = project.hari_ini;
     tampilHeader();
-    tandaiKotor(["tugas", "anggota", "kontribusi", "aktivitas"]);
+    tandaiKotor(["tugas", "anggota", "penilaian", "kontribusi", "aktivitas"]);
   }
 
   // ---------- Dialog tugas ----------

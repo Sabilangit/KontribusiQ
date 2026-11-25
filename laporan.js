@@ -1,12 +1,12 @@
 const express = require("express");
 const PDFDocument = require("pdfkit");
 const ExcelJS = require("exceljs");
-const { get, list, getMember } = require("./store");
-const { requireLogin } = require("./auth-middleware");
-const { hitungKontribusi } = require("./skor");
-
-const router = express.Router({ mergeParams: true });
-router.use(requireLogin);
+const store = require("./store");
+const { createRequireLogin } = require("./auth-middleware");
+const { getProjectAccess, canViewReport } = require("./access");
+const { hitungKontribusi: defaultHitungKontribusi } = require("./skor");
+const { sanitizeExcelCell } = require("./security");
+const { createAppLimiters } = require("./rate-limit");
 
 const LABEL_STATUS = {
   belum_dimulai: "Belum dimulai",
@@ -16,112 +16,98 @@ const LABEL_STATUS = {
 const LABEL_JENIS = { progres: "Progres", tugas: "Tugas", anggota: "Anggota" };
 const MAKS_PDF = 100;
 
-async function ambilAkses(projectId, user) {
-  const project = await get("projects", projectId);
-  if (!project) return null;
-  const anggota = await getMember(projectId, user.id);
-  const bolehLihat = anggota || user.role === "dosen" || user.role === "admin";
-  if (!bolehLihat) return null;
-  return { project, peranProyek: anggota ? anggota.peran_proyek : null };
-}
-
-// Cek akses; kalau ditolak, jawaban error langsung dikirim dan hasilnya null.
-async function ambilLaporan(req, res) {
-  const akses = await ambilAkses(Number(req.params.projectId), req.user);
-  if (!akses) {
-    res.status(404).json({ error: "Proyek tidak ditemukan." });
-    return null;
-  }
-  const boleh =
-    akses.peranProyek === "ketua" || req.user.role === "dosen" || req.user.role === "admin";
-  if (!boleh) {
-    res.status(403).json({ error: "Hanya ketua kelompok, dosen, atau admin yang bisa melihat laporan." });
-    return null;
-  }
-  return susunLaporan(akses.project);
-}
-
-async function susunLaporan(project) {
+async function susunLaporan(project, { viewer = null, deps = store, hitungKontribusi = defaultHitungKontribusi } = {}) {
   const projectId = project.id;
-  const [kontribusi, allTasks, memberships] = await Promise.all([
-    hitungKontribusi(projectId),
-    list("tasks", [["project_id", "==", projectId]]),
-    list("project_members", [["project_id", "==", projectId]]),
+  const [allTasks, memberships, ratings] = await Promise.all([
+    deps.list("tasks", [["project_id", "==", projectId]]),
+    deps.list("project_members", [["project_id", "==", projectId]]),
+    deps.list("peer_ratings", [["project_id", "==", projectId]]),
   ]);
-  const hariIni = new Date().toISOString().slice(0, 10);
+  const hariIni = (deps.todayDate || store.todayDate)();
   allTasks.sort(
     (a, b) =>
       Number(a.deadline === null) - Number(b.deadline === null) ||
       String(a.deadline || "").localeCompare(String(b.deadline || "")) ||
       a.id - b.id
   );
-  const taskById = new Map(allTasks.map((task) => [task.id, task]));
-  const [tugas, progres, perubahan, gabung] = await Promise.all([
-    Promise.all(
-      allTasks.map(async (task) => {
-        const [user, logs] = await Promise.all([
-          get("users", task.pic_id),
-          list("progress_logs", [["task_id", "==", task.id]]),
-        ]);
-        logs.sort((a, b) => b.id - a.id);
-        return {
-          judul: task.judul,
-          deskripsi: task.deskripsi,
-          bobot: task.bobot,
-          deadline: task.deadline,
-          status: task.status,
-          pic_nama: user ? user.nama : "?",
-          persen: logs.length ? logs[0].persen : 0,
-        };
-      })
-    ),
-    Promise.all(
-      allTasks.map(async (task) => {
-        const logs = await list("progress_logs", [["task_id", "==", task.id]]);
-        return Promise.all(
-          logs.map(async (log) => {
-            const user = await get("users", log.user_id);
-            return {
-              waktu: log.created_at,
-              oleh: user ? user.nama : "?",
-              tugas: task.judul,
-              persen: log.persen,
-              catatan: log.catatan,
-              bukti_url: log.bukti_url,
-              ada_screenshot: Boolean(log.bukti_file),
-            };
-          })
-        );
-      })
-    ).then((rows) => rows.flat()),
-    Promise.all(
-      allTasks.map(async (task) => {
-        const history = await list("task_history", [["task_id", "==", task.id]]);
-        return Promise.all(
-          history.map(async (item) => {
-            const user = await get("users", item.diubah_oleh);
-            return {
-              waktu: item.waktu,
-              oleh: user ? user.nama : "?",
-              tugas: task.judul,
-              field: item.field,
-              nilai_lama: item.nilai_lama,
-              nilai_baru: item.nilai_baru,
-            };
-          })
-        );
-      })
-    ).then((rows) => rows.flat()),
-    Promise.all(
-      memberships.map(async (membership) => {
-        const user = await get("users", membership.user_id);
-        return user
-          ? { waktu: membership.joined_at, nama: user.nama, peran_proyek: membership.peran_proyek }
-          : null;
-      })
-    ),
+  const taskIds = allTasks.map((t) => t.id);
+  const [allLogs, allHistory] = await Promise.all([
+    taskIds.length ? deps.listIn("progress_logs", "task_id", taskIds) : Promise.resolve([]),
+    taskIds.length ? deps.listIn("task_history", "task_id", taskIds) : Promise.resolve([]),
   ]);
-  const anggotaYangBergabung = gabung.filter(Boolean);
+
+  const userIds = [
+    ...memberships.map((m) => m.user_id),
+    ...allTasks.map((t) => t.pic_id),
+    ...allLogs.map((l) => l.user_id),
+    ...allHistory.map((h) => h.diubah_oleh),
+  ];
+  const userMap = await deps.getMany("users", userIds);
+
+  const progressByTask = new Map();
+  for (const log of allLogs) {
+    if (!progressByTask.has(log.task_id)) progressByTask.set(log.task_id, []);
+    progressByTask.get(log.task_id).push(log);
+  }
+  for (const logs of progressByTask.values()) logs.sort((a, b) => a.id - b.id);
+
+  const historyByTask = new Map();
+  for (const item of allHistory) {
+    if (!historyByTask.has(item.task_id)) historyByTask.set(item.task_id, []);
+    historyByTask.get(item.task_id).push(item);
+  }
+
+  const kontribusi = await hitungKontribusi(projectId, {
+    viewer,
+    deps,
+    preloaded: { memberships, tasks: allTasks, ratings, progressByTask, userMap, hariIni },
+  });
+
+  const tugas = allTasks.map((task) => {
+    const logs = progressByTask.get(task.id) || [];
+    const latest = logs.length ? logs[logs.length - 1] : null;
+    return {
+      judul: task.judul,
+      deskripsi: task.deskripsi,
+      bobot: task.bobot,
+      deadline: task.deadline,
+      status: task.status,
+      pic_nama: userMap.get(task.pic_id)?.nama || "?",
+      persen: latest ? latest.persen : 0,
+    };
+  });
+
+  const progres = allTasks.flatMap((task) =>
+    (progressByTask.get(task.id) || []).map((log) => ({
+      waktu: log.created_at,
+      oleh: userMap.get(log.user_id)?.nama || "?",
+      tugas: task.judul,
+      persen: log.persen,
+      catatan: log.catatan,
+      bukti_url: log.bukti_url,
+      ada_screenshot: Boolean(log.bukti_file),
+    }))
+  );
+
+  const perubahan = allTasks.flatMap((task) =>
+    (historyByTask.get(task.id) || []).map((item) => ({
+      waktu: item.waktu,
+      oleh: userMap.get(item.diubah_oleh)?.nama || "?",
+      tugas: task.judul,
+      field: item.field,
+      nilai_lama: item.nilai_lama,
+      nilai_baru: item.nilai_baru,
+    }))
+  );
+
+  const anggotaYangBergabung = memberships
+    .map((membership) => {
+      const user = userMap.get(membership.user_id);
+      return user
+        ? { waktu: membership.joined_at, nama: user.nama, peran_proyek: membership.peran_proyek }
+        : null;
+    })
+    .filter(Boolean);
 
   // Riwayat aktivitas. Penilaian rekan sengaja tidak dimasukkan (anonim).
   const aktivitas = [];
@@ -178,12 +164,21 @@ function pdfTeks(s) {
 }
 const angka = (x) => (x === null || x === undefined ? "-" : String(x));
 
-function tulisPdf(res, lap) {
-  const doc = new PDFDocument({
-    size: "A4",
-    margin: 40,
-    info: { Title: pdfTeks("Laporan Kontribusi - " + lap.proyek.nama), Author: "KontribusiQ" },
+function tulisPdf(res, lap, { docFactory } = {}) {
+  const doc = docFactory
+    ? docFactory()
+    : new PDFDocument({
+        size: "A4",
+        margin: 40,
+        info: { Title: pdfTeks("Laporan Kontribusi - " + lap.proyek.nama), Author: "KontribusiQ" },
+      });
+
+  doc.on("error", (err) => {
+    console.error("Gagal membuat stream PDF:", err);
+    if (!res.headersSent) res.status(500).json({ error: "Gagal membuat PDF." });
+    else if (!res.writableEnded) res.end();
   });
+
   doc.pipe(res);
 
   const bagian = (judul) => {
@@ -198,7 +193,7 @@ function tulisPdf(res, lap) {
   doc.fontSize(14).text(pdfTeks(lap.proyek.nama));
   doc.font("Helvetica").fontSize(10).fillColor("#555555");
   doc.text(
-    `Dicetak: ${lap.dicetak} (UTC)   |   Deadline proyek: ${lap.proyek.deadline || "-"}   |   Anggota: ${lap.proyek.jumlah_anggota}`
+    `Dicetak: ${lap.dicetak}   |   Deadline proyek: ${lap.proyek.deadline || "-"}   |   Anggota: ${lap.proyek.jumlah_anggota}`
   );
   if (lap.proyek.deskripsi) doc.text(pdfTeks(lap.proyek.deskripsi));
   doc.moveDown(0.6);
@@ -209,8 +204,9 @@ function tulisPdf(res, lap) {
     doc.font("Helvetica-Bold").fontSize(10).fillColor("#000000");
     doc.text(`${i + 1}. ${pdfTeks(a.nama)} (${a.peran_proyek})  -  Skor total: ${angka(a.skor_total)}`);
     doc.font("Helvetica").fontSize(9);
-    const ketNilai =
-      a.penilaian.rata_rata === null
+    const ketNilai = a.penilaian.tersembunyi_anonim
+      ? "disembunyikan untuk menjaga anonimitas"
+      : a.penilaian.rata_rata === null
         ? `${a.penilaian.jumlah_penilai} penilai, belum cukup`
         : `rata-rata ${a.penilaian.rata_rata} dari 5, ${a.penilaian.jumlah_penilai} penilai`;
     doc.text(
@@ -242,7 +238,7 @@ function tulisPdf(res, lap) {
   doc.fontSize(9);
   for (const a of tampil) {
     doc.text(
-      `${a.waktu.slice(0, 16)} | ${LABEL_JENIS[a.jenis]} | ${pdfTeks(a.oleh || "-")} | ${a.tugas ? pdfTeks(a.tugas) + ": " : ""}${pdfTeks(a.ringkas)}`
+      `${String(a.waktu || "").slice(0, 16)} | ${LABEL_JENIS[a.jenis]} | ${pdfTeks(a.oleh || "-")} | ${a.tugas ? pdfTeks(a.tugas) + ": " : ""}${pdfTeks(a.ringkas)}`
     );
     doc.moveDown(0.15);
   }
@@ -256,7 +252,7 @@ function tulisPdf(res, lap) {
   doc.end();
 }
 
-async function tulisExcel(res, lap) {
+async function bangunWorkbook(lap) {
   const wb = new ExcelJS.Workbook();
   wb.creator = "KontribusiQ";
   wb.created = new Date();
@@ -267,34 +263,45 @@ async function tulisExcel(res, lap) {
     });
   };
   const lebar = (sheet, daftar) => daftar.forEach((w, i) => (sheet.getColumn(i + 1).width = w));
+  const sel = sanitizeExcelCell;
 
   // Sheet 1: Kontribusi
   const s1 = wb.addWorksheet("Kontribusi");
-  s1.addRow([`Laporan Kontribusi: ${lap.proyek.nama}`]).font = { bold: true, size: 14 };
-  s1.addRow([`Dicetak: ${lap.dicetak} (UTC) | Deadline proyek: ${lap.proyek.deadline || "-"}`]);
-  s1.addRow([lap.kontribusi.catatan]);
+  s1.addRow([sel(`Laporan Kontribusi: ${lap.proyek.nama}`)]).font = { bold: true, size: 14 };
+  s1.addRow([sel(`Dicetak: ${lap.dicetak} | Deadline proyek: ${lap.proyek.deadline || "-"}`)]);
+  s1.addRow([sel(lap.kontribusi.catatan)]);
   s1.addRow([]);
   kepalaGaya(
     s1.addRow([
       "Nama", "Peran", "Skor Tugas (40%)", "Jumlah Tugas", "Skor Ketepatan Waktu (20%)",
       "Tugas Tepat Waktu", "Tugas Terlambat", "Skor Penilaian Rekan (40%)",
       "Rata-rata Penilaian (1-5)", "Jumlah Penilai", "Skor Total", "Data Lengkap", "Perlu Diperiksa",
+      "Keterangan Penilaian",
     ])
   );
   for (const a of lap.kontribusi.anggota) {
+    const ketPenilaian = a.penilaian.tersembunyi_anonim
+      ? "Disembunyikan untuk menjaga anonimitas"
+      : a.penilaian.rata_rata === null
+        ? "Penilai belum mencukupi"
+        : "Lengkap";
     s1.addRow([
-      a.nama, a.peran_proyek, a.tugas.skor, a.tugas.jumlah, a.waktu.skor, a.waktu.tepat,
+      sel(a.nama), sel(a.peran_proyek), a.tugas.skor, a.tugas.jumlah, a.waktu.skor, a.waktu.tepat,
       a.waktu.terlambat, a.penilaian.skor, a.penilaian.rata_rata, a.penilaian.jumlah_penilai,
       a.skor_total, a.lengkap ? "Ya" : "Tidak", a.penilaian.perlu_diperiksa ? "Ya" : "Tidak",
+      sel(ketPenilaian),
     ]);
   }
-  lebar(s1, [26, 12, 16, 13, 24, 18, 16, 24, 22, 14, 12, 14, 16]);
+  lebar(s1, [26, 12, 16, 13, 24, 18, 16, 24, 22, 14, 12, 14, 16, 36]);
 
   // Sheet 2: Tugas
   const s2 = wb.addWorksheet("Tugas");
   kepalaGaya(s2.addRow(["Judul", "PIC", "Bobot", "Deadline", "Status", "Persen (%)", "Deskripsi"]));
   for (const t of lap.tugas) {
-    s2.addRow([t.judul, t.pic_nama, t.bobot, t.deadline || "", LABEL_STATUS[t.status] || t.status, t.persen, t.deskripsi]);
+    s2.addRow([
+      sel(t.judul), sel(t.pic_nama), t.bobot, sel(t.deadline || ""),
+      sel(LABEL_STATUS[t.status] || t.status), t.persen, sel(t.deskripsi),
+    ]);
   }
   s2.views = [{ state: "frozen", ySplit: 1 }];
   lebar(s2, [34, 24, 8, 14, 20, 12, 50]);
@@ -303,46 +310,89 @@ async function tulisExcel(res, lap) {
   const s3 = wb.addWorksheet("Riwayat Aktivitas");
   kepalaGaya(s3.addRow(["Waktu (UTC)", "Jenis", "Oleh", "Tugas", "Keterangan"]));
   for (const a of lap.aktivitas) {
-    s3.addRow([a.waktu, LABEL_JENIS[a.jenis], a.oleh || "", a.tugas || "", a.ringkas]);
+    s3.addRow([sel(a.waktu), sel(LABEL_JENIS[a.jenis]), sel(a.oleh || ""), sel(a.tugas || ""), sel(a.ringkas)]);
   }
   s3.views = [{ state: "frozen", ySplit: 1 }];
   lebar(s3, [20, 12, 24, 30, 90]);
+  return wb;
+}
 
+async function tulisExcel(res, lap) {
+  const wb = await bangunWorkbook(lap);
   await wb.xlsx.write(res);
   res.end();
 }
 
-router.get("/", async (req, res) => {
-  const lap = await ambilLaporan(req, res);
-  if (lap) res.json(lap);
-});
+function createRouter({
+  get = store.get,
+  getMany = store.getMany,
+  list = store.list,
+  listIn = store.listIn,
+  validId = store.validId,
+  getMember = store.getMember,
+  todayDate = store.todayDate,
+  requireLogin = createRequireLogin({ get }),
+  limiters = createAppLimiters(),
+  hitungKontribusi = defaultHitungKontribusi,
+} = {}) {
+  const deps = { get, getMany, list, listIn, validId, getMember, todayDate };
+  const router = express.Router({ mergeParams: true });
+  router.use(requireLogin);
 
-router.get("/pdf", async (req, res) => {
-  const lap = await ambilLaporan(req, res);
-  if (!lap) return;
-  try {
-    res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", `attachment; filename="${namaBerkas(lap.proyek, "pdf")}"`);
-    tulisPdf(res, lap);
-  } catch (e) {
-    console.error(e);
-    if (!res.headersSent) res.status(500).json({ error: "Gagal membuat PDF." });
-    else res.end();
+  async function ambilLaporan(req, res) {
+    const akses = await getProjectAccess(req.params.projectId, req.user, deps);
+    if (!akses) {
+      res.status(404).json({ error: "Proyek tidak ditemukan." });
+      return null;
+    }
+    if (!canViewReport(akses, req.user)) {
+      res.status(403).json({ error: "Hanya ketua kelompok, dosen, atau admin yang bisa melihat laporan." });
+      return null;
+    }
+    const viewer = { id: req.user.id, role: req.user.role, peranProyek: akses.peranProyek };
+    return susunLaporan(akses.project, { viewer, deps, hitungKontribusi });
   }
-});
 
-router.get("/excel", async (req, res) => {
-  const lap = await ambilLaporan(req, res);
-  if (!lap) return;
-  try {
-    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-    res.setHeader("Content-Disposition", `attachment; filename="${namaBerkas(lap.proyek, "xlsx")}"`);
-    await tulisExcel(res, lap);
-  } catch (e) {
-    console.error(e);
-    if (!res.headersSent) res.status(500).json({ error: "Gagal membuat file Excel." });
-    else res.end();
-  }
-});
+  router.get("/", async (req, res) => {
+    const lap = await ambilLaporan(req, res);
+    if (lap) res.json(lap);
+  });
 
+  router.get("/pdf", limiters.reportExportUser, async (req, res) => {
+    const lap = await ambilLaporan(req, res);
+    if (!lap) return;
+    try {
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `attachment; filename="${namaBerkas(lap.proyek, "pdf")}"`);
+      tulisPdf(res, lap);
+    } catch (e) {
+      console.error(e);
+      if (!res.headersSent) res.status(500).json({ error: "Gagal membuat PDF." });
+      else res.end();
+    }
+  });
+
+  router.get("/excel", limiters.reportExportUser, async (req, res) => {
+    const lap = await ambilLaporan(req, res);
+    if (!lap) return;
+    try {
+      res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      res.setHeader("Content-Disposition", `attachment; filename="${namaBerkas(lap.proyek, "xlsx")}"`);
+      await tulisExcel(res, lap);
+    } catch (e) {
+      console.error(e);
+      if (!res.headersSent) res.status(500).json({ error: "Gagal membuat file Excel." });
+      else res.end();
+    }
+  });
+
+  return router;
+}
+
+const router = createRouter();
+router.createRouter = createRouter;
+router.susunLaporan = susunLaporan;
+router.tulisPdf = tulisPdf;
+router.tulisExcel = tulisExcel;
+router.bangunWorkbook = bangunWorkbook;
 module.exports = router;

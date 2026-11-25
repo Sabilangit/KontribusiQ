@@ -83,9 +83,11 @@
 
       const sel = (skor, ket) =>
         el("div", { class: "skor-sel" }, el("strong", {}, skor === null ? "—" : String(skor)), el("small", {}, ket));
-      const ketNilai = a.penilaian.rata_rata === null
-        ? `${a.penilaian.jumlah_penilai} penilai (minimal ${data.min_penilai})`
-        : `rata-rata ${a.penilaian.rata_rata.toFixed(2)} dari 5, ${a.penilaian.jumlah_penilai} penilai`;
+      const ketNilai = a.penilaian.tersembunyi_anonim
+        ? "disembunyikan (menjaga anonimitas)"
+        : a.penilaian.rata_rata === null
+          ? `${a.penilaian.jumlah_penilai} penilai (minimal ${data.min_penilai})`
+          : `rata-rata ${a.penilaian.rata_rata.toFixed(2)} dari 5, ${a.penilaian.jumlah_penilai} penilai`;
 
       return el("tr", {},
         el("th", { scope: "row", class: "cell-nama" },

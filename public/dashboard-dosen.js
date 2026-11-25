@@ -2,7 +2,7 @@
 window.DashboardDosen = async (user) => {
   const { badge, progres, skeleton, kosong, alertGalat } = K;
   const main = document.getElementById("konten");
-  const hari = new Date().toISOString().slice(0, 10);
+  let hari = new Date().toISOString().slice(0, 10);
   const BATAS_KELOMPOK = 3;
   const BATAS_AKTIVITAS = 5;
 
@@ -55,7 +55,7 @@ window.DashboardDosen = async (user) => {
       kpi("Perlu perhatian", perhatian, perhatian > 0));
   }
 
-  async function tampilKelompok(flagged) {
+  function tampilKelompok(flagged, reportMap) {
     jumlahBadge.hidden = !flagged.length;
     jumlahBadge.textContent = flagged.length + " kelompok";
     if (!flagged.length) {
@@ -63,16 +63,13 @@ window.DashboardDosen = async (user) => {
       return;
     }
     const atas = flagged.slice(0, BATAS_KELOMPOK);
-    isiKelompok.replaceChildren(skeleton(3));
-    const hasil = await Promise.allSettled(atas.map((p) => api(`/api/projects/${p.id}/tasks`)));
-
-    const blok = atas.map((p, i) => {
-      let telat = [];
-      if (hasil[i].status === "fulfilled") {
-        telat = hasil[i].value.tugas
-          .filter((t) => t.persen < 100 && t.deadline && t.deadline < hari)
-          .sort((a, b) => a.deadline.localeCompare(b.deadline));
-      }
+    const blok = atas.map((p) => {
+      const report = reportMap.get(p.id);
+      const telat = report
+        ? report.tugas
+            .filter((t) => t.persen < 100 && t.deadline && t.deadline < hari)
+            .sort((a, b) => a.deadline.localeCompare(b.deadline))
+        : [];
       const ket = telat.length
         ? `${telat[0].judul} melewati deadline · PIC ${telat[0].pic_nama}` + (telat.length > 1 ? ` (dan ${telat.length - 1} tugas lain)` : "")
         : `${p.tugas_terlambat} tugas melewati deadline`;
@@ -93,13 +90,11 @@ window.DashboardDosen = async (user) => {
     isiKelompok.replaceChildren(...blok);
   }
 
-  async function tampilAktivitas(kandidat) {
+  function tampilAktivitas(kandidat, hasil) {
     if (!kandidat.length) {
       isiAktivitas.replaceChildren(kosong("clock", "Belum ada aktivitas."));
       return;
     }
-    isiAktivitas.replaceChildren(skeleton(4));
-    const hasil = await Promise.allSettled(kandidat.map((p) => api(`/api/projects/${p.id}/report`)));
     if (hasil.every((h) => h.status === "rejected")) {
       isiAktivitas.replaceChildren(alertGalat("Aktivitas gagal dimuat."));
       return;
@@ -125,7 +120,7 @@ window.DashboardDosen = async (user) => {
           el("time", {}, waktuPendek(a.waktu)),
           el("span", { class: "act-text" }, a.jenis === "progres" ? `${a.oleh} mengirim progres ${a.ringkas}` : `${a.oleh} ${a.ringkas}`),
           el("span", { class: "act-meta" }, `${a.proyek} · ${a.tugas}`))),
-      el("p", { class: "panel-sub", style: "margin-top:var(--s-3)" }, `Dari ${kandidat.length} proyek terbaru. Buka proyek untuk riwayat lengkap.`));
+      el("p", { class: "panel-sub mt-3" }, `Dari ${kandidat.length} proyek terbaru. Buka proyek untuk riwayat lengkap.`));
   }
 
   function tampilMuat() {
@@ -139,12 +134,25 @@ window.DashboardDosen = async (user) => {
   async function muat(paksa = false) {
     try {
       const d = await Topbar.dashboard(paksa);
+      if (d.hari_ini) hari = d.hari_ini;
       statusMuat.replaceChildren();
       const flagged = d.proyek.filter((p) => p.tugas_terlambat > 0).sort((a, b) => b.tugas_terlambat - a.tugas_terlambat);
       tampilKpi(d.ringkasan, flagged.length);
       const dipilih = flagged.slice(0, BATAS_KELOMPOK);
       const kandidat = [...dipilih, ...d.proyek.filter((p) => !dipilih.includes(p))].slice(0, 3);
-      await Promise.all([tampilKelompok(flagged), tampilAktivitas(kandidat)]);
+      if (kandidat.length) {
+        isiKelompok.replaceChildren(skeleton(3));
+        isiAktivitas.replaceChildren(skeleton(4));
+      }
+      const hasil = kandidat.length
+        ? await Promise.allSettled(kandidat.map((p) => api(`/api/projects/${p.id}/report`)))
+        : [];
+      const reportMap = new Map();
+      hasil.forEach((h, i) => {
+        if (h.status === "fulfilled") reportMap.set(kandidat[i].id, h.value);
+      });
+      tampilKelompok(flagged, reportMap);
+      tampilAktivitas(kandidat, hasil);
     } catch (e) {
       const ulang = el("button", { type: "button", class: "btn btn-secondary btn-sm" }, "Coba lagi");
       ulang.addEventListener("click", () => {

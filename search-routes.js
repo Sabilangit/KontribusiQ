@@ -1,37 +1,137 @@
 const express = require("express");
-const { get, list } = require("./store");
-const { requireLogin } = require("./auth-middleware");
+const store = require("./store");
+const { createRequireLogin } = require("./auth-middleware");
+const { getAccessibleProjects } = require("./access");
+const { createAppLimiters } = require("./rate-limit");
 
-const router = express.Router();
-router.use(requireLogin);
+const MAX_RESULTS = 12;
+const ADMIN_USER_SCAN_LIMIT = 200;
+const ADMIN_PROJECT_QUOTA = 4;
 
-router.get("/", async (req, res) => {
-  const q = String(req.query.q || "").trim().toLowerCase();
-  if (!q) return res.json({ results: [] });
+function createRouter({
+  get = store.get,
+  getMany = store.getMany,
+  list = store.list,
+  listIn = store.listIn,
+  validId = store.validId,
+  getMember = store.getMember,
+  collection = store.collection,
+  requireLogin = createRequireLogin({ get }),
+  limiters = createAppLimiters(),
+} = {}) {
+  const deps = { get, getMany, list, listIn, validId, getMember };
+  const router = express.Router();
+  router.use(requireLogin);
 
-  const results = [];
-  if (req.user.role === "admin") {
-    const users = await list("users");
-    for (const user of users) {
-      if (`${user.nama} ${user.email}`.toLowerCase().includes(q)) {
-        results.push({ type: "Pengguna", label: user.nama, detail: user.email, href: "/admin.html" });
+  router.get("/", limiters.searchUser, async (req, res) => {
+    const q = String((req.query && req.query.q) || "").trim().toLowerCase();
+    if (q.length > 100) return res.status(400).json({ error: "Kata kunci maksimal 100 karakter." });
+    if (q.length < 2) return res.json({ results: [] });
+
+    const isAdmin = req.user.role === "admin";
+    const [projects, adminQueries] = await Promise.all([
+      getAccessibleProjects(req.user, deps),
+      isAdmin
+        ? Promise.all([
+            collection("users")
+              .where("email", ">=", q)
+              .where("email", "<=", `${q}\uf8ff`)
+              .orderBy("email", "asc")
+              .limit(MAX_RESULTS + 1)
+              .get(),
+            collection("users").orderBy("id", "asc").limit(ADMIN_USER_SCAN_LIMIT + 1).get(),
+          ])
+        : Promise.resolve(null),
+    ]);
+
+    const matchedUsers = [];
+    let emailLimitReached = false;
+    let nameScanTruncated = false;
+
+    if (isAdmin && adminQueries) {
+      const [emailSnap, scanSnap] = adminQueries;
+      const seenUserIds = new Set();
+      emailLimitReached = emailSnap.docs.length > MAX_RESULTS;
+      nameScanTruncated = scanSnap.docs.length > ADMIN_USER_SCAN_LIMIT;
+
+      for (const doc of emailSnap.docs.slice(0, MAX_RESULTS)) {
+        const user = doc.data();
+        if (!seenUserIds.has(user.id)) {
+          seenUserIds.add(user.id);
+          matchedUsers.push({ type: "Pengguna", label: user.nama, detail: user.email, href: "/admin.html" });
+        }
+      }
+      for (const doc of scanSnap.docs.slice(0, ADMIN_USER_SCAN_LIMIT)) {
+        const user = doc.data();
+        if (seenUserIds.has(user.id)) continue;
+        if (`${user.nama} ${user.email}`.toLowerCase().includes(q)) {
+          seenUserIds.add(user.id);
+          matchedUsers.push({ type: "Pengguna", label: user.nama, detail: user.email, href: "/admin.html" });
+        }
       }
     }
-  }
 
-  const memberships = req.user.role === "mahasiswa"
-    ? await list("project_members", [["user_id", "==", req.user.id]])
-    : null;
-  const projects = req.user.role === "mahasiswa"
-    ? (await Promise.all(memberships.map((member) => get("projects", member.project_id)))).filter(Boolean)
-    : await list("projects");
-  for (const project of projects) {
-    if (project.nama.toLowerCase().includes(q) || String(project.deskripsi || "").toLowerCase().includes(q)) {
-      results.push({ type: "Proyek", label: project.nama, detail: project.deskripsi || "Tanpa deskripsi", href: `/proyek.html?id=${project.id}` });
+    const matchedProjects = [];
+    for (const project of projects) {
+      if (
+        String(project.nama || "").toLowerCase().includes(q) ||
+        String(project.deskripsi || "").toLowerCase().includes(q)
+      ) {
+        matchedProjects.push({
+          type: "Proyek",
+          label: project.nama,
+          detail: project.deskripsi || "Tanpa deskripsi",
+          href: `/proyek.html?id=${project.id}`,
+        });
+      }
     }
-  }
 
-  res.json({ results: results.slice(0, 12) });
-});
+    const projQuota = isAdmin
+      ? Math.min(matchedProjects.length, Math.max(ADMIN_PROJECT_QUOTA, MAX_RESULTS - matchedUsers.length))
+      : Math.min(matchedProjects.length, MAX_RESULTS);
+    const userQuota = isAdmin ? Math.min(matchedUsers.length, MAX_RESULTS - projQuota) : 0;
 
+    const results = [
+      ...matchedUsers.slice(0, userQuota),
+      ...matchedProjects.slice(0, projQuota),
+    ];
+
+    const userDisplayOmitted = isAdmin && (emailLimitReached || matchedUsers.length > userQuota);
+    const projectResultsOmitted = matchedProjects.length > projQuota;
+    const truncated = Boolean(nameScanTruncated || userDisplayOmitted || projectResultsOmitted);
+
+    let notice = "";
+    if (truncated) {
+      const parts = [];
+      if (nameScanTruncated && userDisplayOmitted) {
+        parts.push(
+          `Pencarian nama pengguna dibatasi pada ${ADMIN_USER_SCAN_LIMIT} pengguna pertama dan sebagian kecocokan pengguna tidak ditampilkan.`
+        );
+      } else if (nameScanTruncated) {
+        parts.push(
+          `Pencarian nama pengguna dibatasi pada ${ADMIN_USER_SCAN_LIMIT} pengguna pertama; pencarian awalan email dibatasi hingga ${MAX_RESULTS} kecocokan.`
+        );
+      } else if (userDisplayOmitted) {
+        parts.push("Sebagian kecocokan pengguna tidak ditampilkan karena batas maksimum tampilan.");
+      }
+      if (projectResultsOmitted) {
+        parts.push("Sebagian hasil proyek tidak ditampilkan; buka Daftar Proyek untuk melihat seluruhnya.");
+      }
+      if (nameScanTruncated || userDisplayOmitted) {
+        parts.push("Gunakan halaman Kelola Pengguna untuk pencarian pengguna yang lebih lengkap.");
+      }
+      notice = parts.join(" ");
+    }
+
+    res.json({
+      results,
+      ...(truncated ? { truncated: true, notice } : {}),
+    });
+  });
+
+  return router;
+}
+
+const router = createRouter();
+router.createRouter = createRouter;
 module.exports = router;

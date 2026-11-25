@@ -4,8 +4,16 @@
   const tombol = form.querySelector("button[type=submit]");
   const mode = form.dataset.mode;
 
-  // Dialihkan dari halaman yang butuh login: beri petunjuk singkat.
-  if (mode === "login" && new URLSearchParams(location.search).has("lanjut")) {
+  // Dialihkan dari halaman yang butuh login atau akun dinonaktifkan.
+  const qs = new URLSearchParams(location.search);
+  if (mode === "login" && qs.has("nonaktif")) {
+    const kotak = document.createElement("div");
+    kotak.className = "alert alert-error";
+    const p = document.createElement("p");
+    p.textContent = "Akun ini tidak aktif. Hubungi admin.";
+    kotak.append(UI.ikon("alert-circle"), p);
+    wadahPesan.replaceChildren(kotak);
+  } else if (mode === "login" && qs.has("lanjut")) {
     const kotak = document.createElement("div");
     kotak.className = "alert alert-info";
     const p = document.createElement("p");

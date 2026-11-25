@@ -1,156 +1,764 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
-const { get, list, find, createUnique, update, remove, put } = require("./store");
-const { requireLogin, requireRole } = require("./auth-middleware");
+const store = require("./store");
+const { createRequireLogin, requireRole: defaultRequireRole } = require("./auth-middleware");
 
-const router = express.Router();
-router.use(requireLogin, requireRole("admin"));
+function uniqueCodeKey(code) {
+  return Buffer.from(String(code)).toString("base64url");
+}
 
-router.get("/users", async (req, res) => {
-  const records = await list("users");
-  const users = records
-    .map(({ id, nama, email, role, status, created_at }) => ({
-      id, nama, email, role, status: status || "aktif", created_at,
-    }))
-    .sort((a, b) => a.id - b.id);
-  res.json({ users });
-});
+function httpError(status, message) {
+  const err = new Error(message);
+  err.status = status;
+  return err;
+}
 
-router.patch("/users/:id/status", async (req, res) => {
-  const id = Number(req.params.id);
-  const status = String(req.body.status || "");
-  if (!["aktif", "nonaktif"].includes(status)) {
-    return res.status(400).json({ error: "Status harus aktif atau nonaktif." });
-  }
-  if (id === req.user.id) {
-    return res.status(400).json({ error: "Admin tidak bisa menonaktifkan akun sendiri." });
-  }
-  const user = await get("users", id);
-  if (!user) return res.status(404).json({ error: "Pengguna tidak ditemukan." });
-  const updated = await update("users", id, { status });
-  res.json({ user: { id: updated.id, nama: updated.nama, email: updated.email, role: updated.role, status } });
-});
+const ADMIN_USER_SEARCH_SCAN_LIMIT = 200;
+const ADMIN_EMAIL_PREFIX_SCAN_LIMIT = 200;
 
-router.patch("/users/:id/role", async (req, res) => {
-  const id = Number(req.params.id);
-  const role = String(req.body.role || "");
-  if (!["mahasiswa", "dosen", "admin"].includes(role)) {
-    return res.status(400).json({ error: "Role tidak didukung." });
-  }
-  if (id === req.user.id) {
-    return res.status(400).json({ error: "Admin tidak bisa mengubah role akun sendiri." });
-  }
-  const user = await get("users", id);
-  if (!user) return res.status(404).json({ error: "Pengguna tidak ditemukan." });
-  const updated = await update("users", id, { role });
-  res.json({ user: { id: updated.id, nama: updated.nama, email: updated.email, role } });
-});
+function isActiveStudent(user) {
+  return Boolean(user && user.role === "mahasiswa" && user.status !== "nonaktif");
+}
 
-router.post("/users", async (req, res) => {
-  const nama = String(req.body.nama || "").trim();
-  const email = String(req.body.email || "").trim().toLowerCase();
-  const password = String(req.body.password || "");
+function serializeAdminUser(u) {
+  return {
+    id: u.id,
+    nama: u.nama,
+    email: u.email,
+    role: u.role,
+    status: u.status || "aktif",
+    created_at: u.created_at,
+  };
+}
 
-  if (!nama || !email || !password) {
-    return res.status(400).json({ error: "Nama, email, dan password wajib diisi." });
-  }
-  if (!/^\S+@\S+\.\S+$/.test(email)) {
-    return res.status(400).json({ error: "Format email tidak valid." });
-  }
-  if (password.length < 8) {
-    return res.status(400).json({ error: "Password minimal 8 karakter." });
-  }
-  const user = await createUnique("users", {
-    nama,
-    email,
-    password_hash: bcrypt.hashSync(password, 10),
-    role: "dosen",
-      status: "aktif",
-    created_at: new Date().toISOString().replace("T", " ").slice(0, 19),
-  }, "email");
-  if (!user) return res.status(409).json({ error: "Email sudah terdaftar." });
+function createRouter({
+  get = store.get,
+  getMany = store.getMany,
+  list = store.list,
+  listIn = store.listIn,
+  collection = store.collection,
+  createUnique = store.createUnique,
+  update = store.update,
+  transaction = store.transaction,
+  ref = store.ref,
+  now = store.now,
+  validId = store.validId,
+  memberKey = store.memberKey,
+  requireLogin = createRequireLogin({ get }),
+  requireRole = defaultRequireRole,
+} = {}) {
+  const router = express.Router();
+  router.use(requireLogin, requireRole("admin"));
 
-  res.status(201).json({
-    user: { id: user.id, nama, email, role: "dosen" },
-  });
-});
-
-router.get("/courses", async (req, res) => {
-  const courses = await Promise.all(
-    (await list("courses")).map(async (course) => ({
-      ...course,
-      dosen_nama: course.dosen_id ? (await get("users", course.dosen_id))?.nama || null : null,
-    }))
-  );
-  courses.sort((a, b) => String(a.kode).localeCompare(String(b.kode)));
-  res.json({ courses });
-});
-
-router.post("/courses", async (req, res) => {
-  const kode = String(req.body.kode || "").trim().toUpperCase();
-  const nama = String(req.body.nama || "").trim();
-  const dosen_id = req.body.dosen_id ? Number(req.body.dosen_id) : null;
-  const semester = req.body.semester ? String(req.body.semester).trim() : null;
-  const tahun = req.body.tahun ? String(req.body.tahun).trim() : null;
-  const aktif = req.body.aktif !== false;
-  if (!kode || !nama) return res.status(400).json({ error: "Kode dan nama mata kuliah wajib diisi." });
-  if (dosen_id) {
-    const dosen = await get("users", dosen_id);
-    if (!dosen || dosen.role !== "dosen") return res.status(400).json({ error: "Dosen pengampu tidak valid." });
-  }
-  const course = await createUnique("courses", {
-    kode,
-    nama,
-    dosen_id,
-    semester,
-    tahun,
-    aktif,
-    created_at: new Date().toISOString().replace("T", " ").slice(0, 19),
-  }, "kode");
-  if (!course) return res.status(409).json({ error: "Kode mata kuliah sudah digunakan." });
-  res.status(201).json({ course });
-});
-
-router.patch("/courses/:id", async (req, res) => {
-  const id = Number(req.params.id);
-  const course = await get("courses", id);
-  if (!course) return res.status(404).json({ error: "Mata kuliah tidak ditemukan." });
-  const values = {};
-  if (req.body.kode !== undefined) values.kode = String(req.body.kode).trim().toUpperCase();
-  if (req.body.nama !== undefined) values.nama = String(req.body.nama).trim();
-  if (req.body.dosen_id !== undefined) {
-    values.dosen_id = req.body.dosen_id ? Number(req.body.dosen_id) : null;
-    if (values.dosen_id) {
-      const dosen = await get("users", values.dosen_id);
-      if (!dosen || dosen.role !== "dosen") return res.status(400).json({ error: "Dosen pengampu tidak valid." });
+  async function applyUserChangeWithLeaderTransfers({
+    targetId,
+    nextRole = null,
+    nextStatus = null,
+    rawTransfers,
+    conflictMessage,
+  }) {
+    if (rawTransfers !== undefined && !Array.isArray(rawTransfers)) {
+      throw httpError(400, "Format leader_transfers tidak valid.");
     }
+    if (Array.isArray(rawTransfers) && rawTransfers.length > 50) {
+      throw httpError(400, "Jumlah pengalihan ketua melebihi batas.");
+    }
+
+    const transferMap = new Map();
+    for (const item of rawTransfers || []) {
+      const pid = validId(item && item.project_id);
+      const newLeaderId = validId(item && item.new_leader_id);
+      if (!pid || !newLeaderId || newLeaderId === targetId) {
+        throw httpError(400, "Setiap pengalihan ketua wajib memilih proyek dan mahasiswa pengganti yang valid.");
+      }
+      if (transferMap.has(pid)) {
+        throw httpError(400, "Duplikat project_id pada leader_transfers.");
+      }
+      transferMap.set(pid, newLeaderId);
+    }
+
+    return transaction(async (tx) => {
+      // Round 1 reads: target user, target coordination lock, memberships, and optional course assignments
+      const targetRef = ref("users", targetId);
+      const targetLockRef = ref("_meta", `leader_user_${targetId}`);
+      const checksDosenCourses = nextRole !== null && nextRole !== "dosen";
+      const [targetSnap, targetLockSnap, ownMembersSnap, dosenCoursesSnap] = await Promise.all([
+        tx.get(targetRef),
+        tx.get(targetLockRef),
+        tx.get(collection("project_members").where("user_id", "==", targetId)),
+        checksDosenCourses
+          ? tx.get(collection("courses").where("dosen_id", "==", targetId).limit(1))
+          : Promise.resolve(null),
+      ]);
+
+      if (!targetSnap.exists) throw httpError(404, "Pengguna tidak ditemukan.");
+      const curTarget = targetSnap.data();
+
+      if (curTarget.role === "dosen" && nextRole !== null && nextRole !== "dosen" && dosenCoursesSnap && !dosenCoursesSnap.empty) {
+        throw httpError(
+          409,
+          "Pengguna ini masih menjadi dosen pengampu mata kuliah. Lepas penugasan mata kuliah terlebih dahulu."
+        );
+      }
+
+      const needLeaderCheck =
+        (nextRole !== null && curTarget.role === "mahasiswa" && nextRole !== "mahasiswa") ||
+        (nextStatus !== null && curTarget.role === "mahasiswa" && nextStatus === "nonaktif");
+
+      if (!needLeaderCheck && transferMap.size > 0) {
+        throw httpError(400, "Pengalihan ketua tidak diperlukan untuk perubahan ini.");
+      }
+
+      const projSnapMap = new Map();
+      const projLockSnapMap = new Map();
+      const membersByProj = new Map();
+      const userMap = new Map([[targetId, curTarget]]);
+      const lockUserSnapMap = new Map();
+      let blocked = [];
+
+      if (needLeaderCheck) {
+        const ownMembers = ownMembersSnap.docs.map((d) => d.data());
+        const ketuaProjectIds = [...new Set(ownMembers.filter((m) => m.peran_proyek === "ketua").map((m) => m.project_id))];
+        const allProjectIds = [...new Set([...ketuaProjectIds, ...transferMap.keys()])];
+
+        if (allProjectIds.length > 0) {
+          // Round 2 reads: every affected project doc, project coordination lock, and full membership list
+          const round2 = await Promise.all(
+            allProjectIds.map(async (pid) => {
+              const [pSnap, pLockSnap, mSnap] = await Promise.all([
+                tx.get(ref("projects", pid)),
+                tx.get(ref("_meta", `leader_proj_${pid}`)),
+                tx.get(collection("project_members").where("project_id", "==", pid)),
+              ]);
+              return { pid, pSnap, pLockSnap, members: mSnap.docs.map((d) => d.data()) };
+            })
+          );
+
+          const otherUserIds = new Set();
+          const otherLockUserIds = new Set();
+          for (const { pid, pSnap, pLockSnap, members } of round2) {
+            projSnapMap.set(pid, pSnap);
+            projLockSnapMap.set(pid, pLockSnap);
+            membersByProj.set(pid, members);
+            for (const m of members) {
+              if (m.user_id !== targetId) otherUserIds.add(m.user_id);
+              if (transferMap.has(pid) && m.peran_proyek === "ketua" && m.user_id !== targetId) {
+                otherLockUserIds.add(m.user_id);
+              }
+            }
+          }
+          for (const newLeaderId of transferMap.values()) {
+            otherUserIds.add(newLeaderId);
+            otherLockUserIds.add(newLeaderId);
+          }
+
+          // Round 3 reads (still before any write): user records and coordination locks for candidates/co-ketuas
+          const uidList = [...otherUserIds];
+          const lockUidList = [...otherLockUserIds];
+          const [uSnaps, lSnaps] = await Promise.all([
+            Promise.all(uidList.map((uid) => tx.get(ref("users", uid)))),
+            Promise.all(lockUidList.map((uid) => tx.get(ref("_meta", `leader_user_${uid}`)))),
+          ]);
+          uidList.forEach((uid, i) => {
+            if (uSnaps[i].exists) userMap.set(uid, uSnaps[i].data());
+          });
+          lockUidList.forEach((uid, i) => {
+            lockUserSnapMap.set(uid, lSnaps[i]);
+          });
+        }
+
+        for (const pid of ketuaProjectIds) {
+          const members = membersByProj.get(pid) || [];
+          const hasOtherActiveKetua = members.some(
+            (m) => m.user_id !== targetId && m.peran_proyek === "ketua" && isActiveStudent(userMap.get(m.user_id))
+          );
+          if (hasOtherActiveKetua) continue;
+
+          const candidates = members
+            .filter((m) => m.user_id !== targetId)
+            .map((m) => {
+              const u = userMap.get(m.user_id);
+              if (!isActiveStudent(u)) return null;
+              return { id: u.id, nama: u.nama, email: u.email, peran_proyek: m.peran_proyek };
+            })
+            .filter(Boolean)
+            .sort((a, b) => a.nama.localeCompare(b.nama));
+
+          const pSnap = projSnapMap.get(pid);
+          blocked.push({
+            id: pid,
+            nama: pSnap && pSnap.exists ? pSnap.data().nama : `Proyek #${pid}`,
+            candidates,
+          });
+        }
+        blocked.sort((a, b) => a.id - b.id);
+
+        if (blocked.length > 0 && transferMap.size === 0) {
+          const err = httpError(409, conflictMessage);
+          err.extra = { blocked_projects: blocked };
+          throw err;
+        }
+
+        const blockedIds = new Set(blocked.map((b) => b.id));
+        for (const pid of transferMap.keys()) {
+          const pSnap = projSnapMap.get(pid);
+          if (!pSnap || !pSnap.exists) throw httpError(404, "Proyek tidak ditemukan.");
+          if (!blockedIds.has(pid)) {
+            throw httpError(
+              400,
+              "Pengalihan ketua hanya berlaku untuk proyek yang membutuhkan ketua pengganti dari pengguna ini."
+            );
+          }
+        }
+
+        if (blocked.some((b) => !transferMap.has(b.id))) {
+          const err = httpError(409, "Semua proyek yang dipimpin pengguna wajib memiliki ketua pengganti yang valid.");
+          err.extra = { blocked_projects: blocked };
+          throw err;
+        }
+
+        for (const [pid, newLeaderId] of transferMap) {
+          const members = membersByProj.get(pid) || [];
+          if (!members.some((m) => m.user_id === newLeaderId)) {
+            throw httpError(400, "Ketua pengganti harus anggota proyek ini.");
+          }
+          if (!isActiveStudent(userMap.get(newLeaderId))) {
+            throw httpError(400, "Ketua pengganti harus akun mahasiswa aktif.");
+          }
+        }
+      }
+
+      // Write phase (strictly after all reads)
+      tx.set(targetLockRef, { v: (targetLockSnap.exists ? targetLockSnap.data().v : 0) + 1 });
+      for (const [uid, lSnap] of lockUserSnapMap) {
+        tx.set(ref("_meta", `leader_user_${uid}`), { v: (lSnap.exists ? lSnap.data().v : 0) + 1 });
+      }
+      for (const [pid, newLeaderId] of transferMap) {
+        const pLockSnap = projLockSnapMap.get(pid);
+        tx.set(ref("_meta", `leader_proj_${pid}`), { v: (pLockSnap && pLockSnap.exists ? pLockSnap.data().v : 0) + 1 });
+        const members = membersByProj.get(pid) || [];
+        for (const m of members) {
+          if (m.peran_proyek === "ketua" && m.user_id !== newLeaderId) {
+            tx.update(ref("project_members", memberKey(pid, m.user_id)), { peran_proyek: "anggota" });
+          }
+        }
+        tx.update(ref("project_members", memberKey(pid, newLeaderId)), { peran_proyek: "ketua" });
+      }
+
+      const userPatch = nextRole !== null ? { role: nextRole } : { status: nextStatus };
+      const session_version = (curTarget.session_version || 1) + 1;
+      tx.update(targetRef, { ...userPatch, session_version });
+      return { ...curTarget, ...userPatch, session_version };
+    });
   }
-  if (req.body.semester !== undefined) values.semester = req.body.semester ? String(req.body.semester).trim() : null;
-  if (req.body.tahun !== undefined) values.tahun = req.body.tahun ? String(req.body.tahun).trim() : null;
-  if (req.body.aktif !== undefined) values.aktif = Boolean(req.body.aktif);
-  if (!values.kode && !values.nama) {
+
+  router.get("/users/summary", async (req, res) => {
+    const sevenDaysAgoIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .replace("T", " ")
+      .slice(0, 19);
+    const usersCol = collection("users");
+    const [totalSnap, mhsSnap, dosenSnap, adminSnap, recentCountSnap, terbaruSnap] = await Promise.all([
+      usersCol.count().get(),
+      usersCol.where("role", "==", "mahasiswa").count().get(),
+      usersCol.where("role", "==", "dosen").count().get(),
+      usersCol.where("role", "==", "admin").count().get(),
+      usersCol.where("created_at", ">=", sevenDaysAgoIso).count().get(),
+      usersCol.orderBy("created_at", "desc").limit(5).get(),
+    ]);
+    res.json({
+      counts: {
+        total: totalSnap.data().count,
+        mahasiswa: mhsSnap.data().count,
+        dosen: dosenSnap.data().count,
+        admin: adminSnap.data().count,
+        baru_7_hari: recentCountSnap.data().count,
+      },
+      terbaru: terbaruSnap.docs.map((d) => serializeAdminUser(d.data())),
+    });
+  });
+
+  router.get("/users", async (req, res) => {
+    const queryObj = req.query || {};
+    const rawRole = queryObj.role !== undefined ? String(queryObj.role).trim() : "";
+    if (rawRole && !["mahasiswa", "dosen", "admin"].includes(rawRole)) {
+      return res.status(400).json({ error: "Filter role tidak valid." });
+    }
+    const rawQ = queryObj.q !== undefined ? String(queryObj.q).trim().toLowerCase() : "";
+    const hasLimit = queryObj.limit !== undefined && String(queryObj.limit).trim() !== "";
+    const rawLimit = hasLimit ? Number(queryObj.limit) : null;
+    if (hasLimit && (!Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > 200)) {
+      return res.status(400).json({ error: "Batas pagination tidak valid." });
+    }
+    const hasCursor = queryObj.cursor !== undefined && String(queryObj.cursor).trim() !== "";
+    const rawCursor = hasCursor ? validId(queryObj.cursor) : null;
+    if (hasCursor && !rawCursor) {
+      return res.status(400).json({ error: "Cursor tidak valid." });
+    }
+
+    // Legacy caller compatibility when no query parameters are supplied
+    if (!rawRole && !rawQ && !hasLimit && !hasCursor) {
+      const records = await list("users");
+      const users = records.map(serializeAdminUser).sort((a, b) => a.id - b.id);
+      return res.json({ users });
+    }
+
+    // Server-side search (single-field queries, deterministic sort by id, and honest truncation signals)
+    if (rawQ) {
+      if (rawQ.length < 2) return res.status(400).json({ error: "Kata kunci pencarian minimal 2 karakter." });
+      if (rawQ.length > 100) return res.status(400).json({ error: "Kata kunci maksimal 100 karakter." });
+      const limitNum = rawLimit || 50;
+      const usersCol = collection("users");
+
+      const scanQuery = rawRole
+        ? usersCol.where("role", "==", rawRole).limit(ADMIN_USER_SEARCH_SCAN_LIMIT + 1)
+        : usersCol.orderBy("id", "asc").limit(ADMIN_USER_SEARCH_SCAN_LIMIT + 1);
+
+      const scanSnap = await scanQuery.get();
+      const scanTruncated = scanSnap.docs.length > ADMIN_USER_SEARCH_SCAN_LIMIT;
+
+      let emailSnapDocs = [];
+      let emailScanTruncated = false;
+      if (!rawRole || scanTruncated) {
+        const emailSnap = await usersCol
+          .where("email", ">=", rawQ)
+          .where("email", "<=", `${rawQ}\uf8ff`)
+          .orderBy("email", "asc")
+          .limit(ADMIN_EMAIL_PREFIX_SCAN_LIMIT + 1)
+          .get();
+        emailScanTruncated = emailSnap.docs.length > ADMIN_EMAIL_PREFIX_SCAN_LIMIT;
+        emailSnapDocs = emailSnap.docs.slice(0, ADMIN_EMAIL_PREFIX_SCAN_LIMIT);
+      }
+
+      const merged = new Map();
+      for (const d of emailSnapDocs) {
+        const u = serializeAdminUser(d.data());
+        if (!rawRole || u.role === rawRole) merged.set(u.id, u);
+      }
+      for (const d of scanSnap.docs.slice(0, ADMIN_USER_SEARCH_SCAN_LIMIT)) {
+        const u = serializeAdminUser(d.data());
+        if (merged.has(u.id)) continue;
+        if (rawRole && u.role !== rawRole) continue;
+        if (`${u.nama} ${u.email}`.toLowerCase().includes(rawQ)) {
+          merged.set(u.id, u);
+        }
+      }
+
+      const sorted = [...merged.values()].sort((a, b) => a.id - b.id);
+      const afterCursor = rawCursor ? sorted.filter((u) => u.id > rawCursor) : sorted;
+      const hasMore = afterCursor.length > limitNum;
+      const users = hasMore ? afterCursor.slice(0, limitNum) : afterCursor;
+      const nextCursor = hasMore ? users[users.length - 1].id : null;
+      const truncated = scanTruncated || emailScanTruncated;
+
+      let notice = "";
+      if (truncated) {
+        if (scanTruncated && emailScanTruncated) {
+          notice = rawRole
+            ? `Pencarian pada peran ini dibatasi pada ${ADMIN_USER_SEARCH_SCAN_LIMIT} pengguna pertama dan awalan email pada ${ADMIN_EMAIL_PREFIX_SCAN_LIMIT} kecocokan pertama.`
+            : `Pencarian dibatasi pada ${ADMIN_USER_SEARCH_SCAN_LIMIT} pengguna pertama dan ${ADMIN_EMAIL_PREFIX_SCAN_LIMIT} kecocokan awalan email pertama.`;
+        } else if (emailScanTruncated) {
+          notice = `Pencarian awalan email dibatasi pada ${ADMIN_EMAIL_PREFIX_SCAN_LIMIT} kecocokan pertama.`;
+        } else {
+          notice = rawRole
+            ? `Pencarian nama pada peran ini dibatasi pada ${ADMIN_USER_SEARCH_SCAN_LIMIT} pengguna pertama.`
+            : `Pencarian nama dibatasi pada ${ADMIN_USER_SEARCH_SCAN_LIMIT} pengguna pertama; pencarian awalan email mencakup hingga ${ADMIN_EMAIL_PREFIX_SCAN_LIMIT} kecocokan pertama.`;
+        }
+      }
+
+      return res.json({
+        users,
+        has_more: hasMore,
+        next_cursor: nextCursor,
+        truncated,
+        ...(truncated ? { notice } : {}),
+      });
+    }
+
+    // Single-field equality filter by role (optionally sliced by cursor/limit without needing composite index)
+    if (rawRole) {
+      const records = await list("users", [["role", "==", rawRole]]);
+      let sorted = records.map(serializeAdminUser).sort((a, b) => a.id - b.id);
+      if (!hasLimit && !hasCursor) {
+        return res.json({ users: sorted });
+      }
+      if (rawCursor) sorted = sorted.filter((u) => u.id > rawCursor);
+      const limitNum = rawLimit || 50;
+      const hasMore = sorted.length > limitNum;
+      const users = hasMore ? sorted.slice(0, limitNum) : sorted;
+      const nextCursor = hasMore ? users[users.length - 1].id : null;
+      return res.json({ users, has_more: hasMore, next_cursor: nextCursor });
+    }
+
+    // Pure cursor-based Firestore pagination on id (single-field index only)
+    const limitNum = rawLimit || 50;
+    let query = collection("users").orderBy("id", "asc");
+    if (rawCursor) query = query.startAfter(rawCursor);
+    const snap = await query.limit(limitNum + 1).get();
+    const docs = snap.docs.map((d) => serializeAdminUser(d.data()));
+    const hasMore = docs.length > limitNum;
+    const users = hasMore ? docs.slice(0, limitNum) : docs;
+    const nextCursor = hasMore ? users[users.length - 1].id : null;
+    return res.json({ users, has_more: hasMore, next_cursor: nextCursor });
+  });
+
+  router.patch("/users/:id/status", async (req, res) => {
+    const id = validId(req.params.id);
+    if (!id) return res.status(404).json({ error: "Pengguna tidak ditemukan." });
+    const body = req.body || {};
+    const status = String(body.status || "");
+    if (!["aktif", "nonaktif"].includes(status)) {
+      return res.status(400).json({ error: "Status harus aktif atau nonaktif." });
+    }
+    if (id === req.user.id) {
+      return res.status(400).json({ error: "Admin tidak bisa menonaktifkan akun sendiri." });
+    }
+
+    try {
+      const updated = await applyUserChangeWithLeaderTransfers({
+        targetId: id,
+        nextStatus: status,
+        rawTransfers: body.leader_transfers,
+        conflictMessage:
+          "Pengguna ini masih menjadi Ketua proyek aktif. Alihkan kepemimpinan proyek terlebih dahulu sebelum menonaktifkan akun.",
+      });
+      res.json({ user: { id: updated.id, nama: updated.nama, email: updated.email, role: updated.role, status } });
+    } catch (error) {
+      if (error.status) return res.status(error.status).json({ error: error.message, ...(error.extra || {}) });
+      throw error;
+    }
+  });
+
+  router.patch("/users/:id/role", async (req, res) => {
+    const id = validId(req.params.id);
+    if (!id) return res.status(404).json({ error: "Pengguna tidak ditemukan." });
+    const body = req.body || {};
+    const role = String(body.role || "");
+    if (!["mahasiswa", "dosen", "admin"].includes(role)) {
+      return res.status(400).json({ error: "Role tidak didukung." });
+    }
+    if (id === req.user.id) {
+      return res.status(400).json({ error: "Admin tidak bisa mengubah role akun sendiri." });
+    }
+
+    try {
+      const updated = await applyUserChangeWithLeaderTransfers({
+        targetId: id,
+        nextRole: role,
+        rawTransfers: body.leader_transfers,
+        conflictMessage:
+          "Pengguna ini masih menjadi Ketua proyek aktif. Alihkan kepemimpinan proyek terlebih dahulu sebelum mengubah role.",
+      });
+      res.json({ user: { id: updated.id, nama: updated.nama, email: updated.email, role } });
+    } catch (error) {
+      if (error.status) return res.status(error.status).json({ error: error.message, ...(error.extra || {}) });
+      throw error;
+    }
+  });
+
+  router.post("/users", async (req, res) => {
+    const body = req.body || {};
+    const nama = String(body.nama || "").trim();
+    const email = String(body.email || "").trim().toLowerCase();
+    const password = String(body.password || "");
+
+    if (!nama || !email || !password) {
+      return res.status(400).json({ error: "Nama, email, dan password wajib diisi." });
+    }
+    if (nama.length > 100) {
+      return res.status(400).json({ error: "Nama maksimal 100 karakter." });
+    }
+    if (email.length > 254 || !/^\S+@\S+\.\S+$/.test(email)) {
+      return res.status(400).json({ error: "Format email tidak valid." });
+    }
+    if (password.length < 8) {
+      return res.status(400).json({ error: "Password minimal 8 karakter." });
+    }
+    if (Buffer.byteLength(password, "utf8") > 72) {
+      return res.status(400).json({ error: "Password maksimal 72 byte." });
+    }
+    const password_hash = await bcrypt.hash(password, 10);
+    const user = await createUnique(
+      "users",
+      {
+        nama,
+        email,
+        password_hash,
+        role: "dosen",
+        status: "aktif",
+        session_version: 1,
+        created_at: now(),
+      },
+      "email"
+    );
+    if (!user) return res.status(409).json({ error: "Email sudah terdaftar." });
+
+    res.status(201).json({
+      user: { id: user.id, nama, email, role: "dosen" },
+    });
+  });
+
+  router.get("/courses", async (req, res) => {
+    const rawCourses = await list("courses");
+    const dosenMap = await getMany("users", rawCourses.map((c) => c.dosen_id));
+    const courses = rawCourses.map((course) => ({
+      ...course,
+      dosen_nama: course.dosen_id ? dosenMap.get(course.dosen_id)?.nama || null : null,
+    }));
+    courses.sort((a, b) => String(a.kode).localeCompare(String(b.kode)));
+    res.json({ courses });
+  });
+
+  router.post("/courses", async (req, res) => {
+    const body = req.body || {};
+    const kode = String(body.kode || "").trim().toUpperCase();
+    const nama = String(body.nama || "").trim();
+    const hasDosen = body.dosen_id !== undefined && body.dosen_id !== null && String(body.dosen_id).trim() !== "";
+    const dosen_id = hasDosen ? validId(body.dosen_id) : null;
+    const semester = body.semester ? String(body.semester).trim() : null;
+    const tahun = body.tahun ? String(body.tahun).trim() : null;
+    const aktif = body.aktif !== false;
+
+    if (!kode || !nama) return res.status(400).json({ error: "Kode dan nama mata kuliah wajib diisi." });
+    if (kode.length > 20) return res.status(400).json({ error: "Kode mata kuliah maksimal 20 karakter." });
+    if (nama.length > 100) return res.status(400).json({ error: "Nama mata kuliah maksimal 100 karakter." });
+    if (semester && semester.length > 20) return res.status(400).json({ error: "Semester maksimal 20 karakter." });
+    if (tahun && tahun.length > 20) return res.status(400).json({ error: "Tahun akademik maksimal 20 karakter." });
+    if (hasDosen && !dosen_id) return res.status(400).json({ error: "Dosen pengampu tidak valid." });
+
+    if (dosen_id) {
+      const dosen = await get("users", dosen_id);
+      if (!dosen || dosen.role !== "dosen" || dosen.status === "nonaktif") {
+        return res.status(400).json({ error: "Dosen pengampu tidak valid atau tidak aktif." });
+      }
+    }
+    const course = await createUnique(
+      "courses",
+      {
+        kode,
+        nama,
+        dosen_id,
+        semester,
+        tahun,
+        aktif,
+        created_at: now(),
+      },
+      "kode"
+    );
+    if (!course) return res.status(409).json({ error: "Kode mata kuliah sudah digunakan." });
+    res.status(201).json({ course });
+  });
+
+  router.patch("/courses/:id", async (req, res) => {
+    const id = validId(req.params.id);
+    if (!id) return res.status(404).json({ error: "Mata kuliah tidak ditemukan." });
+    const body = req.body || {};
+    const values = {};
+
+    if (body.kode !== undefined) {
+      values.kode = String(body.kode || "").trim().toUpperCase();
+      if (!values.kode) return res.status(400).json({ error: "Kode dan nama tidak boleh kosong." });
+      if (values.kode.length > 20) return res.status(400).json({ error: "Kode mata kuliah maksimal 20 karakter." });
+    }
+    if (body.nama !== undefined) {
+      values.nama = String(body.nama || "").trim();
+      if (!values.nama) return res.status(400).json({ error: "Kode dan nama tidak boleh kosong." });
+      if (values.nama.length > 100) return res.status(400).json({ error: "Nama mata kuliah maksimal 100 karakter." });
+    }
+    if (body.dosen_id !== undefined) {
+      const hasDosen = body.dosen_id !== null && String(body.dosen_id).trim() !== "";
+      values.dosen_id = hasDosen ? validId(body.dosen_id) : null;
+      if (hasDosen && !values.dosen_id) {
+        return res.status(400).json({ error: "Dosen pengampu tidak valid." });
+      }
+      if (values.dosen_id) {
+        const dosen = await get("users", values.dosen_id);
+        if (!dosen || dosen.role !== "dosen" || dosen.status === "nonaktif") {
+          return res.status(400).json({ error: "Dosen pengampu tidak valid atau tidak aktif." });
+        }
+      }
+    }
+    if (body.semester !== undefined) {
+      values.semester = body.semester ? String(body.semester).trim() : null;
+      if (values.semester && values.semester.length > 20) {
+        return res.status(400).json({ error: "Semester maksimal 20 karakter." });
+      }
+    }
+    if (body.tahun !== undefined) {
+      values.tahun = body.tahun ? String(body.tahun).trim() : null;
+      if (values.tahun && values.tahun.length > 20) {
+        return res.status(400).json({ error: "Tahun akademik maksimal 20 karakter." });
+      }
+    }
+    if (body.aktif !== undefined) values.aktif = Boolean(body.aktif);
     if (Object.keys(values).length === 0) return res.status(400).json({ error: "Tidak ada perubahan." });
-  }
-  if (values.kode === "" || values.nama === "") return res.status(400).json({ error: "Kode dan nama tidak boleh kosong." });
-  if (values.kode) {
-    const duplicate = await find("courses", [["kode", "==", values.kode]]);
-    if (duplicate && duplicate.id !== id) return res.status(409).json({ error: "Kode mata kuliah sudah digunakan." });
-  }
-  const updated = await update("courses", id, values);
-  if (values.kode && values.kode !== course.kode) {
-    await remove("_unique_courses", Buffer.from(String(course.kode)).toString("base64url"));
-    await put("_unique_courses", Buffer.from(String(values.kode)).toString("base64url"), { id });
-  }
-  res.json({ course: updated });
-});
 
-router.delete("/courses/:id", async (req, res) => {
-  const id = Number(req.params.id);
-  const course = await get("courses", id);
-  if (!course) return res.status(404).json({ error: "Mata kuliah tidak ditemukan." });
-  await remove("courses", id);
-  await remove("_unique_courses", Buffer.from(String(course.kode)).toString("base64url"));
-  res.json({ ok: true });
-});
+    try {
+      const updated = await transaction(async (tx) => {
+        const courseRef = ref("courses", id);
+        const courseSnap = await tx.get(courseRef);
+        if (!courseSnap.exists) throw httpError(404, "Mata kuliah tidak ditemukan.");
+        const current = courseSnap.data();
 
+        let oldUniqueRef = null;
+        let oldUniqueSnap = null;
+        let newUniqueRef = null;
+        if (values.kode && values.kode !== current.kode) {
+          newUniqueRef = ref("_unique_courses", uniqueCodeKey(values.kode));
+          const reads = [tx.get(newUniqueRef)];
+          if (current.kode) {
+            oldUniqueRef = ref("_unique_courses", uniqueCodeKey(current.kode));
+            reads.push(tx.get(oldUniqueRef));
+          }
+          const [dupSnap, oldSnap] = await Promise.all(reads);
+          if (dupSnap.exists) throw httpError(409, "Kode mata kuliah sudah digunakan.");
+          oldUniqueSnap = oldSnap || null;
+        }
+
+        tx.update(courseRef, values);
+        if (newUniqueRef) {
+          if (oldUniqueRef && oldUniqueSnap && oldUniqueSnap.exists && oldUniqueSnap.data().id === id) {
+            tx.delete(oldUniqueRef);
+          }
+          tx.create(newUniqueRef, { id });
+        }
+        return { ...current, ...values };
+      });
+      res.json({ course: updated });
+    } catch (error) {
+      if (error.status) return res.status(error.status).json({ error: error.message });
+      throw error;
+    }
+  });
+
+  router.delete("/courses/:id", async (req, res) => {
+    const id = validId(req.params.id);
+    if (!id) return res.status(404).json({ error: "Mata kuliah tidak ditemukan." });
+
+    const referencingProjects = await list("projects", [["course_id", "==", id]]);
+    if (referencingProjects.length) {
+      return res.status(409).json({
+        error: "Mata kuliah masih digunakan oleh proyek dan tidak bisa dihapus.",
+      });
+    }
+
+    try {
+      await transaction(async (tx) => {
+        const courseRef = ref("courses", id);
+        const snap = await tx.get(courseRef);
+        if (!snap.exists) throw httpError(404, "Mata kuliah tidak ditemukan.");
+        const course = snap.data();
+        const uniqueRef = course.kode ? ref("_unique_courses", uniqueCodeKey(course.kode)) : null;
+        const uniqueSnap = uniqueRef ? await tx.get(uniqueRef) : null;
+        tx.delete(courseRef);
+        if (uniqueRef && uniqueSnap && uniqueSnap.exists && uniqueSnap.data().id === id) {
+          tx.delete(uniqueRef);
+        }
+      });
+      res.json({ ok: true });
+    } catch (error) {
+      if (error.status) return res.status(error.status).json({ error: error.message });
+      throw error;
+    }
+  });
+
+  router.patch("/projects/:id/course", async (req, res) => {
+    const id = validId(req.params.id);
+    if (!id) return res.status(404).json({ error: "Proyek tidak ditemukan." });
+    const body = req.body || {};
+    const hasCourse = body.course_id !== undefined && body.course_id !== null && String(body.course_id).trim() !== "";
+    const courseId = hasCourse ? validId(body.course_id) : null;
+    if (hasCourse && !courseId) {
+      return res.status(400).json({ error: "Mata kuliah tidak valid." });
+    }
+
+    try {
+      const updated = await transaction(async (tx) => {
+        const projectRef = ref("projects", id);
+        const reads = [tx.get(projectRef)];
+        if (courseId) reads.push(tx.get(ref("courses", courseId)));
+        const [projectSnap, courseSnap] = await Promise.all(reads);
+
+        if (!projectSnap.exists) throw httpError(404, "Proyek tidak ditemukan.");
+        if (courseId && (!courseSnap.exists || courseSnap.data().aktif === false)) {
+          throw httpError(400, "Mata kuliah tidak ditemukan atau tidak aktif.");
+        }
+
+        tx.update(projectRef, { course_id: courseId });
+        return { ...projectSnap.data(), course_id: courseId };
+      });
+      res.json({ project: updated });
+    } catch (error) {
+      if (error.status) return res.status(error.status).json({ error: error.message });
+      throw error;
+    }
+  });
+
+  router.patch("/projects/:id/leader", async (req, res) => {
+    const id = validId(req.params.id);
+    if (!id) return res.status(404).json({ error: "Proyek tidak ditemukan." });
+    const body = req.body || {};
+    const newLeaderId = validId(body.new_leader_id);
+    if (!newLeaderId) {
+      return res.status(400).json({ error: "Ketua pengganti wajib dipilih." });
+    }
+
+    try {
+      const leader = await transaction(async (tx) => {
+        const projectRef = ref("projects", id);
+        const projLockRef = ref("_meta", `leader_proj_${id}`);
+        const newUserRef = ref("users", newLeaderId);
+        const newUserLockRef = ref("_meta", `leader_user_${newLeaderId}`);
+        const [projectSnap, projLockSnap, newUserSnap, newUserLockSnap, membersSnap] = await Promise.all([
+          tx.get(projectRef),
+          tx.get(projLockRef),
+          tx.get(newUserRef),
+          tx.get(newUserLockRef),
+          tx.get(collection("project_members").where("project_id", "==", id)),
+        ]);
+
+        if (!projectSnap.exists) throw httpError(404, "Proyek tidak ditemukan.");
+        const members = membersSnap.docs.map((d) => d.data());
+        const newMember = members.find((m) => m.user_id === newLeaderId);
+        if (!newMember) throw httpError(400, "Ketua pengganti harus anggota proyek ini.");
+        const newUser = newUserSnap.exists ? newUserSnap.data() : null;
+        if (!isActiveStudent(newUser)) {
+          throw httpError(400, "Ketua pengganti harus akun mahasiswa aktif.");
+        }
+
+        const otherKetuas = members.filter((m) => m.peran_proyek === "ketua" && m.user_id !== newLeaderId);
+        if (newMember.peran_proyek === "ketua" && otherKetuas.length === 0) {
+          throw httpError(400, "Anggota tersebut sudah menjadi ketua proyek ini.");
+        }
+
+        const oldKetuaIds = [...new Set(otherKetuas.map((m) => m.user_id))];
+        const oldLockSnaps = await Promise.all(
+          oldKetuaIds.map((uid) => tx.get(ref("_meta", `leader_user_${uid}`)))
+        );
+
+        tx.set(projLockRef, { v: (projLockSnap.exists ? projLockSnap.data().v : 0) + 1 });
+        tx.set(newUserLockRef, { v: (newUserLockSnap.exists ? newUserLockSnap.data().v : 0) + 1 });
+        oldKetuaIds.forEach((uid, i) => {
+          tx.set(ref("_meta", `leader_user_${uid}`), { v: (oldLockSnaps[i].exists ? oldLockSnaps[i].data().v : 0) + 1 });
+        });
+        for (const m of otherKetuas) {
+          tx.update(ref("project_members", memberKey(id, m.user_id)), { peran_proyek: "anggota" });
+        }
+        if (newMember.peran_proyek !== "ketua") {
+          tx.update(ref("project_members", memberKey(id, newLeaderId)), { peran_proyek: "ketua" });
+        }
+        return { id: newUser.id, nama: newUser.nama, email: newUser.email, peran_proyek: "ketua" };
+      });
+      res.json({ project_id: id, leader });
+    } catch (error) {
+      if (error.status) return res.status(error.status).json({ error: error.message });
+      throw error;
+    }
+  });
+
+  return router;
+}
+
+const router = createRouter();
+router.createRouter = createRouter;
 module.exports = router;

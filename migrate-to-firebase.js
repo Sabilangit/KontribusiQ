@@ -4,6 +4,7 @@ const crypto = require("crypto");
 const Database = require("better-sqlite3");
 const { firestore } = require("./firebase");
 const cloudinaryStorage = require("./cloudinary-storage");
+const { isSafeHttpUrl } = require("./security");
 
 const root = __dirname;
 const sqlitePath = path.join(root, "data", "kontribusiq.db");
@@ -18,6 +19,14 @@ const tables = [
   "progress_logs",
   "peer_ratings",
 ];
+const counterTables = [
+  "users",
+  "projects",
+  "tasks",
+  "task_history",
+  "progress_logs",
+  "peer_ratings",
+];
 const compoundKey = {
   project_members: (row) => `${row.project_id}_${row.user_id}`,
   peer_ratings: (row) => `${row.project_id}_${row.rater_id}_${row.ratee_id}`,
@@ -25,6 +34,49 @@ const compoundKey = {
 
 function documentId(table, row) {
   return compoundKey[table] ? compoundKey[table](row) : String(row.id);
+}
+
+function validateMigrationData(data) {
+  const invalidUrls = [];
+  for (const log of data.progress_logs || []) {
+    if (log.bukti_url && !isSafeHttpUrl(String(log.bukti_url), 500)) {
+      invalidUrls.push(log.id);
+    }
+  }
+  if (invalidUrls.length) {
+    throw new Error(`Tautan bukti tidak aman pada progress_logs id: ${invalidUrls.join(", ")}`);
+  }
+
+  const normalizedUsers = (data.users || []).map((user) => ({
+    ...user,
+    status: user.status || "aktif",
+    session_version: user.session_version || 1,
+  }));
+
+  return {
+    ...data,
+    users: normalizedUsers,
+  };
+}
+
+function buildMetaWrites(data, database = firestore) {
+  const meta = database.collection("_meta");
+  const uniqueUsers = database.collection("_unique_users");
+  const writes = [];
+  for (const table of counterTables) {
+    const rows = data[table] || [];
+    const maxId = rows.reduce((max, row) => Math.max(max, Number(row.id) || 0), 0);
+    writes.push({ ref: meta.doc(`counter_${table}`), value: { value: maxId } });
+  }
+  for (const user of data.users || []) {
+    const normalizedEmail = String(user.email || "").trim().toLowerCase();
+    if (!normalizedEmail) continue;
+    writes.push({
+      ref: uniqueUsers.doc(Buffer.from(normalizedEmail).toString("base64url")),
+      value: { id: user.id },
+    });
+  }
+  return writes;
 }
 
 async function assertEmpty() {
@@ -85,7 +137,8 @@ async function main() {
 
   const sqlite = new Database(sqlitePath, { readonly: true, fileMustExist: true });
   try {
-    const data = Object.fromEntries(tables.map((table) => [table, sqlite.prepare(`SELECT * FROM ${table}`).all()]));
+    const rawData = Object.fromEntries(tables.map((table) => [table, sqlite.prepare(`SELECT * FROM ${table}`).all()]));
+    const data = validateMigrationData(rawData);
     await uploadProgressFiles(data.progress_logs);
 
     for (const table of tables) {
@@ -93,20 +146,7 @@ async function main() {
       console.log(`${table}: ${data[table].length} dokumen`);
     }
 
-    const meta = firestore.collection("_meta");
-    const uniqueUsers = firestore.collection("_unique_users");
-    const writes = [];
-    for (const table of tables) {
-      if (compoundKey[table]) continue;
-      const maxId = data[table].reduce((max, row) => Math.max(max, row.id || 0), 0);
-      writes.push({ ref: meta.doc(`counter_${table}`), value: { value: maxId } });
-    }
-    for (const user of data.users) {
-      writes.push({
-        ref: uniqueUsers.doc(Buffer.from(user.email).toString("base64url")),
-        value: { id: user.id },
-      });
-    }
+    const writes = buildMetaWrites(data, firestore);
     for (let offset = 0; offset < writes.length; offset += 400) {
       const batch = firestore.batch();
       for (const write of writes.slice(offset, offset + 400)) {
@@ -127,4 +167,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { documentId, uploadProgressFiles, writeRows };
+module.exports = { documentId, uploadProgressFiles, writeRows, validateMigrationData, buildMetaWrites };

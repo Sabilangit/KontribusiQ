@@ -42,15 +42,26 @@ async function nextId(name) {
   });
 }
 
+function validKey(raw) {
+  if (raw === undefined || raw === null) return null;
+  const str = String(raw).trim();
+  return str ? str : null;
+}
+
 async function create(name, data, id) {
-  const newId = id === undefined ? await nextId(name) : Number(id);
+  const newId = id === undefined ? await nextId(name) : validId(id);
+  if (!newId) throw new Error(`ID tidak valid untuk ${name}: ${id}`);
   const value = { ...data, id: newId };
   await collection(name).doc(String(newId)).create(value);
   return value;
 }
 
 async function createUnique(name, data, field) {
-  const uniqueId = Buffer.from(String(data[field])).toString("base64url");
+  const rawUnique = data && data[field];
+  if (rawUnique === undefined || rawUnique === null || String(rawUnique).trim() === "") {
+    throw new Error(`Nilai field unik "${field}" untuk ${name} wajib diisi.`);
+  }
+  const uniqueId = Buffer.from(String(rawUnique)).toString("base64url");
   const uniqueRef = collection(`_unique_${name}`).doc(uniqueId);
   const counterRef = meta.doc(`counter_${name}`);
   return db.runTransaction(async (transaction) => {
@@ -70,7 +81,8 @@ async function createUnique(name, data, field) {
 
 async function createMany(records) {
   return db.runTransaction(async (transaction) => {
-    const names = [...new Set(records.filter((record) => record.id === undefined).map((record) => record.name))];
+    const needsAutoId = (record) => record.id === undefined && record.key === undefined;
+    const names = [...new Set(records.filter(needsAutoId).map((record) => record.name))];
     const counters = new Map();
     for (const name of names) {
       const counterRef = meta.doc(`counter_${name}`);
@@ -83,32 +95,44 @@ async function createMany(records) {
     }
 
     const created = records.map((record) => {
-      const id = record.id === undefined ? next.get(record.name) : Number(record.id);
-      if (record.id === undefined) next.set(record.name, id + 1);
-      return { ...record, id, value: record.idField === false ? record.data : { ...record.data, id } };
+      let id = null;
+      if (record.id !== undefined) {
+        id = validId(record.id);
+        if (!id) throw new Error(`ID tidak valid pada createMany(${record.name}): ${record.id}`);
+      } else if (record.key === undefined) {
+        id = next.get(record.name);
+        next.set(record.name, id + 1);
+      }
+
+      const docKey = record.key !== undefined ? validKey(record.key) : String(id);
+      if (!docKey) throw new Error(`Key dokumen tidak valid pada createMany(${record.name}).`);
+
+      const value = record.idField === false || id === null ? record.data : { ...record.data, id };
+      return { ...record, id, docKey, value };
     });
 
     for (const [name, counter] of counters) {
       transaction.set(counter.ref, { value: next.get(name) - 1 });
     }
     for (const record of created) {
-      transaction.set(
-        collection(record.name).doc(String(record.key === undefined ? record.id : record.key)),
-        record.value
-      );
+      transaction.create(collection(record.name).doc(record.docKey), record.value);
     }
     return created.map(({ value }) => value);
   });
 }
 
 async function set(name, id, data) {
-  const value = { ...data, id: Number(id) };
-  await collection(name).doc(String(id)).set(value);
+  const numericId = validId(id);
+  if (!numericId) throw new Error(`ID tidak valid untuk set(${name}): ${id}`);
+  const value = { ...data, id: numericId };
+  await collection(name).doc(String(numericId)).set(value);
   return value;
 }
 
 async function put(name, key, data) {
-  await collection(name).doc(String(key)).set(data);
+  const docKey = validKey(key);
+  if (!docKey) throw new Error(`Key tidak valid untuk put(${name}).`);
+  await collection(name).doc(docKey).set(data);
   return data;
 }
 
@@ -123,12 +147,49 @@ async function createIfMissing(name, key, data) {
 }
 
 async function update(name, id, data) {
-  await collection(name).doc(String(id)).set(data, { merge: true });
+  await collection(name).doc(String(id)).update(data);
   return get(name, id);
 }
 
+function validId(raw) {
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+async function getMany(name, ids) {
+  const unique = [...new Set(ids.map(validId).filter(Boolean))];
+  const map = new Map();
+  if (!unique.length) return map;
+  for (let offset = 0; offset < unique.length; offset += 100) {
+    const refs = unique.slice(offset, offset + 100).map((id) => ref(name, id));
+    const snapshots = await db.getAll(...refs);
+    for (const snap of snapshots) {
+      if (snap.exists) {
+        const data = snap.data();
+        map.set(data.id !== undefined ? data.id : Number(snap.id), data);
+      }
+    }
+  }
+  return map;
+}
+
+async function listIn(name, field, values) {
+  const unique = [...new Set(values.filter((v) => v !== undefined && v !== null))];
+  if (!unique.length) return [];
+  const chunks = [];
+  for (let offset = 0; offset < unique.length; offset += 30) {
+    chunks.push(unique.slice(offset, offset + 30));
+  }
+  const results = await Promise.all(
+    chunks.map((chunk) => collection(name).where(field, "in", chunk).get())
+  );
+  return results.flatMap((snap) => snap.docs.map((doc) => doc.data()));
+}
+
 async function remove(name, id) {
-  await collection(name).doc(String(id)).delete();
+  const docKey = validKey(id);
+  if (!docKey) throw new Error(`Key tidak valid untuk remove(${name}).`);
+  await collection(name).doc(docKey).delete();
 }
 
 function memberKey(projectId, userId) {
@@ -153,8 +214,26 @@ function now() {
   return new Date().toISOString().replace("T", " ").slice(0, 19);
 }
 
+let warnedInvalidTz = false;
+function todayDate(tz = process.env.APP_TIMEZONE || "UTC") {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: tz,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+  } catch {
+    if (!warnedInvalidTz) {
+      warnedInvalidTz = true;
+      console.warn(`APP_TIMEZONE tidak valid ("${tz}"); menggunakan UTC.`);
+    }
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
 module.exports = {
-  db, collection, get, list, find, nextId, create, createUnique, createMany, set, put, createIfMissing, update, remove,
-  transaction, ref, now,
+  db, collection, get, getMany, list, listIn, find, nextId, create, createUnique, createMany, set, put, createIfMissing, update, remove,
+  transaction, ref, now, todayDate, validId,
   memberKey, getMember,
 };

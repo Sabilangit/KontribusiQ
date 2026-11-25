@@ -13,7 +13,7 @@
       const nama = document.getElementById("nama").value.trim();
       await api("/api/profile", { method: "PATCH", body: { nama } });
       UI.toast("Profil berhasil diperbarui.", "success");
-      location.reload();
+      setTimeout(() => location.reload(), 700);
     } catch (error) {
       document.getElementById("pesanProfil").replaceChildren(el("div", { class: "alert alert-error" }, el("p", {}, error.message)));
     } finally {

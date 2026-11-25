@@ -11,7 +11,7 @@
     try {
       const [courseData, userData] = await Promise.all([
         api("/api/admin/courses"),
-        api("/api/admin/users"),
+        api("/api/admin/users?role=dosen"),
       ]);
       courses = courseData.courses;
       const dosen = userData.users.filter((item) => item.role === "dosen");
@@ -48,12 +48,14 @@
       const [edit, hapus] = row.querySelectorAll("button");
       edit.addEventListener("click", () => {
         editId = course.id;
+        $("pesanCourse").replaceChildren();
         $("judulCourse").textContent = "Edit mata kuliah";
         $("kode").value = course.kode;
         $("nama").value = course.nama;
         $("dosen").value = course.dosen_id ? String(course.dosen_id) : "";
         $("semester").value = course.semester || "";
         $("tahun").value = course.tahun || "";
+        $("aktif").value = course.aktif !== false ? "true" : "false";
         $("dialogCourse").showModal();
       });
       hapus.addEventListener("click", async () => {
@@ -69,30 +71,34 @@
     });
   }
 
-  $("cari").addEventListener("input", render);
-  $("tambahCourse").addEventListener("click", () => {
+  UI.pasangDialog($("dialogCourse"));
+
+  function bukaTambah() {
     editId = null;
     $("formCourse").reset();
+    $("pesanCourse").replaceChildren();
+    $("aktif").value = "true";
     $("judulCourse").textContent = "Tambah mata kuliah";
-    $("dialogCourse").showModal();
-  });
-  $("tutupCourse").addEventListener("click", () => $("dialogCourse").close());
-  $("batalCourse").addEventListener("click", () => $("dialogCourse").close());
-
-  if (new URLSearchParams(location.search).get("action") === "add") {
     $("dialogCourse").showModal();
   }
 
+  $("cari").addEventListener("input", render);
+  $("tambahCourse").addEventListener("click", bukaTambah);
+  $("tutupCourse").addEventListener("click", () => $("dialogCourse").close());
+  $("batalCourse").addEventListener("click", () => $("dialogCourse").close());
+
   $("formCourse").addEventListener("submit", async (event) => {
     event.preventDefault();
+    $("pesanCourse").replaceChildren();
     const data = {
       kode: $("kode").value,
       nama: $("nama").value,
       dosen_id: $("dosen").value ? Number($("dosen").value) : null,
       semester: $("semester").value,
       tahun: $("tahun").value,
+      aktif: $("aktif").value === "true",
     };
-    const tombol = event.submitter;
+    const tombol = event.submitter || $("formCourse").querySelector("button[type=submit]");
     UI.sibuk(tombol, true);
     try {
       if (editId) await api(`/api/admin/courses/${editId}`, { method: "PATCH", body: data });
@@ -107,5 +113,8 @@
     }
   });
 
-  muat();
+  await muat();
+  if (new URLSearchParams(location.search).get("action") === "add") {
+    bukaTambah();
+  }
 })();

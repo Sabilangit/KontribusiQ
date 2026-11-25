@@ -22,11 +22,13 @@ window.K = (() => {
 
   function progres(persen, nama) {
     const p = Math.max(0, Math.min(100, Number(persen) || 0));
+    const fill = el("span", { class: "progress-fill" + (p >= 100 ? " done" : "") });
+    fill.style.width = p + "%";
     return el("div", { class: "progress" },
       el("div", {
         class: "progress-track", role: "progressbar", "aria-label": "Progres " + nama,
         "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(p),
-      }, el("span", { class: "progress-fill" + (p >= 100 ? " done" : ""), style: "width:" + p + "%" })),
+      }, fill),
       el("span", { class: "progress-val" }, p + "%"));
   }
 
