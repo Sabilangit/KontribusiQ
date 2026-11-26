@@ -99,9 +99,20 @@ const pool=ch.map(n=>n+12).concat(ch.map(n=>n+24));if(Math.random()>.22)osc("tri
 if(s%2===0){const b=c.createBufferSource(),g=c.createGain(),h=c.createBiquadFilter();b.buffer=nz;h.type="highpass";h.frequency.value=6500;g.gain.setValueAtTime(.03,t);g.gain.exponentialRampToValueAtTime(.0001,t+.05);b.connect(h);h.connect(g);g.connect(m);b.start(t,Math.random()*.8,.06)}}
 function init(){c=new(window.AudioContext||window.webkitAudioContext)();m=c.createGain();m.gain.value=0;f=c.createBiquadFilter();f.type="lowpass";f.frequency.value=900;f.Q.value=.6;dl=c.createDelay(1);dl.delayTime.value=E*3;const fb=c.createGain(),wet=c.createGain();fb.gain.value=.38;wet.gain.value=.4;f.connect(m);f.connect(dl);dl.connect(fb);fb.connect(dl);dl.connect(wet);wet.connect(m);m.connect(c.destination);nz=c.createBuffer(1,c.sampleRate,c.sampleRate);const d=nz.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
 document.addEventListener("visibilitychange",()=>{if(!c)return;if(document.hidden)c.suspend();else if(on)c.resume()});
-return{start(){try{if(!c)init();c.resume();m.gain.cancelScheduledValues(c.currentTime);m.gain.setTargetAtTime(.38,c.currentTime,1.2);if(!iv){nx=c.currentTime+.1;st=0;iv=setInterval(()=>{while(nx<c.currentTime+.4){play(st,nx);nx+=E;st++}},100)}on=true}catch(e){on=false}},
-stop(){if(!c)return;m.gain.cancelScheduledValues(c.currentTime);m.gain.setTargetAtTime(0,c.currentTime,.25);on=false;setTimeout(()=>{if(!on&&iv){clearInterval(iv);iv=null}},1400)},
-bright(p){if(c)f.frequency.setTargetAtTime(700+p*2300,c.currentTime,.5)},get on(){return on},get state(){return c?c.state:"none"}}})();
+/* ===== LAGU SENDIRI: isi path file di bawah (harus di dalam folder public/). Kosongkan "" untuk memakai musik sintesis saja. ===== */
+const LAGU="audio/windburn.mp3";let au=null,failed=false;
+const fade=(el,to,ms,cb)=>{const f0=el.volume,t0=performance.now();(function s(t){const k=Math.min(1,(t-t0)/ms);el.volume=Math.max(0,Math.min(1,f0+(to-f0)*k));if(k<1)requestAnimationFrame(s);else if(cb)cb()})(t0)};
+function sStart(){try{if(!c)init();c.resume();m.gain.cancelScheduledValues(c.currentTime);m.gain.setTargetAtTime(.38,c.currentTime,1.2);if(!iv){nx=c.currentTime+.1;st=0;iv=setInterval(()=>{while(nx<c.currentTime+.4){play(st,nx);nx+=E;st++}},100)}on=true}catch(e){on=false}}
+function sStop(){if(!c)return;m.gain.cancelScheduledValues(c.currentTime);m.gain.setTargetAtTime(0,c.currentTime,.25);on=false;setTimeout(()=>{if(!on&&iv){clearInterval(iv);iv=null}},1400)}
+const useSong=()=>!!LAGU&&!failed;
+const api={start(){if(!useSong()){sStart();return}
+if(!au){au=new Audio(LAGU);au.loop=true;au.preload="auto";au.volume=0;au.addEventListener("error",()=>{failed=true;au=null;if(on){on=false;api.start()}})}
+on=true;au.play().then(()=>{if(au)fade(au,.7,1500)}).catch(()=>{if(!au||au.error)return;on=false})},
+stop(){if(useSong()&&au){const a=au;on=false;fade(a,0,500,()=>a.pause());return}sStop()},
+bright(p){if(!useSong()&&c)f.frequency.setTargetAtTime(700+p*2300,c.currentTime,.5)},
+get on(){return on},get state(){return au?"lagu":(c?c.state:"none")}};
+document.addEventListener("visibilitychange",()=>{if(au){if(document.hidden)au.pause();else if(on)au.play().catch(()=>{})}});
+return api})();
 window.KQMusic=Music;
 const mus=$("#mus"),syncMus=()=>{mus.classList.toggle("on",Music.on);mus.setAttribute("aria-pressed",String(Music.on));mus.setAttribute("aria-label",Music.on?"Matikan musik":"Putar musik");mus.querySelector(".mt").textContent=Music.on?"Musik: nyala":"Musik: mati"};
 mus.addEventListener("click",()=>{Music.on?Music.stop():Music.start();syncMus()});
