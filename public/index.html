@@ -13,8 +13,22 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="editorial.css">
+<noscript><link rel="stylesheet" href="noscript.css"></noscript>
 </head>
 <body>
+<div id="intro" role="dialog" aria-label="Pembuka KontribusiQ">
+  <div class="in-c1"></div><div class="in-c2"></div><div class="in-glow"></div>
+  <button class="in-skip" id="inSkip" type="button">Lewati</button>
+  <div class="in-in">
+    <div class="in-stage" aria-hidden="true"><div class="in-stack"><i class="in-pl" data-st="--i:0;--f:100%"></i><i class="in-pl" data-st="--i:1;--f:75%"></i><i class="in-pl" data-st="--i:2;--f:55%"></i><i class="in-pl" data-st="--i:3;--f:35%"></i></div></div>
+    <p class="in-word" aria-label="KontribusiQ"></p>
+    <p class="in-sub">Kerja kelompok, kontribusi terukur</p>
+    <div class="in-act"><button class="bt p" id="inGo" type="button">Masuk dengan musik ♪</button><button class="bt" id="inMute" type="button">Tanpa suara</button></div>
+  </div>
+  <div class="in-n" aria-hidden="true"><span id="inN">0</span><small>%</small></div>
+  <div class="in-bar" aria-hidden="true"><u id="inB"></u></div>
+</div>
+<button class="mus" id="mus" type="button" aria-pressed="false" aria-label="Putar musik"><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="mt">Musik: mati</span></button>
 <div id="bar"></div><div id="cnt" aria-hidden="true">0 %</div>
 <header class="hd"><a class="br" href="#start">Kontribusi<b>Q</b></a>
 <nav aria-label="Navigasi utama"><a href="#masalah">Masalah</a><a href="#skor">Skor</a><a href="#alur">Cara kerja</a><a href="#peran">Peran</a><a class="bt" href="masuk.html">Masuk</a><a class="bt p" href="daftar.html">Daftar</a></nav></header>
