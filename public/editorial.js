@@ -118,22 +118,38 @@ window.KQMusic=Music;
 const mus=$("#mus"),syncMus=()=>{mus.classList.toggle("on",Music.on);mus.setAttribute("aria-pressed",String(Music.on));mus.setAttribute("aria-label",Music.on?"Matikan musik":"Putar musik")};
 mus.addEventListener("click",()=>{Music.on?Music.stop():Music.start();syncMus()});
 addEventListener("scroll",()=>Music.bright(cl(scrollY/Math.max(1,H.scrollHeight-innerHeight))),{passive:true});
-// ===== INTRO (Theatre.js: timeline keyframe + easing bezier) =====
+// ===== INTRO 3D (Theatre.js menggerakkan kamera, pilar, dan ekstrusi huruf) =====
 const intro=$("#intro");let seen=false;try{seen=sessionStorage.getItem("kq-intro")==="1"}catch(e){}
 const leave=()=>{intro.remove();H.classList.remove("lock");dispatchEvent(new Event("kq-intro-done"))};
 if(rm.matches||seen||!window.Theatre){leave()}
 else{H.classList.add("lock");
-const KF={r1:[[.3,0],[1.5,1]],r2:[[.7,0],[1.9,1]],r3:[[1.1,0],[2.3,1]],r4:[[1.5,0],[2.7,1]],mk:[[2.4,0],[3.6,1]],ui:[[3.4,0],[4,1],[4.1,1],[4.6,0]],fade:[[4,0],[4.9,1]],open:[[4.3,0],[5.5,1]]},IO={mk:1,open:1},SO={r1:1,r2:1,r3:1,r4:1,ui:1},hand=k=>IO[k]?[.24,1,.76,0]:SO[k]?[.2,1,.5,0]:[.3,1,.16,1],tr={},ti={};
+const u=Math.min(1,innerWidth/1100),W=$("#inW"),mkE=(cls,css)=>{const e=document.createElement("div");e.className=cls;Object.assign(e.style,css);return e};
+W.append(mkE("in-floor",{width:1900*u+"px",height:1900*u+"px",left:-950*u+"px",top:-950*u+"px"}));
+const PD=[["Riset kebutuhan",100,175,"#2f6bff"],["Rancangan sistem",100,175,"#2f6bff"],["Dokumentasi",55,98,"#6b97ff"],["Presentasi",30,53,"#9fb4d9"]];const PZ=170*u;
+const pil=PD.map((d,i)=>{const w=120*u,h=d[2]*u,x=(i-1.5)*190*u,wr=mkE("in-p",{left:x-w/2+"px",top:-h+"px",width:w+"px",height:h+"px",transform:"translateZ("+PZ+"px) scaleY(.001)"});wr.append(bx(w,h,w,d[3]));W.append(wr);
+let lb=null,val=null;if(innerWidth>=700){lb=mkE("in-lb",{left:x-90*u+"px",top:"-14px",width:180*u+"px",fontSize:Math.max(10,12*u)+"px",transform:"translate3d(0,0,"+(130*u+PZ)+"px) rotateX(90deg)"});lb.textContent=d[0];val=document.createElement("b");lb.append(val);W.append(lb)}
+return{wr,lb,val,to:d[1]}});
+const fs=Math.max(54,Math.min(240,innerWidth*.165)),N=20,DP=4.2*u,wm=mkE("in-wm",{fontSize:fs+"px",top:-fs*.92+"px",transform:"translate3d(-50%,0,"+(-560*u)+"px)",opacity:0}),layers=[];
+const gh=document.createElement("span");gh.className="ghost";gh.textContent="Kontribusiq";wm.append(gh);
+for(let i=0;i<N;i++){const l=document.createElement("span");l.className="wl"+(i===N-1?" fr":"");l.innerHTML="Kontribusi<b>Q</b>";l.style.color=i===N-1?"#f4f7fc":sh("#1f5eff",.38+.5*i/N);wm.append(l);layers.push(l)}
+W.append(wm);
+const KF={cx:[[0,-80],[3.4,-24],[4,-24],[5.4,-3]],cy:[[0,-82],[3.4,-8],[4,-8],[5.4,0]],cz:[[0,-1150],[3.4,-300],[4,-300],[5.4,780]],sc:[[0,0],[.7,1]],
+p1:[[.5,0],[1.7,1]],p2:[[.8,0],[2,1]],p3:[[1.1,0],[2.3,1]],p4:[[1.4,0],[2.6,1]],wm:[[1.5,0],[2.3,1]],ex:[[1.9,0],[3.4,1]],fl:[[1.8,0],[2.6,1],[4,1],[4.5,0]],
+ui:[[3.4,0],[4,1],[4.1,1],[4.6,0]],fade:[[4,0],[4.8,1]],open:[[4.8,0],[5.6,1]]},
+IO={cx:1,cy:1,cz:1,open:1},SO={p1:1,p2:1,p3:1,p4:1,ui:1,wm:1},hand=k=>IO[k]?[.24,1,.76,0]:SO[k]?[.2,1,.5,0]:[.3,1,.16,1],tr={},ti={};
 Object.keys(KF).forEach(k=>{tr[k]={type:"BasicKeyframedTrack",__debugName:"intro:"+k,keyframes:KF[k].map((p,i)=>({id:k+i,position:p[0],connectedRight:true,handles:hand(k),type:"bezier",value:p[1]}))};ti['["'+k+'"]']=k});
 const state={sheetsById:{Intro:{staticOverrides:{byObject:{}},sequence:{subUnitsPerUnit:30,length:5.6,type:"PositionalSequence",tracksByObject:{intro:{trackData:tr,trackIdByPropPath:ti}}}}},definitionVersion:"0.4.0",revisionHistory:[]};
-const project=Theatre.getProject("KontribusiQ intro",{state}),sheet=project.sheet("Intro"),seq=sheet.sequence,rows=$$(".in-row"),inT=$("#inT");let done=false;
-const obj=sheet.object("intro",Object.fromEntries(Object.keys(KF).map(k=>[k,Theatre.types.number(0,{range:[0,1]})])));
-obj.onValuesChange(v=>{let t=0;rows.forEach((r,i)=>{const p=v["r"+(i+1)];r.style.setProperty("--p",p*r.dataset.to/100);r.querySelector(".v").textContent=Math.round(p*r.dataset.to);t+=p*r.dataset.to});inT.textContent=Math.round(t/rows.length);["ui","fade","open","mk"].forEach(k=>intro.style.setProperty("--"+k,v[k]))});
+const project=Theatre.getProject("KontribusiQ intro",{state}),sheet=project.sheet("Intro"),seq=sheet.sequence,inT=$("#inT");let done=false;
+const obj=sheet.object("intro",Object.fromEntries(Object.keys(KF).map(k=>[k,Theatre.types.number(KF[k][0][1])])));
+obj.onValuesChange(v=>{W.style.transform="translateZ("+v.cz*u+"px) rotateX("+v.cx+"deg) rotateY("+v.cy+"deg)";W.parentElement.style.opacity=v.sc;let t=0;
+pil.forEach((p,i)=>{const g=v["p"+(i+1)];p.wr.style.transform="translateZ("+PZ+"px) scaleY("+Math.max(.001,g)+")";t+=g*p.to;if(p.lb){p.lb.style.opacity=v.fl;p.val.textContent=Math.round(g*p.to)+"%"}});
+layers.forEach((l,i)=>l.style.transform="translateZ("+i*v.ex*DP+"px)");wm.style.opacity=v.wm;inT.textContent=Math.round(t/pil.length);
+["ui","fade","open"].forEach(k=>intro.style.setProperty("--"+k,v[k]))});
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 Promise.race([Promise.all([project.ready,document.fonts?document.fonts.ready:0,new Promise(r=>document.readyState==="complete"?r():addEventListener("load",r))]),wait(3500)])
-.then(()=>done?0:seq.play({range:[0,4],iterationCount:1})).then(()=>{if(!done){intro.classList.add("ready")}});
+.then(()=>done?0:seq.play({range:[0,4],iterationCount:1})).then(()=>{if(!done)intro.classList.add("ready")});
 function end(withMusic){if(done)return;done=true;if(withMusic){Music.start();syncMus()}intro.classList.add("out");H.classList.remove("lock");try{sessionStorage.setItem("kq-intro","1")}catch(e){}
-seq.pause();if(seq.position<4)seq.position=4;setTimeout(()=>dispatchEvent(new Event("kq-intro-done")),850);seq.play({range:[4,5.6],iterationCount:1}).then(()=>intro.remove())}
+seq.pause();if(seq.position<4)seq.position=4;setTimeout(()=>dispatchEvent(new Event("kq-intro-done")),950);seq.play({range:[4,5.6],iterationCount:1}).then(()=>intro.remove())}
 $("#inGo").addEventListener("click",()=>end(true));$("#inMute").addEventListener("click",()=>end(false));$("#inSkip").addEventListener("click",()=>end(false));
 addEventListener("keydown",e=>{if(e.key==="Escape")end(false)})}
 const req=()=>{if(!tk){tk=true;requestAnimationFrame(frame)}};addEventListener("scroll",req,{passive:true});addEventListener("resize",req);frame()})();
