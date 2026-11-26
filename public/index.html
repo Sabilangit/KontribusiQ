@@ -4,138 +4,388 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="KontribusiQ membantu kelompok membagi tugas, mencatat log progres, dan memahami kontribusi setiap anggota secara lebih transparan.">
-<meta name="theme-color" content="#1668e3">
-<meta property="og:type" content="website">
-<meta property="og:locale" content="id_ID">
-<meta property="og:site_name" content="KontribusiQ">
+<meta name="theme-color" content="#0c1526">
 <meta property="og:title" content="KontribusiQ — Kerja Kelompok, Kontribusi Terukur">
-<meta property="og:description" content="Setiap anggota punya peran. Setiap progres punya catatan. Kelola tugas kelompok dengan lebih terarah dan transparan.">
+<meta property="og:description" content="Setiap anggota punya peran. Setiap progres punya catatan.">
+<meta property="og:type" content="website">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <title>KontribusiQ — Kerja Kelompok, Kontribusi Terukur</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/landing-inline.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0c1526;--bl:#1f5eff;--bl2:#6b97ff;--pap:#f4f7fc;--line:#d3ddee;--mut:#5b6a85;--d:"Bricolage Grotesque",system-ui,sans-serif}
+*{box-sizing:border-box;margin:0}html{scroll-behavior:smooth}
+body{font-family:Inter,system-ui,sans-serif;background:var(--pap);color:var(--ink);line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit;text-decoration:none}.w{width:min(1240px,100% - 3rem);margin-inline:auto}
+.hd{position:fixed;inset:0 0 auto;z-index:60;display:flex;align-items:center;gap:2rem;padding:1rem clamp(1.2rem,3vw,2.5rem);mix-blend-mode:normal;background:linear-gradient(var(--pap),transparent)}
+.br{font:800 1.25rem var(--d);letter-spacing:-.03em}.br b{color:var(--bl)}
+.hd nav{margin-left:auto;display:flex;gap:1.6rem;align-items:center;font-size:.9rem;font-weight:500}
+.hd nav a:not(.bt){position:relative}.hd nav a:not(.bt)::after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:1.5px;background:var(--bl);transform:scaleX(0);transform-origin:left;transition:transform .35s}
+.hd nav a:hover::after{transform:scaleX(1)}
+.bt{display:inline-flex;padding:.7rem 1.3rem;border-radius:2px;font-weight:600;font-size:.9rem;border:1.5px solid var(--ink);transition:.3s}
+.bt:hover{background:var(--ink);color:#fff}.bt.p{background:var(--bl);border-color:var(--bl);color:#fff}.bt.p:hover{background:var(--ink);border-color:var(--ink)}
+/* hero */
+.hero{min-height:100svh;display:flex;flex-direction:column;justify-content:flex-end;padding:7rem 0 3rem;position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;right:-12vw;top:8vh;width:46vw;aspect-ratio:1;border:1.5px solid var(--line);border-radius:50%;box-shadow:0 0 0 7vw rgba(31,94,255,.04),0 0 0 14vw rgba(31,94,255,.03)}
+.cap{font-size:.8rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--bl);margin-bottom:1.2rem}
+.mega{font:800 clamp(2.6rem,12.4vw,12rem)/.86 var(--d);letter-spacing:-.05em;text-transform:uppercase;will-change:transform}
+.mega b{color:var(--bl)}.ln{display:block;overflow:hidden;padding-bottom:.06em}.ln>span{display:block;transform:translateY(105%);transition:transform 1.1s cubic-bezier(.16,1,.3,1)}.in .ln>span,.ln.in>span{transform:none}
+.hb{display:grid;grid-template-columns:1fr 1fr;gap:3rem;margin-top:3rem;align-items:end}
+.hb p{font-size:1.2rem;max-width:30rem;color:var(--mut)}.hb p strong{color:var(--ink)}
+.acts{display:flex;gap:.8rem;margin-top:1.6rem;flex-wrap:wrap}
+.led{border-top:1.5px solid var(--ink)}.led div{display:flex;justify-content:space-between;padding:.8rem 0;border-bottom:1px solid var(--line);font-weight:500}
+.led span:last-child{font-variant-numeric:tabular-nums;color:var(--bl);font-weight:600}
+.cue{position:absolute;left:50%;bottom:1rem;font-size:.7rem;letter-spacing:.2em;text-transform:uppercase;color:var(--mut)}
+/* statement */
+.stm{padding:clamp(6rem,14vw,12rem) 0 4rem}
+.stm p{font:500 clamp(1.7rem,4.2vw,3.6rem)/1.18 var(--d);letter-spacing:-.03em;max-width:24ch;max-width:30ch}
+.stm .wd{color:#c3cfe6;transition:color .35s}.stm .wd.on{color:var(--ink)}
+.iss{margin-top:5rem;border-top:1.5px solid var(--ink)}
+.iss div{display:grid;grid-template-columns:90px 1fr 1.2fr;gap:2rem;padding:2rem 0;border-bottom:1px solid var(--line);transition:padding .4s,background .4s;align-items:baseline}
+.iss div:hover{padding-left:1.2rem;background:#fff}.iss i{font:800 1rem var(--d);color:var(--bl);font-style:normal}
+.iss h3{font:800 clamp(1.4rem,2.6vw,2.2rem)/1.05 var(--d);letter-spacing:-.03em}.iss p{color:var(--mut)}
+/* skor */
+.sk{background:var(--ink);color:#fff;padding:clamp(5rem,10vw,9rem) 0}
+.sk .g{display:grid;grid-template-columns:1fr 1.2fr;gap:4rem}
+.sk h2{font:800 clamp(2.4rem,6vw,5.5rem)/.92 var(--d);letter-spacing:-.045em;position:sticky;top:6rem;align-self:start}
+.sk h2 em{font-style:normal;color:var(--bl2)}
+.sk p.n{color:#9db1d4;max-width:30rem;margin-top:1.4rem;font-size:1rem;font-family:Inter}
+.cm{border-top:1px solid #2a3a58;padding:2.2rem 0}
+.cm small{display:block;text-transform:uppercase;letter-spacing:.14em;font-size:.72rem;color:#9db1d4}
+.cm strong{display:block;font:800 clamp(4rem,10vw,8rem)/1 var(--d);letter-spacing:-.06em;font-variant-numeric:tabular-nums}
+.cm .tr{height:6px;background:#1c2b47;margin-top:.8rem}.cm .tr u{display:block;height:100%;width:0;background:var(--bl2)}
+/* alur pin */
+.pin{height:420vh;position:relative}.stg{position:sticky;top:0;height:100svh;display:flex;align-items:center;overflow:hidden}
+.stp{position:absolute;inset:0;display:grid;grid-template-columns:1.1fr 1fr;gap:3rem;align-items:center;opacity:0;transform:translateY(40px);transition:opacity .7s,transform .8s cubic-bezier(.16,1,.3,1);pointer-events:none;padding-top:3rem}
+.stp.on{opacity:1;transform:none;pointer-events:auto}
+.num{font:800 clamp(9rem,30vw,26rem)/.8 var(--d);letter-spacing:-.08em;color:transparent;-webkit-text-stroke:2px var(--bl)}
+.stp h3{font:800 clamp(2rem,5vw,4.4rem)/.95 var(--d);letter-spacing:-.04em;margin:.8rem 0 1rem}.stp p{color:var(--mut);font-size:1.15rem;max-width:26rem}
+.of{font-weight:600;letter-spacing:.1em;font-size:.8rem;color:var(--bl)}
+.rail{position:absolute;left:0;right:0;bottom:2rem;height:2px;background:var(--line)}.rail u{display:block;height:100%;width:0;background:var(--bl)}
+/* marquee */
+.mq{overflow:hidden;padding:2rem 0;border-block:1.5px solid var(--ink)}.mq div{white-space:nowrap;font:800 clamp(3rem,9vw,8rem)/1 var(--d);letter-spacing:-.05em;text-transform:uppercase;color:transparent;-webkit-text-stroke:1.5px var(--ink);will-change:transform}
+.mq b{color:var(--bl);-webkit-text-stroke:0}
+/* peran */
+.pr{padding:clamp(5rem,10vw,9rem) 0}.pr h2,.fq h2{font:800 clamp(2.2rem,5.5vw,4.8rem)/.95 var(--d);letter-spacing:-.045em;max-width:16ch}
+.tabs{display:flex;gap:.6rem;margin:2.5rem 0 1.5rem;flex-wrap:wrap}
+.tb{font:600 .9rem Inter;padding:.7rem 1.3rem;border:1.5px solid var(--ink);background:none;cursor:pointer;transition:.3s;border-radius:2px}
+.tb.on,.tb:hover{background:var(--ink);color:#fff}
+table{width:100%;border-collapse:collapse;font-size:.98rem}th,td{text-align:left;padding:1.2rem 1rem 1.2rem 0;border-bottom:1px solid var(--line);vertical-align:top;transition:opacity .4s}
+th{font:800 1.3rem var(--d);letter-spacing:-.02em;border-bottom:1.5px solid var(--ink)}td:first-child{font-weight:600;width:16%;color:var(--mut);font-size:.82rem;text-transform:uppercase;letter-spacing:.1em}
+table.t0 [data-c="1"],table.t0 [data-c="2"],table.t1 [data-c="0"],table.t1 [data-c="2"],table.t2 [data-c="0"],table.t2 [data-c="1"]{opacity:.25}
+/* faq */
+.fq{padding:2rem 0 clamp(5rem,9vw,8rem)}.fq details{border-top:1px solid var(--line)}.fq details:last-child{border-bottom:1px solid var(--line)}
+.fq summary{cursor:pointer;list-style:none;padding:1.6rem 0;font:800 clamp(1.2rem,2.2vw,1.8rem)/1.1 var(--d);letter-spacing:-.03em;display:flex;justify-content:space-between;gap:1rem}
+.fq summary::-webkit-details-marker{display:none}.fq summary::after{content:"+";color:var(--bl);transition:transform .35s}.fq details[open] summary::after{transform:rotate(45deg)}
+.fq p{padding:0 0 1.6rem;color:var(--mut);max-width:44rem}
+.fq h2{margin-bottom:2.5rem}
+/* cta */
+.cta{background:var(--bl);color:#fff;padding:clamp(5rem,12vw,10rem) 0;overflow:hidden}
+.cta h2{font:800 clamp(2.4rem,8.5vw,8.5rem)/.9 var(--d);letter-spacing:-.05em;text-transform:uppercase;max-width:14ch}
+.cta p{margin:1.6rem 0 2rem;max-width:30rem;color:#dbe6ff;font-size:1.15rem}
+.cta .bt{border-color:#fff;color:#fff}.cta .bt.p{background:#fff;color:var(--bl)}.cta .bt:hover{background:var(--ink);border-color:var(--ink);color:#fff}
+footer{background:var(--ink);color:#9db1d4;padding:1.6rem 0;font-size:.85rem}footer .w{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+#cnt{position:fixed;right:clamp(1rem,2.5vw,2rem);bottom:1.2rem;z-index:70;font:800 1.1rem var(--d);font-variant-numeric:tabular-nums;color:var(--bl);mix-blend-mode:difference;filter:invert(1)}
+#bar{position:fixed;top:0;left:0;height:3px;width:100%;background:var(--bl);transform-origin:left;transform:scaleX(0);z-index:80}
+.rv{opacity:0;transform:translateY(30px);transition:opacity .9s,transform .9s cubic-bezier(.16,1,.3,1)}.rv.in{opacity:1;transform:none}
+/* ringkas: layar kecil / reduced motion (kelas .flat diatur JS) */
+.flat .pin{height:auto}.flat .stg{position:static;height:auto;display:block;padding:4rem 0}.flat .stp{position:static;opacity:1;transform:none;display:block;padding:2rem 0;border-top:1px solid var(--line)}.flat .num{font-size:6rem}.flat .rail{display:none}
+.flat .sk h2{position:static}.flat .stm .wd{color:var(--ink)}.flat .rv,.flat .ln>span{opacity:1;transform:none}
+@media(max-width:860px){.hd nav a:not(.bt){display:none}.hb,.sk .g,.iss div{grid-template-columns:1fr;gap:1rem}.cue{display:none}.hero::before{display:none}table{display:block;overflow-x:auto;white-space:normal}th,td{min-width:11rem}}
+@media(prefers-reduced-motion:reduce){*{transition-duration:.01ms!important}}
 
+/* ===== 3D ===== */
+.hero .w{position:relative;z-index:1}
+.sc{position:absolute;right:1vw;top:11vh;width:min(46vw,600px);aspect-ratio:1;perspective:1300px;pointer-events:none;z-index:0}
+.st3{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateX(calc(58deg + var(--ry,0deg))) rotateZ(calc(var(--rz,-38deg) + var(--rx,0deg)));transition:transform .25s ease-out}
+.pl{position:absolute;inset:12%;border:1.5px solid var(--bl);background:linear-gradient(135deg,rgba(31,94,255,.14),rgba(255,255,255,.55));background-image:linear-gradient(rgba(31,94,255,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(31,94,255,.12) 1px,transparent 1px);background-size:34px 34px;transform:translateZ(calc(var(--i)*var(--g,40px)));animation:bob 7s ease-in-out infinite;animation-delay:calc(var(--i)*-1.1s);box-shadow:0 0 0 1px rgba(255,255,255,.7) inset}
+.pl span{position:absolute;left:1rem;bottom:.8rem;font:800 1.15rem var(--d);letter-spacing:-.02em;color:var(--bl);text-transform:uppercase}
+.pl::after{content:"";position:absolute;left:1rem;right:1rem;top:1rem;height:9px;background:linear-gradient(90deg,var(--bl) var(--f),#fff var(--f));border:1px solid var(--bl)}
+@keyframes bob{50%{transform:translateZ(calc(var(--i)*var(--g,40px) + 16px))}}
+.cb{--h:min(15vw,180px);position:absolute;right:3%;top:50%;width:calc(var(--h)*2);height:calc(var(--h)*2);margin-top:calc(var(--h)*-1);perspective:1500px}
+.cube{width:100%;height:100%;position:relative;transform-style:preserve-3d;transform:rotateX(-18deg) rotateY(0)}
+.cube .f{position:absolute;inset:0;display:grid;place-items:center;border:2px solid var(--bl);background:rgba(244,247,252,.88);font:800 calc(var(--h)*1.1) var(--d);letter-spacing:-.06em;color:transparent;-webkit-text-stroke:2px var(--bl);backface-visibility:visible}
+.cube .f:nth-child(odd){background:rgba(31,94,255,.08)}
+.cb::after{content:"";position:absolute;left:10%;right:10%;bottom:-18%;height:34px;background:radial-gradient(ellipse,rgba(12,21,38,.22),transparent 70%);filter:blur(6px)}
+.stp{grid-template-columns:1fr!important;max-width:44%}.num{display:none}
+.fw{display:inline-block;transform-origin:50% 100%;transform:perspective(700px) rotateX(-95deg) translateY(35%);opacity:0;transition:transform 1.1s cubic-bezier(.16,1,.3,1),opacity .7s}
+.in .fw,.fw.in{transform:none;opacity:1}
+.flat .num{display:block}.flat .stp{max-width:none}.flat .cb{display:none}.flat .sc{width:78vw;top:8vh;opacity:.55;right:-12vw}.flat .fw{transform:none;opacity:1}
+@media(max-width:860px){.sc{width:78vw;top:8vh;opacity:.55;right:-12vw}}
+
+/* ===== v2: perbaikan audit + peningkatan ===== */
+.cue{left:auto;right:5.5rem;bottom:1.45rem}
+.sc{width:min(52vw,700px);top:7vh;right:-3vw}
+.pl{inset:10%}.pl span{font-size:1.35rem;left:1.2rem;bottom:1rem}
+.cube .f{backface-visibility:hidden;background:rgba(244,247,252,.97)}.cube .f:nth-child(odd){background:rgba(226,236,255,.97)}
+.cube .tp{transform:rotateX(90deg) translateZ(var(--h));background:repeating-linear-gradient(45deg,#cfe0ff 0 10px,#eaf1ff 10px 20px)!important;color:transparent;-webkit-text-stroke:0;backface-visibility:visible}
+.sk{will-change:clip-path}
+.iss i{font:800 clamp(3.2rem,7vw,6rem)/.8 var(--d);letter-spacing:-.06em;color:transparent;-webkit-text-stroke:1.5px var(--bl);transition:color .4s}
+.iss div:hover i{color:var(--bl)}.iss div{padding:2.6rem 0;align-items:center}
+table.t0 th[data-c="0"],table.t1 th[data-c="1"],table.t2 th[data-c="2"]{border-bottom-color:var(--bl);color:var(--bl)}
+.cta{position:relative;perspective:1400px}
+.cta::before{content:"Q";position:absolute;right:-1vw;top:50%;font:800 min(56vw,62rem)/.7 var(--d);color:transparent;-webkit-text-stroke:2px rgba(255,255,255,.32);transform:translateY(-46%) rotateY(var(--qr,90deg));transform-origin:50% 50%;pointer-events:none}
+.cta .w{position:relative;z-index:1}
+.flat .cta::before{transform:translateY(-46%);opacity:.5}.flat .sk{clip-path:none!important}
+
+#cnt{mix-blend-mode:normal;filter:none;transition:color .3s}#cnt.dk{color:#9fbaff}
+.hd{transition:background .3s}.hd.dk{background:linear-gradient(var(--ink),transparent)}
+.hd.dk .br,.hd.dk nav a:not(.bt){color:#fff}.hd.dk .bt:not(.p){border-color:#fff;color:#fff}.hd.dk .bt:not(.p):hover{background:#fff;color:var(--ink)}.hd.dk .br b{color:#6b97ff}
+
+/* ===== Peran: prisma 3D terhubung-scroll ===== */
+.rtb{display:block}.p3 .rtb,html:not(.p3) .pm{display:none}
+.p3 .pr{height:360vh;padding:0}.p3 .rs{position:sticky;top:0;height:100svh;display:flex;align-items:center;padding-top:4.5rem}
+.p3 .rs .w{width:min(1240px,100% - 3rem)}.p3 .pr h2{font-size:clamp(2rem,4.4vw,4rem)}.p3 .tabs{margin:1.4rem 0 0}
+.pm{--pw:min(580px,84vw);--ap:calc(var(--pw)*.2887);position:relative;height:min(50vh,400px);margin-top:1.6rem;perspective:1700px}
+.pm::before{content:"";position:absolute;left:50%;bottom:-7%;width:150%;height:55%;margin-left:-75%;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:46px 46px;background-position:0 var(--gy,0);transform:perspective(520px) rotateX(70deg);transform-origin:50% 100%;-webkit-mask-image:linear-gradient(transparent,#000 70%);mask-image:linear-gradient(transparent,#000 70%)}
+.prm{position:absolute;left:50%;top:0;width:var(--pw);height:100%;margin-left:calc(var(--pw)/-2);transform-style:preserve-3d;transform:translateZ(calc(var(--ap)*-1)) rotateX(-6deg)}
+.pa{position:absolute;inset:0;padding:1.4rem 1.7rem;background:rgba(255,255,255,.97);border:1.5px solid var(--ink);backface-visibility:hidden;overflow:hidden;transform:rotateY(calc(var(--k)*120deg)) translateZ(var(--ap));transition:border-color .4s,box-shadow .4s}
+.pa.act{border-color:var(--bl);box-shadow:0 40px 70px -34px rgba(31,94,255,.55)}
+.pa h3{font:800 clamp(1.5rem,2.6vw,2.2rem)/1 var(--d);letter-spacing:-.04em;margin-bottom:1rem}
+.pa dt{font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;color:var(--bl);font-weight:600;margin-top:.8rem}.pa dd{font-size:.95rem;color:var(--ink);line-height:1.45}
+.pl2{position:absolute;right:.6rem;top:-.4rem;font:800 8.5rem/1 var(--d);letter-spacing:-.06em;color:transparent;-webkit-text-stroke:1.5px rgba(31,94,255,.35);pointer-events:none}
+
+.p3 .rs{overflow:hidden}.pm{height:min(46vh,350px)}
+.pa dd{font-size:1.08rem}.pa dt{font-size:.74rem;margin-top:1rem}.pa h3{margin-bottom:.6rem}.pl2{font-size:9.5rem}
+
+/* ===== v4: skor 3D + carousel peran halus ===== */
+.sc3{--W:96px;position:relative;height:min(46vh,420px);perspective:1500px;margin-bottom:1.5rem}
+.world{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateX(-22deg) rotateY(-30deg)}
+.flr{position:absolute;left:50%;top:100%;width:680px;height:480px;margin:-240px 0 0 -340px;transform:rotateX(90deg);border:1px solid #2a3a58;background-color:rgba(107,151,255,.05);background-image:linear-gradient(#22324f 1px,transparent 1px),linear-gradient(90deg,#22324f 1px,transparent 1px);background-size:40px 40px}
+.bx{position:absolute;left:50%;bottom:0;width:var(--W);height:0;margin-left:calc(var(--W)/-2);transform:translateX(var(--x));transform-style:preserve-3d}
+.bf{position:absolute;display:block;left:0;bottom:0;width:var(--W);height:100%;border:1px solid rgba(255,255,255,.3)}
+.b-f{transform:translateZ(calc(var(--W)/2));background:linear-gradient(180deg,#7ea6ff,#1f5eff)}
+.b-b{transform:rotateY(180deg) translateZ(calc(var(--W)/2));background:#1346c4}
+.b-l{transform:rotateY(-90deg) translateZ(calc(var(--W)/2));background:#2a5be0}
+.b-r{transform:rotateY(90deg) translateZ(calc(var(--W)/2));background:#1a4fd8}
+.b-t{height:var(--W);bottom:auto;top:calc(var(--W)/-2);transform:rotateX(90deg);background:#a9c4ff}
+.cms{display:grid;grid-template-columns:repeat(3,1fr);gap:1.2rem}
+.cms .cm{padding:1rem 0 0}.cms .cm strong{font-size:clamp(2.4rem,5vw,4.2rem)}.cms .cm small{min-height:2.6em}
+/* peran: carousel */
+.prm{left:0;margin:0;width:100%;transform:none!important}
+.pa{inset:auto;left:50%;top:0;width:var(--pw);height:100%;margin-left:calc(var(--pw)/-2);transform:none;backface-visibility:visible;will-change:transform,opacity;transition:border-color .5s,box-shadow .5s}
+.pa:not(.act){box-shadow:0 20px 40px -28px rgba(12,21,38,.4)}
+
+.sk h2{position:static}.sk .g>div:first-child{position:sticky;top:6rem;align-self:start}.flat .sk .g>div:first-child{position:static}
+.flr{height:300px;width:640px;margin:-150px 0 0 -320px}.sc3{margin-bottom:5.5rem}.cms{position:relative;z-index:2}
+.pa{background:#fff}.pa::after{content:"";position:absolute;inset:0;background:rgb(244,247,252);opacity:var(--dm,0);pointer-events:none}
+
+/* ===== v5: pill liquid glass, masalah & FAQ 3D, micro-interaksi ===== */
+.hd{inset:14px auto auto 50%;right:auto;transform:translateX(-50%);width:min(1120px,calc(100% - 1.6rem));padding:.45rem .5rem .45rem 1.4rem;gap:1rem;border-radius:999px;
+background:linear-gradient(135deg,rgba(255,255,255,.62),rgba(255,255,255,.28));-webkit-backdrop-filter:blur(20px) saturate(190%);backdrop-filter:blur(20px) saturate(190%);
+border:1px solid rgba(255,255,255,.75);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -8px 16px -10px rgba(31,94,255,.18),0 14px 34px -14px rgba(12,21,38,.35);
+animation:hdin .9s cubic-bezier(.16,1,.3,1) both;transition:width .5s cubic-bezier(.16,1,.3,1),padding .4s,background .4s,border-color .4s}
+@keyframes hdin{from{transform:translate(-50%,-140%);opacity:0}}
+.hd::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(200px circle at var(--sx,25%) 0,rgba(255,255,255,.85),transparent 65%);opacity:.8}
+.hd>*{position:relative;z-index:1}.hd.sm{width:min(940px,calc(100% - 2rem));padding-block:.3rem}
+.hd.dk{background:linear-gradient(135deg,rgba(20,34,60,.62),rgba(12,21,38,.4));border-color:rgba(255,255,255,.2)}
+.hd.dk::before{background:radial-gradient(200px circle at var(--sx,25%) 0,rgba(159,186,255,.4),transparent 65%)}
+.hd nav{position:relative;gap:.2rem}.hd nav a:not(.bt){padding:.5rem .95rem;z-index:1}.hd nav a:not(.bt)::after{display:none}.hd nav .bt{margin-left:.4rem;border-radius:999px;padding:.6rem 1.15rem}
+.ind{position:absolute;left:0;top:50%;height:36px;margin-top:-18px;width:0;border-radius:999px;background:rgba(31,94,255,.13);box-shadow:inset 0 1px 0 rgba(255,255,255,.7);opacity:0;transition:transform .55s cubic-bezier(.3,1.35,.5,1),width .55s cubic-bezier(.3,1.35,.5,1),opacity .3s}
+.hd.dk .ind{background:rgba(255,255,255,.16)}
+.br b{display:inline-block;transition:transform .5s cubic-bezier(.3,1.6,.5,1)}.br:hover b{transform:rotate(-14deg) scale(1.3)}
+/* masalah & FAQ 3D */
+.iss>div{transform-style:preserve-3d;will-change:transform,opacity}.iss i{transition:color .4s,transform .45s cubic-bezier(.3,1.5,.5,1)}.iss>div:hover i{transform:translateZ(60px) scale(1.1)}
+.iss>div:hover h3{color:var(--bl)}.iss h3{transition:color .3s}
+.fq details{will-change:transform,opacity}.fq details{perspective:900px}.fq summary{transition:padding .35s,color .3s}.fq summary:hover{padding-left:.8rem;color:var(--bl)}
+.fq p{transform-origin:50% 0;animation:unf .6s cubic-bezier(.16,1,.3,1)}.fq p.fold{animation:fld .45s ease-in forwards}
+@keyframes unf{from{transform:rotateX(-90deg);opacity:0}}@keyframes fld{to{transform:rotateX(-90deg);opacity:0}}
+/* micro-interaksi */
+.bt{position:relative;overflow:hidden;transition:transform .3s cubic-bezier(.3,1.5,.5,1),background .3s,color .3s,border-color .3s}.bt:active{transform:scale(.94)!important}
+.rp{position:absolute;border-radius:50%;background:rgba(255,255,255,.5);transform:scale(0);animation:rpl .6s ease-out forwards;pointer-events:none}.bt:not(.p) .rp{background:rgba(31,94,255,.22)}
+@keyframes rpl{to{transform:scale(1);opacity:0}}
+.led div{transition:padding .3s,background .3s}.led div:hover{padding-left:.7rem;background:#fff}
+.cue::after{content:"↓";display:block;text-align:center;animation:bb 1.6s ease-in-out infinite}@keyframes bb{50%{transform:translateY(5px)}}
+.tb{position:relative;transition:transform .25s cubic-bezier(.3,1.5,.5,1),background .3s,color .3s}.tb:active{transform:scale(.93)}
+:focus-visible{outline:2px solid var(--bl);outline-offset:3px;border-radius:4px}
+.cr{position:fixed;left:-17px;top:-17px;width:34px;height:34px;border:1.5px solid var(--bl);border-radius:50%;pointer-events:none;z-index:200;transition:width .3s,height .3s,margin .3s,background .3s}
+.cr.h{width:62px;height:62px;margin:-14px 0 0 -14px;background:rgba(31,94,255,.12)}
+@media(max-width:860px){.hd{padding-left:1rem}.hd nav .bt{margin-left:0}}
+
+.stm .iss p{font:400 1rem/1.6 Inter,system-ui,sans-serif;letter-spacing:0;max-width:34rem;color:var(--mut)}
+main{overflow-x:clip}
+
+/* ===== v6: Peran — karakter 3D, kartu baru, kontrol segmented ===== */
+.pm{--pw:min(740px,88vw);height:min(50vh,390px)}
+.pa{overflow:visible;transform-style:preserve-3d;border:1px solid var(--line);border-radius:22px;background:linear-gradient(160deg,#fff 30%,#eaf1ff)}
+.pa.act{border-color:var(--bl);box-shadow:0 40px 70px -34px rgba(31,94,255,.55),0 0 0 4px rgba(31,94,255,.06)}.pa::after{border-radius:inherit}
+.pa .rb{display:inline-block;font:600 .68rem Inter,sans-serif;letter-spacing:.18em;color:#fff;background:var(--bl);padding:.3rem .75rem;border-radius:999px;margin-bottom:.7rem}
+.pa h3,.pa dl{max-width:56%}.pa h3{font-size:clamp(1.6rem,3vw,2.4rem)}
+.pa dl{display:grid;gap:.15rem}.pa dt{display:flex;align-items:center;gap:.5rem;margin-top:.7rem}.pa dt::before{content:"";width:18px;height:2px;background:var(--bl)}
+.pa dd{font-size:1rem}.pl2{right:auto;left:46%;top:auto;bottom:-1.6rem;font-size:13rem;-webkit-text-stroke:1.5px rgba(31,94,255,.16);z-index:0}
+.fg3{position:absolute;right:15%;bottom:3rem;width:0;height:150px;transform-style:preserve-3d;transform:translateZ(70px) scale(1.55) rotateX(-6deg) rotateY(var(--fy,-26deg));animation:bobf 2.6s ease-in-out infinite}
+@keyframes bobf{50%{translate:0 -6px}}
+.fg3::after{content:"";position:absolute;left:-40px;top:112px;width:80px;height:80px;background:radial-gradient(closest-side,rgba(12,21,38,.28),transparent);transform:rotateX(90deg) translateZ(-2px)}
+.pt{position:absolute;transform-style:preserve-3d}.sw{transform-origin:50% 0;animation:swg 1.3s ease-in-out infinite}
+@keyframes swg{0%,100%{transform:rotateX(26deg)}50%{transform:rotateX(-26deg)}}
+.b3{position:absolute;transform-style:preserve-3d}.b3>i{position:absolute;display:block}
+.b3>i u{position:absolute;top:16px;width:5px;height:8px;background:#0c1526;border-radius:2px}.b3>i u:first-child{left:11px}.b3>i u:last-child{right:11px}
+.tabs{position:relative;display:inline-flex;background:#fff;border:1px solid var(--line);border-radius:999px;padding:.3rem;gap:0}
+.tabs .tb{position:relative;z-index:1;border:0;background:none;border-radius:999px;color:var(--mut);padding:.65rem 1.3rem}
+.tabs .tb:hover{background:none;color:var(--ink)}.tabs .tb.on{background:none;color:#fff}
+.tbi{position:absolute;top:.3rem;bottom:.3rem;left:0;width:0;border-radius:999px;background:linear-gradient(135deg,var(--bl),#4b7dff);box-shadow:0 8px 18px -8px rgba(31,94,255,.7);transition:transform .55s cubic-bezier(.3,1.35,.5,1),width .55s cubic-bezier(.3,1.35,.5,1)}
+
+/* ===== v7: Peran — judul & tab di kiri, carousel di kanan ===== */
+.p3 .rs .w{display:grid;grid-template-columns:minmax(0,.78fr) minmax(0,1.4fr);grid-template-areas:"h pm" "t pm";column-gap:clamp(1.5rem,4vw,4rem);row-gap:0;align-items:center;align-content:center}
+.p3 .rs .w h2{grid-area:h;align-self:end;font-size:clamp(2rem,3.6vw,3.4rem);max-width:13ch;position:relative;z-index:6}
+.p3 .rs .tabs{grid-area:t;align-self:start;justify-self:start;margin:1.8rem 0 0;position:relative;z-index:6}
+.p3 .rs .pm{grid-area:pm;margin-top:0;--pw:min(620px,90%);height:min(52vh,400px)}
+.p3 .pm::before{left:0;margin-left:-6%;width:125%}
+.pa dd{font-size:.96rem}
+</style>
 </head>
 <body>
-<div id="pg" aria-hidden="true"></div>
-<a class="sr" href="#main">Lewati ke konten utama</a>
-<header><div class="wrap nav">
-  <a class="brand" href="#beranda"><span class="mark">Q</span>Kontribusi<b>Q</b></a>
-  <button class="menu" id="mn" aria-label="Buka menu" aria-expanded="false">☰</button>
-  <nav class="links" id="lk" aria-label="Navigasi utama">
-    <a class="l" href="#masalah">Masalah</a><a class="l" href="#fitur">Fitur</a><a class="l" href="#cara-kerja">Cara kerja</a><a class="l" href="#peran">Peran</a><a class="l" href="#transparansi">Transparansi</a>
-    <a class="btn s" href="masuk.html">Masuk</a><a class="btn p s" href="daftar.html">Daftar</a>
-  </nav>
-</div></header>
+<div id="bar"></div><div id="cnt" aria-hidden="true">0 %</div>
+<header class="hd"><a class="br" href="#start">Kontribusi<b>Q</b></a>
+<nav aria-label="Navigasi utama"><a href="#masalah">Masalah</a><a href="#skor">Skor</a><a href="#alur">Cara kerja</a><a href="#peran">Peran</a><a class="bt" href="masuk.html">Masuk</a><a class="bt p" href="daftar.html">Daftar</a></nav></header>
+<main>
+<section class="hero" id="start"><div class="sc" aria-hidden="true"><div class="st3" id="st3"><div class="pl" style="--i:0;--f:100%"><span>Tugas</span></div><div class="pl" style="--i:1;--f:75%"><span>Progres</span></div><div class="pl" style="--i:2;--f:55%"><span>Bukti</span></div><div class="pl" style="--i:3;--f:35%"><span>Laporan</span></div></div></div><div class="w">
+  <p class="cap">Manajemen kontribusi kelompok</p>
+  <h1 class="mega" id="mega" aria-label="Kontribusi kelompok."><span class="ln"><span>Kontribusi</span></span><span class="ln"><span>kelompok<b>.</b></span></span></h1>
+  <div class="hb"><div><p><strong>Setiap anggota punya peran. Setiap progres punya catatan.</strong> Bantu kelompok bekerja lebih terarah dan membuat kontribusi terlihat jelas.</p>
+    <div class="acts"><a class="bt p" href="daftar.html">Buat akun</a><a class="bt" href="masuk.html">Masuk</a></div></div>
+    <div class="led" aria-label="Contoh catatan tugas"><div><span>Riset kebutuhan</span><span>100%</span></div><div><span>Rancangan sistem</span><span>100%</span></div><div><span>Dokumentasi</span><span>55%</span></div></div></div>
+</div><span class="cue">Gulir ke bawah</span></section>
 
-<main id="main">
-<section class="hero" id="beranda"><div class="wrap hg">
+<section class="stm" id="masalah"><div class="w">
+  <p id="stm">Pembagian kerja dan perkembangan tugas sering tersebar di percakapan. Tanpa catatan yang utuh, proses di balik hasil akhir sulit dipahami bersama. KontribusiQ menyatukan tugas, progres, dan evaluasi dalam satu alur yang terstruktur.</p>
+  <div class="iss">
+    <div class="rv"><i>01</i><h3>Pembagian tidak jelas</h3><p>Siapa mengerjakan apa mudah terlupakan saat hanya dibicarakan lewat chat.</p></div>
+    <div class="rv"><i>02</i><h3>Progres sulit dipantau</h3><p>Perkembangan dan hambatan tugas tidak selalu terlihat oleh seluruh tim.</p></div>
+    <div class="rv"><i>03</i><h3>Kontribusi tak terlihat</h3><p>Hasil akhir kelompok belum tentu menggambarkan usaha setiap anggota.</p></div>
+  </div>
+</div></section>
+
+<section class="sk" id="skor"><div class="w g">
+  <div><h2>Tiga komponen. <em>Satu rekomendasi.</em></h2><p class="n">Rata-rata penilaian rekan tampil setelah minimal dua penilaian, dan pada kondisi tertentu disembunyikan untuk menjaga anonimitas. Skor memberi konteks, bukan keputusan akhir. Keputusan nilai akhir ada pada dosen.</p></div>
   <div>
-    <span class="pill"><i></i>Peta kerja kelompok</span>
-    <h1>Kerja kelompok,<span>kontribusi terukur.</span></h1>
-    <p class="lead">Setiap anggota punya peran. Setiap progres punya catatan. Bantu kelompok bekerja lebih terarah dan membuat kontribusi terlihat jelas.</p>
-    <div class="acts"><a class="btn p" href="daftar.html">Buat akun →</a><a class="btn" href="masuk.html">Masuk</a></div>
-    <p class="note">Untuk mahasiswa, ketua kelompok, dan dosen. <a href="#cara-kerja">Lihat cara kerja</a></p>
-  </div>
-  <div class="mock">
-    <div class="float f2"><b><span id="tot">85</span>%</b>Progres proyek</div>
-    <div class="win">
-      <div class="wb"><i></i><i></i><i></i><span>Rancangan sistem informasi</span></div>
-      <div class="wbody">
-        <h3>Atlas kontribusi</h3><p class="sub">Pembagian tugas dan status yang dapat ditinjau.</p>
-        <div class="row" data-i="0" role="button" tabindex="0" aria-label="Riset kebutuhan, klik untuk ubah progres"><span class="av">A</span><div><b>Riset kebutuhan</b><div class="bar"><u class="w-100"></u></div></div><span class="tag">Selesai</span></div>
-        <div class="row" data-i="1" role="button" tabindex="0" aria-label="Rancangan sistem, klik untuk ubah progres"><span class="av">B</span><div><b>Rancangan sistem</b><div class="bar"><u class="w-100"></u></div></div><span class="tag">Selesai</span></div>
-        <div class="row" data-i="2" role="button" tabindex="0" aria-label="Dokumentasi, klik untuk ubah progres"><span class="av">C</span><div><b>Dokumentasi</b><div class="bar"><u class="w-55"></u></div></div><span class="tag d">Dikerjakan</span></div>
-        <span class="il">Klik tugas untuk mengubah progres · data ilustratif</span>
-      </div>
-    </div>
-    <div class="float f1"><b>3 anggota</b>Semua tercatat</div>
-  </div>
-</div></section>
+    <div class="sc3" aria-hidden="true"><div class="world" id="world"><div class="flr"></div><div class="bx" style="--x:-175px"><i class="bf b-f"></i><i class="bf b-b"></i><i class="bf b-l"></i><i class="bf b-r"></i><i class="bf b-t"></i></div><div class="bx" style="--x:0px"><i class="bf b-f"></i><i class="bf b-b"></i><i class="bf b-l"></i><i class="bf b-r"></i><i class="bf b-t"></i></div><div class="bx" style="--x:175px"><i class="bf b-f"></i><i class="bf b-b"></i><i class="bf b-l"></i><i class="bf b-r"></i><i class="bf b-t"></i></div></div></div><div class="cms"><div class="cm" data-w="40"><small>Penyelesaian tugas berbobot</small><strong><span>0</span>%</strong><div class="tr"><u></u></div></div>
+    <div class="cm" data-w="20"><small>Ketepatan waktu</small><strong><span>0</span>%</strong><div class="tr"><u></u></div></div>
+    <div class="cm" data-w="40"><small>Penilaian rekan</small><strong><span>0</span>%</strong><div class="tr"><u></u></div></div>
+  </div></div></div></section>
 
-<div class="mq" aria-hidden="true"><div><span>Tugas berbobot</span><i>✦</i><span>Log progres</span><i>✦</i><span>Bukti pekerjaan</span><i>✦</i><span>Penilaian rekan</span><i>✦</i><span>Laporan PDF</span><i>✦</i><span>Laporan Excel</span><i>✦</i><span>Ketepatan waktu</span><i>✦</i><span>Tugas berbobot</span><i>✦</i><span>Log progres</span><i>✦</i><span>Bukti pekerjaan</span><i>✦</i><span>Penilaian rekan</span><i>✦</i><span>Laporan PDF</span><i>✦</i><span>Laporan Excel</span><i>✦</i><span>Ketepatan waktu</span><i>✦</i></div></div>
+<section class="pin" id="alur"><div class="stg"><div class="w" style="position:relative;height:100%;width:min(1240px,100% - 3rem)">
+  <div class="stp on"><div class="num">01</div><div><span class="of">[ 01 / 04 ]</span><h3>Tugas dibagikan</h3><p>Ketua membuat tugas dengan penanggung jawab, bobot, dan tenggat.</p></div></div>
+  <div class="stp"><div class="num">02</div><div><span class="of">[ 02 / 04 ]</span><h3>Progres dicatat</h3><p>Penanggung jawab memperbarui persentase dan catatan pekerjaan.</p></div></div>
+  <div class="stp"><div class="num">03</div><div><span class="of">[ 03 / 04 ]</span><h3>Bukti dilampirkan</h3><p>Tautan atau screenshot dapat menyertai catatan progres.</p></div></div>
+  <div class="stp"><div class="num">04</div><div><span class="of">[ 04 / 04 ]</span><h3>Ringkasan ditinjau</h3><p>Laporan PDF atau Excel membantu dosen meninjau kontribusi.</p></div></div>
+  <div class="rail"><u id="rail"></u></div><div class="cb" aria-hidden="true"><div class="cube" id="cube"><div class="f" style="transform:rotateY(0deg) translateZ(var(--h))">01</div><div class="f" style="transform:rotateY(90deg) translateZ(var(--h))">02</div><div class="f" style="transform:rotateY(180deg) translateZ(var(--h))">03</div><div class="f" style="transform:rotateY(270deg) translateZ(var(--h))">04</div><div class="f tp"></div></div></div>
+</div></div></section>
 
-<section id="masalah"><div class="wrap">
-  <div class="head"><div><span class="eyebrow">Sebelum ada catatan</span><h2>Kerja kelompok seharusnya bisa ditelusuri.</h2></div>
-  <p>Pembagian kerja dan perkembangan tugas sering tersebar di percakapan. KontribusiQ menyatukan tugas, progres, dan evaluasi dalam alur kerja yang lebih terstruktur.</p></div>
-  <div class="grid g3">
-    <article class="card rv"><span class="ic">01</span><h3>Pembagian tidak jelas</h3><p>Siapa mengerjakan apa mudah terlupakan saat hanya dibicarakan lewat chat.</p></article>
-    <article class="card rv"><span class="ic">02</span><h3>Progres sulit dipantau</h3><p>Perkembangan dan hambatan tugas tidak selalu terlihat oleh seluruh tim.</p></article>
-    <article class="card rv"><span class="ic">03</span><h3>Kontribusi tak terlihat</h3><p>Hasil akhir kelompok belum tentu menggambarkan usaha setiap anggota.</p></article>
-  </div>
-</div></section>
+<div class="mq" aria-hidden="true"><div id="mq">Tugas <b>/</b> Progres <b>/</b> Bukti <b>/</b> Penilaian <b>/</b> Laporan <b>/</b> Tugas <b>/</b> Progres <b>/</b> Bukti <b>/</b> Penilaian <b>/</b> Laporan</div></div>
 
-<section class="alt" id="cara-kerja"><div class="wrap">
-  <div class="head"><div><span class="eyebrow">Cara kerja</span><h2>Dari pembagian tugas hingga evaluasi.</h2></div></div>
-  <div class="steps">
-    <div class="st rv"><span class="ic">1</span><h3>Tugas dibagikan</h3><p>Ketua membuat tugas dengan penanggung jawab, bobot, dan tenggat.</p></div>
-    <div class="st rv"><span class="ic">2</span><h3>Progres dicatat</h3><p>Penanggung jawab memperbarui persentase dan catatan pekerjaan.</p></div>
-    <div class="st rv"><span class="ic">3</span><h3>Bukti dilampirkan</h3><p>Tautan atau screenshot dapat menyertai catatan progres.</p></div>
-    <div class="st rv"><span class="ic">4</span><h3>Ringkasan ditinjau</h3><p>Laporan PDF atau Excel membantu dosen meninjau kontribusi.</p></div>
-  </div>
-</div></section>
+<section class="pr" id="peran"><div class="rs"><div class="w">
+  <h2>Tanggung jawab yang jelas untuk setiap peran.</h2>
+  <div class="tabs" role="tablist" aria-label="Sorot peran"><button class="tb on" data-t="0">Mahasiswa</button><button class="tb" data-t="1">Ketua</button><button class="tb" data-t="2">Dosen</button></div>
+  <div class="pm" id="pm"><div class="prm" id="prm"><article class="pa act" style="--k:0"><b class="pl2" aria-hidden="true">M</b><h3>Mahasiswa</h3><dl><dt>Fokus</dt><dd>Tugas yang menjadi tanggung jawab sendiri</dd><dt>Bisa</dt><dd>Melihat tugas, mencatat perkembangan pekerjaan, dan menilai rekan</dd><dt>Catatan</dt><dd>Penilaian rekan dijaga anonimitasnya</dd></dl></article><article class="pa" style="--k:1"><b class="pl2" aria-hidden="true">K</b><h3>Ketua Kelompok</h3><dl><dt>Fokus</dt><dd>Jalannya proyek kelompok</dd><dt>Bisa</dt><dd>Membuat proyek, menambah anggota, membagikan tugas, serta memantau progres dan laporan</dd><dt>Catatan</dt><dd>Tugas punya bobot dan tenggat</dd></dl></article><article class="pa" style="--k:2"><b class="pl2" aria-hidden="true">D</b><h3>Dosen</h3><dl><dt>Fokus</dt><dd>Proses kerja dan laporan</dd><dt>Bisa</dt><dd>Memantau pekerjaan kelompok dan meninjau laporan kontribusi</dd><dt>Catatan</dt><dd>Keputusan nilai akhir tetap pada dosen</dd></dl></article></div></div>
+</div></div><div class="w rtb"><table id="tb"><thead><tr><td></td><th data-c="0">Mahasiswa</th><th data-c="1">Ketua Kelompok</th><th data-c="2">Dosen</th></tr></thead><tbody>
+  <tr><td>Fokus</td><td data-c="0">Tugas yang menjadi tanggung jawab sendiri</td><td data-c="1">Jalannya proyek kelompok</td><td data-c="2">Proses kerja dan laporan</td></tr>
+  <tr><td>Bisa</td><td data-c="0">Melihat tugas, mencatat perkembangan pekerjaan, dan menilai rekan</td><td data-c="1">Membuat proyek, menambah anggota, membagikan tugas, serta memantau progres dan laporan</td><td data-c="2">Memantau pekerjaan kelompok dan meninjau laporan kontribusi</td></tr>
+  <tr><td>Catatan</td><td data-c="0">Penilaian rekan dijaga anonimitasnya</td><td data-c="1">Tugas punya bobot dan tenggat</td><td data-c="2">Keputusan nilai akhir tetap pada dosen</td></tr></tbody></table></div></section>
 
-<section class="alt" id="coba"><div class="wrap">
-  <div class="head"><div><span class="eyebrow">Coba sendiri</span><h2>Seret tugas, lihat progres bergerak.</h2></div>
-  <p>Papan simulasi: seret kartu antar kolom (atau klik untuk memajukannya) dan selesaikan semua tugas.</p></div>
-  <div class="kb" id="kb"></div>
-  <div class="kbs" id="kbs"><span id="kbt">0 dari 5 selesai</span><div class="bar"><u id="kbb" class="w-0"></u></div></div>
-</div></section>
-
-<section id="fitur"><div class="wrap">
-  <div class="head"><div><span class="eyebrow">Fitur</span><h2>Proses kerja meninggalkan jejak yang bisa ditinjau.</h2></div>
-  <p>Setiap tugas memiliki penanggung jawab, bobot, dan status, lalu dirangkum menjadi laporan kontribusi.</p></div>
-  <div class="bento">
-    <div class="b b1 rv"><span class="ic">▤</span><h3>Daftar tugas berbobot</h3><p>Pantau seluruh pekerjaan kelompok beserta penanggung jawab dan statusnya.</p>
-      <div class="mini"><div>Riset<span class="bar"><u class="w-100"></u></span><em>100%</em></div><div>Rancangan<span class="bar"><u class="w-100"></u></span><em>100%</em></div><div>Dokumentasi<span class="bar"><u class="w-55"></u></span><em>55%</em></div></div></div>
-    <div class="b b2 dark rv"><span class="ic">✎</span><h3>Log progres</h3><p>Persentase, catatan, waktu, dan pengirim tersimpan rapi.</p></div>
-    <div class="b b3 rv"><span class="ic">⌁</span><h3>Bukti pekerjaan</h3><p>Lampirkan tautan atau screenshot pada setiap catatan.</p></div>
-    <div class="b b4 rv"><span class="ic">★</span><h3>Penilaian rekan</h3><p>Anggota saling menilai, dengan anonimitas yang dijaga.</p></div>
-    <div class="b b5 rv"><span class="ic">⇩</span><h3>Laporan PDF &amp; Excel</h3><p>Ringkasan kontribusi siap ditinjau dosen.</p></div>
-  </div>
-</div></section>
-
-<section class="alt" id="peran"><div class="wrap">
-  <div class="head"><div><span class="eyebrow">Untuk kelompok</span><h2>Tanggung jawab yang jelas untuk setiap peran.</h2></div>
-  <p>Anggota, ketua, dan dosen melihat bagian proses yang mereka jalankan.</p></div>
-  <div class="rt"><div class="tabs" role="tablist" aria-label="Pilih peran">
-    <button class="tb" role="tab" aria-selected="true" data-r="0"><span class="ic">M</span>Mahasiswa</button>
-    <button class="tb" role="tab" aria-selected="false" data-r="1"><span class="ic">K</span>Ketua Kelompok</button>
-    <button class="tb" role="tab" aria-selected="false" data-r="2"><span class="ic">D</span>Dosen</button></div>
-    <div class="pn" id="pn" role="tabpanel" aria-live="polite"></div></div>
-</div></section>
-
-<section id="transparansi"><div class="wrap split">
-  <div><span class="eyebrow">Cara membaca ringkasan</span><h2>Skor memberi konteks, bukan keputusan akhir.</h2>
-  <p>Ringkasan memakai tiga komponen. Rata-rata penilaian rekan tampil setelah minimal dua penilaian, dan pada kondisi tertentu disembunyikan untuk menjaga anonimitas. Skor tetap rekomendasi; keputusan akhir ada pada dosen.</p></div>
-  <div class="wt"><div class="calc rv">
-      <div class="sl"><label for="s1"><span>Penyelesaian tugas berbobot · 40%</span><span id="o1">80%</span></label><input type="range" id="s1" min="0" max="100" value="80"></div>
-      <div class="sl"><label for="s2"><span>Ketepatan waktu · 20%</span><span id="o2">90%</span></label><input type="range" id="s2" min="0" max="100" value="90"></div>
-      <div class="sl"><label for="s3"><span>Penilaian rekan · 40%</span><span id="o3">70%</span></label><input type="range" id="s3" min="0" max="100" value="70"></div>
-      <div class="res" aria-live="polite"><b id="sc">80</b><div class="flex-fill"><strong>Skor kontribusi</strong><small>Rekomendasi untuk ditinjau dosen</small><div class="bar"><u id="scb" class="w-80"></u></div></div></div>
-      <p class="hint">Geser slider untuk mencoba cara skor dihitung. Angka hanya simulasi.</p>
-    </div></div>
-</div></section>
-
-<section id="faq"><div class="wrap fq faq-wrap">
-  <div class="faq-head"><span class="eyebrow">FAQ</span><h2 class="faq-title">Pertanyaan yang sering muncul.</h2></div>
+<section class="fq"><div class="w" style="max-width:900px"><h2>Pertanyaan umum.</h2>
   <details><summary>Apakah skor menentukan nilai akhir?</summary><p>Tidak. Skor hanya rekomendasi untuk ditinjau; keputusan nilai akhir tetap ada pada dosen.</p></details>
   <details><summary>Siapa yang melihat penilaian rekan?</summary><p>Rata-rata penilaian rekan ditampilkan setelah minimal dua penilaian, dan pada kondisi tertentu disembunyikan untuk menjaga anonimitas.</p></details>
   <details><summary>Bukti pekerjaan apa yang bisa dilampirkan?</summary><p>Tautan atau screenshot dapat disertakan pada catatan progres.</p></details>
   <details><summary>Laporan tersedia dalam format apa?</summary><p>Ringkasan kontribusi dapat diunduh sebagai PDF atau Excel.</p></details>
 </div></section>
 
-<section class="cta-section"><div class="cta">
-  <h2>Karena setiap kontribusi layak untuk terlihat.</h2>
-  <p>Bangun proses kerja kelompok yang lebih terarah, transparan, dan bertanggung jawab.</p>
-  <div class="acts cta-actions"><a class="btn p" href="daftar.html">Buat akun</a><a class="btn o" href="masuk.html">Masuk</a></div>
-</div></section>
+<section class="cta"><div class="w"><h2>Setiap kontribusi layak terlihat.</h2><p>Bangun proses kerja kelompok yang lebih terarah, transparan, dan bertanggung jawab.</p><div class="acts"><a class="bt p" href="daftar.html">Buat akun</a><a class="bt" href="masuk.html">Masuk</a></div></div></section>
 </main>
+<footer><div class="w"><span>© <span id="yr">2026</span> KontribusiQ. Aplikasi manajemen kontribusi kelompok.</span><span>Dibuat untuk kolaborasi akademik.</span></div></footer>
+<script>
+(()=>{const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],cl=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),H=document.documentElement;
+$("#yr").textContent=new Date().getFullYear();
+const mq=matchMedia("(max-width:860px)"),rm=matchMedia("(prefers-reduced-motion:reduce)");
+const flat=()=>{const f=mq.matches||rm.matches;H.classList.toggle("flat",f);H.classList.toggle("p3",!f)};flat();mq.addEventListener("change",flat);
+// kata pada pernyataan
+const st=$("#stm");st.innerHTML=st.textContent.split(" ").map(w=>'<span class="wd">'+w+"</span>").join(" ");const wd=$$(".wd");
+// tab peran
+$$(".tb").forEach(b=>b.addEventListener("click",()=>{$$(".tb").forEach(x=>x.classList.toggle("on",x===b));$("#tb").className="t"+b.dataset.t}));$("#tb").className="t0";
+$$(".tb").forEach((b,i)=>b.addEventListener("click",()=>{if(!H.classList.contains("p3"))return;const r=$("#peran").getBoundingClientRect(),top=r.top+scrollY,h=r.height-innerHeight;scrollTo({top:top+h*(i/2.6+.01),behavior:"smooth"})}));
+// reveal
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}}),{threshold:.15});
+$$(".rv").forEach((e,i)=>{e.style.transitionDelay=(i%3)*90+"ms";io.observe(e)});
+requestAnimationFrame(()=>setTimeout(()=>$$(".ln").forEach((l,i)=>setTimeout(()=>l.classList.add("in"),i*140)),80));
+// satu loop scroll (rAF) untuk semua efek terhubung-scroll
+const mega=$("#mega"),cnt=$("#cnt"),bar=$("#bar"),skE=$$(".cm"),pin=$("#alur"),stp=$$(".stp"),rail=$("#rail"),mqE=$("#mq");const st3=$("#st3"),cube=$("#cube");let tk=false,cur=-1,last=0,skv=0,cur2=-1;const prm=$("#prm"),pms=$$(".pa"),pm=$("#pm"),tbs=$$(".tb"),bxs=$$(".bx"),world=$("#world");
+let tbi=null,hx=0,pos=0,tgt=0,wy=-30,twy=-30,bh=[0,0,0],tbh=[0,0,0],run=false;
+function apply(){pms.forEach((el,i)=>{const d=i-pos,ad=Math.abs(d);el.style.transform="translateX("+(d>=0?d*50:d*30)+"%) translateZ("+(-ad*190)+"px) rotateY("+(-d*40)+"deg) scale("+(1-ad*.1)+")";el.style.opacity=d<0?(d>-.15?1:Math.max(0,1+(d+.15)*1.25)):ad<1?1:Math.max(0,1-(ad-1)*.9);el.style.setProperty("--dm",Math.min(.6,ad*.55));el.style.zIndex=10-Math.round(ad*3);el.style.pointerEvents=ad<.5?"auto":"none";el.style.setProperty("--fy",(-26+hx*60-d*30)+"deg")});
+const ix=Math.min(2,Math.max(0,Math.round(pos)));if(ix!==cur2){cur2=ix;pms.forEach((el,i)=>el.classList.toggle("act",i===ix));tbs.forEach((b,i)=>b.classList.toggle("on",i===ix));mvt(ix);$("#tb").className="t"+ix}
+world.style.transform="rotateX(-22deg) rotateY("+wy+"deg)";bxs.forEach((b,i)=>b.style.height=bh[i]+"px")}
+function anim(){const k=rm.matches?1:.1;pos+=(tgt-pos)*k;wy+=(twy-wy)*k;let m=Math.abs(tgt-pos)+Math.abs(twy-wy);for(let i=0;i<3;i++){bh[i]+=(tbh[i]-bh[i])*k;m+=Math.abs(tbh[i]-bh[i])}apply();if(m>.01)requestAnimationFrame(anim);else run=false}
+const kick=()=>{if(!run){run=true;requestAnimationFrame(anim)}};apply();
+function frame(){tk=false;const vh=innerHeight,sy=scrollY,max=Math.max(1,H.scrollHeight-vh),pc=cl(sy/max);
+cnt.textContent=Math.round(pc*100)+" %";bar.style.transform="scaleX("+pc+")";
+if(!H.classList.contains("flat")&&sy<vh)mega.style.transform="translateY("+sy*.16+"px)";else mega.style.transform="";
+let r=st.getBoundingClientRect(),p=cl((vh*.82-r.top)/(r.height+vh*.25)),n=Math.round(p*wd.length);wd.forEach((w,i)=>w.classList.toggle("on",i<n));
+const s0=$("#skor").getBoundingClientRect(),sp=cl((vh*.9-s0.top)/(vh*.9));
+skE.forEach((c,i)=>{const q=cl(sp*1.5-i*.18),v=+c.dataset.w;c.querySelector("span").textContent=Math.round(v*q);c.querySelector("u").style.width=v*q*(100/40)+"%";tbh[i]=v*q*7.5});
+const fl2=H.classList.contains("flat"),ek=cl((vh-s0.top)/(vh*.75));$("#skor").style.clipPath=fl2?"":"inset("+(1-ek)*5+"vw round "+(1-ek)*44+"px)";
+const c0=$(".cta").getBoundingClientRect();$(".cta").style.setProperty("--qr",fl2?"0deg":(1-cl((vh-c0.top)/(vh*1.1)))*100+"deg");
+const on=(r,y)=>r.top<y&&r.bottom>y;$(".hd").classList.toggle("dk",on(s0,60)||on(c0,60));cnt.classList.toggle("dk",on(s0,vh-30)||on(c0,vh-30));
+if(H.classList.contains("p3")){const p2=$("#peran").getBoundingClientRect(),pp=cl(-p2.top/(p2.height-vh)),t=Math.min(pp*2.6,2),r=Math.round(t);tgt=r+(t-r)*.55;pm.style.setProperty("--gy",pp*260+"px")}
+twy=-42+sp*84;kick();
+L3.forEach(o=>render3(o,vh));navFrame(vh,sy);
+const hp=cl(sy/vh);st3.style.setProperty("--g",(58+hp*130)+"px");st3.style.setProperty("--rz",(-38+sy*.05)+"deg");
+if(!H.classList.contains("flat")){const pr=pin.getBoundingClientRect(),pp=cl(-pr.top/(pr.height-vh)),x=pp*4,xc=Math.min(x,3),fl=Math.floor(xc),t=cl((xc-fl-.7)/.3),e=t*t*(3-2*t),ix=Math.min(3,Math.floor(x+.3));rail.style.width=pp*100+"%";cube.style.transform="rotateX(-18deg) rotateY("+(-(fl+e)*90)+"deg)";if(ix!==cur){cur=ix;stp.forEach((el,i)=>el.classList.toggle("on",i===ix))}}
+const m=mqE.parentElement.getBoundingClientRect(),v=sy-last;last=sy;skv+=(cl(v*.18,-14,14)-skv)*.18;mqE.style.transform="translateX("+(-(vh-m.top)*.3)+"px) skewX("+(-skv)+"deg)";if(Math.abs(skv)>.05){tk=true;requestAnimationFrame(frame)}}
 
-<footer><div class="wrap"><span>© <span id="yr">2026</span> KontribusiQ. Aplikasi manajemen kontribusi kelompok.</span><span>Dibuat untuk kolaborasi akademik.</span></div></footer>
+// judul: kata terbalik 3D saat muncul
+const sp=n=>[...n.childNodes].forEach(c=>{if(c.nodeType===3){const f=document.createDocumentFragment();c.textContent.split(/(\s+)/).forEach(w=>{if(!w)return;if(/^\s+$/.test(w))f.append(" ");else{const e=document.createElement("span");e.className="fw";e.textContent=w;f.append(e)}});c.replaceWith(f)}else if(c.nodeType===1)sp(c)});
+$$(".pr h2,.sk h2,.fq h2,.cta h2").forEach(h=>{sp(h);h.querySelectorAll(".fw").forEach((w,i)=>w.style.transitionDelay=i*80+"ms");io.observe(h)});
+// miring 3D tumpukan hero mengikuti kursor
+const hero=$("#start");if(matchMedia("(hover:hover)").matches)hero.addEventListener("mousemove",e=>{const r=hero.getBoundingClientRect();st3.style.setProperty("--rx",((e.clientX-r.left)/r.width-.5)*18+"deg");st3.style.setProperty("--ry",((e.clientY-r.top)/r.height-.5)*-14+"deg")});
 
-<script src="/landing-inline.js"></script>
+// ===== v5: 3D masalah/FAQ, nav pill, mikro-interaksi =====
+const hov=matchMedia("(hover:hover)").matches;
+const L3=[...$$(".iss>div"),...$$(".fq details")].map((el,i)=>({el,i,k:el.matches(".iss>div")?0:1,tx:0,ty:0}));
+L3.forEach(o=>o.el.classList.remove("rv"));
+function render3(o,vh){const el=o.el;if(rm.matches){el.style.transform="";el.style.opacity=1;return}
+const r=el.getBoundingClientRect(),p=cl((vh*.98-r.top)/(vh*.45)),q=1-p,sg=o.i%2?1:-1;
+el.style.transformOrigin=o.k?"50% 50%":"50% 0%";
+el.style.transform=(o.k?"perspective(1100px) translateX("+sg*q*-70+"px) rotateY("+sg*q*38+"deg) translateZ("+-q*140+"px)":"perspective(1200px) translateY("+q*50+"px) rotateX("+-q*75+"deg) translateZ("+-q*140+"px)")+" rotateX("+o.ty*-4+"deg) rotateY("+o.tx*5+"deg)";
+el.style.opacity=.15+.85*cl(p*1.4)}
+if(hov)L3.forEach(o=>{o.el.addEventListener("mousemove",e=>{const r=o.el.getBoundingClientRect();o.tx=((e.clientX-r.left)/r.width-.5)*2;o.ty=((e.clientY-r.top)/r.height-.5)*2;o.el.style.transition="none";render3(o,innerHeight)});
+o.el.addEventListener("mouseleave",()=>{o.tx=o.ty=0;o.el.style.transition="transform .5s cubic-bezier(.16,1,.3,1)";render3(o,innerHeight);setTimeout(()=>o.el.style.transition="",520)})});
+// FAQ: buka/tutup dengan lipatan 3D
+$$(".fq details").forEach(d=>{const sm=d.querySelector("summary"),p=d.querySelector("p");sm.addEventListener("click",e=>{e.preventDefault();
+if(d.open){p.classList.add("fold");setTimeout(()=>{d.open=false;p.classList.remove("fold")},430)}else{$$(".fq details[open]").forEach(o=>o!==d&&o.querySelector("summary").click());d.open=true}})});
+// nav pill: indikator cair + highlight spekular
+const nav=$(".hd nav"),ind=document.createElement("i"),hd=$(".hd");ind.className="ind";nav.prepend(ind);const nl=$$(".hd nav a:not(.bt)");let hovL=null,actL=null;
+const mv=a=>{if(!a){ind.style.opacity=0;return}ind.style.opacity=1;ind.style.width=a.offsetWidth+"px";ind.style.transform="translateX("+a.offsetLeft+"px)"};
+nl.forEach(a=>{a.addEventListener("mouseenter",()=>{hovL=a;mv(a)});a.addEventListener("mouseleave",()=>{hovL=null;mv(actL)})});
+hd.addEventListener("mousemove",e=>{const r=hd.getBoundingClientRect();hd.style.setProperty("--sx",(e.clientX-r.left)/r.width*100+"%")});
+function navFrame(vh,sy){hd.classList.toggle("sm",sy>40);let a=null;["masalah","skor","alur","peran"].forEach(id=>{const r=$("#"+id).getBoundingClientRect();if(r.top<vh*.4&&r.bottom>vh*.4)a=nl.find(l=>l.getAttribute("href")==="#"+id)});if(a!==actL){actL=a;if(!hovL)mv(a)}}
+// tombol magnetik + riak
+$$(".bt").forEach(b=>{if(hov&&!rm.matches){b.addEventListener("mousemove",e=>{const r=b.getBoundingClientRect();b.style.transform="translate("+(e.clientX-r.left-r.width/2)*.18+"px,"+(e.clientY-r.top-r.height/2)*.3+"px)"});b.addEventListener("mouseleave",()=>b.style.transform="")}
+b.addEventListener("click",e=>{const r=b.getBoundingClientRect(),z=Math.max(r.width,r.height)*2,sp=document.createElement("span");sp.className="rp";sp.style.cssText="width:"+z+"px;height:"+z+"px;left:"+(e.clientX-r.left-z/2)+"px;top:"+(e.clientY-r.top-z/2)+"px";b.append(sp);setTimeout(()=>sp.remove(),620)})});
+// cincin kursor
+if(hov&&!rm.matches){const cr=document.createElement("div");cr.className="cr";document.body.append(cr);let x=-60,y=-60,rx=-60,ry=-60,go=false;
+const l=()=>{rx+=(x-rx)*.2;ry+=(y-ry)*.2;cr.style.transform="translate("+rx+"px,"+ry+"px)";if(Math.abs(x-rx)+Math.abs(y-ry)>.2)requestAnimationFrame(l);else go=false};
+addEventListener("mousemove",e=>{x=e.clientX;y=e.clientY;cr.classList.toggle("h",!!e.target.closest("a,button,summary,.tb"));if(!go){go=true;requestAnimationFrame(l)}})}
+
+// ===== v6: karakter 3D + kontrol segmented =====
+const sh=(h,f)=>{const n=parseInt(h.slice(1),16);return"rgb("+[16,8,0].map(k=>Math.min(255,Math.round(((n>>k)&255)*f))).join(",")+")"};
+function bx(w,h,d,c){const e=document.createElement("div");e.className="b3";e.style.width=w+"px";e.style.height=h+"px";
+[[w,h,"translateZ("+d/2+"px)",1,0,0],[w,h,"rotateY(180deg) translateZ("+d/2+"px)",.7,0,0],[d,h,"rotateY(90deg) translateZ("+w/2+"px)",.86,(w-d)/2,0],[d,h,"rotateY(-90deg) translateZ("+w/2+"px)",.8,(w-d)/2,0],[w,d,"rotateX(90deg) translateZ("+h/2+"px)",1.1,0,(h-d)/2],[w,d,"rotateX(-90deg) translateZ("+h/2+"px)",.6,0,(h-d)/2]]
+.forEach(f=>{const q=document.createElement("i");q.style.cssText="width:"+f[0]+"px;height:"+f[1]+"px;transform:"+f[2]+";left:"+f[4]+"px;top:"+f[5]+"px;background:"+sh(c,f[3]);e.append(q)});return e}
+function pt(g,b,x,y,sw,dl,z){const w=document.createElement("div");w.className="pt"+(sw?" sw":"");w.style.left=x+"px";w.style.top=y+"px";if(sw)w.style.animationDelay=dl+"s";if(z)b.style.transform="translateZ("+z+"px)";w.append(b);g.append(w);return w}
+const at=(w,b,x,y,z)=>{b.style.left=x+"px";b.style.top=y+"px";b.style.transform="translateZ("+z+"px)";w.append(b)};
+function fig(i){const C=[["#5b8cff","#12306b"],["#1f5eff","#0c1526"],["#0c1526","#2a3a58"]][i],sk="#eaf1ff",ink="#0c1526",g=document.createElement("div");g.className="fg3";
+pt(g,bx(46,56,26,C[0]),-23,42);const hd=pt(g,bx(40,40,40,sk),-20,0);hd.firstChild.firstChild.innerHTML="<u></u><u></u>";
+pt(g,bx(20,52,22,C[1]),-22,98,1,-.65);pt(g,bx(20,52,22,C[1]),2,98,1,0);
+pt(g,bx(14,50,14,C[0]),-37,44,1,0);const ra=pt(g,bx(14,50,14,C[0]),23,44,1,-.65);
+if(i===0){pt(g,bx(42,12,42,ink),-21,-8);pt(g,bx(36,44,14,"#1f5eff"),-18,46,0,0,-20);at(ra,bx(22,5,16,"#eaf1ff"),-4,44,14)}
+if(i===1){pt(g,bx(44,10,44,"#1f5eff"),-22,-9);pt(g,bx(30,4,18,"#1f5eff"),-15,-2,0,0,28);at(ra,bx(4,80,4,"#9fb4d9"),5,-32,10);at(ra,bx(30,18,2,"#1f5eff"),9,-32,10)}
+if(i===2){pt(g,bx(60,6,60,ink),-30,-13);pt(g,bx(36,10,36,ink),-18,-7);pt(g,bx(4,22,4,"#6b97ff"),26,-10);pt(g,bx(30,7,2,ink),-15,15,0,0,21);pt(g,bx(8,26,2,"#1f5eff"),-4,46,0,0,14);at(ra,bx(3,72,3,"#9fb4d9"),5,-14,10)}
+return g}
+pms.forEach((el,i)=>{el.insertAdjacentHTML("afterbegin",'<span class="rb">PERAN 0'+(i+1)+"</span>");el.append(fig(i))});
+tbi=document.createElement("i");tbi.className="tbi";$(".tabs").prepend(tbi);
+function mvt(i){if(!tbi)return;const b=tbs[i];tbi.style.width=b.offsetWidth+"px";tbi.style.transform="translateX("+b.offsetLeft+"px)"}
+tbs.forEach((b,i)=>b.addEventListener("click",()=>mvt(i)));addEventListener("resize",()=>mvt(cur2));addEventListener("load",()=>mvt(Math.max(0,cur2)));mvt(Math.max(0,cur2));
+if(hov)pm.addEventListener("mousemove",e=>{const r=pm.getBoundingClientRect();hx=(e.clientX-r.left)/r.width-.5;apply()});
+const req=()=>{if(!tk){tk=true;requestAnimationFrame(frame)}};addEventListener("scroll",req,{passive:true});addEventListener("resize",req);frame()})();
+</script>
 </body>
 </html>
