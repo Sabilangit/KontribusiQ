@@ -13,11 +13,12 @@ $$(".rv").forEach((e,i)=>{e.style.transitionDelay=(i%3)*90+"ms";io.observe(e)});
 addEventListener("kq-intro-done",()=>setTimeout(()=>$$(".ln").forEach((l,i)=>setTimeout(()=>l.classList.add("in"),i*140)),80),{once:true});
 // satu loop scroll (rAF) untuk semua efek terhubung-scroll
 const mega=$("#mega"),cnt=$("#cnt"),bar=$("#bar"),skE=$$(".cm"),pin=$("#alur"),stp=$$(".stp"),rail=$("#rail"),mqE=$("#mq");const st3=$("#st3"),cube=$("#cube");let tk=false,cur=-1,last=0,skv=0,cur2=-1;const prm=$("#prm"),pms=$$(".pa"),pm=$("#pm"),tbs=$$(".tb"),bxs=$$(".bx"),world=$("#world");
-let tbi=null,hx=0,pos=0,tgt=0,wy=-30,twy=-30,bh=[0,0,0],tbh=[0,0,0],run=false;
+let cpos=0,ctgt=0,cix=-1,tbi=null,hx=0,pos=0,tgt=0,wy=-30,twy=-30,bh=[0,0,0],tbh=[0,0,0],run=false;
 function apply(){pms.forEach((el,i)=>{const d=i-pos,ad=Math.abs(d);el.style.transform="translateX("+(d>=0?d*50:d*30)+"%) translateZ("+(-ad*190)+"px) rotateY("+(-d*40)+"deg) scale("+(1-ad*.1)+")";el.style.opacity=d<0?(d>-.15?1:Math.max(0,1+(d+.15)*1.25)):ad<1?1:Math.max(0,1-(ad-1)*.9);el.style.setProperty("--dm",Math.min(.6,ad*.55));el.style.zIndex=10-Math.round(ad*3);el.style.pointerEvents=ad<.5?"auto":"none";el.style.setProperty("--fy",(-26+hx*60-d*30)+"deg")});
 const ix=Math.min(2,Math.max(0,Math.round(pos)));if(ix!==cur2){cur2=ix;pms.forEach((el,i)=>el.classList.toggle("act",i===ix));tbs.forEach((b,i)=>b.classList.toggle("on",i===ix));mvt(ix);$("#tb").className="t"+ix}
+cube.style.transform="rotateX(-18deg) rotateY("+cpos+"deg)";const ci=Math.min(3,Math.max(0,Math.round(-cpos/90)));if(ci!==cix){cix=ci;stp.forEach((el,i)=>el.classList.toggle("on",i===ci))}
 world.style.transform="rotateX(-22deg) rotateY("+wy+"deg)";bxs.forEach((b,i)=>b.style.height=bh[i]+"px")}
-function anim(){const k=rm.matches?1:.1;pos+=(tgt-pos)*k;wy+=(twy-wy)*k;let m=Math.abs(tgt-pos)+Math.abs(twy-wy);for(let i=0;i<3;i++){bh[i]+=(tbh[i]-bh[i])*k;m+=Math.abs(tbh[i]-bh[i])}apply();if(m>.01)requestAnimationFrame(anim);else run=false}
+function anim(){const k=rm.matches?1:.1;pos+=(tgt-pos)*k;wy+=(twy-wy)*k;cpos+=(ctgt-cpos)*(rm.matches?1:.075);let m=Math.abs(tgt-pos)+Math.abs(twy-wy)+Math.abs(ctgt-cpos);for(let i=0;i<3;i++){bh[i]+=(tbh[i]-bh[i])*k;m+=Math.abs(tbh[i]-bh[i])}apply();if(m>.01)requestAnimationFrame(anim);else run=false}
 const kick=()=>{if(!run){run=true;requestAnimationFrame(anim)}};apply();
 function frame(){tk=false;const vh=innerHeight,sy=scrollY,max=Math.max(1,H.scrollHeight-vh),pc=cl(sy/max);
 cnt.textContent=Math.round(pc*100)+" %";bar.style.transform="scaleX("+pc+")";
@@ -32,7 +33,7 @@ if(H.classList.contains("p3")){const p2=$("#peran").getBoundingClientRect(),pp=c
 twy=-42+sp*84;kick();
 L3.forEach(o=>render3(o,vh));navFrame(vh,sy);
 const hp=cl(sy/vh);st3.style.setProperty("--g",(58+hp*130)+"px");st3.style.setProperty("--rz",(-38+sy*.05)+"deg");
-if(!H.classList.contains("flat")){const pr=pin.getBoundingClientRect(),pp=cl(-pr.top/(pr.height-vh)),x=pp*4,xc=Math.min(x,3),fl=Math.floor(xc),t=cl((xc-fl-.7)/.3),e=t*t*(3-2*t),ix=Math.min(3,Math.floor(x+.3));rail.style.width=pp*100+"%";cube.style.transform="rotateX(-18deg) rotateY("+(-(fl+e)*90)+"deg)";if(ix!==cur){cur=ix;stp.forEach((el,i)=>el.classList.toggle("on",i===ix))}}
+if(!H.classList.contains("flat")){const pr=pin.getBoundingClientRect(),pp=cl(-pr.top/(pr.height-vh)),xc=Math.min(pp*4,3),r=Math.round(xc);ctgt=-(r+(xc-r)*.55)*90;rail.style.width=pp*100+"%"}
 const m=mqE.parentElement.getBoundingClientRect(),v=sy-last;last=sy;skv+=(cl(v*.18,-14,14)-skv)*.18;mqE.style.transform="translateX("+(-(vh-m.top)*.3)+"px) skewX("+(-skv)+"deg)";if(Math.abs(skv)>.05){tk=true;requestAnimationFrame(frame)}}
 
 // judul: kata terbalik 3D saat muncul
@@ -114,20 +115,25 @@ get on(){return on},get state(){return au?"lagu":(c?c.state:"none")}};
 document.addEventListener("visibilitychange",()=>{if(au){if(document.hidden)au.pause();else if(on)au.play().catch(()=>{})}});
 return api})();
 window.KQMusic=Music;
-const mus=$("#mus"),syncMus=()=>{mus.classList.toggle("on",Music.on);mus.setAttribute("aria-pressed",String(Music.on));mus.setAttribute("aria-label",Music.on?"Matikan musik":"Putar musik");mus.querySelector(".mt").textContent=Music.on?"Musik: nyala":"Musik: mati"};
+const mus=$("#mus"),syncMus=()=>{mus.classList.toggle("on",Music.on);mus.setAttribute("aria-pressed",String(Music.on));mus.setAttribute("aria-label",Music.on?"Matikan musik":"Putar musik")};
 mus.addEventListener("click",()=>{Music.on?Music.stop():Music.start();syncMus()});
 addEventListener("scroll",()=>Music.bright(cl(scrollY/Math.max(1,H.scrollHeight-innerHeight))),{passive:true});
-// ===== INTRO =====
+// ===== INTRO (Theatre.js: timeline keyframe + easing bezier) =====
 const intro=$("#intro");let seen=false;try{seen=sessionStorage.getItem("kq-intro")==="1"}catch(e){}
-if(rm.matches||seen){intro.remove();dispatchEvent(new Event("kq-intro-done"))}
-else{H.classList.add("lock");let done=false,ready=false,loaded=false;const t0=performance.now(),nE=$("#inN"),bE=$("#inB"),stk=$(".in-stack"),wd=$(".in-word");
-[..."KONTRIBUSIQ"].forEach((ch,i)=>{const s=document.createElement("span");s.textContent=ch;if(ch==="Q")s.className="q";s.style.animationDelay=.35+i*.06+"s";wd.append(s)});
-Promise.all([document.fonts?document.fonts.ready:0,new Promise(r=>document.readyState==="complete"?r():addEventListener("load",r))]).then(()=>loaded=true);
+const leave=()=>{intro.remove();H.classList.remove("lock");dispatchEvent(new Event("kq-intro-done"))};
+if(rm.matches||seen||!window.Theatre){leave()}
+else{H.classList.add("lock");
+const KF={r1:[[.3,0],[1.5,1]],r2:[[.7,0],[1.9,1]],r3:[[1.1,0],[2.3,1]],r4:[[1.5,0],[2.7,1]],mk:[[2.4,0],[3.6,1]],ui:[[3.4,0],[4,1],[4.1,1],[4.6,0]],fade:[[4,0],[4.9,1]],open:[[4.3,0],[5.5,1]]},IO={mk:1,open:1},SO={r1:1,r2:1,r3:1,r4:1,ui:1},hand=k=>IO[k]?[.24,1,.76,0]:SO[k]?[.2,1,.5,0]:[.3,1,.16,1],tr={},ti={};
+Object.keys(KF).forEach(k=>{tr[k]={type:"BasicKeyframedTrack",__debugName:"intro:"+k,keyframes:KF[k].map((p,i)=>({id:k+i,position:p[0],connectedRight:true,handles:hand(k),type:"bezier",value:p[1]}))};ti['["'+k+'"]']=k});
+const state={sheetsById:{Intro:{staticOverrides:{byObject:{}},sequence:{subUnitsPerUnit:30,length:5.6,type:"PositionalSequence",tracksByObject:{intro:{trackData:tr,trackIdByPropPath:ti}}}}},definitionVersion:"0.4.0",revisionHistory:[]};
+const project=Theatre.getProject("KontribusiQ intro",{state}),sheet=project.sheet("Intro"),seq=sheet.sequence,rows=$$(".in-row"),inT=$("#inT");let done=false;
+const obj=sheet.object("intro",Object.fromEntries(Object.keys(KF).map(k=>[k,Theatre.types.number(0,{range:[0,1]})])));
+obj.onValuesChange(v=>{let t=0;rows.forEach((r,i)=>{const p=v["r"+(i+1)];r.style.setProperty("--p",p*r.dataset.to/100);r.querySelector(".v").textContent=Math.round(p*r.dataset.to);t+=p*r.dataset.to});inT.textContent=Math.round(t/rows.length);["ui","fade","open","mk"].forEach(k=>intro.style.setProperty("--"+k,v[k]))});
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+Promise.race([Promise.all([project.ready,document.fonts?document.fonts.ready:0,new Promise(r=>document.readyState==="complete"?r():addEventListener("load",r))]),wait(3500)])
+.then(()=>done?0:seq.play({range:[0,4],iterationCount:1})).then(()=>{if(!done){intro.classList.add("ready")}});
 function end(withMusic){if(done)return;done=true;if(withMusic){Music.start();syncMus()}intro.classList.add("out");H.classList.remove("lock");try{sessionStorage.setItem("kq-intro","1")}catch(e){}
-setTimeout(()=>dispatchEvent(new Event("kq-intro-done")),550);setTimeout(()=>intro.remove(),1500)}
-(function tk(t){if(done)return;const k=Math.min(1,(t-t0)/2600),e=1-Math.pow(1-k,3);let v=e*100;if(!loaded)v=Math.min(v,96);
-nE.textContent=Math.round(v);bE.style.transform="scaleX("+v/100+")";stk.style.setProperty("--g",90-v*.84+"px");
-if(v>=100&&!ready){ready=true;intro.classList.add("ready");$("#inGo").focus({preventScroll:true})}requestAnimationFrame(tk)})(t0);
+seq.pause();if(seq.position<4)seq.position=4;setTimeout(()=>dispatchEvent(new Event("kq-intro-done")),850);seq.play({range:[4,5.6],iterationCount:1}).then(()=>intro.remove())}
 $("#inGo").addEventListener("click",()=>end(true));$("#inMute").addEventListener("click",()=>end(false));$("#inSkip").addEventListener("click",()=>end(false));
 addEventListener("keydown",e=>{if(e.key==="Escape")end(false)})}
 const req=()=>{if(!tk){tk=true;requestAnimationFrame(frame)}};addEventListener("scroll",req,{passive:true});addEventListener("resize",req);frame()})();

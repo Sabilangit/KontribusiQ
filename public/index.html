@@ -17,18 +17,17 @@
 </head>
 <body>
 <div id="intro" role="dialog" aria-label="Pembuka KontribusiQ">
-  <div class="in-c1"></div><div class="in-c2"></div><div class="in-glow"></div>
-  <button class="in-skip" id="inSkip" type="button">Lewati</button>
-  <div class="in-in">
-    <div class="in-stage" aria-hidden="true"><div class="in-stack"><i class="in-pl" data-st="--i:0;--f:100%"></i><i class="in-pl" data-st="--i:1;--f:75%"></i><i class="in-pl" data-st="--i:2;--f:55%"></i><i class="in-pl" data-st="--i:3;--f:35%"></i></div></div>
-    <p class="in-word" aria-label="KontribusiQ"></p>
-    <p class="in-sub">Kerja kelompok, kontribusi terukur</p>
-    <div class="in-act"><button class="bt p" id="inGo" type="button">Masuk dengan musik ♪</button><button class="bt" id="inMute" type="button">Tanpa suara</button></div>
+  <div class="in-c1"></div><div class="in-c2"></div>
+  <div class="in-top"><span>KontribusiQ</span><span class="in-r"><span>Progres proyek <b id="inT">0</b>%</span><button class="in-skip" id="inSkip" type="button">Lewati</button></span></div>
+  <div class="in-rows" aria-hidden="true">
+    <div class="in-row" data-to="100"><i>01</i><span class="nm">Riset kebutuhan</span><em class="rl"><u></u></em><b class="v">0</b></div>
+    <div class="in-row" data-to="100"><i>02</i><span class="nm">Rancangan sistem</span><em class="rl"><u></u></em><b class="v">0</b></div>
+    <div class="in-row" data-to="55"><i>03</i><span class="nm">Dokumentasi</span><em class="rl"><u></u></em><b class="v">0</b></div>
+    <div class="in-row" data-to="30"><i>04</i><span class="nm">Presentasi</span><em class="rl"><u></u></em><b class="v">0</b></div>
   </div>
-  <div class="in-n" aria-hidden="true"><span id="inN">0</span><small>%</small></div>
-  <div class="in-bar" aria-hidden="true"><u id="inB"></u></div>
+  <div class="in-bot"><div class="in-ui"><button id="inGo" type="button">Masuk dengan musik</button><button id="inMute" type="button">Masuk tanpa suara</button></div><p class="in-mark" aria-label="KontribusiQ">Kontribusi<b>Q</b></p></div>
 </div>
-<button class="mus" id="mus" type="button" aria-pressed="false" aria-label="Putar musik"><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="mt">Musik: mati</span></button>
+<button class="mus" id="mus" type="button" aria-pressed="false" aria-label="Putar musik"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="sl" d="M4 4l16 16"/></svg></button>
 <div id="bar"></div><div id="cnt" aria-hidden="true">0 %</div>
 <header class="hd"><a class="br" href="#start">Kontribusi<b>Q</b></a>
 <nav aria-label="Navigasi utama"><a href="#masalah">Masalah</a><a href="#skor">Skor</a><a href="#alur">Cara kerja</a><a href="#peran">Peran</a><a class="bt" href="masuk.html">Masuk</a><a class="bt p" href="daftar.html">Daftar</a></nav></header>
@@ -87,6 +86,7 @@
 <section class="cta"><div class="w"><h2>Setiap kontribusi layak terlihat.</h2><p>Bangun proses kerja kelompok yang lebih terarah, transparan, dan bertanggung jawab.</p><div class="acts"><a class="bt p" href="daftar.html">Buat akun</a><a class="bt" href="masuk.html">Masuk</a></div></div></section>
 </main>
 <footer><div class="w"><span>© <span id="yr">2026</span> KontribusiQ. Aplikasi manajemen kontribusi kelompok.</span><span>Dibuat untuk kolaborasi akademik.</span></div></footer>
+<script src="vendor/theatre.min.js" defer></script>
 <script src="editorial.js" defer></script>
 </body>
 </html>
