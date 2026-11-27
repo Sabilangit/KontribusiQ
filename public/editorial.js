@@ -98,25 +98,29 @@ function play(s,t){const ch=CH[Math.floor(s/24)%4];
 if(s%24===0){ch.forEach((n,i)=>{osc("triangle",hz(n),t,2,3,4,.07,f,i*3);osc("sawtooth",hz(n),t,2.4,3,4,.018,f,-6+i*4)});osc("sine",hz(ch[0]-12),t,.08,5,3,.2,m,0)}
 const pool=ch.map(n=>n+12).concat(ch.map(n=>n+24));if(Math.random()>.22)osc("triangle",hz(pool[(s*3+(s>>3))%pool.length]),t,.01,0,.9,.14,f,0);
 if(s%2===0){const b=c.createBufferSource(),g=c.createGain(),h=c.createBiquadFilter();b.buffer=nz;h.type="highpass";h.frequency.value=6500;g.gain.setValueAtTime(.03,t);g.gain.exponentialRampToValueAtTime(.0001,t+.05);b.connect(h);h.connect(g);g.connect(m);b.start(t,Math.random()*.8,.06)}}
-function init(){c=new(window.AudioContext||window.webkitAudioContext)();m=c.createGain();m.gain.value=0;f=c.createBiquadFilter();f.type="lowpass";f.frequency.value=900;f.Q.value=.6;dl=c.createDelay(1);dl.delayTime.value=E*3;const fb=c.createGain(),wet=c.createGain();fb.gain.value=.38;wet.gain.value=.4;f.connect(m);f.connect(dl);dl.connect(fb);fb.connect(dl);dl.connect(wet);wet.connect(m);m.connect(c.destination);nz=c.createBuffer(1,c.sampleRate,c.sampleRate);const d=nz.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+function init(){c=new(window.AudioContext||window.webkitAudioContext)();m=c.createGain();m.gain.value=0;f=c.createBiquadFilter();f.type="lowpass";f.frequency.value=900;f.Q.value=.6;dl=c.createDelay(1);dl.delayTime.value=E*3;const fb=c.createGain(),wet=c.createGain();fb.gain.value=.38;wet.gain.value=.4;f.connect(m);f.connect(dl);dl.connect(fb);fb.connect(dl);dl.connect(wet);wet.connect(m);const comp=c.createDynamicsCompressor();comp.threshold.value=-8;comp.knee.value=6;comp.ratio.value=12;comp.attack.value=.003;comp.release.value=.2;m.connect(comp);comp.connect(c.destination);nz=c.createBuffer(1,c.sampleRate,c.sampleRate);const d=nz.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
 document.addEventListener("visibilitychange",()=>{if(!c)return;if(document.hidden)c.suspend();else if(on)c.resume()});
 /* ===== LAGU SENDIRI: isi path file di bawah (harus di dalam folder public/). Kosongkan "" untuk memakai musik sintesis saja. ===== */
-const LAGU="audio/windburn.mp3";let au=null,failed=false;
-const fade=(el,to,ms,cb)=>{const f0=el.volume,t0=performance.now();(function s(t){const k=Math.min(1,(t-t0)/ms);el.volume=Math.max(0,Math.min(1,f0+(to-f0)*k));if(k<1)requestAnimationFrame(s);else if(cb)cb()})(t0)};
-function sStart(){try{if(!c)init();c.resume();m.gain.cancelScheduledValues(c.currentTime);m.gain.setTargetAtTime(.38,c.currentTime,1.2);if(!iv){nx=c.currentTime+.1;st=0;iv=setInterval(()=>{while(nx<c.currentTime+.4){play(st,nx);nx+=E;st++}},100)}on=true}catch(e){on=false}}
-function sStop(){if(!c)return;m.gain.cancelScheduledValues(c.currentTime);m.gain.setTargetAtTime(0,c.currentTime,.25);on=false;setTimeout(()=>{if(!on&&iv){clearInterval(iv);iv=null}},1400)}
+const LAGU="audio/windburn.mp3";let au=null,failed=false,cb=null;const emit=()=>{if(cb)cb()};
+const fade=(el,to,ms,fn)=>{const f0=el.volume,t0=performance.now();(function s(t){const k=Math.min(1,(t-t0)/ms);el.volume=Math.max(0,Math.min(1,f0+(to-f0)*k));if(k<1)requestAnimationFrame(s);else if(fn)fn()})(t0)};
+function sStart(){try{if(!c)init();c.resume();m.gain.cancelScheduledValues(c.currentTime);m.gain.setTargetAtTime(.9,c.currentTime,1.2);if(!iv){nx=c.currentTime+.1;st=0;iv=setInterval(()=>{while(nx<c.currentTime+.4){play(st,nx);nx+=E;st++}},100)}on=true}catch(e){on=false}emit()}
+function sStop(){if(!c)return;m.gain.cancelScheduledValues(c.currentTime);m.gain.setTargetAtTime(0,c.currentTime,.25);on=false;emit();setTimeout(()=>{if(!on&&iv){clearInterval(iv);iv=null}},1400)}
 const useSong=()=>!!LAGU&&!failed;
-const api={start(){if(!useSong()){sStart();return}
-if(!au){au=new Audio(LAGU);au.loop=true;au.preload="auto";au.volume=0;au.addEventListener("error",()=>{failed=true;au=null;if(on){on=false;api.start()}})}
-on=true;au.play().then(()=>{if(au)fade(au,.7,1500)}).catch(()=>{if(!au||au.error)return;on=false})},
-stop(){if(useSong()&&au){const a=au;on=false;fade(a,0,500,()=>a.pause());return}sStop()},
+function unlock(){try{if(!c)init();if(c.state!=="running")c.resume()}catch(e){}}
+function fallback(){failed=true;if(au){try{au.pause()}catch(e){}au=null}on=false;sStart()}
+if(LAGU)fetch(LAGU,{method:"HEAD"}).then(r=>{const ty=r.headers.get("content-type")||"";if(!r.ok||!/audio|mpeg|octet|ogg|wav/.test(ty))failed=true}).catch(()=>{});
+function watch(){setTimeout(()=>{if(!on)return;if(useSong()&&au){if(au.paused||au.currentTime<.05)fallback()}else if(c&&c.state!=="running"){c.resume().then(()=>{if(c.state!=="running"){on=false;emit()}}).catch(()=>{on=false;emit()})}},1800)}
+const api={start(){unlock();if(!useSong()){sStart();watch();return}
+if(!au){au=new Audio(LAGU);au.loop=true;au.preload="auto";au.volume=0;au.addEventListener("error",()=>{if(au)fallback()})}
+on=true;emit();au.play().then(()=>{if(au)fade(au,1,1500)}).catch(()=>{if(au)fallback()});watch()},
+stop(){if(useSong()&&au){const a=au;on=false;emit();fade(a,0,500,()=>a.pause());return}sStop()},
 bright(p){if(!useSong()&&c)f.frequency.setTargetAtTime(700+p*2300,c.currentTime,.5)},
-get on(){return on},get state(){return au?"lagu":(c?c.state:"none")}};
+onchange(fn){cb=fn},get on(){return on},get state(){return au?"lagu":(c?c.state:"none")}};
 document.addEventListener("visibilitychange",()=>{if(au){if(document.hidden)au.pause();else if(on)au.play().catch(()=>{})}});
 return api})();
 window.KQMusic=Music;
 const mus=$("#mus"),syncMus=()=>{mus.classList.toggle("on",Music.on);mus.setAttribute("aria-pressed",String(Music.on));mus.setAttribute("aria-label",Music.on?"Matikan musik":"Putar musik")};
-mus.addEventListener("click",()=>{Music.on?Music.stop():Music.start();syncMus()});
+Music.onchange(syncMus);mus.addEventListener("click",()=>{Music.on?Music.stop():Music.start();syncMus()});
 addEventListener("scroll",()=>Music.bright(cl(scrollY/Math.max(1,H.scrollHeight-innerHeight))),{passive:true});
 // ===== INTRO 3D (Theatre.js menggerakkan kamera, pilar, dan ekstrusi huruf) =====
 const intro=$("#intro");let seen=false;try{seen=sessionStorage.getItem("kq-intro")==="1"}catch(e){}
