@@ -8,3 +8,7 @@ data/*.db-wal
 data/uploads/
 service-account*.json
 firestore-debug.log
+.agents/
+.github/prompts/
+.vscode/
+skills-lock.json

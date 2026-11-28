@@ -5,10 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Profil Saya — KontribusiQ</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="design.css">
   <link rel="stylesheet" href="shell.css">
   <link rel="stylesheet" href="layout.css">
   <link rel="stylesheet" href="dash.css">
+  <link rel="stylesheet" href="daftar.css">
 </head>
 <body>
   <a class="skip-link" href="#konten">Lewati ke konten utama</a>
@@ -26,7 +30,7 @@
     <div class="dash-cols">
       <section class="panel" aria-labelledby="hProfil">
         <div class="panel-head"><h2 id="hProfil">Informasi akun</h2></div>
-        <div class="panel-body">
+        <div class="panel-body panel-form">
           <div id="pesanProfil" role="alert"></div>
           <form id="formProfil" novalidate>
             <div class="field">
@@ -43,7 +47,7 @@
       </section>
       <section class="panel" id="password" aria-labelledby="hPassword">
         <div class="panel-head"><h2 id="hPassword">Ubah password</h2></div>
-        <div class="panel-body">
+        <div class="panel-body panel-form">
           <div id="pesanPassword" role="alert"></div>
           <form id="formPassword" novalidate>
             <div class="field">
@@ -52,7 +56,12 @@
             </div>
             <div class="field">
               <label class="field-label" for="passwordBaru">Password baru</label>
-              <input class="input" id="passwordBaru" name="password_baru" type="password" autocomplete="new-password" minlength="8" required>
+              <input class="input" id="passwordBaru" name="password_baru" type="password" autocomplete="new-password" minlength="8" aria-describedby="hintPasswordBaru" required>
+              <p class="field-hint" id="hintPasswordBaru">Minimal 8 karakter.</p>
+            </div>
+            <div class="field">
+              <label class="field-label" for="konfirmasiPassword">Ulangi password baru</label>
+              <input class="input" id="konfirmasiPassword" name="konfirmasi_password" type="password" autocomplete="new-password" required>
             </div>
             <button class="btn btn-secondary" type="submit">Ubah password</button>
           </form>

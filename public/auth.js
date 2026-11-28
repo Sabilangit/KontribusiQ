@@ -36,38 +36,6 @@
     })
     .catch(() => {});
 
-  form.querySelectorAll("input").forEach((i) => {
-    i.dataset.hint = i.getAttribute("aria-describedby") || "";
-  });
-
-  function bersihkanGalat() {
-    wadahPesan.replaceChildren();
-    form.querySelectorAll(".field-error").forEach((e) => e.remove());
-    form.querySelectorAll("[aria-invalid]").forEach((i) => {
-      i.removeAttribute("aria-invalid");
-      if (i.dataset.hint) i.setAttribute("aria-describedby", i.dataset.hint);
-      else i.removeAttribute("aria-describedby");
-    });
-  }
-
-  function tampilGalat(galat) {
-    let pertama = null;
-    for (const [nama, pesan] of Object.entries(galat)) {
-      const input = form.elements[nama];
-      if (!input) continue;
-      const id = "galat-" + nama;
-      const p = document.createElement("p");
-      p.className = "field-error";
-      p.id = id;
-      p.append(UI.ikon("alert-circle"), document.createTextNode(pesan));
-      input.closest(".field").append(p);
-      input.setAttribute("aria-invalid", "true");
-      input.setAttribute("aria-describedby", [input.dataset.hint, id].filter(Boolean).join(" "));
-      if (!pertama) pertama = input;
-    }
-    if (pertama) pertama.focus();
-  }
-
   function tampilAlert(teks) {
     const kotak = document.createElement("div");
     kotak.className = "alert alert-error";
@@ -77,27 +45,60 @@
     wadahPesan.replaceChildren(kotak);
   }
 
+  function validasiKolom(nama, data) {
+    if (nama === "nama" && mode === "register") {
+      return !data.nama.trim() ? "Nama lengkap wajib diisi." : "";
+    }
+    if (nama === "email") {
+      if (!data.email.trim()) return "Email wajib diisi.";
+      if (!/^\S+@\S+\.\S+$/.test(data.email.trim())) return "Format email belum benar.";
+      return "";
+    }
+    if (nama === "password") {
+      if (!data.password) return "Password wajib diisi.";
+      if (mode === "register" && data.password.length < 8) return "Password minimal 8 karakter.";
+      return "";
+    }
+    if (nama === "konfirmasi" && mode === "register") {
+      return data.konfirmasi !== data.password ? "Konfirmasi password tidak sama." : "";
+    }
+    return "";
+  }
+
   function validasi(data) {
     const galat = {};
-    if (mode === "register" && !data.nama.trim()) galat.nama = "Nama lengkap wajib diisi.";
-    if (!data.email.trim()) galat.email = "Email wajib diisi.";
-    else if (!/^\S+@\S+\.\S+$/.test(data.email.trim())) galat.email = "Format email belum benar.";
-    if (!data.password) galat.password = "Password wajib diisi.";
-    else if (mode === "register" && data.password.length < 8) galat.password = "Password minimal 8 karakter.";
-    if (mode === "register" && data.konfirmasi !== data.password) {
-      galat.konfirmasi = "Konfirmasi password tidak sama.";
+    for (const nama of ["nama", "email", "password", "konfirmasi"]) {
+      const pesan = validasiKolom(nama, data);
+      if (pesan) galat[nama] = pesan;
     }
     return galat;
   }
 
+  form.querySelectorAll("input").forEach((input) => {
+    input.addEventListener("blur", () => {
+      const data = Object.fromEntries(new FormData(form));
+      if (!input.value && !input.hasAttribute("aria-invalid")) return;
+      const pesan = validasiKolom(input.name, data);
+      if (pesan) UI.tampilGalat(form, { [input.name]: pesan }, { fokus: false });
+      else UI.bersihkanGalat(form, input.name);
+    });
+    input.addEventListener("input", () => {
+      if (!input.hasAttribute("aria-invalid")) return;
+      const data = Object.fromEntries(new FormData(form));
+      const pesan = validasiKolom(input.name, data);
+      if (!pesan) UI.bersihkanGalat(form, input.name);
+    });
+  });
+
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    bersihkanGalat();
+    wadahPesan.replaceChildren();
+    UI.bersihkanGalat(form);
 
     const data = Object.fromEntries(new FormData(form));
     const galat = validasi(data);
     if (Object.keys(galat).length) {
-      tampilGalat(galat);
+      UI.tampilGalat(form, galat);
       return;
     }
 
@@ -112,7 +113,7 @@
       if (!res.ok) {
         const pesan = hasil.error || "Terjadi kesalahan. Coba lagi.";
         const kolom = PETA_GALAT[pesan];
-        if (kolom) tampilGalat({ [kolom]: pesan });
+        if (kolom) UI.tampilGalat(form, { [kolom]: pesan });
         else tampilAlert(pesan);
         UI.sibuk(tombol, false);
         return;

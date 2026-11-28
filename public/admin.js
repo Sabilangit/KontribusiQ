@@ -7,6 +7,10 @@
 
   const $ = (id) => document.getElementById(id);
   const { badge, skeleton, kosong, alertGalat, tgl, pill } = K;
+  const tanya = (opts) =>
+    typeof UI.konfirmasi === "function"
+      ? UI.konfirmasi(opts)
+      : Promise.resolve(confirm(opts.pesan));
   const daftar = $("daftarPengguna");
   const hasil = $("hasil");
   const statusMuat = $("statusMuat");
@@ -139,10 +143,16 @@
       roleSelect.disabled = u.id === user.id;
       roleSelect.addEventListener("change", async () => {
         const nextRole = roleSelect.value;
-        if (!confirm(`Ubah role ${u.nama} menjadi ${LABEL_PERAN[nextRole]}?`)) {
+        const ok = await tanya({
+          judul: "Ubah role pengguna?",
+          pesan: `Ubah role ${u.nama} menjadi ${LABEL_PERAN[nextRole]}?`,
+          labelYa: "Ubah role",
+        });
+        if (!ok) {
           roleSelect.value = u.role;
           return;
         }
+        roleSelect.disabled = true;
         try {
           await patchAdminUser(`/api/admin/users/${u.id}/role`, { role: nextRole });
           statusMuat.replaceChildren();
@@ -155,6 +165,8 @@
           } else {
             statusMuat.replaceChildren(alertGalat(error.message));
           }
+        } finally {
+          if (roleSelect.isConnected !== false && u.id !== user.id) roleSelect.disabled = false;
         }
       });
       const statusButton = el("button", {
@@ -164,7 +176,16 @@
       statusButton.disabled = u.id === user.id;
       statusButton.addEventListener("click", async () => {
         const next = status === "aktif" ? "nonaktif" : "aktif";
-        if (!confirm(`${next === "aktif" ? "Aktifkan" : "Nonaktifkan"} akun ${u.nama}?`)) return;
+        const nonaktifkan = next === "nonaktif";
+        const ok = await tanya({
+          judul: nonaktifkan ? "Nonaktifkan akun?" : "Aktifkan akun?",
+          pesan: `${nonaktifkan ? "Nonaktifkan" : "Aktifkan"} akun ${u.nama}?`,
+          catatan: nonaktifkan ? "Pengguna tidak akan bisa masuk selama akun dinonaktifkan." : "",
+          labelYa: nonaktifkan ? "Nonaktifkan" : "Aktifkan",
+          bahaya: nonaktifkan,
+        });
+        if (!ok) return;
+        UI.sibuk(statusButton, true);
         try {
           await patchAdminUser(`/api/admin/users/${u.id}/status`, { status: next });
           statusMuat.replaceChildren();
@@ -176,6 +197,8 @@
           } else {
             statusMuat.replaceChildren(alertGalat(error.message));
           }
+        } finally {
+          if (statusButton.isConnected !== false) UI.sibuk(statusButton, false);
         }
       });
       return el("tr", {},

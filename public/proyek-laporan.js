@@ -37,10 +37,22 @@
           r.skor = n;
           gambar(n);
           ctx.tandaiKotor(["kontribusi"]);
+          UI.toast(`Skor ${n}/5 untuk ${r.nama} tersimpan.`, "success");
         } catch (e) {
           UI.toast(e.message, "error");
         } finally {
           tombol.forEach((x) => (x.disabled = false));
+        }
+      });
+      b.addEventListener("keydown", (e) => {
+        let targetIdx = -1;
+        if (e.key === "ArrowRight" || e.key === "ArrowUp") targetIdx = Math.min(4, n);
+        else if (e.key === "ArrowLeft" || e.key === "ArrowDown") targetIdx = Math.max(0, n - 2);
+        else if (e.key === "Home") targetIdx = 0;
+        else if (e.key === "End") targetIdx = 4;
+        if (targetIdx >= 0) {
+          e.preventDefault();
+          tombol[targetIdx].focus();
         }
       });
       tombol.push(b);

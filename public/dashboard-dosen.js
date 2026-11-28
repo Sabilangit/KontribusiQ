@@ -135,6 +135,7 @@ window.DashboardDosen = async (user) => {
     try {
       const d = await Topbar.dashboard(paksa);
       if (d.hari_ini) hari = d.hari_ini;
+      if (Array.isArray(d.notifikasi)) Topbar.setPengingat(d.notifikasi.length);
       statusMuat.replaceChildren();
       const flagged = d.proyek.filter((p) => p.tugas_terlambat > 0).sort((a, b) => b.tugas_terlambat - a.tugas_terlambat);
       tampilKpi(d.ringkasan, flagged.length);

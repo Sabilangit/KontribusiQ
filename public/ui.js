@@ -79,7 +79,18 @@
     return input.dataset.hint;
   }
 
-  function bersihkanGalat(form) {
+  function bersihkanGalat(form, kolom = null) {
+    if (kolom) {
+      const input = form.elements[kolom];
+      if (!input) return;
+      const field = input.closest(".field");
+      if (field) field.querySelectorAll(".field-error").forEach((e) => e.remove());
+      input.removeAttribute("aria-invalid");
+      const awal = petunjukAwal(input);
+      if (awal) input.setAttribute("aria-describedby", awal);
+      else input.removeAttribute("aria-describedby");
+      return;
+    }
     form.querySelectorAll(".field-error").forEach((e) => e.remove());
     form.querySelectorAll("[aria-invalid]").forEach((i) => {
       i.removeAttribute("aria-invalid");
@@ -89,11 +100,12 @@
     });
   }
 
-  function tampilGalat(form, galat) {
+  function tampilGalat(form, galat, { fokus = true } = {}) {
     let pertama = null;
     for (const [nama, pesan] of Object.entries(galat)) {
       const input = form.elements[nama];
       if (!input) continue;
+      bersihkanGalat(form, nama);
       const id = (form.id || "form") + "-galat-" + nama;
       const p = document.createElement("p");
       p.className = "field-error";
@@ -104,7 +116,7 @@
       input.setAttribute("aria-describedby", [petunjukAwal(input), id].filter(Boolean).join(" "));
       if (!pertama) pertama = input;
     }
-    if (pertama) pertama.focus();
+    if (fokus && pertama) pertama.focus();
   }
 
   // Dialog bawaan browser (<dialog>): fokus terkunci dan Esc menutup secara otomatis.
@@ -115,5 +127,138 @@
     });
   }
 
-  window.UI = { ikon, sibuk, toast, bersihkanGalat, tampilGalat, pasangDialog };
+  // Dialog konfirmasi aksesibel (pengganti window.confirm).
+  let dlgKonf = null;
+  let konfElems = null;
+  let selesaiKonf = null;
+  let fokusAsalKonf = null;
+
+  function tutupKonf(hasil) {
+    if (dlgKonf && dlgKonf.open) dlgKonf.close();
+    const cb = selesaiKonf;
+    selesaiKonf = null;
+    if (fokusAsalKonf && typeof fokusAsalKonf.focus === "function" && fokusAsalKonf.isConnected) {
+      fokusAsalKonf.focus();
+    }
+    fokusAsalKonf = null;
+    if (cb) cb(hasil);
+  }
+
+  function siapkanKonf() {
+    if (dlgKonf) return;
+    dlgKonf = document.createElement("dialog");
+    dlgKonf.className = "dialog confirm-dialog";
+    dlgKonf.setAttribute("aria-modal", "true");
+
+    const head = document.createElement("div");
+    head.className = "dialog-head";
+    const judul = document.createElement("h2");
+    judul.id = "uiKonfJudul";
+    dlgKonf.setAttribute("aria-labelledby", "uiKonfJudul");
+    const btnTutup = document.createElement("button");
+    btnTutup.type = "button";
+    btnTutup.className = "icon-btn";
+    btnTutup.setAttribute("aria-label", "Tutup");
+    btnTutup.append(ikon("x"));
+    head.append(judul, btnTutup);
+
+    const body = document.createElement("div");
+    body.className = "dialog-body";
+    const pesan = document.createElement("p");
+    const catatan = document.createElement("p");
+    catatan.className = "confirm-warn";
+    catatan.hidden = true;
+    body.append(pesan, catatan);
+
+    const foot = document.createElement("div");
+    foot.className = "dialog-foot";
+    const btnBatal = document.createElement("button");
+    btnBatal.type = "button";
+    btnBatal.className = "btn btn-secondary";
+    const btnYa = document.createElement("button");
+    btnYa.type = "button";
+    btnYa.className = "btn btn-primary";
+    foot.append(btnBatal, btnYa);
+
+    dlgKonf.append(head, body, foot);
+    document.body.append(dlgKonf);
+
+    dlgKonf.addEventListener("cancel", (e) => {
+      e.preventDefault();
+      tutupKonf(false);
+    });
+    dlgKonf.addEventListener("click", (e) => {
+      if (e.target === dlgKonf) tutupKonf(false);
+    });
+    btnTutup.addEventListener("click", () => tutupKonf(false));
+    btnBatal.addEventListener("click", () => tutupKonf(false));
+    btnYa.addEventListener("click", () => tutupKonf(true));
+
+    konfElems = { judul, pesan, catatan, btnBatal, btnYa };
+  }
+
+  function konfirmasi({
+    judul = "Konfirmasi",
+    pesan = "",
+    catatan = "",
+    labelYa = "Lanjutkan",
+    labelBatal = "Batal",
+    bahaya = false,
+  } = {}) {
+    siapkanKonf();
+    if (selesaiKonf) tutupKonf(false);
+    if (typeof dlgKonf.showModal !== "function") {
+      return Promise.resolve(window.confirm(catatan ? `${pesan}\n\n${catatan}` : pesan));
+    }
+
+    konfElems.judul.textContent = judul;
+    konfElems.pesan.textContent = pesan;
+    konfElems.catatan.textContent = catatan;
+    konfElems.catatan.hidden = !catatan;
+    konfElems.btnBatal.textContent = labelBatal;
+    konfElems.btnYa.textContent = labelYa;
+    konfElems.btnYa.className = "btn " + (bahaya ? "btn-danger" : "btn-primary");
+
+    fokusAsalKonf = document.activeElement;
+    return new Promise((resolve) => {
+      selesaiKonf = resolve;
+      dlgKonf.showModal();
+      (bahaya ? konfElems.btnBatal : konfElems.btnYa).focus();
+    });
+  }
+
+  // Tombol tampilkan/sembunyikan password di setiap input[type="password"].
+  function pasangTogglePassword(root = document) {
+    root.querySelectorAll('input[type="password"]').forEach((input) => {
+      if (input.closest(".pass-wrap") || !input.parentNode) return;
+      const wrap = document.createElement("div");
+      wrap.className = "pass-wrap";
+      input.parentNode.insertBefore(wrap, input);
+      wrap.append(input);
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pass-toggle";
+      btn.setAttribute("aria-label", "Tampilkan password");
+      btn.setAttribute("aria-pressed", "false");
+      btn.append(ikon("eye"));
+      btn.addEventListener("click", () => {
+        const tampil = input.type === "password";
+        input.type = tampil ? "text" : "password";
+        btn.setAttribute("aria-pressed", String(tampil));
+        btn.setAttribute("aria-label", tampil ? "Sembunyikan password" : "Tampilkan password");
+        btn.replaceChildren(ikon(tampil ? "eye-off" : "eye"));
+        input.focus();
+      });
+      wrap.append(btn);
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => pasangTogglePassword(document));
+  } else {
+    pasangTogglePassword(document);
+  }
+
+  window.UI = { ikon, sibuk, toast, bersihkanGalat, tampilGalat, pasangDialog, konfirmasi, pasangTogglePassword };
 })();

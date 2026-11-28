@@ -7,6 +7,10 @@
 
   const $ = (id) => document.getElementById(id);
   const { badge, tgl, progres, skeleton, kosong, alertGalat, statusProyek, pill } = K;
+  const tanya = (opts) =>
+    typeof UI.konfirmasi === "function"
+      ? UI.konfirmasi(opts)
+      : Promise.resolve(confirm(opts.pesan));
   const daftar = $("daftar");
   const hasil = $("hasil");
   const statusMuat = $("statusMuat");
@@ -113,35 +117,45 @@
           return;
         }
         if (target.dosen_id) {
-          if (
-            !confirm(
-              `Petakan proyek "${p.nama}" ke ${target.kode} — ${target.nama} (Dosen: ${target.dosen_nama || "Dosen pengampu"})? Setelah dipetakan, proyek ini hanya terlihat oleh dosen pengampu tersebut.`
-            )
-          ) {
+          if (!(await tanya({
+            judul: "Petakan mata kuliah?",
+            pesan: `Petakan proyek "${p.nama}" ke ${target.kode} — ${target.nama} (Dosen: ${target.dosen_nama || "Dosen pengampu"})? Setelah dipetakan, proyek ini hanya terlihat oleh dosen pengampu tersebut.`,
+            labelYa: "Petakan",
+          }))) {
             select.value = curVal;
             return;
           }
         } else {
-          if (!confirm(`Petakan proyek "${p.nama}" ke ${target.kode} — ${target.nama} (Belum ada dosen)?`)) {
+          if (!(await tanya({
+            judul: "Petakan mata kuliah?",
+            pesan: `Petakan proyek "${p.nama}" ke ${target.kode} — ${target.nama} (Belum ada dosen)?`,
+            labelYa: "Lanjutkan",
+          }))) {
             select.value = curVal;
             return;
           }
-          if (
-            !confirm(
-              `Peringatan: Mata kuliah ${target.kode} — ${target.nama} belum memiliki dosen pengampu. Proyek "${p.nama}" tidak akan terlihat oleh dosen mana pun sampai dosen ditugaskan. Tetap lanjutkan?`
-            )
-          ) {
+          if (!(await tanya({
+            judul: "Belum ada dosen pengampu",
+            pesan: `Peringatan: Mata kuliah ${target.kode} — ${target.nama} belum memiliki dosen pengampu. Proyek "${p.nama}" tidak akan terlihat oleh dosen mana pun sampai dosen ditugaskan. Tetap lanjutkan?`,
+            catatan: "Anda dapat menugaskan dosen pengampu nanti di menu Mata Kuliah.",
+            labelYa: "Tetap petakan",
+            bahaya: true,
+          }))) {
             select.value = curVal;
             return;
           }
         }
-      } else if (
-        !confirm(
-          `Lepas mata kuliah dari proyek "${p.nama}"? Proyek akan kembali terlihat oleh semua dosen sementara.`
-        )
-      ) {
-        select.value = curVal;
-        return;
+      } else {
+        const ok = await tanya({
+          judul: "Lepas mata kuliah?",
+          pesan: `Lepas mata kuliah dari proyek "${p.nama}"? Proyek akan kembali terlihat oleh semua dosen sementara.`,
+          labelYa: "Lepas mata kuliah",
+          bahaya: true,
+        });
+        if (!ok) {
+          select.value = curVal;
+          return;
+        }
       }
 
       statusMuat.replaceChildren();

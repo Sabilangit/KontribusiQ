@@ -194,12 +194,15 @@ test("security headers, CSP, CSRF guard, empty request body handling, and static
 
   // Verify no inline script or inline style= remains in public/*.html and no style: attr in public/*.js
   const pubDir = path.join(__dirname, "public");
-  for (const file of fs.readdirSync(pubDir)) {
+  for (const entry of fs.readdirSync(pubDir, { withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const file = entry.name;
+    if (!file.endsWith(".html") && !file.endsWith(".js")) continue;
     const content = fs.readFileSync(path.join(pubDir, file), "utf8");
     if (file.endsWith(".html")) {
       assert.doesNotMatch(content, /<script(?![^>]*src=)[^>]*>/i, `${file} has inline script`);
       assert.doesNotMatch(content, /\bstyle\s*=/i, `${file} has inline style attribute`);
-    } else if (file.endsWith(".js")) {
+    } else {
       assert.doesNotMatch(content, /\bstyle\s*:/, `${file} sets inline style attribute`);
     }
   }

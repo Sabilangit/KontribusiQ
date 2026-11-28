@@ -377,27 +377,62 @@
       h("div", { class: "appbar-konteks" }, judulEl, h("span", { "aria-hidden": "true" }, "/"), subEl));
 
     const aksi = h("div", { class: "appbar-aksi" });
+    const tutupCariBtn = h("button", {
+      class: "icon-btn app-search-close", type: "button", "aria-label": "Tutup pencarian",
+    }, UI.ikon("x"));
     const pencarian = h("div", { class: "app-search" },
-      h("label", { class: "sr-only", for: "pencarianGlobal" }, "Cari dalam aplikasi"),
-      UI.ikon("search"),
-      h("input", { class: "app-search-input", id: "pencarianGlobal", type: "search", placeholder: "Cari...", autocomplete: "off" }),
-      h("div", { class: "app-search-results", id: "hasilPencarian", hidden: "" }));
+      h("div", { class: "app-search-box" },
+        h("label", { class: "sr-only", for: "pencarianGlobal" }, "Cari dalam aplikasi"),
+        UI.ikon("search"),
+        h("input", { class: "app-search-input", id: "pencarianGlobal", type: "search", placeholder: "Cari...", autocomplete: "off" })),
+      tutupCariBtn,
+      h("div", { class: "app-search-results", id: "hasilPencarian", "aria-live": "polite", hidden: "" }));
+    const searchScrim = h("div", { class: "app-search-scrim", hidden: "" });
+    const mqSearch = window.matchMedia("(max-width: 639px)");
     const inputCari = pencarian.querySelector("input");
     const hasilCari = pencarian.querySelector(".app-search-results");
     let timerCari = null;
+    let reqCari = 0;
+
+    function bukaCari() {
+      if (mqSearch.matches) {
+        appbar.classList.add("search-open");
+        pencarian.classList.add("is-open");
+        searchScrim.hidden = false;
+      }
+      if (inputCari.value.trim().length >= 2 && hasilCari.children.length > 0) {
+        hasilCari.hidden = false;
+      }
+    }
+    function tutupCari({ bersihkan = false } = {}) {
+      appbar.classList.remove("search-open");
+      pencarian.classList.remove("is-open");
+      searchScrim.hidden = true;
+      hasilCari.hidden = true;
+      if (bersihkan) {
+        reqCari++;
+        inputCari.value = "";
+        hasilCari.replaceChildren();
+      }
+    }
+
     async function cariGlobal() {
       const q = inputCari.value.trim();
+      const idReq = ++reqCari;
       if (q.length < 2) {
         hasilCari.hidden = true;
         hasilCari.replaceChildren();
         return;
       }
+      hasilCari.hidden = false;
+      hasilCari.replaceChildren(h("p", { class: "app-search-empty" }, "Mencari..."));
       try {
         const data = await fetch(`/api/search?q=${encodeURIComponent(q)}`).then(async (res) => {
           const body = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(body.error || "Pencarian gagal.");
           return body;
         });
+        if (idReq !== reqCari || inputCari.value.trim().length < 2) return;
         hasilCari.hidden = false;
         if (!data.results.length) {
           hasilCari.replaceChildren(h("p", { class: "app-search-empty" }, data.notice || "Tidak ada hasil."));
@@ -413,28 +448,50 @@
         }
         hasilCari.replaceChildren(...nodes);
       } catch (error) {
+        if (idReq !== reqCari) return;
         hasilCari.hidden = false;
         hasilCari.replaceChildren(h("p", { class: "app-search-empty" }, error.message));
       }
     }
+    inputCari.addEventListener("focus", bukaCari);
     inputCari.addEventListener("input", () => {
       clearTimeout(timerCari);
+      if (inputCari.value.trim().length < 2) {
+        reqCari++;
+        hasilCari.hidden = true;
+        hasilCari.replaceChildren();
+        return;
+      }
       timerCari = setTimeout(cariGlobal, 350);
     });
     inputCari.addEventListener("keydown", (event) => {
       if (event.key === "Escape") {
-        inputCari.value = "";
-        hasilCari.hidden = true;
+        tutupCari({ bersihkan: true });
         inputCari.blur();
       }
     });
+    tutupCariBtn.addEventListener("click", () => {
+      tutupCari();
+      inputCari.blur();
+    });
+    searchScrim.addEventListener("click", () => {
+      tutupCari();
+      inputCari.blur();
+    });
+    mqSearch.addEventListener("change", () => {
+      if (!mqSearch.matches) {
+        appbar.classList.remove("search-open");
+        pencarian.classList.remove("is-open");
+        searchScrim.hidden = true;
+      }
+    });
     document.addEventListener("click", (event) => {
-      if (!event.target.closest(".app-search")) hasilCari.hidden = true;
+      if (!event.target.closest(".app-search")) tutupCari();
     });
     aksi.append(pencarian);
     hitungEl = null;
     belEl = null;
-    if (peranNavigasi === "mahasiswa" || peranNavigasi === "ketua") {
+    if (peranNavigasi === "mahasiswa" || peranNavigasi === "ketua" || user.role === "dosen") {
       hitungEl = h("span", { class: "count", hidden: "" }, "0");
       belEl = h("a", { class: "icon-link", href: "/notifikasi.html", "aria-label": "Pengingat" }, UI.ikon("bell"), hitungEl);
       aksi.append(belEl);
@@ -508,6 +565,9 @@
       if (akunTerbuka()) {
         aturAkun(false);
         tombolAkun.focus();
+      } else if (pencarian.classList.contains("is-open") || !hasilCari.hidden) {
+        tutupCari({ bersihkan: true });
+        inputCari.blur();
       } else if (buka) {
         atur(false, true);
       }
@@ -525,7 +585,7 @@
     keluarMenu.addEventListener("click", () => keluar(keluarMenu));
 
     sinkron();
-    return { sidebar, appbar, scrim };
+    return { sidebar, appbar, scrim, searchScrim };
   }
 
   async function pasang({ aktif, konteks } = {}) {
@@ -553,10 +613,10 @@
     }
 
     document.body.classList.add("app-shell");
-    const { sidebar, appbar, scrim } = buat(user, aktif, konteks, peranNavigasi);
-    wadah.replaceWith(sidebar, appbar, scrim);
+    const { sidebar, appbar, scrim, searchScrim } = buat(user, aktif, konteks, peranNavigasi);
+    wadah.replaceWith(sidebar, appbar, scrim, searchScrim);
 
-    if (peranNavigasi === "mahasiswa" || peranNavigasi === "ketua") {
+    if (peranNavigasi === "mahasiswa" || peranNavigasi === "ketua" || user.role === "dosen") {
       dashboard().then((d) => setPengingat(d.notifikasi.length)).catch((error) => {
         console.error("Pengingat gagal dimuat.", error);
       });

@@ -2,12 +2,16 @@
   const user = await Topbar.pasang({ aktif: "mata-kuliah", konteks: ["Administrasi", "Mata Kuliah"] });
   if (user.role !== "admin") return location.href = "/dashboard.html";
   const $ = (id) => document.getElementById(id);
+  const tanya = (opts) =>
+    typeof UI.konfirmasi === "function"
+      ? UI.konfirmasi(opts)
+      : Promise.resolve(confirm(opts.pesan));
   let courses = [];
   let editId = null;
 
   async function muat() {
     $("statusMuat").replaceChildren();
-    $("daftar").replaceChildren(K.skeleton(4));
+    $("daftar").replaceChildren(el("div", { class: "panel-body" }, K.skeleton(4)));
     try {
       const [courseData, userData] = await Promise.all([
         api("/api/admin/courses"),
@@ -19,7 +23,10 @@
         ...dosen.map((item) => el("option", { value: String(item.id) }, item.nama)));
       render();
     } catch (error) {
-      $("statusMuat").replaceChildren(K.alertGalat("Mata kuliah gagal dimuat: " + error.message));
+      $("daftar").replaceChildren();
+      const ulang = el("button", { type: "button", class: "btn btn-secondary btn-sm" }, "Coba lagi");
+      ulang.addEventListener("click", muat);
+      $("statusMuat").replaceChildren(K.alertGalat("Mata kuliah gagal dimuat: " + error.message, ulang));
     }
   }
 
@@ -32,7 +39,7 @@
     }
     $("daftar").replaceChildren(el("table", { class: "table" },
       el("thead", {}, el("tr", {},
-        el("th", {}, "Kode"), el("th", {}, "Nama"), el("th", {}, "Dosen"), el("th", {}, "Semester"), el("th", {}, "Status"), el("th", {}, "Aksi"))),
+        el("th", { scope: "col" }, "Kode"), el("th", { scope: "col" }, "Nama"), el("th", { scope: "col" }, "Dosen"), el("th", { scope: "col" }, "Semester"), el("th", { scope: "col" }, "Status"), el("th", { scope: "col" }, "Aksi"))),
       el("tbody", {}, ...items.map((course) =>
         el("tr", {},
           el("td", { "data-label": "Kode" }, course.kode),
@@ -41,8 +48,9 @@
           el("td", { "data-label": "Semester" }, course.semester || "-"),
           el("td", { "data-label": "Status" }, K.badge(course.aktif !== false ? "Aktif" : "Nonaktif", course.aktif !== false ? "badge-success" : "")),
           el("td", { "data-label": "Aksi" },
-            el("button", { class: "btn btn-quiet btn-sm", type: "button" }, "Edit"),
-            el("button", { class: "btn btn-quiet btn-sm btn-danger", type: "button" }, "Hapus")))))));
+            el("div", { class: "table-actions" },
+              el("button", { class: "btn btn-quiet btn-sm", type: "button" }, "Edit"),
+              el("button", { class: "btn btn-quiet btn-sm btn-danger", type: "button" }, "Hapus"))))))));
     $("daftar").querySelectorAll("tbody tr").forEach((row, index) => {
       const course = items[index];
       const [edit, hapus] = row.querySelectorAll("button");
@@ -59,13 +67,23 @@
         $("dialogCourse").showModal();
       });
       hapus.addEventListener("click", async () => {
-        if (!confirm(`Hapus mata kuliah ${course.nama}?`)) return;
+        const ok = await tanya({
+          judul: "Hapus mata kuliah?",
+          pesan: `Hapus mata kuliah ${course.kode} — ${course.nama}?`,
+          catatan: "Proyek yang terhubung akan dilepas pemetaannya.",
+          labelYa: "Hapus",
+          bahaya: true,
+        });
+        if (!ok) return;
+        UI.sibuk(hapus, true);
         try {
           await api(`/api/admin/courses/${course.id}`, { method: "DELETE" });
           UI.toast("Mata kuliah dihapus.", "success");
           await muat();
         } catch (error) {
           $("statusMuat").replaceChildren(K.alertGalat(error.message));
+        } finally {
+          if (hapus.isConnected !== false) UI.sibuk(hapus, false);
         }
       });
     });

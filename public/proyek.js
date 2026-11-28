@@ -168,12 +168,18 @@ window.Proyek = (() => {
   }
 
   // ---------- Tab Tugas ----------
+  function formatUkuran(bytes) {
+    if (bytes < 1024) return bytes + " B";
+    if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + " KB";
+    return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+  }
+
   function formProgres(t) {
     const fid = "fp-" + t.id;
-    const kolom = (nama, label, kontrol, petunjuk) =>
+    const kolom = (nama, label, kontrol, ...tambahan) =>
       el("div", { class: "field" },
         el("label", { class: "field-label", for: fid + "-" + nama }, label),
-        kontrol, petunjuk || null);
+        kontrol, ...tambahan.filter(Boolean));
 
     const persen = el("input", { class: "input", id: fid + "-persen", name: "persen", type: "number", inputmode: "numeric" });
     persen.value = String(Number(t.persen) || 0);
@@ -183,6 +189,14 @@ window.Proyek = (() => {
       class: "input", id: fid + "-gambar", name: "screenshot", type: "file",
       accept: "image/png,image/jpeg,image/webp", "aria-describedby": fid + "-hint",
     });
+    const previewThumb = el("img", { class: "file-preview-thumb", alt: "Pratinjau screenshot" });
+    const previewNama = el("strong", {});
+    const previewUkuran = el("span", {});
+    const hapusGambar = el("button", { class: "btn btn-quiet btn-sm", type: "button" }, "Hapus");
+    const previewBox = el("div", { class: "file-preview", hidden: "" },
+      previewThumb,
+      el("div", { class: "file-preview-meta" }, previewNama, previewUkuran),
+      hapusGambar);
     const hint = el("p", { class: "field-hint", id: fid + "-hint" }, "PNG, JPG, atau WEBP, maksimal 2 MB.");
     const kirim = el("button", { class: "btn btn-primary btn-sm", type: "submit" }, "Kirim progres");
     const pesan = el("div", { role: "alert" });
@@ -192,8 +206,49 @@ window.Proyek = (() => {
       kolom("persen", "Persentase selesai (0 sampai 100)", persen),
       kolom("catatan", "Catatan progres", catatan),
       kolom("bukti", "Tautan bukti (opsional)", bukti),
-      kolom("gambar", "Screenshot bukti (opsional)", gambar, hint),
+      kolom("gambar", "Screenshot bukti (opsional)", gambar, previewBox, hint),
       kirim);
+
+    gambar.addEventListener("change", () => {
+      UI.bersihkanGalat(form, "screenshot");
+      const berkas = gambar.files[0];
+      if (!berkas) {
+        previewBox.hidden = true;
+        previewThumb.removeAttribute("src");
+        return;
+      }
+      previewNama.textContent = berkas.name;
+      previewUkuran.textContent = formatUkuran(berkas.size);
+      previewBox.hidden = false;
+      const tipeValid = ["image/png", "image/jpeg", "image/webp"].includes(berkas.type);
+      if (!tipeValid) {
+        previewThumb.hidden = true;
+        previewThumb.removeAttribute("src");
+        UI.tampilGalat(form, { screenshot: "Screenshot harus berupa gambar PNG, JPG, atau WEBP." }, { fokus: false });
+        return;
+      }
+      if (berkas.size > MAKS_FILE) {
+        previewThumb.hidden = true;
+        previewThumb.removeAttribute("src");
+        UI.tampilGalat(form, { screenshot: "Ukuran screenshot maksimal 2 MB." }, { fokus: false });
+        return;
+      }
+      previewThumb.hidden = true;
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (gambar.files[0] !== berkas) return;
+        previewThumb.src = String(reader.result || "");
+        previewThumb.hidden = false;
+      };
+      reader.readAsDataURL(berkas);
+    });
+
+    hapusGambar.addEventListener("click", () => {
+      gambar.value = "";
+      previewBox.hidden = true;
+      previewThumb.removeAttribute("src");
+      UI.bersihkanGalat(form, "screenshot");
+    });
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -206,8 +261,16 @@ window.Proyek = (() => {
         galat.persen = "Persentase harus bilangan bulat 0 sampai 100.";
       }
       if (!catatan.value.trim()) galat.catatan = "Catatan progres wajib diisi.";
+      const tautan = bukti.value.trim();
+      if (tautan && !/^https?:\/\/\S+$/i.test(tautan)) {
+        galat.bukti_url = "Tautan bukti harus diawali http:// atau https://.";
+      }
       const berkas = gambar.files[0];
-      if (berkas && berkas.size > MAKS_FILE) galat.screenshot = "Ukuran screenshot maksimal 2 MB.";
+      if (berkas && !["image/png", "image/jpeg", "image/webp"].includes(berkas.type)) {
+        galat.screenshot = "Screenshot harus berupa gambar PNG, JPG, atau WEBP.";
+      } else if (berkas && berkas.size > MAKS_FILE) {
+        galat.screenshot = "Ukuran screenshot maksimal 2 MB.";
+      }
       if (Object.keys(galat).length) {
         UI.tampilGalat(form, galat);
         return;
@@ -216,7 +279,7 @@ window.Proyek = (() => {
       const fd = new FormData();
       fd.append("persen", persen.value);
       fd.append("catatan", catatan.value);
-      fd.append("bukti_url", bukti.value);
+      fd.append("bukti_url", tautan);
       if (berkas) fd.append("screenshot", berkas);
 
       UI.sibuk(kirim, true);
@@ -242,16 +305,22 @@ window.Proyek = (() => {
 
   function barisLog(l, taskId) {
     const urlGambar = `/api/projects/${id}/tasks/${taskId}/progress/${l.id}/file`;
+    let blokShot = null;
+    if (Number(l.ada_screenshot) === 1) {
+      const img = el("img", { class: "shot", src: urlGambar, alt: "Screenshot bukti progres", loading: "lazy" });
+      const link = el("a", { href: urlGambar, target: "_blank", rel: "noopener noreferrer" }, img);
+      img.addEventListener("error", () => {
+        link.replaceWith(el("p", { class: "shot-err" }, "Gambar bukti tidak dapat dimuat."));
+      });
+      blokShot = link;
+    }
     return el("div", { class: "log-baris" },
       el("div", { class: "log-atas" }, el("strong", {}, l.pengirim), badge(l.persen + "%")),
       el("p", {}, l.catatan),
       l.bukti_url && /^https?:\/\//i.test(l.bukti_url)
         ? el("a", { href: l.bukti_url, target: "_blank", rel: "noopener noreferrer" }, "Lihat bukti (tautan)")
         : null,
-      Number(l.ada_screenshot) === 1
-        ? el("a", { href: urlGambar, target: "_blank", rel: "noopener noreferrer" },
-            el("img", { class: "shot", src: urlGambar, alt: "Screenshot bukti progres", loading: "lazy" }))
-        : null,
+      blokShot,
       el("small", {}, formatWaktu(l.created_at)));
   }
 
@@ -296,7 +365,11 @@ window.Proyek = (() => {
       isiRiwayat.replaceChildren(skeleton(3));
       try {
         const { riwayat } = await api(`/api/projects/${id}/tasks/${t.id}/history`);
-        isiRiwayat.replaceChildren(...riwayat.map(barisRiwayat));
+        isiRiwayat.replaceChildren(
+          ...(riwayat.length
+            ? riwayat.map(barisRiwayat)
+            : [kosong("history", "Belum ada riwayat perubahan tugas.")])
+        );
       } catch (e) {
         isiRiwayat.replaceChildren(alertGalat(e.message));
       }

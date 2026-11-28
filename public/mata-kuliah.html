@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mata Kuliah — KontribusiQ</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="design.css">
   <link rel="stylesheet" href="shell.css">
   <link rel="stylesheet" href="layout.css">
@@ -21,13 +24,17 @@
       <button class="btn btn-primary" id="tambahCourse" type="button">Tambah mata kuliah</button>
     </div>
     <div class="toolbar">
-      <div class="search"><label class="sr-only" for="cari">Cari mata kuliah</label><input class="input" id="cari" type="search" placeholder="Cari kode atau nama..."></div>
+      <div class="search">
+        <label class="sr-only" for="cari">Cari mata kuliah</label>
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#search"/></svg>
+        <input class="input" id="cari" type="search" placeholder="Cari kode atau nama..." autocomplete="off">
+      </div>
     </div>
     <div id="statusMuat" role="status"></div>
     <section class="panel table-panel"><div id="daftar"></div></section>
   </main>
   <dialog class="dialog" id="dialogCourse" aria-labelledby="judulCourse">
-    <div class="dialog-head"><h2 id="judulCourse">Tambah mata kuliah</h2><button class="icon-btn" id="tutupCourse" type="button" aria-label="Tutup">×</button></div>
+    <div class="dialog-head"><h2 id="judulCourse">Tambah mata kuliah</h2><button class="icon-btn" id="tutupCourse" type="button" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button></div>
     <form id="formCourse" novalidate>
       <div class="dialog-body">
         <div id="pesanCourse" role="alert"></div>
