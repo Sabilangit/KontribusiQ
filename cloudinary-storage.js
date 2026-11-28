@@ -13,7 +13,11 @@ function configuredCloudinary() {
   return cloudinary;
 }
 
-function createCloudinaryStorage({ getClient = configuredCloudinary, fetchImpl = (...args) => fetch(...args) } = {}) {
+function createCloudinaryStorage({
+  getClient = configuredCloudinary,
+  fetchImpl = (...args) => fetch(...args),
+  timeoutMs = 15000,
+} = {}) {
   function upload(buffer, { publicId, format, overwrite = false }) {
     const cloudinary = getClient();
     return new Promise((resolve, reject) => {
@@ -45,7 +49,11 @@ function createCloudinaryStorage({ getClient = configuredCloudinary, fetchImpl =
     });
     let response;
     try {
-      response = await fetchImpl(url);
+      const signal =
+        typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+          ? AbortSignal.timeout(timeoutMs)
+          : undefined;
+      response = await fetchImpl(url, signal ? { signal } : undefined);
     } catch {
       throw new Error("Cloudinary screenshot delivery failed.");
     }

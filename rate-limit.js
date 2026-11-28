@@ -1,6 +1,43 @@
 const crypto = require("crypto");
+const net = require("net");
 const { Timestamp } = require("firebase-admin/firestore");
 const { db } = require("./store");
+
+function normalizeClientIp(rawIp) {
+  let ip = typeof rawIp === "string" ? rawIp.trim() : "";
+  if (!ip) return "unknown";
+  const zoneIdx = ip.indexOf("%");
+  if (zoneIdx !== -1) ip = ip.slice(0, zoneIdx);
+  if (ip.toLowerCase().startsWith("::ffff:")) {
+    const candidate = ip.slice(7);
+    if (net.isIPv4(candidate)) return candidate;
+  }
+  if (net.isIPv6(ip)) {
+    const lower = ip.toLowerCase();
+    const parts = lower.split("::");
+    const left = parts[0] ? parts[0].split(":").filter(Boolean) : [];
+    const rightRaw = parts.length > 1 && parts[1] ? parts[1].split(":").filter(Boolean) : [];
+    const expandEmbedded = (arr) => {
+      const out = [];
+      for (const item of arr) {
+        if (item.includes(".") && net.isIPv4(item)) {
+          const octets = item.split(".").map((n) => Number(n));
+          out.push(((octets[0] << 8) | octets[1]).toString(16));
+          out.push(((octets[2] << 8) | octets[3]).toString(16));
+        } else {
+          out.push(item);
+        }
+      }
+      return out;
+    };
+    const l = expandEmbedded(left);
+    const r = expandEmbedded(rightRaw);
+    const missing = Math.max(0, 8 - l.length - r.length);
+    const full = [...l, ...Array(missing).fill("0"), ...r].slice(0, 8).map((g) => g.padStart(4, "0"));
+    if (full.length === 8) return `${full.slice(0, 4).join(":")}::/64`;
+  }
+  return ip;
+}
 
 function assertPositiveWindow(key, windowMs) {
   if (typeof key !== "string" || !key.trim()) {
@@ -42,18 +79,20 @@ function createFirestoreRateLimitStore(database = db) {
       const windowIndex = Math.floor(nowMs / windowMs);
       const resetAt = (windowIndex + 1) * windowMs;
       const keyHash = crypto.createHash("sha256").update(key).digest("hex").slice(0, 32);
-      const docRef = collection.doc(`${keyHash}_${windowIndex}`);
+      const docRef = collection.doc(keyHash);
       const count = await database.runTransaction(async (tx) => {
         const snap = await tx.get(docRef);
         const data = snap.exists ? snap.data() : null;
         const expiresMs =
           data && data.expiresAt && typeof data.expiresAt.toMillis === "function" ? data.expiresAt.toMillis() : null;
         const expired = expiresMs !== null && Number.isFinite(expiresMs) && expiresMs <= nowMs;
-        const rawCount = data && !expired ? Number(data.count) : 0;
+        const sameWindow = Boolean(data && (data.windowIndex === undefined || data.windowIndex === windowIndex));
+        const rawCount = data && !expired && sameWindow ? Number(data.count) : 0;
         const current = Number.isInteger(rawCount) && rawCount > 0 ? rawCount : 0;
         const next = current + 1;
         tx.set(docRef, {
           count: next,
+          windowIndex,
           expiresAt: Timestamp.fromMillis(resetAt),
         });
         return next;
@@ -88,7 +127,7 @@ function createRateLimiter({
   name,
   windowMs,
   max,
-  keyGenerator = (req) => req.ip || "unknown",
+  keyGenerator = (req) => normalizeClientIp(req.ip),
   store,
   failClosed = true,
 }) {
@@ -129,6 +168,15 @@ function createRateLimiter({
   };
 }
 
+function safeBodyEmail(req) {
+  const raw = req.body && req.body.email;
+  return typeof raw === "string" ? raw.trim().toLowerCase() : "";
+}
+
+function userOrIpKey(req) {
+  return req.user ? `u:${req.user.id}` : normalizeClientIp(req.ip);
+}
+
 function createAppLimiters({ store, failClosed = true } = {}) {
   const opts = { store, failClosed };
   return {
@@ -136,72 +184,112 @@ function createAppLimiters({ store, failClosed = true } = {}) {
       name: "login_ip",
       windowMs: 15 * 60 * 1000,
       max: 25,
-      keyGenerator: (req) => req.ip || "unknown",
+      keyGenerator: (req) => normalizeClientIp(req.ip),
       ...opts,
     }),
     loginAccount: createRateLimiter({
       name: "login_acct",
       windowMs: 15 * 60 * 1000,
       max: 10,
-      keyGenerator: (req) => {
-        const email = String((req.body && req.body.email) || "").trim().toLowerCase();
-        return `${req.ip || "unknown"}:${email || "_"}`;
-      },
+      keyGenerator: (req) => `${normalizeClientIp(req.ip)}:${safeBodyEmail(req) || "_"}`,
+      ...opts,
+    }),
+    loginEmailGlobal: createRateLimiter({
+      name: "login_email",
+      windowMs: 15 * 60 * 1000,
+      max: 50,
+      keyGenerator: (req) => safeBodyEmail(req) || "_",
       ...opts,
     }),
     registerIp: createRateLimiter({
       name: "register_ip",
       windowMs: 15 * 60 * 1000,
       max: 10,
-      keyGenerator: (req) => req.ip || "unknown",
+      keyGenerator: (req) => normalizeClientIp(req.ip),
       ...opts,
     }),
     passwordUser: createRateLimiter({
       name: "password_user",
       windowMs: 15 * 60 * 1000,
       max: 10,
-      keyGenerator: (req) => (req.user ? `u:${req.user.id}` : req.ip || "unknown"),
+      keyGenerator: userOrIpKey,
+      ...opts,
+    }),
+    projectCreateUser: createRateLimiter({
+      name: "project_create",
+      windowMs: 15 * 60 * 1000,
+      max: 15,
+      keyGenerator: userOrIpKey,
+      ...opts,
+    }),
+    memberAddUser: createRateLimiter({
+      name: "member_add",
+      windowMs: 15 * 60 * 1000,
+      max: 20,
+      keyGenerator: userOrIpKey,
+      ...opts,
+    }),
+    taskMutateUser: createRateLimiter({
+      name: "task_mutate",
+      windowMs: 10 * 60 * 1000,
+      max: 60,
+      keyGenerator: userOrIpKey,
       ...opts,
     }),
     progressUser: createRateLimiter({
       name: "progress_user",
       windowMs: 10 * 60 * 1000,
       max: 30,
-      keyGenerator: (req) => (req.user ? `u:${req.user.id}` : req.ip || "unknown"),
+      keyGenerator: userOrIpKey,
+      ...opts,
+    }),
+    screenshotUser: createRateLimiter({
+      name: "screenshot_get",
+      windowMs: 5 * 60 * 1000,
+      max: 120,
+      keyGenerator: userOrIpKey,
       ...opts,
     }),
     ratingUser: createRateLimiter({
       name: "rating_user",
       windowMs: 10 * 60 * 1000,
       max: 30,
-      keyGenerator: (req) => (req.user ? `u:${req.user.id}` : req.ip || "unknown"),
+      keyGenerator: userOrIpKey,
       ...opts,
     }),
     searchUser: createRateLimiter({
       name: "search_user",
       windowMs: 60 * 1000,
       max: 60,
-      keyGenerator: (req) => (req.user ? `u:${req.user.id}` : req.ip || "unknown"),
+      keyGenerator: userOrIpKey,
       ...opts,
     }),
     dashboardUser: createRateLimiter({
       name: "dashboard_user",
       windowMs: 60 * 1000,
       max: 60,
-      keyGenerator: (req) => (req.user ? `u:${req.user.id}` : req.ip || "unknown"),
+      keyGenerator: userOrIpKey,
+      ...opts,
+    }),
+    reportViewUser: createRateLimiter({
+      name: "report_view",
+      windowMs: 5 * 60 * 1000,
+      max: 60,
+      keyGenerator: userOrIpKey,
       ...opts,
     }),
     reportExportUser: createRateLimiter({
       name: "report_export",
       windowMs: 5 * 60 * 1000,
       max: 15,
-      keyGenerator: (req) => (req.user ? `u:${req.user.id}` : req.ip || "unknown"),
+      keyGenerator: userOrIpKey,
       ...opts,
     }),
   };
 }
 
 module.exports = {
+  normalizeClientIp,
   createMemoryRateLimitStore,
   createFirestoreRateLimitStore,
   createRateLimiter,

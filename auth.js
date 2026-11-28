@@ -2,7 +2,7 @@ const express = require("express");
 const bcrypt = require("bcryptjs");
 const store = require("./store");
 const { createRequireLogin, clearSession } = require("./auth-middleware");
-const { getSessionCookieOptions } = require("./security");
+const { getSessionCookieOptions, readString } = require("./security");
 const { createAppLimiters } = require("./rate-limit");
 
 // Hash dummy bcrypt valid (cost 10) untuk menyamakan waktu komputasi saat email tidak ditemukan.
@@ -13,6 +13,8 @@ function createRouter({
   get = store.get,
   createUnique = store.createUnique,
   update = store.update,
+  transaction = store.transaction,
+  ref = store.ref,
   now = store.now,
   requireLogin = createRequireLogin({ get }),
   limiters = createAppLimiters(),
@@ -32,9 +34,15 @@ function createRouter({
 
   router.post("/register", limiters.registerIp, async (req, res) => {
     const body = req.body || {};
-    const nama = String(body.nama || "").trim();
-    const email = String(body.email || "").trim().toLowerCase();
-    const password = String(body.password || "");
+    const namaRes = readString(body.nama);
+    const emailRes = readString(body.email);
+    const passRes = readString(body.password);
+    if (!namaRes.ok || !emailRes.ok || !passRes.ok) {
+      return res.status(400).json({ error: "Format nama, email, dan password tidak valid." });
+    }
+    const nama = namaRes.value.trim();
+    const email = emailRes.value.trim().toLowerCase();
+    const password = passRes.value;
 
     if (!nama || !email || !password) {
       return res.status(400).json({ error: "Nama, email, dan password wajib diisi." });
@@ -71,12 +79,17 @@ function createRouter({
     masuk(req, res, user, 201);
   });
 
-  router.post("/login", limiters.loginIp, limiters.loginAccount, async (req, res) => {
+  router.post("/login", limiters.loginIp, limiters.loginAccount, limiters.loginEmailGlobal, async (req, res) => {
     const body = req.body || {};
-    const email = String(body.email || "").trim().toLowerCase();
-    const password = String(body.password || "");
+    const emailRes = readString(body.email);
+    const passRes = readString(body.password);
+    if (!emailRes.ok || !passRes.ok) {
+      return res.status(401).json({ error: "Email atau password salah." });
+    }
+    const email = emailRes.value.trim().toLowerCase();
+    const password = passRes.value;
 
-    if (!email || !password || email.length > 254) {
+    if (!email || !password || email.length > 254 || Buffer.byteLength(password, "utf8") > 72) {
       return res.status(401).json({ error: "Email atau password salah." });
     }
 
@@ -97,7 +110,11 @@ function createRouter({
       res.clearCookie("connect.sid", cookieOpts);
       return res.json({ ok: true });
     }
-    req.session.destroy(() => {
+    req.session.destroy((err) => {
+      if (err) {
+        console.error("Gagal menghapus sesi:", err);
+        return res.status(500).json({ error: "Gagal mengakhiri sesi." });
+      }
       res.clearCookie("connect.sid", cookieOpts);
       res.json({ ok: true });
     });
@@ -125,7 +142,9 @@ function createRouter({
 
   router.patch("/profile", requireLogin, async (req, res) => {
     const body = req.body || {};
-    const nama = String(body.nama || "").trim();
+    const namaRes = readString(body.nama);
+    if (!namaRes.ok) return res.status(400).json({ error: "Format nama tidak valid." });
+    const nama = namaRes.value.trim();
     if (!nama) return res.status(400).json({ error: "Nama wajib diisi." });
     if (nama.length > 100) return res.status(400).json({ error: "Nama maksimal 100 karakter." });
 
@@ -135,8 +154,13 @@ function createRouter({
 
   router.patch("/password", requireLogin, limiters.passwordUser, async (req, res) => {
     const body = req.body || {};
-    const lama = String(body.password_lama || "");
-    const baru = String(body.password_baru || "");
+    const lamaRes = readString(body.password_lama);
+    const baruRes = readString(body.password_baru);
+    if (!lamaRes.ok || !baruRes.ok) {
+      return res.status(400).json({ error: "Format password tidak valid." });
+    }
+    const lama = lamaRes.value;
+    const baru = baruRes.value;
     if (!lama || !baru) {
       return res.status(400).json({ error: "Password lama dan password baru wajib diisi." });
     }
@@ -149,9 +173,31 @@ function createRouter({
     if (!user || !(await bcrypt.compare(lama, user.password_hash))) {
       return res.status(400).json({ error: "Password lama tidak benar." });
     }
-    const nextVersion = (user.session_version || 1) + 1;
     const password_hash = await bcrypt.hash(baru, 10);
-    await update("users", req.user.id, { password_hash, session_version: nextVersion });
+    let nextVersion;
+    try {
+      nextVersion = await transaction(async (tx) => {
+        const userRef = ref("users", req.user.id);
+        const snap = await tx.get(userRef);
+        const cur = snap.exists ? snap.data() : null;
+        if (!cur) {
+          const err = new Error("Belum login.");
+          err.status = 401;
+          throw err;
+        }
+        if (cur.status === "nonaktif") {
+          const err = new Error("Akun ini tidak aktif.");
+          err.status = 403;
+          throw err;
+        }
+        const nextVer = (cur.session_version || 1) + 1;
+        tx.update(userRef, { password_hash, session_version: nextVer });
+        return nextVer;
+      });
+    } catch (error) {
+      if (error.status) return res.status(error.status).json({ error: error.message });
+      throw error;
+    }
 
     req.session.regenerate((err) => {
       if (err) return res.status(500).json({ error: "Password diperbarui, tetapi gagal menyegarkan sesi." });

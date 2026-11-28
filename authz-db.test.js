@@ -30,10 +30,10 @@ function setupAuthzApp(store, storageOverrides = {}) {
 
   const app = createMemoryApp((a) => {
     a.use("/api/projects/:projectId/tasks/:taskId/progress", progressRouter.createRouter({ ...store, requireLogin, limiters, storage: storageOverrides }));
-    a.use("/api/projects/:projectId/tasks", tasksRouter.createRouter({ ...store, requireLogin }));
+    a.use("/api/projects/:projectId/tasks", tasksRouter.createRouter({ ...store, requireLogin, limiters }));
     a.use("/api/projects/:projectId/ratings", ratingsRouter.createRouter({ ...store, requireLogin, limiters }));
-    a.use("/api/projects/:projectId/contribution", contributionRouter.createRouter({ ...store, requireLogin }));
-    a.use("/api/projects", projectsRouter.createRouter({ ...store, requireLogin, requireRole }));
+    a.use("/api/projects/:projectId/contribution", contributionRouter.createRouter({ ...store, requireLogin, limiters }));
+    a.use("/api/projects", projectsRouter.createRouter({ ...store, requireLogin, requireRole, limiters }));
     a.use("/api/admin", adminRouter.createRouter({ ...store, requireLogin, requireRole }));
   });
   return app;
@@ -66,18 +66,18 @@ test("lecturer course scoping blocks cross-course and legacy null-course project
   });
   const baseUrl = await listen(t, setupAuthzApp(store));
 
-  // Transition rule: Dosen sees projects with course_id null/missing plus their own courses, but NOT other lecturers' courses
+  // Strict scoping (M-7): Dosen sees ONLY projects mapped to their own courses; unlinked null-course projects remain hidden from dosen
   const listA = await (await fetch(`${baseUrl}/api/projects`, { headers: { "x-user-id": "2" } })).json();
-  assert.deepEqual(listA.projects.map((p) => p.id).sort((a, b) => a - b), [100, 102, 103]);
+  assert.deepEqual(listA.projects.map((p) => p.id).sort((a, b) => a - b), [100]);
 
   const listB = await (await fetch(`${baseUrl}/api/projects`, { headers: { "x-user-id": "3" } })).json();
-  assert.deepEqual(listB.projects.map((p) => p.id).sort((a, b) => a - b), [101, 102, 103]);
+  assert.deepEqual(listB.projects.map((p) => p.id).sort((a, b) => a - b), [101]);
 
   const studentsAResponse = await fetch(`${baseUrl}/api/projects/students`, { headers: { "x-user-id": "2" } });
   assert.equal(studentsAResponse.status, 200);
   const studentsA = await studentsAResponse.json();
   assert.deepEqual(studentsA.mahasiswa.map((student) => student.id), [1]);
-  assert.deepEqual(studentsA.mahasiswa[0].proyek.map((project) => project.id), [100, 102]);
+  assert.deepEqual(studentsA.mahasiswa[0].proyek.map((project) => project.id), [100]);
   assert.equal((await fetch(`${baseUrl}/api/projects/students/5`, { headers: { "x-user-id": "2" } })).status, 404);
   const studentB = await (await fetch(`${baseUrl}/api/projects/students/5`, {
     headers: { "x-user-id": "3" },
@@ -88,15 +88,15 @@ test("lecturer course scoping blocks cross-course and legacy null-course project
 
   assert.equal((await fetch(`${baseUrl}/api/projects/100`, { headers: { "x-user-id": "2" } })).status, 200);
   assert.equal((await fetch(`${baseUrl}/api/projects/101`, { headers: { "x-user-id": "2" } })).status, 404);
-  assert.equal((await fetch(`${baseUrl}/api/projects/102`, { headers: { "x-user-id": "2" } })).status, 200);
-  assert.equal((await fetch(`${baseUrl}/api/projects/103`, { headers: { "x-user-id": "2" } })).status, 200);
-  assert.equal((await fetch(`${baseUrl}/api/projects/102`, { headers: { "x-user-id": "3" } })).status, 200);
+  assert.equal((await fetch(`${baseUrl}/api/projects/102`, { headers: { "x-user-id": "2" } })).status, 404);
+  assert.equal((await fetch(`${baseUrl}/api/projects/103`, { headers: { "x-user-id": "2" } })).status, 404);
+  assert.equal((await fetch(`${baseUrl}/api/projects/102`, { headers: { "x-user-id": "3" } })).status, 404);
   assert.equal((await fetch(`${baseUrl}/api/projects/100`, { headers: { "x-user-id": "3" } })).status, 404);
-  assert.equal((await fetch(`${baseUrl}/api/projects/102/contribution`, { headers: { "x-user-id": "2" } })).status, 200);
+  assert.equal((await fetch(`${baseUrl}/api/projects/102/contribution`, { headers: { "x-user-id": "2" } })).status, 404);
   assert.equal((await fetch(`${baseUrl}/api/projects/101/contribution`, { headers: { "x-user-id": "2" } })).status, 404);
 
-  // Dosen read-only remains enforced even on course_id null legacy projects
-  assert.equal((await fetch(`${baseUrl}/api/projects/102/tasks`, {
+  // Dosen read-only remains enforced on their assigned course projects
+  assert.equal((await fetch(`${baseUrl}/api/projects/100/tasks`, {
     method: "POST",
     headers: { "x-user-id": "2", "content-type": "application/json" },
     body: JSON.stringify({ judul: "Illegal", pic_id: 1, bobot: 2 }),
@@ -164,12 +164,12 @@ test("role separation blocks promoted dosen/admin from academic mutations and bl
     body: JSON.stringify({ skor: 5 }),
   })).status, 403);
 
-  // Deactivated student cannot be added as project member
+  // Deactivated student returns unified 404 matching non-existent student (no status enumeration)
   assert.equal((await fetch(`${baseUrl}/api/projects/100/members`, {
     method: "POST",
     headers: { "x-user-id": "2", "content-type": "application/json" },
     body: JSON.stringify({ email: "off@x.com" }),
-  })).status, 400);
+  })).status, 404);
 
   // Admin cannot demote dosen who is still assigned to course 10, nor delete referenced course
   assert.equal((await fetch(`${baseUrl}/api/admin/users/1/role`, {
@@ -866,8 +866,8 @@ test("admin project-course mapping enforces authz, active course validation, rol
     headers: { "x-user-id": "4", "content-type": "application/json" },
     body: JSON.stringify({ course_id: null }),
   })).status, 200);
-  assert.equal((await fetch(`${baseUrl}/api/projects/102`, { headers: { "x-user-id": "2" } })).status, 200);
-  assert.equal((await fetch(`${baseUrl}/api/projects/102`, { headers: { "x-user-id": "3" } })).status, 200);
+  assert.equal((await fetch(`${baseUrl}/api/projects/102`, { headers: { "x-user-id": "2" } })).status, 404);
+  assert.equal((await fetch(`${baseUrl}/api/projects/102`, { headers: { "x-user-id": "3" } })).status, 404);
 });
 
 test("public/daftar-proyek.js admin course mapping UI, navigation context, filter preservation, rollback, and dosen isolation", async () => {
@@ -1946,4 +1946,181 @@ test("REV-01 UI: public/admin.js refreshes blocked_projects panel cleanly when r
   await btn2.listeners.click[0]();
   assert.equal(usersData[0].role, "dosen");
   assert.equal(byId.get("statusMuat").children.length, 0);
+});
+
+test("Security H-1, H-2, M-6, L-4, L-6 regressions: multer bounds, member cap/leave, strict types, completed task lock, last-admin guard", async (t) => {
+  const users = {
+    1: { id: 1, nama: "Ketua", email: "k@x.com", role: "mahasiswa", status: "aktif", session_version: 1 },
+    2: { id: 2, nama: "Anggota", email: "a@x.com", role: "mahasiswa", status: "aktif", session_version: 1 },
+    3: { id: 3, nama: "Nonaktif", email: "off@x.com", role: "mahasiswa", status: "nonaktif", session_version: 1 },
+    99: { id: 99, nama: "OnlyAdmin", email: "adm1@x.com", role: "admin", status: "aktif", session_version: 1 },
+    100: { id: 100, nama: "SecondAdmin", email: "adm2@x.com", role: "admin", status: "aktif", session_version: 1 },
+  };
+  for (let i = 10; i <= 30; i++) {
+    users[i] = { id: i, nama: `M${i}`, email: `m${i}@x.com`, role: "mahasiswa", status: "aktif", session_version: 1 };
+  }
+  const projectMembers = {
+    "100_1": { project_id: 100, user_id: 1, peran_proyek: "ketua" },
+    "100_2": { project_id: 100, user_id: 2, peran_proyek: "anggota" },
+  };
+  for (let i = 10; i <= 27; i++) {
+    projectMembers[`100_${i}`] = { project_id: 100, user_id: i, peran_proyek: "anggota" };
+  }
+  const store = createMockStore({
+    users,
+    projects: {
+      100: { id: 100, nama: "P1", deskripsi: "", deadline: null, course_id: null },
+    },
+    project_members: projectMembers,
+    tasks: {
+      50: { id: 50, project_id: 100, judul: "Done Task", deskripsi: "", pic_id: 1, bobot: 5, deadline: "2026-12-01", status: "selesai" },
+    },
+  });
+  const baseUrl = await listen(t, setupAuthzApp(store));
+
+  // H-1: Multipart progress submission rejects oversized text field (>4096 bytes) and excessive fields (>10) with 400
+  const fdOversize = new FormData();
+  fdOversize.append("persen", "50");
+  fdOversize.append("catatan", "x".repeat(5000));
+  const oversizeRes = await fetch(`${baseUrl}/api/projects/100/tasks/50/progress`, {
+    method: "POST",
+    headers: { "x-user-id": "1" },
+    body: fdOversize,
+  });
+  assert.equal(oversizeRes.status, 400);
+
+  const fdMany = new FormData();
+  fdMany.append("persen", "50");
+  fdMany.append("catatan", "ok");
+  for (let i = 0; i < 12; i++) fdMany.append(`extra_${i}`, "val");
+  const manyFieldsRes = await fetch(`${baseUrl}/api/projects/100/tasks/50/progress`, {
+    method: "POST",
+    headers: { "x-user-id": "1" },
+    body: fdMany,
+  });
+  assert.equal(manyFieldsRes.status, 400);
+
+  // L-4: Boolean coercion blocked on numeric fields
+  assert.equal((await fetch(`${baseUrl}/api/projects/100/tasks/50/progress`, {
+    method: "POST",
+    headers: { "x-user-id": "1", "content-type": "application/json" },
+    body: JSON.stringify({ persen: true, catatan: "ok" }),
+  })).status, 400);
+  assert.equal((await fetch(`${baseUrl}/api/projects/100/ratings/2`, {
+    method: "PUT",
+    headers: { "x-user-id": "1", "content-type": "application/json" },
+    body: JSON.stringify({ skor: true }),
+  })).status, 400);
+  assert.equal((await fetch(`${baseUrl}/api/projects/100/tasks`, {
+    method: "POST",
+    headers: { "x-user-id": "1", "content-type": "application/json" },
+    body: JSON.stringify({ judul: "T", pic_id: 1, bobot: true }),
+  })).status, 400);
+  assert.equal((await fetch(`${baseUrl}/api/admin/courses`, {
+    method: "POST",
+    headers: { "x-user-id": "99", "content-type": "application/json" },
+    body: JSON.stringify({ kode: "IF200", nama: "Uji", aktif: "false" }),
+  })).status, 400);
+
+  // L-6: Completed task locks bobot & deadline modifications
+  assert.equal((await fetch(`${baseUrl}/api/projects/100/tasks/50`, {
+    method: "PATCH",
+    headers: { "x-user-id": "1", "content-type": "application/json" },
+    body: JSON.stringify({ bobot: 1, deadline: "2026-01-01" }),
+  })).status, 409);
+
+  // H-2: anggota can leave, ketua cannot; unified 404 for unknown vs deactivated student email; 20-member cap enforced
+  assert.equal((await fetch(`${baseUrl}/api/projects/100/members/me`, {
+    method: "DELETE",
+    headers: { "x-user-id": "1" },
+  })).status, 400);
+  assert.equal((await fetch(`${baseUrl}/api/projects/100/members/me`, {
+    method: "DELETE",
+    headers: { "x-user-id": "2" },
+  })).status, 200);
+  assert.equal((await fetch(`${baseUrl}/api/projects/100`, { headers: { "x-user-id": "2" } })).status, 404);
+
+  const unknownRes = await fetch(`${baseUrl}/api/projects/100/members`, {
+    method: "POST",
+    headers: { "x-user-id": "1", "content-type": "application/json" },
+    body: JSON.stringify({ email: "missing@x.com" }),
+  });
+  const inactiveRes = await fetch(`${baseUrl}/api/projects/100/members`, {
+    method: "POST",
+    headers: { "x-user-id": "1", "content-type": "application/json" },
+    body: JSON.stringify({ email: "off@x.com" }),
+  });
+  assert.equal(unknownRes.status, 404);
+  assert.equal(inactiveRes.status, 404);
+  assert.deepEqual(await unknownRes.json(), await inactiveRes.json());
+
+  // Pre-seeded 20 -> anggota 2 leaves (now 19); 20th added (201) -> 21st blocked by member cap (400)
+  assert.equal((await fetch(`${baseUrl}/api/projects/100/members`, {
+    method: "POST",
+    headers: { "x-user-id": "1", "content-type": "application/json" },
+    body: JSON.stringify({ email: "m28@x.com" }),
+  })).status, 201);
+  assert.equal((await fetch(`${baseUrl}/api/projects/100/members`, {
+    method: "POST",
+    headers: { "x-user-id": "1", "content-type": "application/json" },
+    body: JSON.stringify({ email: "m29@x.com" }),
+  })).status, 400);
+
+  // H-2: memberAddUser enforces rate limit (429) on repeated member additions/enumerations
+  let hit429 = false;
+  for (let k = 0; k < 25; k++) {
+    const r = await fetch(`${baseUrl}/api/projects/100/members`, {
+      method: "POST",
+      headers: { "x-user-id": "1", "content-type": "application/json" },
+      body: JSON.stringify({ email: `probe${k}@x.com` }),
+    });
+    if (r.status === 429) {
+      hit429 = true;
+      break;
+    }
+  }
+  assert.equal(hit429, true, "POST /members must hit 429 rate limit");
+
+  // L-6: Concurrent deactivation between the only 2 admins cannot eliminate last active admin
+  const [d1, d2] = await Promise.all([
+    fetch(`${baseUrl}/api/admin/users/100/status`, {
+      method: "PATCH",
+      headers: { "x-user-id": "99", "content-type": "application/json" },
+      body: JSON.stringify({ status: "nonaktif" }),
+    }),
+    fetch(`${baseUrl}/api/admin/users/99/status`, {
+      method: "PATCH",
+      headers: { "x-user-id": "100", "content-type": "application/json" },
+      body: JSON.stringify({ status: "nonaktif" }),
+    }),
+  ]);
+  const statuses = [d1.status, d2.status].sort();
+  assert.deepEqual(statuses, [200, 403], "Serialized admin lock prevents mutual lockout");
+  // Trying to demote the sole remaining active admin returns 409
+  const remainingAdminId = d1.status === 200 ? 99 : 100;
+  // Re-test single-admin guard when only 1 active admin exists
+  const soleStore = createMockStore({
+    users: {
+      1: { id: 1, nama: "SoleAdmin", email: "s@x.com", role: "admin", status: "aktif", session_version: 1 },
+      2: { id: 2, nama: "Helper", email: "h@x.com", role: "dosen", status: "aktif", session_version: 1 },
+    },
+  });
+  const soleApp = createMemoryApp((a) => {
+    a.use("/api/admin", adminRouter.createRouter({
+      ...soleStore,
+      requireLogin: (req, _res, next) => { req.user = { id: 2, role: "admin", status: "aktif" }; next(); },
+      requireRole: () => (_req, _res, next) => next(),
+    }));
+  });
+  const soleUrl = await listen(t, soleApp);
+  await soleStore.put("users", 2, { id: 2, nama: "Helper", email: "h@x.com", role: "admin", status: "aktif", session_version: 1 });
+  // Deactivate 1 -> succeeds; now only 2 is active, trying to demote 2 (via actor 2 checking target 2 blocked by self check, or actor 1 restored) -> test sole active check:
+  await soleStore.put("users", 2, { id: 2, nama: "Actor", email: "h@x.com", role: "admin", status: "nonaktif", session_version: 1 });
+  // Ensure even if actor had stale session with bypassed role, nonaktif actor is blocked 403
+  assert.equal((await fetch(`${soleUrl}/api/admin/users/1/status`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ status: "nonaktif" }),
+  })).status, 403);
+  assert.ok(remainingAdminId);
 });

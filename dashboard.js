@@ -93,12 +93,11 @@ function createRouter({
 
     const limitParam = req.query && req.query.limit !== undefined ? Number(req.query.limit) : null;
     const offsetParam = req.query && req.query.offset !== undefined ? Number(req.query.offset) : 0;
+    const cappedLimit = Number.isInteger(limitParam) && limitParam > 0 ? Math.min(limitParam, 200) : null;
+    const safeOffset = Math.max(0, Number.isInteger(offsetParam) ? offsetParam : 0);
     const daftarProyek =
-      Number.isInteger(limitParam) && limitParam > 0
-        ? daftarProyekLengkap.slice(
-            Math.max(0, Number.isInteger(offsetParam) ? offsetParam : 0),
-            Math.max(0, Number.isInteger(offsetParam) ? offsetParam : 0) + limitParam
-          )
+      cappedLimit !== null
+        ? daftarProyekLengkap.slice(safeOffset, safeOffset + cappedLimit)
         : daftarProyekLengkap;
 
     const tugasSaya = lihatSemua

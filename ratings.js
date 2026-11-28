@@ -2,7 +2,14 @@ const express = require("express");
 const store = require("./store");
 const { createRequireLogin } = require("./auth-middleware");
 const { getProjectAccess, isStudentRole, canViewReport } = require("./access");
+const { readIntInRange } = require("./security");
 const { createAppLimiters } = require("./rate-limit");
+
+function httpError(status, message) {
+  const err = new Error(message);
+  err.status = status;
+  return err;
+}
 
 const MIN_PENILAI = 2;
 const MIN_PENILAI_ANONIM_REKAN = 2; // Jumlah penilai lain (di luar ketua sendiri) agar skor individual tak dapat dideduksi
@@ -16,6 +23,7 @@ function createRouter({
   ref = store.ref,
   now = store.now,
   validId = store.validId,
+  memberKey = store.memberKey,
   getMember = store.getMember,
   requireLogin = createRequireLogin({ get }),
   limiters = createAppLimiters(),
@@ -129,41 +137,60 @@ function createRouter({
       return res.status(400).json({ error: "Hanya anggota mahasiswa yang dapat dinilai." });
     }
 
-    const rawScore = (req.body || {}).skor;
-    const score = Number(rawScore);
-    if (
-      rawScore === undefined ||
-      rawScore === null ||
-      String(rawScore).trim() === "" ||
-      !Number.isInteger(score) ||
-      score < 1 ||
-      score > 5
-    ) {
+    const score = readIntInRange((req.body || {}).skor, 1, 5);
+    if (score === null) {
       return res.status(400).json({ error: "Skor harus bilangan bulat 1 sampai 5." });
     }
 
     const key = ratingKey(akses.project.id, req.user.id, rateeId);
-    await transaction(async (tx) => {
-      const ratingRef = ref("peer_ratings", key);
-      const counterRef = ref("_meta", "counter_peer_ratings");
-      const [existingSnap, counterSnap] = await Promise.all([tx.get(ratingRef), tx.get(counterRef)]);
-      const ts = now();
-      if (existingSnap.exists) {
-        tx.update(ratingRef, { skor: score, updated_at: ts });
-      } else {
-        const id = (counterSnap.exists ? counterSnap.data().value : 0) + 1;
-        tx.set(counterRef, { value: id });
-        tx.create(ratingRef, {
-          id,
-          project_id: akses.project.id,
-          rater_id: req.user.id,
-          ratee_id: rateeId,
-          skor: score,
-          created_at: ts,
-          updated_at: ts,
-        });
-      }
-    });
+    try {
+      await transaction(async (tx) => {
+        const ratingRef = ref("peer_ratings", key);
+        const counterRef = ref("_meta", "counter_peer_ratings");
+        const actorRef = ref("users", req.user.id);
+        const rateeRef = ref("users", rateeId);
+        const actorMemberRef = ref("project_members", memberKey(akses.project.id, req.user.id));
+        const rateeMemberRef = ref("project_members", memberKey(akses.project.id, rateeId));
+        const [existingSnap, counterSnap, actorSnap, rateeSnap, actorMemberSnap, rateeMemberSnap] = await Promise.all([
+          tx.get(ratingRef),
+          tx.get(counterRef),
+          tx.get(actorRef),
+          tx.get(rateeRef),
+          tx.get(actorMemberRef),
+          tx.get(rateeMemberRef),
+        ]);
+        const actor = actorSnap.exists ? actorSnap.data() : null;
+        if (!actor || !isStudentRole(actor) || actor.status === "nonaktif" || !actorMemberSnap.exists) {
+          throw httpError(403, "Hanya anggota proyek yang bisa menilai.");
+        }
+        if (!rateeMemberSnap.exists) {
+          throw httpError(404, "Anggota tidak ditemukan di proyek ini.");
+        }
+        const ratee = rateeSnap.exists ? rateeSnap.data() : null;
+        if (!ratee || ratee.role !== "mahasiswa") {
+          throw httpError(400, "Hanya anggota mahasiswa yang dapat dinilai.");
+        }
+        const ts = now();
+        if (existingSnap.exists) {
+          tx.update(ratingRef, { skor: score, updated_at: ts });
+        } else {
+          const id = (counterSnap.exists ? counterSnap.data().value : 0) + 1;
+          tx.set(counterRef, { value: id });
+          tx.create(ratingRef, {
+            id,
+            project_id: akses.project.id,
+            rater_id: req.user.id,
+            ratee_id: rateeId,
+            skor: score,
+            created_at: ts,
+            updated_at: ts,
+          });
+        }
+      });
+    } catch (error) {
+      if (error.status) return res.status(error.status).json({ error: error.message });
+      throw error;
+    }
 
     res.json({ ratee_id: rateeId, skor: score });
   });

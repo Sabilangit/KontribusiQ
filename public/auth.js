@@ -106,7 +106,7 @@
     try {
       const res = await fetch("/api/" + (mode === "register" ? "register" : "login"), {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Requested-With": "fetch" },
         body: JSON.stringify(data),
       });
       const hasil = await res.json().catch(() => ({}));

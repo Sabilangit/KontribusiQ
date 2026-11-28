@@ -12,7 +12,7 @@ async function getProjectAccess(projectId, user, deps = store) {
 
   if (user.role === "dosen") {
     if (project.course_id === null || project.course_id === undefined) {
-      return { project, peranProyek: null };
+      return null;
     }
     const course = await deps.get("courses", project.course_id);
     if (!course || course.dosen_id !== user.id) return null;
@@ -39,7 +39,7 @@ async function getAccessibleProjects(user, deps = store) {
     return projects
       .filter(
         (project) =>
-          project.course_id === null || project.course_id === undefined || courseIds.has(project.course_id)
+          project.course_id !== null && project.course_id !== undefined && courseIds.has(project.course_id)
       )
       .map((project) => ({ ...project, peran_proyek: null }));
   }

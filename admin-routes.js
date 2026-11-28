@@ -2,6 +2,7 @@ const express = require("express");
 const bcrypt = require("bcryptjs");
 const store = require("./store");
 const { createRequireLogin, requireRole: defaultRequireRole } = require("./auth-middleware");
+const { readString } = require("./security");
 
 function uniqueCodeKey(code) {
   return Buffer.from(String(code)).toString("base64url");
@@ -51,6 +52,7 @@ function createRouter({
   router.use(requireLogin, requireRole("admin"));
 
   async function applyUserChangeWithLeaderTransfers({
+    actorId,
     targetId,
     nextRole = null,
     nextStatus = null,
@@ -78,11 +80,13 @@ function createRouter({
     }
 
     return transaction(async (tx) => {
-      // Round 1 reads: target user, target coordination lock, memberships, and optional course assignments
+      // Round 1 reads: actor, target user, target coordination lock, memberships, and optional course assignments
+      const actorRef = actorId ? ref("users", actorId) : null;
       const targetRef = ref("users", targetId);
       const targetLockRef = ref("_meta", `leader_user_${targetId}`);
       const checksDosenCourses = nextRole !== null && nextRole !== "dosen";
-      const [targetSnap, targetLockSnap, ownMembersSnap, dosenCoursesSnap] = await Promise.all([
+      const [actorSnap, targetSnap, targetLockSnap, ownMembersSnap, dosenCoursesSnap] = await Promise.all([
+        actorRef ? tx.get(actorRef) : Promise.resolve(null),
         tx.get(targetRef),
         tx.get(targetLockRef),
         tx.get(collection("project_members").where("user_id", "==", targetId)),
@@ -91,6 +95,12 @@ function createRouter({
           : Promise.resolve(null),
       ]);
 
+      if (actorRef) {
+        const actor = actorSnap && actorSnap.exists ? actorSnap.data() : null;
+        if (!actor || actor.role !== "admin" || actor.status === "nonaktif") {
+          throw httpError(403, "Kamu tidak punya akses untuk ini.");
+        }
+      }
       if (!targetSnap.exists) throw httpError(404, "Pengguna tidak ditemukan.");
       const curTarget = targetSnap.data();
 
@@ -99,6 +109,24 @@ function createRouter({
           409,
           "Pengguna ini masih menjadi dosen pengampu mata kuliah. Lepas penugasan mata kuliah terlebih dahulu."
         );
+      }
+
+      const demotingOrDeactivatingAdmin =
+        curTarget.role === "admin" &&
+        curTarget.status !== "nonaktif" &&
+        (nextStatus === "nonaktif" || (nextRole !== null && nextRole !== "admin"));
+      const adminLockRef = ref("_meta", "admin_lock");
+      let adminLockSnap = null;
+      if (demotingOrDeactivatingAdmin) {
+        const [lockSnap, activeAdminsSnap] = await Promise.all([
+          tx.get(adminLockRef),
+          tx.get(collection("users").where("role", "==", "admin")),
+        ]);
+        adminLockSnap = lockSnap;
+        const activeAdmins = activeAdminsSnap.docs.filter((d) => d.data().status !== "nonaktif");
+        if (activeAdmins.length <= 1) {
+          throw httpError(409, "Minimal harus ada satu admin aktif di sistem.");
+        }
       }
 
       const needLeaderCheck =
@@ -229,6 +257,9 @@ function createRouter({
       }
 
       // Write phase (strictly after all reads)
+      if (demotingOrDeactivatingAdmin) {
+        tx.set(adminLockRef, { v: (adminLockSnap && adminLockSnap.exists ? adminLockSnap.data().v : 0) + 1 });
+      }
       tx.set(targetLockRef, { v: (targetLockSnap.exists ? targetLockSnap.data().v : 0) + 1 });
       for (const [uid, lSnap] of lockUserSnapMap) {
         tx.set(ref("_meta", `leader_user_${uid}`), { v: (lSnap.exists ? lSnap.data().v : 0) + 1 });
@@ -280,18 +311,25 @@ function createRouter({
 
   router.get("/users", async (req, res) => {
     const queryObj = req.query || {};
-    const rawRole = queryObj.role !== undefined ? String(queryObj.role).trim() : "";
+    const roleQ = readString(queryObj.role);
+    const qQ = readString(queryObj.q);
+    const limitQ = readString(queryObj.limit);
+    const cursorQ = readString(queryObj.cursor);
+    if (!roleQ.ok || !qQ.ok || !limitQ.ok || !cursorQ.ok) {
+      return res.status(400).json({ error: "Parameter query tidak valid." });
+    }
+    const rawRole = roleQ.value.trim();
     if (rawRole && !["mahasiswa", "dosen", "admin"].includes(rawRole)) {
       return res.status(400).json({ error: "Filter role tidak valid." });
     }
-    const rawQ = queryObj.q !== undefined ? String(queryObj.q).trim().toLowerCase() : "";
-    const hasLimit = queryObj.limit !== undefined && String(queryObj.limit).trim() !== "";
-    const rawLimit = hasLimit ? Number(queryObj.limit) : null;
+    const rawQ = qQ.value.trim().toLowerCase();
+    const hasLimit = queryObj.limit !== undefined && limitQ.value.trim() !== "";
+    const rawLimit = hasLimit ? Number(limitQ.value.trim()) : null;
     if (hasLimit && (!Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > 200)) {
       return res.status(400).json({ error: "Batas pagination tidak valid." });
     }
-    const hasCursor = queryObj.cursor !== undefined && String(queryObj.cursor).trim() !== "";
-    const rawCursor = hasCursor ? validId(queryObj.cursor) : null;
+    const hasCursor = queryObj.cursor !== undefined && cursorQ.value.trim() !== "";
+    const rawCursor = hasCursor ? validId(cursorQ.value) : null;
     if (hasCursor && !rawCursor) {
       return res.status(400).json({ error: "Cursor tidak valid." });
     }
@@ -406,7 +444,8 @@ function createRouter({
     const id = validId(req.params.id);
     if (!id) return res.status(404).json({ error: "Pengguna tidak ditemukan." });
     const body = req.body || {};
-    const status = String(body.status || "");
+    const statusRes = readString(body.status);
+    const status = statusRes.ok ? statusRes.value : "";
     if (!["aktif", "nonaktif"].includes(status)) {
       return res.status(400).json({ error: "Status harus aktif atau nonaktif." });
     }
@@ -416,6 +455,7 @@ function createRouter({
 
     try {
       const updated = await applyUserChangeWithLeaderTransfers({
+        actorId: req.user.id,
         targetId: id,
         nextStatus: status,
         rawTransfers: body.leader_transfers,
@@ -433,7 +473,8 @@ function createRouter({
     const id = validId(req.params.id);
     if (!id) return res.status(404).json({ error: "Pengguna tidak ditemukan." });
     const body = req.body || {};
-    const role = String(body.role || "");
+    const roleRes = readString(body.role);
+    const role = roleRes.ok ? roleRes.value : "";
     if (!["mahasiswa", "dosen", "admin"].includes(role)) {
       return res.status(400).json({ error: "Role tidak didukung." });
     }
@@ -443,6 +484,7 @@ function createRouter({
 
     try {
       const updated = await applyUserChangeWithLeaderTransfers({
+        actorId: req.user.id,
         targetId: id,
         nextRole: role,
         rawTransfers: body.leader_transfers,
@@ -458,9 +500,15 @@ function createRouter({
 
   router.post("/users", async (req, res) => {
     const body = req.body || {};
-    const nama = String(body.nama || "").trim();
-    const email = String(body.email || "").trim().toLowerCase();
-    const password = String(body.password || "");
+    const namaRes = readString(body.nama);
+    const emailRes = readString(body.email);
+    const passRes = readString(body.password);
+    if (!namaRes.ok || !emailRes.ok || !passRes.ok) {
+      return res.status(400).json({ error: "Format nama, email, dan password tidak valid." });
+    }
+    const nama = namaRes.value.trim();
+    const email = emailRes.value.trim().toLowerCase();
+    const password = passRes.value;
 
     if (!nama || !email || !password) {
       return res.status(400).json({ error: "Nama, email, dan password wajib diisi." });
@@ -511,12 +559,25 @@ function createRouter({
 
   router.post("/courses", async (req, res) => {
     const body = req.body || {};
-    const kode = String(body.kode || "").trim().toUpperCase();
-    const nama = String(body.nama || "").trim();
-    const hasDosen = body.dosen_id !== undefined && body.dosen_id !== null && String(body.dosen_id).trim() !== "";
+    const kodeRes = readString(body.kode);
+    const namaRes = readString(body.nama);
+    const semRes = readString(body.semester);
+    const thnRes = readString(body.tahun);
+    if (!kodeRes.ok || !namaRes.ok || !semRes.ok || !thnRes.ok) {
+      return res.status(400).json({ error: "Format data mata kuliah tidak valid." });
+    }
+    if (body.aktif !== undefined && typeof body.aktif !== "boolean") {
+      return res.status(400).json({ error: "Status aktif harus berupa boolean." });
+    }
+    const kode = kodeRes.value.trim().toUpperCase();
+    const nama = namaRes.value.trim();
+    const hasDosen =
+      body.dosen_id !== undefined &&
+      body.dosen_id !== null &&
+      (typeof body.dosen_id !== "string" || body.dosen_id.trim() !== "");
     const dosen_id = hasDosen ? validId(body.dosen_id) : null;
-    const semester = body.semester ? String(body.semester).trim() : null;
-    const tahun = body.tahun ? String(body.tahun).trim() : null;
+    const semester = semRes.value.trim() ? semRes.value.trim() : null;
+    const tahun = thnRes.value.trim() ? thnRes.value.trim() : null;
     const aktif = body.aktif !== false;
 
     if (!kode || !nama) return res.status(400).json({ error: "Kode dan nama mata kuliah wajib diisi." });
@@ -526,27 +587,45 @@ function createRouter({
     if (tahun && tahun.length > 20) return res.status(400).json({ error: "Tahun akademik maksimal 20 karakter." });
     if (hasDosen && !dosen_id) return res.status(400).json({ error: "Dosen pengampu tidak valid." });
 
-    if (dosen_id) {
-      const dosen = await get("users", dosen_id);
-      if (!dosen || dosen.role !== "dosen" || dosen.status === "nonaktif") {
-        return res.status(400).json({ error: "Dosen pengampu tidak valid atau tidak aktif." });
-      }
+    try {
+      const course = await transaction(async (tx) => {
+        const uniqueRef = ref("_unique_courses", uniqueCodeKey(kode));
+        const counterRef = ref("_meta", "counter_courses");
+        const reads = [tx.get(uniqueRef), tx.get(counterRef)];
+        if (dosen_id) reads.push(tx.get(ref("users", dosen_id)));
+        const [uniqueSnap, counterSnap, dosenSnap] = await Promise.all(reads);
+
+        if (dosen_id) {
+          const dosen = dosenSnap && dosenSnap.exists ? dosenSnap.data() : null;
+          if (!dosen || dosen.role !== "dosen" || dosen.status === "nonaktif") {
+            throw httpError(400, "Dosen pengampu tidak valid atau tidak aktif.");
+          }
+        }
+        if (uniqueSnap.exists) {
+          throw httpError(409, "Kode mata kuliah sudah digunakan.");
+        }
+
+        const id = (counterSnap.exists ? counterSnap.data().value : 0) + 1;
+        const created = {
+          id,
+          kode,
+          nama,
+          dosen_id,
+          semester,
+          tahun,
+          aktif,
+          created_at: now(),
+        };
+        tx.set(counterRef, { value: id });
+        tx.create(ref("courses", id), created);
+        tx.create(uniqueRef, { id });
+        return created;
+      });
+      res.status(201).json({ course });
+    } catch (error) {
+      if (error.status) return res.status(error.status).json({ error: error.message });
+      throw error;
     }
-    const course = await createUnique(
-      "courses",
-      {
-        kode,
-        nama,
-        dosen_id,
-        semester,
-        tahun,
-        aktif,
-        created_at: now(),
-      },
-      "kode"
-    );
-    if (!course) return res.status(409).json({ error: "Kode mata kuliah sudah digunakan." });
-    res.status(201).json({ course });
   });
 
   router.patch("/courses/:id", async (req, res) => {
@@ -556,48 +635,61 @@ function createRouter({
     const values = {};
 
     if (body.kode !== undefined) {
-      values.kode = String(body.kode || "").trim().toUpperCase();
+      const kodeRes = readString(body.kode);
+      if (!kodeRes.ok) return res.status(400).json({ error: "Format kode mata kuliah tidak valid." });
+      values.kode = kodeRes.value.trim().toUpperCase();
       if (!values.kode) return res.status(400).json({ error: "Kode dan nama tidak boleh kosong." });
       if (values.kode.length > 20) return res.status(400).json({ error: "Kode mata kuliah maksimal 20 karakter." });
     }
     if (body.nama !== undefined) {
-      values.nama = String(body.nama || "").trim();
+      const namaRes = readString(body.nama);
+      if (!namaRes.ok) return res.status(400).json({ error: "Format nama mata kuliah tidak valid." });
+      values.nama = namaRes.value.trim();
       if (!values.nama) return res.status(400).json({ error: "Kode dan nama tidak boleh kosong." });
       if (values.nama.length > 100) return res.status(400).json({ error: "Nama mata kuliah maksimal 100 karakter." });
     }
     if (body.dosen_id !== undefined) {
-      const hasDosen = body.dosen_id !== null && String(body.dosen_id).trim() !== "";
+      const hasDosen = body.dosen_id !== null && (typeof body.dosen_id !== "string" || body.dosen_id.trim() !== "");
       values.dosen_id = hasDosen ? validId(body.dosen_id) : null;
       if (hasDosen && !values.dosen_id) {
         return res.status(400).json({ error: "Dosen pengampu tidak valid." });
       }
-      if (values.dosen_id) {
-        const dosen = await get("users", values.dosen_id);
-        if (!dosen || dosen.role !== "dosen" || dosen.status === "nonaktif") {
-          return res.status(400).json({ error: "Dosen pengampu tidak valid atau tidak aktif." });
-        }
-      }
     }
     if (body.semester !== undefined) {
-      values.semester = body.semester ? String(body.semester).trim() : null;
+      const semRes = readString(body.semester);
+      if (!semRes.ok) return res.status(400).json({ error: "Format semester tidak valid." });
+      values.semester = semRes.value.trim() ? semRes.value.trim() : null;
       if (values.semester && values.semester.length > 20) {
         return res.status(400).json({ error: "Semester maksimal 20 karakter." });
       }
     }
     if (body.tahun !== undefined) {
-      values.tahun = body.tahun ? String(body.tahun).trim() : null;
+      const thnRes = readString(body.tahun);
+      if (!thnRes.ok) return res.status(400).json({ error: "Format tahun akademik tidak valid." });
+      values.tahun = thnRes.value.trim() ? thnRes.value.trim() : null;
       if (values.tahun && values.tahun.length > 20) {
         return res.status(400).json({ error: "Tahun akademik maksimal 20 karakter." });
       }
     }
-    if (body.aktif !== undefined) values.aktif = Boolean(body.aktif);
+    if (body.aktif !== undefined) {
+      if (typeof body.aktif !== "boolean") return res.status(400).json({ error: "Status aktif harus berupa boolean." });
+      values.aktif = body.aktif;
+    }
     if (Object.keys(values).length === 0) return res.status(400).json({ error: "Tidak ada perubahan." });
 
     try {
       const updated = await transaction(async (tx) => {
         const courseRef = ref("courses", id);
-        const courseSnap = await tx.get(courseRef);
+        const reads = [tx.get(courseRef)];
+        if (values.dosen_id) reads.push(tx.get(ref("users", values.dosen_id)));
+        const [courseSnap, dosenSnap] = await Promise.all(reads);
         if (!courseSnap.exists) throw httpError(404, "Mata kuliah tidak ditemukan.");
+        if (values.dosen_id) {
+          const dosen = dosenSnap && dosenSnap.exists ? dosenSnap.data() : null;
+          if (!dosen || dosen.role !== "dosen" || dosen.status === "nonaktif") {
+            throw httpError(400, "Dosen pengampu tidak valid atau tidak aktif.");
+          }
+        }
         const current = courseSnap.data();
 
         let oldUniqueRef = null;
@@ -605,12 +697,12 @@ function createRouter({
         let newUniqueRef = null;
         if (values.kode && values.kode !== current.kode) {
           newUniqueRef = ref("_unique_courses", uniqueCodeKey(values.kode));
-          const reads = [tx.get(newUniqueRef)];
+          const uniqueReads = [tx.get(newUniqueRef)];
           if (current.kode) {
             oldUniqueRef = ref("_unique_courses", uniqueCodeKey(current.kode));
-            reads.push(tx.get(oldUniqueRef));
+            uniqueReads.push(tx.get(oldUniqueRef));
           }
-          const [dupSnap, oldSnap] = await Promise.all(reads);
+          const [dupSnap, oldSnap] = await Promise.all(uniqueReads);
           if (dupSnap.exists) throw httpError(409, "Kode mata kuliah sudah digunakan.");
           oldUniqueSnap = oldSnap || null;
         }
@@ -635,17 +727,16 @@ function createRouter({
     const id = validId(req.params.id);
     if (!id) return res.status(404).json({ error: "Mata kuliah tidak ditemukan." });
 
-    const referencingProjects = await list("projects", [["course_id", "==", id]]);
-    if (referencingProjects.length) {
-      return res.status(409).json({
-        error: "Mata kuliah masih digunakan oleh proyek dan tidak bisa dihapus.",
-      });
-    }
-
     try {
       await transaction(async (tx) => {
         const courseRef = ref("courses", id);
-        const snap = await tx.get(courseRef);
+        const [snap, referencingSnap] = await Promise.all([
+          tx.get(courseRef),
+          tx.get(collection("projects").where("course_id", "==", id).limit(1)),
+        ]);
+        if (!referencingSnap.empty) {
+          throw httpError(409, "Mata kuliah masih digunakan oleh proyek dan tidak bisa dihapus.");
+        }
         if (!snap.exists) throw httpError(404, "Mata kuliah tidak ditemukan.");
         const course = snap.data();
         const uniqueRef = course.kode ? ref("_unique_courses", uniqueCodeKey(course.kode)) : null;
@@ -666,7 +757,10 @@ function createRouter({
     const id = validId(req.params.id);
     if (!id) return res.status(404).json({ error: "Proyek tidak ditemukan." });
     const body = req.body || {};
-    const hasCourse = body.course_id !== undefined && body.course_id !== null && String(body.course_id).trim() !== "";
+    const hasCourse =
+      body.course_id !== undefined &&
+      body.course_id !== null &&
+      (typeof body.course_id !== "string" || body.course_id.trim() !== "");
     const courseId = hasCourse ? validId(body.course_id) : null;
     if (hasCourse && !courseId) {
       return res.status(400).json({ error: "Mata kuliah tidak valid." });

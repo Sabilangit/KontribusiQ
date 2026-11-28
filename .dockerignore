@@ -1,3 +1,6 @@
+.git
+.gitignore
+.dockerignore
 node_modules
 .env
 .env.*
@@ -5,3 +8,18 @@ node_modules
 data
 service-account*.json
 npm-debug.log
+firestore-debug.log
+*.test.js
+uji-*.js
+cek-statis.js
+mock-store.helper.js
+firestore-emulator.integration.js
+buat-admin.js
+migrate-to-firebase.js
+.agents
+.github
+.vscode
+skills-lock.json
+public/README.md
+public/namafile.txt
+public/masuk.htm

@@ -2,7 +2,10 @@ const express = require("express");
 const store = require("./store");
 const { createRequireLogin } = require("./auth-middleware");
 const { getProjectAccess, isStudentRole } = require("./access");
+const { readString, readIntInRange } = require("./security");
+const { createAppLimiters } = require("./rate-limit");
 
+const MAX_PROJECT_TASKS = 200;
 const LABEL = { judul: "judul", deskripsi: "deskripsi", pic_id: "PIC", bobot: "bobot", deadline: "deadline" };
 
 function httpError(status, message) {
@@ -26,52 +29,46 @@ function createRouter({
   getMember = store.getMember,
   collection = store.collection,
   requireLogin = createRequireLogin({ get }),
+  limiters = createAppLimiters(),
 } = {}) {
   const deps = { get, list, validId, getMember };
   const router = express.Router({ mergeParams: true });
   router.use(requireLogin);
 
-  async function namaUser(id) {
-    const user = await get("users", id);
-    return user ? user.nama : "?";
-  }
-
-  async function validasi(body, projectId, parsial) {
+  function validasi(body, parsial) {
     const src = body || {};
     const hasil = {};
     if (!parsial || src.judul !== undefined) {
-      const judul = String(src.judul || "").trim();
+      const judulRes = readString(src.judul);
+      if (!judulRes.ok) return { error: "Format judul tugas tidak valid." };
+      const judul = judulRes.value.trim();
       if (!judul) return { error: "Judul tugas wajib diisi." };
       if (judul.length > 150) return { error: "Judul maksimal 150 karakter." };
       hasil.judul = judul;
     }
     if (!parsial || src.deskripsi !== undefined) {
-      const deskripsi = String(src.deskripsi || "").trim();
+      const deskRes = readString(src.deskripsi);
+      if (!deskRes.ok) return { error: "Format deskripsi tugas tidak valid." };
+      const deskripsi = deskRes.value.trim();
       if (deskripsi.length > 2000) return { error: "Deskripsi tugas maksimal 2000 karakter." };
       hasil.deskripsi = deskripsi;
     }
     if (!parsial || src.pic_id !== undefined) {
       const picId = validId(src.pic_id);
       if (!picId) return { error: "PIC harus anggota proyek ini." };
-      if (!parsial) {
-        const anggota = await getMember(projectId, picId);
-        if (!anggota) return { error: "PIC harus anggota proyek ini." };
-        const picUser = await get("users", picId);
-        if (!picUser || picUser.role !== "mahasiswa" || picUser.status === "nonaktif") {
-          return { error: "PIC harus akun mahasiswa aktif." };
-        }
-      }
       hasil.pic_id = picId;
     }
     if (!parsial || src.bobot !== undefined) {
-      const bobot = Number(src.bobot);
-      if (src.bobot === undefined || src.bobot === null || String(src.bobot).trim() === "" || !Number.isInteger(bobot) || bobot < 1 || bobot > 10) {
+      const bobot = readIntInRange(src.bobot, 1, 10);
+      if (bobot === null) {
         return { error: "Bobot harus bilangan bulat 1 sampai 10." };
       }
       hasil.bobot = bobot;
     }
     if (!parsial || src.deadline !== undefined) {
-      const deadline = src.deadline ? String(src.deadline).trim() : null;
+      const dlRes = readString(src.deadline);
+      if (!dlRes.ok) return { error: "Format deadline tidak valid." };
+      const deadline = dlRes.value.trim() ? dlRes.value.trim() : null;
       if (deadline && (!/^\d{4}-\d{2}-\d{2}$/.test(deadline) || isNaN(Date.parse(deadline)))) {
         return { error: "Deadline harus berformat YYYY-MM-DD." };
       }
@@ -89,45 +86,86 @@ function createRouter({
     return { ...task, pic_nama: pic ? pic.nama : "?", persen: logs.length ? logs[0].persen : 0 };
   }
 
-  router.post("/", async (req, res) => {
+  router.post("/", limiters.taskMutateUser, async (req, res) => {
     const akses = await getProjectAccess(req.params.projectId, req.user, deps);
     if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
     if (!isStudentRole(req.user) || akses.peranProyek !== "ketua") {
       return res.status(403).json({ error: "Hanya ketua kelompok yang bisa membuat tugas." });
     }
 
-    const v = await validasi(req.body, akses.project.id, false);
+    const v = validasi(req.body, false);
     if (v.error) return res.status(400).json({ error: v.error });
     const values = v.hasil;
-    const id = await nextId("tasks");
-    const created_at = now();
-    const detailDibuat = `${values.judul} (PIC: ${await namaUser(values.pic_id)}, bobot ${values.bobot})`;
-    const [task] = await createMany([
-      {
-        name: "tasks",
-        id,
-        data: {
-          project_id: akses.project.id,
+
+    try {
+      const task = await transaction(async (tx) => {
+        const projectId = akses.project.id;
+        const [
+          actorSnap,
+          actorMemberSnap,
+          picMemberSnap,
+          picUserSnap,
+          projTasksSnap,
+          taskCounterSnap,
+          histCounterSnap,
+        ] = await Promise.all([
+          tx.get(ref("users", req.user.id)),
+          tx.get(ref("project_members", memberKey(projectId, req.user.id))),
+          tx.get(ref("project_members", memberKey(projectId, values.pic_id))),
+          tx.get(ref("users", values.pic_id)),
+          tx.get(collection("tasks").where("project_id", "==", projectId)),
+          tx.get(ref("_meta", "counter_tasks")),
+          tx.get(ref("_meta", "counter_task_history")),
+        ]);
+
+        const actor = actorSnap.exists ? actorSnap.data() : null;
+        const actorMember = actorMemberSnap.exists ? actorMemberSnap.data() : null;
+        if (!actor || !isStudentRole(actor) || actor.status === "nonaktif" || !actorMember || actorMember.peran_proyek !== "ketua") {
+          throw httpError(403, "Hanya ketua kelompok yang bisa membuat tugas.");
+        }
+        if (projTasksSnap.docs.length >= MAX_PROJECT_TASKS) {
+          throw httpError(400, `Jumlah tugas proyek sudah mencapai batas maksimal (${MAX_PROJECT_TASKS} tugas).`);
+        }
+        if (!picMemberSnap.exists) {
+          throw httpError(400, "PIC harus anggota proyek ini.");
+        }
+        const picUser = picUserSnap.exists ? picUserSnap.data() : null;
+        if (!picUser || picUser.role !== "mahasiswa" || picUser.status === "nonaktif") {
+          throw httpError(400, "PIC harus akun mahasiswa aktif.");
+        }
+
+        const id = (taskCounterSnap.exists ? taskCounterSnap.data().value : 0) + 1;
+        const histId = (histCounterSnap.exists ? histCounterSnap.data().value : 0) + 1;
+        const created_at = now();
+        const taskData = {
+          id,
+          project_id: projectId,
           ...values,
           status: "belum_dimulai",
           created_by: req.user.id,
           created_at,
-        },
-      },
-      {
-        name: "task_history",
-        data: {
+        };
+        const detailDibuat = `${values.judul} (PIC: ${picUser.nama || "?"}, bobot ${values.bobot})`;
+
+        tx.set(ref("_meta", "counter_tasks"), { value: id });
+        tx.set(ref("_meta", "counter_task_history"), { value: histId });
+        tx.create(ref("tasks", id), taskData);
+        tx.create(ref("task_history", histId), {
+          id: histId,
           task_id: id,
           diubah_oleh: req.user.id,
           field: "dibuat",
           nilai_lama: null,
           nilai_baru: detailDibuat,
           waktu: created_at,
-        },
-      },
-    ]);
-
-    res.status(201).json({ tugas: await tampilkanTugas(task) });
+        });
+        return { ...taskData, pic_nama: picUser.nama || "?", persen: 0 };
+      });
+      res.status(201).json({ tugas: task });
+    } catch (error) {
+      if (error.status) return res.status(error.status).json({ error: error.message });
+      throw error;
+    }
   });
 
   router.get("/", async (req, res) => {
@@ -159,7 +197,7 @@ function createRouter({
     res.json({ tugas });
   });
 
-  router.patch("/:taskId", async (req, res) => {
+  router.patch("/:taskId", limiters.taskMutateUser, async (req, res) => {
     const akses = await getProjectAccess(req.params.projectId, req.user, deps);
     if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
     if (!isStudentRole(req.user) || akses.peranProyek !== "ketua") {
@@ -169,7 +207,7 @@ function createRouter({
     const taskId = validId(req.params.taskId);
     if (!taskId) return res.status(404).json({ error: "Tugas tidak ditemukan." });
 
-    const v = await validasi(req.body, akses.project.id, true);
+    const v = validasi(req.body, true);
     if (v.error) return res.status(400).json({ error: v.error });
     if (Object.keys(v.hasil).length === 0) {
       return res.status(400).json({ error: "Tidak ada perubahan." });
@@ -179,14 +217,29 @@ function createRouter({
       await transaction(async (tx) => {
         const taskRef = ref("tasks", taskId);
         const counterRef = ref("_meta", "counter_task_history");
-        const [taskSnap, counterSnap] = await Promise.all([tx.get(taskRef), tx.get(counterRef)]);
+        const actorRef = ref("users", req.user.id);
+        const actorMemberRef = ref("project_members", memberKey(akses.project.id, req.user.id));
+        const [taskSnap, counterSnap, actorSnap, actorMemberSnap] = await Promise.all([
+          tx.get(taskRef),
+          tx.get(counterRef),
+          tx.get(actorRef),
+          tx.get(actorMemberRef),
+        ]);
 
+        const actor = actorSnap.exists ? actorSnap.data() : null;
+        const actorMember = actorMemberSnap.exists ? actorMemberSnap.data() : null;
+        if (!actor || !isStudentRole(actor) || actor.status === "nonaktif" || !actorMember || actorMember.peran_proyek !== "ketua") {
+          throw httpError(403, "Hanya ketua kelompok yang bisa mengubah tugas.");
+        }
         if (!taskSnap.exists || taskSnap.data().project_id !== akses.project.id) {
           throw httpError(404, "Tugas tidak ditemukan.");
         }
         const lama = taskSnap.data();
         const perubahan = Object.entries(v.hasil).filter(([key, value]) => lama[key] !== value);
         if (!perubahan.length) throw httpError(400, "Tidak ada perubahan.");
+        if (lama.status === "selesai" && perubahan.some(([key]) => key === "bobot" || key === "deadline")) {
+          throw httpError(409, "Bobot dan deadline tidak dapat diubah karena tugas sudah selesai.");
+        }
 
         const picChanged = perubahan.some(([key]) => key === "pic_id");
         const userNames = new Map();

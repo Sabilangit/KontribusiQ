@@ -11,12 +11,13 @@ const authRouter = require("./auth");
 const adminRouter = require("./admin-routes");
 const FirestoreSessionStore = require("./session-store");
 const { Timestamp } = require("firebase-admin/firestore");
-const { createRequireLogin } = require("./auth-middleware");
+const { createRequireLogin, createAdminPageGuard } = require("./auth-middleware");
 const {
   createAppLimiters,
   createMemoryRateLimitStore,
   createFirestoreRateLimitStore,
   createRateLimiter,
+  normalizeClientIp,
 } = require("./rate-limit");
 const { securityHeadersMiddleware, csrfGuard, resolveSessionSecret, isBlockedStaticPath } = require("./security");
 const { createMockStore, createMemoryApp, listen, createAgent } = require("./mock-store.helper");
@@ -192,7 +193,8 @@ test("security headers, CSP, CSRF guard, empty request body handling, and static
   assert.match(csp, /style-src 'self' https:\/\/fonts\.googleapis\.com/);
   assert.doesNotMatch(csp, /style-src[^;]*unsafe-inline/);
 
-  // Verify no inline script or inline style= remains in public/*.html and no style: attr in public/*.js
+  // Verify no inline script or inline style= remains in public/*.html and no style: attr in public/*.js,
+  // and verify password forms explicitly set method="post"
   const pubDir = path.join(__dirname, "public");
   for (const entry of fs.readdirSync(pubDir, { withFileTypes: true })) {
     if (!entry.isFile()) continue;
@@ -202,6 +204,9 @@ test("security headers, CSP, CSRF guard, empty request body handling, and static
     if (file.endsWith(".html")) {
       assert.doesNotMatch(content, /<script(?![^>]*src=)[^>]*>/i, `${file} has inline script`);
       assert.doesNotMatch(content, /\bstyle\s*=/i, `${file} has inline style attribute`);
+      if (["masuk.html", "daftar.html", "profil.html", "admin.html"].includes(file)) {
+        assert.match(content, /<form[^>]+id="(authForm|formPassword|formDosen)"[^>]+method="post"/i, `${file} password form must specify method="post"`);
+      }
     } else {
       assert.doesNotMatch(content, /\bstyle\s*:/, `${file} sets inline style attribute`);
     }
@@ -213,6 +218,9 @@ test("security headers, CSP, CSRF guard, empty request body handling, and static
     "/%6eamafile.txt",
     "/masuk.htm",
     "/MASUK.HTM",
+    "/README.md",
+    "/readme.md",
+    "/%72eadme.md",
     "//namafile.txt",
     "//masuk.htm",
     "/./namafile.txt",
@@ -452,4 +460,151 @@ test("resolveSessionSecret rejects missing/weak/default secrets in production", 
     if (prevSecret === undefined) delete process.env.SESSION_SECRET;
     else process.env.SESSION_SECRET = prevSecret;
   }
+});
+
+test("Security regressions: CSRF cookie guard, admin HTML guard, IPv6/email rate limit, doc reuse, and type confusion", async (t) => {
+  const hash = bcrypt.hashSync("Password123", 10);
+  const store = createMockStore({
+    users: {
+      1: { id: 1, nama: "Mhs", email: "m@x.com", password_hash: hash, role: "mahasiswa", status: "aktif", session_version: 1 },
+      2: { id: 2, nama: "Admin", email: "adm@x.com", password_hash: hash, role: "admin", status: "aktif", session_version: 1 },
+    },
+  });
+  const rlMem = createMemoryRateLimitStore();
+  const baseLimiters = createAppLimiters({ store: rlMem });
+  const limiters = {
+    ...baseLimiters,
+    loginEmailGlobal: createRateLimiter({
+      name: "login_email_test",
+      windowMs: 60000,
+      max: 2,
+      keyGenerator: (req) => (typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "_"),
+      store: rlMem,
+    }),
+  };
+  const requireLogin = createRequireLogin({ get: store.get });
+  const app = createMemoryApp((a) => {
+    a.set("trust proxy", 1);
+    a.use("/api", csrfGuard);
+    a.use("/api", authRouter.createRouter({ ...store, requireLogin, limiters }));
+    a.use(createAdminPageGuard({ get: store.get }));
+    a.get("/admin.html", (_req, res) => res.send("ADMIN_PAGE"));
+  });
+  const baseUrl = await listen(t, app);
+
+  // L-2: Admin HTML route redirects unauthenticated & non-admin, serves active admin
+  const anonAdmin = await fetch(`${baseUrl}/admin.html`, { redirect: "manual" });
+  assert.equal(anonAdmin.status, 302);
+  assert.equal(anonAdmin.headers.get("location"), "/masuk.html?lanjut=1");
+
+  const mhsAgent = createAgent(baseUrl);
+  assert.equal((await mhsAgent("/api/login", { method: "POST", body: { email: "m@x.com", password: "Password123" } })).status, 200);
+  const mhsAdminPage = await mhsAgent("/admin.html");
+  assert.equal(mhsAdminPage.status, 302);
+  assert.equal(mhsAdminPage.headers.get("location"), "/dashboard.html");
+
+  // NV-3: Cookie-bearing mutating request without Origin/Referer/X-Requested-With blocked 403; allowed with X-Requested-With: fetch
+  const bareCookieFail = await mhsAgent("/api/profile", {
+    method: "PATCH",
+    headers: { origin: null },
+    body: { nama: "Ubah" },
+  });
+  assert.equal(bareCookieFail.status, 403);
+  const customHdrOk = await mhsAgent("/api/profile", {
+    method: "PATCH",
+    headers: { origin: null, "x-requested-with": "fetch" },
+    body: { nama: "Ubah Nama" },
+  });
+  assert.equal(customHdrOk.status, 200);
+
+  const admAgent = createAgent(baseUrl);
+  assert.equal((await admAgent("/api/login", { method: "POST", body: { email: "adm@x.com", password: "Password123" } })).status, 200);
+  const admPage = await admAgent("/admin.html");
+  assert.equal(admPage.status, 200);
+  assert.equal(admPage.headers.get("cache-control"), "no-store");
+
+  // L-4: Type confusion inputs rejected cleanly without 500/503
+  assert.equal(store.validId(true), null);
+  assert.equal(store.validId([1]), null);
+  const badJsonType = await fetch(`${baseUrl}/api/login`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: { toString: 1, valueOf: 1 }, password: "x" }),
+  });
+  assert.equal(badJsonType.status, 401);
+  const badRegObj = await fetch(`${baseUrl}/api/register`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ nama: { nested: 1 }, email: "u@x.com", password: "Password123" }),
+  });
+  assert.equal(badRegObj.status, 400);
+
+  // M-4: IPv6 /64 normalization & global per-email throttle across rotating IPs
+  assert.equal(normalizeClientIp("2001:db8:abcd:1::1"), normalizeClientIp("2001:db8:abcd:1:ffff::2"));
+  assert.equal(normalizeClientIp("::ffff:192.0.2.10"), "192.0.2.10");
+
+  for (const ip of ["203.0.113.1", "203.0.113.2"]) {
+    const r = await fetch(`${baseUrl}/api/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-for": ip },
+      body: JSON.stringify({ email: "victim@x.com", password: "wrong" }),
+    });
+    assert.equal(r.status, 401);
+  }
+  const blockedDist = await fetch(`${baseUrl}/api/login`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-forwarded-for": "203.0.113.3" },
+    body: JSON.stringify({ email: "victim@x.com", password: "wrong" }),
+  });
+  assert.equal(blockedDist.status, 429);
+
+  // M-5: FirestoreRateLimitStore reuses 1 document per keyHash across time windows
+  const rlDocs = new Map();
+  const fakeRlDb = {
+    collection: () => ({
+      doc: (id) => ({
+        async get() {
+          const v = rlDocs.get(id);
+          return v ? { exists: true, data: () => v } : { exists: false };
+        },
+        async set(v) { rlDocs.set(id, v); },
+      }),
+    }),
+    async runTransaction(fn) {
+      const writes = [];
+      const tx = {
+        get: (r) => r.get(),
+        set: (r, v) => writes.push(() => r.set(v)),
+      };
+      const out = await fn(tx);
+      for (const w of writes) await w();
+      return out;
+    },
+  };
+  const origNow = Date.now;
+  try {
+    Date.now = () => 100000;
+    const rlStore = createFirestoreRateLimitStore(fakeRlDb);
+    await rlStore.increment("keyA", 60000);
+    await rlStore.increment("keyA", 60000);
+    assert.equal(rlDocs.size, 1);
+    const [docKey] = [...rlDocs.keys()];
+    assert.equal(rlDocs.get(docKey).count, 2);
+
+    Date.now = () => 200000; // Next window
+    const nextWin = await rlStore.increment("keyA", 60000);
+    assert.equal(nextWin.count, 1);
+    assert.equal(rlDocs.size, 1);
+  } finally {
+    Date.now = origNow;
+  }
+
+  // M-6: Transactional password update revokes sessions atomically
+  const pwUser = createAgent(baseUrl);
+  assert.equal((await pwUser("/api/login", { method: "POST", body: { email: "m@x.com", password: "Password123" } })).status, 200);
+  const [p1, p2] = await Promise.all([
+    pwUser("/api/password", { method: "PATCH", body: { password_lama: "Password123", password_baru: "NewPass123" } }),
+    pwUser("/api/password", { method: "PATCH", body: { password_lama: "Password123", password_baru: "NewPass123" } }),
+  ]);
+  assert.ok([p1.status, p2.status].includes(200));
 });

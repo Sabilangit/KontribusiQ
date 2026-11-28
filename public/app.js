@@ -1,8 +1,10 @@
 /* Fungsi bantu bersama untuk halaman aplikasi */
 async function api(url, opsi = {}) {
+  const headers = { "X-Requested-With": "fetch" };
+  if (opsi.body) headers["Content-Type"] = "application/json";
   const res = await fetch(url, {
     method: opsi.method || "GET",
-    headers: opsi.body ? { "Content-Type": "application/json" } : undefined,
+    headers,
     body: opsi.body ? JSON.stringify(opsi.body) : undefined,
   });
   if (res.status === 401) {

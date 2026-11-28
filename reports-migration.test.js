@@ -51,6 +51,11 @@ test("Excel export sanitizes formula injection across all sheets while keeping n
   assert.equal(s3.getRow(2).getCell(3).value, "'=bad");
   assert.equal(s3.getRow(2).getCell(4).value, "'@task");
   assert.equal(s3.getRow(2).getCell(5).value, "'=1+1");
+
+  const { sanitizeExcelCell } = require("./security");
+  assert.equal(sanitizeExcelCell("\x00=1+1"), "'=1+1");
+  assert.equal(sanitizeExcelCell("\n@cmd"), "'\n@cmd");
+  assert.equal(sanitizeExcelCell("Teks\x00Biasa\x07"), "TeksBiasa");
 });
 
 test("PDF export attaches error listener on PDFDocument stream without crashing process", () => {
@@ -737,6 +742,7 @@ test("REV-03, REV-05 & REV-06: search pagination without drops, role search isol
   const storeA = createMockStore();
   await storeA.put("users", 1, { id: 1, nama: "Admin A", email: "adm@a.test", role: "admin", status: "aktif", created_at: "2026-01-01 00:00:00" });
   await storeA.put("users", 2, { id: 2, nama: "Dosen A", email: "da@a.test", role: "dosen", status: "aktif", created_at: "2026-01-01 00:00:00" });
+  await storeA.put("courses", 10, { id: 10, kode: "IF1", nama: "MK", dosen_id: 2, aktif: true });
   for (let i = 3; i <= 77; i++) {
     const pad = String(i).padStart(3, "0");
     await storeA.put("users", i, {
@@ -764,7 +770,7 @@ test("REV-03, REV-05 & REV-06: search pagination without drops, role search isol
       nama: `Alpha Project ${p}`,
       deskripsi: p <= 2 ? "Proyek alpha" : "Normal",
       deadline: null,
-      course_id: null,
+      course_id: 10,
     });
   }
 
@@ -821,7 +827,7 @@ test("REV-03, REV-05 & REV-06: search pagination without drops, role search isol
   assert.equal(gDosenOk.notice, undefined);
 
   for (let p = 7; p <= 16; p++) {
-    await storeA.put("projects", p, { id: p, nama: `Alpha Project ${p}`, deskripsi: "", deadline: null, course_id: null });
+    await storeA.put("projects", p, { id: p, nama: `Alpha Project ${p}`, deskripsi: "", deadline: null, course_id: 10 });
   }
   const gDosenCap = await (await fetch(`${baseUrlA}/api/search?q=alpha`)).json();
   assert.equal(gDosenCap.results.length, 12);
@@ -989,4 +995,66 @@ test("REV-03, REV-05 & REV-06: search pagination without drops, role search isol
   await searchMoreBtn.click();
   assert.ok(uiApiCalls.some((u) => u.includes("q=al") && u.includes("cursor=")));
   assert.equal(byId.get("daftarPengguna").querySelectorAll("tbody tr").length, 75);
+});
+
+test("Security M-1 & M-3: hides perlu_diperiksa under anonymity guard and rate-limits /report JSON endpoint", async (t) => {
+  const store = createMockStore({
+    users: {
+      1: { id: 1, nama: "Ketua", email: "k@x.com", role: "mahasiswa", status: "aktif" },
+      2: { id: 2, nama: "Target", email: "t@x.com", role: "mahasiswa", status: "aktif" },
+      3: { id: 3, nama: "Peer1", email: "p1@x.com", role: "mahasiswa", status: "aktif" },
+      4: { id: 4, nama: "Peer2", email: "p2@x.com", role: "mahasiswa", status: "aktif" },
+      9: { id: 9, nama: "Dosen", email: "d@x.com", role: "dosen", status: "aktif" },
+    },
+    courses: { 10: { id: 10, kode: "IF1", nama: "MK", dosen_id: 9, aktif: true } },
+    projects: { 100: { id: 100, nama: "Tim4", deskripsi: "", deadline: null, course_id: 10 } },
+    project_members: {
+      "100_1": { project_id: 100, user_id: 1, peran_proyek: "ketua" },
+      "100_2": { project_id: 100, user_id: 2, peran_proyek: "anggota" },
+      "100_3": { project_id: 100, user_id: 3, peran_proyek: "anggota" },
+      "100_4": { project_id: 100, user_id: 4, peran_proyek: "anggota" },
+    },
+    peer_ratings: {
+      // Peers 3 and 4 gave scores 4 and 4; Ketua probes with score 1 (diff >= 3)
+      "100_1_2": { id: 1, project_id: 100, rater_id: 1, ratee_id: 2, skor: 1 },
+      "100_3_2": { id: 2, project_id: 100, rater_id: 3, ratee_id: 2, skor: 4 },
+      "100_4_2": { id: 3, project_id: 100, rater_id: 4, ratee_id: 2, skor: 4 },
+    },
+  });
+
+  const { createRateLimiter } = require("./rate-limit");
+  const baseLimiters = createAppLimiters({ store: createMemoryRateLimitStore() });
+  const limiters = {
+    ...baseLimiters,
+    reportViewUser: createRateLimiter({
+      name: "rv_test",
+      windowMs: 60000,
+      max: 3,
+      keyGenerator: (req) => "u:" + req.user.id,
+      store: createMemoryRateLimitStore(),
+    }),
+  };
+  const requireLogin = async (req, _res, next) => {
+    req.user = await store.get("users", Number(req.header("x-user-id")));
+    next();
+  };
+  const app = createMemoryApp((a) => {
+    a.use("/api/projects/:projectId/report", laporanRouter.createRouter({ ...store, requireLogin, limiters }));
+  });
+  const baseUrl = await listen(t, app);
+
+  // Ketua sees masked perlu_diperiksa=false even when diff(1,4)=3 (M-1 oracle blocked)
+  const kRep = await (await fetch(`${baseUrl}/api/projects/100/report`, { headers: { "x-user-id": "1" } })).json();
+  const targetForKetua = kRep.kontribusi.anggota.find((a) => a.id === 2);
+  assert.equal(targetForKetua.penilaian.perlu_diperiksa, false);
+
+  // Dosen sees true perlu_diperiksa=true
+  const dRep = await (await fetch(`${baseUrl}/api/projects/100/report`, { headers: { "x-user-id": "9" } })).json();
+  const targetForDosen = dRep.kontribusi.anggota.find((a) => a.id === 2);
+  assert.equal(targetForDosen.penilaian.perlu_diperiksa, true);
+
+  // /report JSON enforces reportViewUser rate limit (M-3)
+  assert.equal((await fetch(`${baseUrl}/api/projects/100/report`, { headers: { "x-user-id": "1" } })).status, 200);
+  assert.equal((await fetch(`${baseUrl}/api/projects/100/report`, { headers: { "x-user-id": "1" } })).status, 200);
+  assert.equal((await fetch(`${baseUrl}/api/projects/100/report`, { headers: { "x-user-id": "1" } })).status, 429);
 });

@@ -152,8 +152,12 @@ async function update(name, id, data) {
 }
 
 function validId(raw) {
-  const n = Number(raw);
-  return Number.isInteger(n) && n > 0 ? n : null;
+  if (typeof raw === "number") return Number.isSafeInteger(raw) && raw > 0 ? raw : null;
+  if (typeof raw === "string" && /^[1-9]\d*$/.test(raw.trim())) {
+    const n = Number(raw.trim());
+    return Number.isSafeInteger(n) && n > 0 ? n : null;
+  }
+  return null;
 }
 
 async function getMany(name, ids) {

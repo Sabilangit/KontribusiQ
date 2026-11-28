@@ -98,7 +98,8 @@ async function hitungKontribusi(projectId, { viewer = null, preloaded = null, de
     const cukup = !tersembunyiAnonim && skors.length >= MIN_PENILAI;
     const rata = cukup ? skors.reduce((sum, score) => sum + score, 0) / skors.length : null;
     const skorPenilaian = rata === null ? null : bulat1((rata / 5) * 100);
-    const perluDiperiksa = cukup && Math.max(...skors) - Math.min(...skors) >= SELISIH_TANDAI;
+    const perluDiperiksa =
+      cukup && !needsAnonymityGuard && Math.max(...skors) - Math.min(...skors) >= SELISIH_TANDAI;
 
     const komponen = [
       ["tugas", skorTugas],

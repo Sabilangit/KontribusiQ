@@ -59,9 +59,10 @@ test("uploads screenshot bytes as an authenticated Cloudinary image", async () =
   assert.equal(asset.format, "png");
 });
 
-test("downloads through a short-lived private URL without exposing it in the returned file", async () => {
+test("downloads through a short-lived private URL with AbortSignal timeout without exposing URL", async () => {
   let signedUrl;
   let signingOptions;
+  let passedSignal;
   const storage = createCloudinaryStorage({
     getClient: () => ({
       utils: {
@@ -74,8 +75,9 @@ test("downloads through a short-lived private URL without exposing it in the ret
         },
       },
     }),
-    fetchImpl: async (url) => {
+    fetchImpl: async (url, init) => {
       assert.equal(url, signedUrl);
+      passedSignal = init && init.signal;
       return new Response(Buffer.from("private screenshot"), { status: 200 });
     },
   });
@@ -84,6 +86,7 @@ test("downloads through a short-lived private URL without exposing it in the ret
   const chunks = [];
   for await (const chunk of file.stream) chunks.push(chunk);
 
+  assert.ok(passedSignal instanceof AbortSignal, "fetchImpl must receive AbortSignal timeout");
   assert.ok(signingOptions.expires_at > Math.floor(Date.now() / 1000));
   assert.equal(signingOptions.type, "authenticated");
   assert.equal(Buffer.concat(chunks).toString(), "private screenshot");

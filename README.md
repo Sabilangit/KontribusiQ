@@ -14,7 +14,7 @@ KontribusiQ uses an Express backend, Cloud Firestore for application data and se
 
 Create a Cloudinary account and set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in the server environment. Keep the API secret private and never expose these values to browser code. Screenshots are uploaded as `authenticated` images. The backend checks login and project access, then streams screenshot bytes from Cloudinary; it never sends Cloudinary media URLs to clients.
 
-The `_sessions` collection stores login sessions. For automatic cleanup, enable Firestore time-to-live (TTL) on its `expiresAt` field; expired sessions are also rejected when accessed.
+The `_sessions` collection stores login sessions and the `_rate_limits` collection stores rate-limit windows. For automatic cleanup, enable Firestore time-to-live (TTL) on the `expiresAt` field of both `_sessions` and `_rate_limits`; expired sessions and rate-limit windows are also rejected when accessed.
 
 On Google Cloud Run, use Application Default Credentials by assigning the runtime service account Firestore access. Set `FIREBASE_PROJECT_ID`, the Cloudinary variables, and `SESSION_SECRET` as service environment variables. Do not use the development fallback session secret in production.
 

@@ -2,6 +2,7 @@ const express = require("express");
 const store = require("./store");
 const { createRequireLogin } = require("./auth-middleware");
 const { getAccessibleProjects } = require("./access");
+const { readString } = require("./security");
 const { createAppLimiters } = require("./rate-limit");
 
 const MAX_RESULTS = 12;
@@ -24,7 +25,9 @@ function createRouter({
   router.use(requireLogin);
 
   router.get("/", limiters.searchUser, async (req, res) => {
-    const q = String((req.query && req.query.q) || "").trim().toLowerCase();
+    const qRes = readString(req.query && req.query.q);
+    if (!qRes.ok) return res.status(400).json({ error: "Format kata kunci tidak valid." });
+    const q = qRes.value.trim().toLowerCase();
     if (q.length > 100) return res.status(400).json({ error: "Kata kunci maksimal 100 karakter." });
     if (q.length < 2) return res.json({ results: [] });
 

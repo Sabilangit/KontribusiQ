@@ -1,24 +1,28 @@
 const crypto = require("crypto");
 const path = require("path");
 
-const BLOCKED_STATIC_PATHS = new Set(["/namafile.txt", "/masuk.htm"]);
+const BLOCKED_STATIC_PATHS = new Set(["/namafile.txt", "/masuk.htm", "/readme.md"]);
 
-function isBlockedStaticPath(reqPath) {
+function normalizeStaticPath(reqPath) {
   const raw = String(reqPath || "").split(/[?#]/, 1)[0];
   let decoded;
   try {
     // Decode satu kali saja agar perilaku konsisten dengan express.static tanpa double decoding.
     decoded = decodeURIComponent(raw);
   } catch {
-    return true;
+    return null;
   }
-  if (decoded.includes("\0")) return true;
+  if (decoded.includes("\0")) return null;
   const unified = decoded.replace(/\\/g, "/");
   const normalized = path.posix.normalize(unified.startsWith("/") ? unified : `/${unified}`);
   const withoutTrailingSlash = normalized.replace(/\/+$/, "") || "/";
-  const lower = withoutTrailingSlash.toLowerCase();
-  const canonical = lower.replace(/[. ]+$/, "") || "/";
-  return BLOCKED_STATIC_PATHS.has(lower) || BLOCKED_STATIC_PATHS.has(canonical);
+  return withoutTrailingSlash.toLowerCase().replace(/[. ]+$/, "") || "/";
+}
+
+function isBlockedStaticPath(reqPath) {
+  const canonical = normalizeStaticPath(reqPath);
+  if (!canonical) return true;
+  return BLOCKED_STATIC_PATHS.has(canonical);
 }
 
 const MIN_SECRET_LENGTH = 32;
@@ -147,11 +151,40 @@ function csrfGuard(req, res, next) {
     return next();
   }
 
+  const hasCookie = Boolean(req.get("cookie"));
+  if (hasCookie && !originHeader && !refererHeader && req.get("x-requested-with") !== "fetch") {
+    return res.status(403).json({ error: "Header origin wajib disertakan." });
+  }
+
   if ((secFetchSite || req.get("sec-fetch-mode") === "navigate") && !originHeader && !refererHeader) {
     return res.status(403).json({ error: "Header origin wajib disertakan." });
   }
 
   return next();
+}
+
+function readString(raw, fallback = "") {
+  if (raw === undefined || raw === null) return { ok: true, value: fallback };
+  if (typeof raw !== "string") return { ok: false, value: "" };
+  return { ok: true, value: raw };
+}
+
+function readIntInRange(raw, min, max) {
+  if (typeof raw === "boolean" || raw === null || raw === undefined || Array.isArray(raw) || typeof raw === "object") {
+    return null;
+  }
+  let n;
+  if (typeof raw === "number") {
+    n = raw;
+  } else if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!/^-?\d+$/.test(trimmed)) return null;
+    n = Number(trimmed);
+  } else {
+    return null;
+  }
+  if (!Number.isSafeInteger(n) || n < min || n > max) return null;
+  return n;
 }
 
 function isSafeHttpUrl(raw, maxLen = 500) {
@@ -168,10 +201,11 @@ function isSafeHttpUrl(raw, maxLen = 500) {
 
 function sanitizeExcelCell(value) {
   if (typeof value !== "string") return value;
-  if (/^[\t\r]/.test(value) || /^[\s]*[=+\-@]/.test(value)) {
-    return `'${value}`;
+  const cleaned = value.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, "");
+  if (/^[\t\r\n]/.test(cleaned) || /^[\s]*[=+\-@|]/.test(cleaned)) {
+    return `'${cleaned}`;
   }
-  return value;
+  return cleaned;
 }
 
 module.exports = {
@@ -179,8 +213,11 @@ module.exports = {
   resolveSessionSecret,
   securityHeadersMiddleware,
   csrfGuard,
+  readString,
+  readIntInRange,
   isSafeHttpUrl,
   sanitizeExcelCell,
+  normalizeStaticPath,
   isBlockedStaticPath,
   CSP_DIRECTIVES,
 };

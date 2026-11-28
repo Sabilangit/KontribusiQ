@@ -1,2 +1,14 @@
 User-agent: *
 Allow: /
+Disallow: /api/
+Disallow: /admin.html
+Disallow: /mata-kuliah.html
+Disallow: /hak-akses.html
+Disallow: /dashboard.html
+Disallow: /proyek.html
+Disallow: /proyek-saya.html
+Disallow: /daftar-proyek.html
+Disallow: /tugas-saya.html
+Disallow: /laporan.html
+Disallow: /notifikasi.html
+Disallow: /profil.html

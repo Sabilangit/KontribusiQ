@@ -6,12 +6,19 @@ const cloudinaryStorage = require("./cloudinary-storage");
 const store = require("./store");
 const { createRequireLogin } = require("./auth-middleware");
 const { getProjectAccess, isStudentRole } = require("./access");
-const { isSafeHttpUrl } = require("./security");
+const { isSafeHttpUrl, readString, readIntInRange } = require("./security");
 const { createAppLimiters } = require("./rate-limit");
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 2 * 1024 * 1024, files: 1 },
+  limits: {
+    fileSize: 2 * 1024 * 1024,
+    files: 1,
+    fields: 10,
+    fieldSize: 4096,
+    parts: 12,
+    headerPairs: 50,
+  },
 });
 const MIME = { png: "image/png", jpg: "image/jpeg", webp: "image/webp" };
 const DUPLICATE_WINDOW_MS = 15000;
@@ -30,6 +37,7 @@ function createRouter({
   ref = store.ref,
   now = store.now,
   validId = store.validId,
+  memberKey = store.memberKey,
   getMember = store.getMember,
   requireLogin = createRequireLogin({ get }),
   limiters = createAppLimiters(),
@@ -80,6 +88,9 @@ function createRouter({
         if (err.code === "LIMIT_FILE_SIZE") {
           return res.status(400).json({ error: "Ukuran screenshot maksimal 2 MB." });
         }
+        if (["LIMIT_FIELD_VALUE", "LIMIT_FIELD_COUNT", "LIMIT_PART_COUNT", "LIMIT_FIELD_KEY"].includes(err.code)) {
+          return res.status(400).json({ error: "Ukuran data formulir melebihi batas." });
+        }
         return res.status(400).json({ error: "Gagal membaca file yang diunggah." });
       }
       next();
@@ -89,26 +100,22 @@ function createRouter({
   router.post("/", limiters.progressUser, cekPic, terimaFile, async (req, res) => {
     const task = req.tugas;
     const body = req.body || {};
-    const rawPercent = body.persen;
-    const percent = Number(rawPercent);
-    if (
-      rawPercent === undefined ||
-      rawPercent === null ||
-      String(rawPercent).trim() === "" ||
-      !Number.isInteger(percent) ||
-      percent < 0 ||
-      percent > 100
-    ) {
+    const percent = readIntInRange(body.persen, 0, 100);
+    if (percent === null) {
       return res.status(400).json({ error: "Persentase harus bilangan bulat 0 sampai 100." });
     }
 
-    const catatan = String(body.catatan || "").trim();
+    const catatanRes = readString(body.catatan);
+    if (!catatanRes.ok) return res.status(400).json({ error: "Format catatan progres tidak valid." });
+    const catatan = catatanRes.value.trim();
     if (!catatan) return res.status(400).json({ error: "Catatan progres wajib diisi." });
     if (catatan.length > 1000) {
       return res.status(400).json({ error: "Catatan maksimal 1000 karakter." });
     }
 
-    const rawProof = String(body.bukti_url || "").trim();
+    const proofRes = readString(body.bukti_url);
+    if (!proofRes.ok) return res.status(400).json({ error: "Format tautan bukti tidak valid." });
+    const rawProof = proofRes.value.trim();
     if (rawProof && !isSafeHttpUrl(rawProof, 500)) {
       return res.status(400).json({ error: "Tautan bukti harus diawali http:// atau https://." });
     }
@@ -168,10 +175,23 @@ function createRouter({
       id = await transaction(async (tx) => {
         const counterRef = ref("_meta", "counter_progress_logs");
         const taskRef = ref("tasks", task.id);
-        const [counter, currentTask] = await Promise.all([tx.get(counterRef), tx.get(taskRef)]);
+        const actorRef = ref("users", req.user.id);
+        const memberRef = ref("project_members", memberKey(task.project_id, req.user.id));
+        const [counter, currentTask, actorSnap, memberSnap] = await Promise.all([
+          tx.get(counterRef),
+          tx.get(taskRef),
+          tx.get(actorRef),
+          tx.get(memberRef),
+        ]);
         if (!currentTask.exists) {
           const err = new Error("Tugas tidak ditemukan saat menyimpan progres.");
           err.status = 404;
+          throw err;
+        }
+        const actor = actorSnap.exists ? actorSnap.data() : null;
+        if (!actor || !isStudentRole(actor) || actor.status === "nonaktif" || !memberSnap.exists) {
+          const err = new Error("Kamu tidak punya akses untuk mengirim progres.");
+          err.status = 403;
           throw err;
         }
         if (currentTask.data().pic_id !== req.user.id) {
@@ -237,7 +257,7 @@ function createRouter({
     res.json({ progres });
   });
 
-  router.get("/:logId/file", async (req, res, next) => {
+  router.get("/:logId/file", limiters.screenshotUser, async (req, res, next) => {
     const akses = await getProjectAccess(req.params.projectId, req.user, deps);
     if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
 
@@ -258,6 +278,11 @@ function createRouter({
     res.setHeader("Content-Type", MIME[format] || "application/octet-stream");
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Cache-Control", "private, no-store");
+    res.on("close", () => {
+      if (!res.writableEnded && file.stream && typeof file.stream.destroy === "function") {
+        file.stream.destroy();
+      }
+    });
     file.stream
       .on("error", next)
       .pipe(res);

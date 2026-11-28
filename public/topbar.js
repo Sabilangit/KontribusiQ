@@ -374,11 +374,15 @@
           hasilCari.replaceChildren(h("p", { class: "app-search-empty" }, data.notice || "Tidak ada hasil."));
           return;
         }
-        const nodes = data.results.map((item) =>
-          h("a", { class: "app-search-result", href: item.href },
+        const nodes = data.results.map((item) => {
+          const safeHref = typeof item.href === "string" && item.href.startsWith("/") && !item.href.startsWith("//")
+            ? item.href
+            : "#";
+          return h("a", { class: "app-search-result", href: safeHref },
             h("span", { class: "app-search-type" }, item.type),
             h("strong", {}, item.label),
-            h("small", {}, item.detail)));
+            h("small", {}, item.detail));
+        });
         if (data.truncated && data.notice) {
           nodes.push(h("p", { class: "app-search-empty" }, data.notice));
         }
@@ -512,7 +516,7 @@
     async function keluar(tombol) {
       UI.sibuk(tombol, true);
       try {
-        await fetch("/api/logout", { method: "POST" });
+        await fetch("/api/logout", { method: "POST", headers: { "X-Requested-With": "fetch" } });
       } finally {
         location.href = "/";
       }

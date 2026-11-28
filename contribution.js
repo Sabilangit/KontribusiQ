@@ -3,6 +3,7 @@ const store = require("./store");
 const { createRequireLogin } = require("./auth-middleware");
 const { getProjectAccess, canViewReport } = require("./access");
 const { hitungKontribusi: defaultHitungKontribusi } = require("./skor");
+const { createAppLimiters } = require("./rate-limit");
 
 function createRouter({
   get = store.get,
@@ -13,13 +14,14 @@ function createRouter({
   getMember = store.getMember,
   todayDate = store.todayDate,
   requireLogin = createRequireLogin({ get }),
+  limiters = createAppLimiters(),
   hitungKontribusi = defaultHitungKontribusi,
 } = {}) {
   const deps = { get, getMany, list, listIn, validId, getMember, todayDate };
   const router = express.Router({ mergeParams: true });
   router.use(requireLogin);
 
-  router.get("/", async (req, res) => {
+  router.get("/", limiters.reportViewUser, async (req, res) => {
     const akses = await getProjectAccess(req.params.projectId, req.user, deps);
     if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
 
@@ -29,7 +31,12 @@ function createRouter({
         viewer: { id: req.user.id, role: req.user.role, peranProyek: akses.peranProyek },
         deps,
       });
-      return res.json({ ...report, anggota: report.anggota.filter((member) => member.id === req.user.id) });
+      const ownAnggota = report.anggota.filter((member) => member.id === req.user.id);
+      const adaTersembunyi = ownAnggota.some((a) => a.penilaian && a.penilaian.tersembunyi_anonim);
+      const catatan = adaTersembunyi
+        ? "Skor ini hanya rekomendasi, bukan nilai akhir. Dosen yang menentukan nilai akhir. Sebagian penilaian rekan disembunyikan untuk menjaga anonimitas; skor total pada tampilan ini dihitung dari komponen yang tersedia sehingga dapat berbeda dari perhitungan penuh dosen."
+        : "Skor ini hanya rekomendasi, bukan nilai akhir. Dosen yang menentukan nilai akhir.";
+      return res.json({ ...report, catatan, anggota: ownAnggota });
     }
 
     if (!canViewReport(akses, req.user)) {

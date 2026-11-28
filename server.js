@@ -9,6 +9,7 @@ const {
   csrfGuard,
   isBlockedStaticPath,
 } = require("./security");
+const { createAdminPageGuard } = require("./auth-middleware");
 const authRoutes = require("./auth");
 const projectRoutes = require("./projects");
 const taskRoutes = require("./tasks");
@@ -72,14 +73,16 @@ app.use("/api/projects", projectRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/search", searchRoutes);
 
-// Blokir eksposur file sisa non-aplikasi di public/ tanpa menghapus file.
+// Blokir eksposur file sisa non-aplikasi di public/ dan lindungi halaman HTML admin.
 app.isBlockedStaticPath = isBlockedStaticPath;
+app.adminPageGuard = createAdminPageGuard;
 app.use((req, res, next) => {
   if (isBlockedStaticPath(req.path)) {
     return res.status(404).end();
   }
   next();
 });
+app.use(createAdminPageGuard());
 app.use(express.static(path.join(__dirname, "public")));
 
 app.use((error, req, res, next) => {

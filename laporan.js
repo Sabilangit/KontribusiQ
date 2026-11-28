@@ -15,6 +15,8 @@ const LABEL_STATUS = {
 };
 const LABEL_JENIS = { progres: "Progres", tugas: "Tugas", anggota: "Anggota" };
 const MAKS_PDF = 100;
+const MAKS_PDF_TUGAS = 200;
+const MAKS_EXCEL_AKTIVITAS = 5000;
 
 async function susunLaporan(project, { viewer = null, deps = store, hitungKontribusi = defaultHitungKontribusi } = {}) {
   const projectId = project.id;
@@ -226,10 +228,16 @@ function tulisPdf(res, lap, { docFactory } = {}) {
 
   bagian("Daftar Tugas");
   if (!lap.tugas.length) doc.text("Belum ada tugas.");
-  for (const t of lap.tugas) {
+  for (const t of lap.tugas.slice(0, MAKS_PDF_TUGAS)) {
     doc.text(
       `- ${pdfTeks(t.judul)}  |  PIC: ${pdfTeks(t.pic_nama)}  |  bobot ${t.bobot}  |  deadline ${t.deadline || "-"}  |  ${LABEL_STATUS[t.status] || t.status}  |  ${t.persen}%`
     );
+  }
+  if (lap.tugas.length > MAKS_PDF_TUGAS) {
+    doc.moveDown(0.3);
+    doc.fillColor("#555555").text(
+      `Menampilkan ${MAKS_PDF_TUGAS} dari ${lap.tugas.length} tugas. Laporan Excel memuat semuanya.`
+    ).fillColor("#000000");
   }
 
   bagian("Riwayat Aktivitas");
@@ -309,8 +317,11 @@ async function bangunWorkbook(lap) {
   // Sheet 3: Riwayat Aktivitas
   const s3 = wb.addWorksheet("Riwayat Aktivitas");
   kepalaGaya(s3.addRow(["Waktu (UTC)", "Jenis", "Oleh", "Tugas", "Keterangan"]));
-  for (const a of lap.aktivitas) {
+  for (const a of lap.aktivitas.slice(0, MAKS_EXCEL_AKTIVITAS)) {
     s3.addRow([sel(a.waktu), sel(LABEL_JENIS[a.jenis]), sel(a.oleh || ""), sel(a.tugas || ""), sel(a.ringkas)]);
+  }
+  if (lap.aktivitas.length > MAKS_EXCEL_AKTIVITAS) {
+    s3.addRow(["", "INFO", "", "", `Dibatasi hingga ${MAKS_EXCEL_AKTIVITAS} dari ${lap.aktivitas.length} aktivitas terbaru.`]);
   }
   s3.views = [{ state: "frozen", ySplit: 1 }];
   lebar(s3, [20, 12, 24, 30, 90]);
@@ -353,7 +364,7 @@ function createRouter({
     return susunLaporan(akses.project, { viewer, deps, hitungKontribusi });
   }
 
-  router.get("/", async (req, res) => {
+  router.get("/", limiters.reportViewUser, async (req, res) => {
     const lap = await ambilLaporan(req, res);
     if (lap) res.json(lap);
   });

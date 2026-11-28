@@ -48,8 +48,12 @@ function createMockStore(initial = {}) {
     reads,
     _data: data,
     validId(raw) {
-      const n = Number(raw);
-      return Number.isInteger(n) && n > 0 ? n : null;
+      if (typeof raw === "number") return Number.isSafeInteger(raw) && raw > 0 ? raw : null;
+      if (typeof raw === "string" && /^[1-9]\d*$/.test(raw.trim())) {
+        const n = Number(raw.trim());
+        return Number.isSafeInteger(n) && n > 0 ? n : null;
+      }
+      return null;
     },
     now() {
       return new Date().toISOString().replace("T", " ").slice(0, 19);
@@ -340,6 +344,8 @@ function createAgent(baseUrl) {
   let cookie = "";
   return async function req(path, { method = "GET", body, headers = {} } = {}) {
     const h = { ...headers };
+    if (!("origin" in h)) h.origin = baseUrl;
+    else if (h.origin === null || h.origin === undefined) delete h.origin;
     if (cookie) h.cookie = cookie;
     let payload = body;
     if (body && typeof body === "object" && !(body instanceof FormData) && !Buffer.isBuffer(body)) {

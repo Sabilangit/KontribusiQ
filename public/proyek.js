@@ -52,7 +52,8 @@ window.Proyek = (() => {
   const user = await Topbar.pasang({ aktif: "proyek" });
 
   const $ = (i) => document.getElementById(i);
-  const id = Number(new URLSearchParams(location.search).get("id"));
+  const rawId = new URLSearchParams(location.search).get("id");
+  const id = rawId && /^[1-9]\d*$/.test(rawId) ? Number(rawId) : null;
   const params = new URLSearchParams(location.search);
   const action = ["progress", "logs", "resources", "history", "invite", "add-task"].includes(params.get("action"))
     ? params.get("action")
@@ -87,6 +88,7 @@ window.Proyek = (() => {
   const PETA_GALAT_ANGGOTA = {
     "Email anggota wajib diisi.": "email",
     "Tidak ada akun mahasiswa dengan email itu. Minta dia daftar dulu.": "email",
+    "Tidak ada akun mahasiswa aktif dengan email itu. Minta dia daftar dulu.": "email",
     "Dia sudah jadi anggota proyek ini.": "email",
   };
   const PETA_GALAT_PROGRES = {
@@ -286,7 +288,11 @@ window.Proyek = (() => {
 
       UI.sibuk(kirim, true);
       try {
-        const res = await fetch(`/api/projects/${id}/tasks/${t.id}/progress`, { method: "POST", body: fd });
+        const res = await fetch(`/api/projects/${id}/tasks/${t.id}/progress`, {
+          method: "POST",
+          headers: { "X-Requested-With": "fetch" },
+          body: fd,
+        });
         if (res.status === 401) {
           location.href = "/masuk.html?lanjut=1";
           return;

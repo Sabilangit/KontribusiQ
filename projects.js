@@ -2,6 +2,11 @@ const express = require("express");
 const store = require("./store");
 const { createRequireLogin, requireRole: defaultRequireRole } = require("./auth-middleware");
 const { getProjectAccess, getAccessibleProjects, isStudentRole } = require("./access");
+const { readString } = require("./security");
+const { createAppLimiters } = require("./rate-limit");
+
+const MAX_PROJECT_MEMBERS = 20;
+const MAX_PAGE_LIMIT = 200;
 
 function httpError(status, message) {
   const err = new Error(message);
@@ -28,6 +33,7 @@ function createRouter({
   getMember = store.getMember,
   requireLogin = createRequireLogin({ get }),
   requireRole = defaultRequireRole,
+  limiters = createAppLimiters(),
 } = {}) {
   const deps = { get, getMany, list, listIn, validId, getMember };
   const router = express.Router();
@@ -92,12 +98,21 @@ function createRouter({
     res.json({ mahasiswa: student });
   });
 
-  router.post("/", requireRole("mahasiswa"), async (req, res) => {
+  router.post("/", requireRole("mahasiswa"), limiters.projectCreateUser, async (req, res) => {
     const body = req.body || {};
-    const nama = String(body.nama || "").trim();
-    const deskripsi = String(body.deskripsi || "").trim();
-    const deadline = body.deadline ? String(body.deadline).trim() : null;
-    const hasCourse = body.course_id !== undefined && body.course_id !== null && String(body.course_id).trim() !== "";
+    const namaRes = readString(body.nama);
+    const deskRes = readString(body.deskripsi);
+    const dlRes = readString(body.deadline);
+    if (!namaRes.ok || !deskRes.ok || !dlRes.ok) {
+      return res.status(400).json({ error: "Format data proyek tidak valid." });
+    }
+    const nama = namaRes.value.trim();
+    const deskripsi = deskRes.value.trim();
+    const deadline = dlRes.value.trim() ? dlRes.value.trim() : null;
+    const hasCourse =
+      body.course_id !== undefined &&
+      body.course_id !== null &&
+      (typeof body.course_id !== "string" || body.course_id.trim() !== "");
     const course_id = hasCourse ? validId(body.course_id) : null;
 
     if (!nama) return res.status(400).json({ error: "Nama proyek wajib diisi." });
@@ -170,10 +185,10 @@ function createRouter({
 
     const limitParam = req.query && req.query.limit !== undefined ? Number(req.query.limit) : null;
     const offsetParam = req.query && req.query.offset !== undefined ? Number(req.query.offset) : 0;
+    const cappedLimit = Number.isInteger(limitParam) && limitParam > 0 ? Math.min(limitParam, MAX_PAGE_LIMIT) : null;
+    const safeOffset = Math.max(0, Number.isInteger(offsetParam) ? offsetParam : 0);
     const projects =
-      Number.isInteger(limitParam) && limitParam > 0
-        ? sorted.slice(Math.max(0, Number.isInteger(offsetParam) ? offsetParam : 0), Math.max(0, Number.isInteger(offsetParam) ? offsetParam : 0) + limitParam)
-        : sorted;
+      cappedLimit !== null ? sorted.slice(safeOffset, safeOffset + cappedLimit) : sorted;
 
     res.json({ projects, total: sorted.length });
   });
@@ -205,24 +220,27 @@ function createRouter({
     });
   });
 
-  router.post("/:id/members", async (req, res) => {
+  router.post("/:id/members", limiters.memberAddUser, async (req, res) => {
     const akses = await getProjectAccess(req.params.id, req.user, deps);
     if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
     if (!isStudentRole(req.user) || akses.peranProyek !== "ketua") {
       return res.status(403).json({ error: "Hanya ketua kelompok yang bisa menambah anggota." });
     }
 
-    const email = String((req.body || {}).email || "").trim().toLowerCase();
+    const emailRes = readString((req.body || {}).email);
+    if (!emailRes.ok) return res.status(400).json({ error: "Format email anggota tidak valid." });
+    const email = emailRes.value.trim().toLowerCase();
     if (!email) return res.status(400).json({ error: "Email anggota wajib diisi." });
     if (email.length > 254) return res.status(400).json({ error: "Email maksimal 254 karakter." });
 
     try {
       const anggota = await transaction(async (tx) => {
         const projectId = akses.project.id;
-        const [projectSnap, actorSnap, actorMemberSnap, calonQuerySnap] = await Promise.all([
+        const [projectSnap, actorSnap, actorMemberSnap, projectMembersSnap, calonQuerySnap] = await Promise.all([
           tx.get(ref("projects", projectId)),
           tx.get(ref("users", req.user.id)),
           tx.get(ref("project_members", memberKey(projectId, req.user.id))),
+          tx.get(collection("project_members").where("project_id", "==", projectId)),
           tx.get(collection("users").where("email", "==", email).limit(1)),
         ]);
 
@@ -232,10 +250,13 @@ function createRouter({
         if (!actor || !isStudentRole(actor) || actor.status === "nonaktif" || !actorMember || actorMember.peran_proyek !== "ketua") {
           throw httpError(403, "Hanya ketua kelompok yang bisa menambah anggota.");
         }
+        if (projectMembersSnap.docs.length >= MAX_PROJECT_MEMBERS) {
+          throw httpError(400, `Jumlah anggota proyek sudah mencapai batas maksimal (${MAX_PROJECT_MEMBERS} orang).`);
+        }
 
         const calonHit = calonQuerySnap.empty ? null : calonQuerySnap.docs[0].data();
-        if (!calonHit || calonHit.role !== "mahasiswa") {
-          throw httpError(404, "Tidak ada akun mahasiswa dengan email itu. Minta dia daftar dulu.");
+        if (!calonHit || calonHit.role !== "mahasiswa" || calonHit.status === "nonaktif") {
+          throw httpError(404, "Tidak ada akun mahasiswa aktif dengan email itu. Minta dia daftar dulu.");
         }
 
         const calonRef = ref("users", calonHit.id);
@@ -243,11 +264,8 @@ function createRouter({
         const [calonSnap, existingMemberSnap] = await Promise.all([tx.get(calonRef), tx.get(newMemberRef)]);
 
         const calon = calonSnap.exists ? calonSnap.data() : null;
-        if (!calon || calon.role !== "mahasiswa") {
-          throw httpError(404, "Tidak ada akun mahasiswa dengan email itu. Minta dia daftar dulu.");
-        }
-        if (calon.status === "nonaktif") {
-          throw httpError(400, "Akun mahasiswa tersebut tidak aktif.");
+        if (!calon || calon.role !== "mahasiswa" || calon.status === "nonaktif") {
+          throw httpError(404, "Tidak ada akun mahasiswa aktif dengan email itu. Minta dia daftar dulu.");
         }
         if (existingMemberSnap.exists) {
           throw httpError(409, "Dia sudah jadi anggota proyek ini.");
@@ -262,6 +280,37 @@ function createRouter({
         return { id: calon.id, nama: calon.nama, email: calon.email, peran_proyek: "anggota" };
       });
       res.status(201).json({ anggota });
+    } catch (error) {
+      if (error.status) return res.status(error.status).json({ error: error.message });
+      throw error;
+    }
+  });
+
+  router.delete("/:id/members/me", async (req, res) => {
+    const akses = await getProjectAccess(req.params.id, req.user, deps);
+    if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
+    if (!isStudentRole(req.user)) {
+      return res.status(403).json({ error: "Hanya mahasiswa anggota proyek yang dapat keluar." });
+    }
+    try {
+      await transaction(async (tx) => {
+        const projectId = akses.project.id;
+        const memberRef = ref("project_members", memberKey(projectId, req.user.id));
+        const [actorSnap, memberSnap] = await Promise.all([
+          tx.get(ref("users", req.user.id)),
+          tx.get(memberRef),
+        ]);
+        const actor = actorSnap.exists ? actorSnap.data() : null;
+        if (!actor || !isStudentRole(actor) || actor.status === "nonaktif") {
+          throw httpError(403, "Akun tidak memiliki akses.");
+        }
+        if (!memberSnap.exists) throw httpError(404, "Kamu bukan anggota proyek ini.");
+        if (memberSnap.data().peran_proyek === "ketua") {
+          throw httpError(400, "Ketua proyek tidak dapat keluar sendiri. Minta admin mengalihkan ketua terlebih dahulu.");
+        }
+        tx.delete(memberRef);
+      });
+      res.json({ ok: true });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ error: error.message });
       throw error;

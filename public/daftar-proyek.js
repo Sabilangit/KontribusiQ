@@ -30,7 +30,9 @@
   const awal = params.get("status") || location.hash.replace("#", "");
   const state = { filter: FILTER.some(([k]) => k === awal) ? awal : "semua", urut: "deadline", q: "" };
   const rosterView = params.get("view") === "mahasiswa";
-  const studentId = params.get("student");
+  const rawStudentId = params.get("student");
+  const studentId = rawStudentId && /^[1-9]\d*$/.test(rawStudentId) ? rawStudentId : null;
+  const invalidStudentParam = Boolean(rawStudentId && !studentId);
   const fokus = ["tugas", "anggota", "penilaian", "kontribusi", "aktivitas"].includes(params.get("focus"))
     ? params.get("focus")
     : "";
@@ -347,6 +349,9 @@
     daftar.replaceChildren(el("div", { class: "panel-body" }, skeleton(4)));
     try {
       if (rosterView) {
+        if (invalidStudentParam) {
+          throw new Error("Mahasiswa tidak ditemukan dalam lingkup pengampuan.");
+        }
         const path = studentId
           ? `/api/projects/students/${encodeURIComponent(studentId)}`
           : "/api/projects/students";
