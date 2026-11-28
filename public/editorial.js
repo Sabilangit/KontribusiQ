@@ -66,9 +66,9 @@ function navFrame(vh,sy){hd.classList.toggle("sm",sy>40);let a=null;["masalah","
 $$(".bt").forEach(b=>{if(hov&&!rm.matches){b.addEventListener("mousemove",e=>{const r=b.getBoundingClientRect();b.style.transform="translate("+(e.clientX-r.left-r.width/2)*.18+"px,"+(e.clientY-r.top-r.height/2)*.3+"px)"});b.addEventListener("mouseleave",()=>b.style.transform="")}
 b.addEventListener("click",e=>{const r=b.getBoundingClientRect(),z=Math.max(r.width,r.height)*2,sp=document.createElement("span");sp.className="rp";sp.style.cssText="width:"+z+"px;height:"+z+"px;left:"+(e.clientX-r.left-z/2)+"px;top:"+(e.clientY-r.top-z/2)+"px";b.append(sp);setTimeout(()=>sp.remove(),620)})});
 // cincin kursor
-if(hov&&!rm.matches){const cr=document.createElement("div");cr.className="cr";document.body.append(cr);let x=-60,y=-60,rx=-60,ry=-60,go=false;
+if(hov&&!rm.matches){const cr=document.createElement("div");cr.className="cr";cr.style.opacity=0;document.body.append(cr);let x=-60,y=-60,rx=-60,ry=-60,go=false;
 const l=()=>{rx+=(x-rx)*.2;ry+=(y-ry)*.2;cr.style.transform="translate("+rx+"px,"+ry+"px)";if(Math.abs(x-rx)+Math.abs(y-ry)>.2)requestAnimationFrame(l);else go=false};
-addEventListener("mousemove",e=>{x=e.clientX;y=e.clientY;cr.classList.toggle("h",!!e.target.closest("a,button,summary,.tb"));if(!go){go=true;requestAnimationFrame(l)}})}
+addEventListener("mousemove",e=>{cr.style.opacity=1;x=e.clientX;y=e.clientY;cr.classList.toggle("h",!!e.target.closest("a,button,summary,.tb"));if(!go){go=true;requestAnimationFrame(l)}})}
 
 // ===== v6: karakter 3D + kontrol segmented =====
 const sh=(h,f)=>{const n=parseInt(h.slice(1),16);return"rgb("+[16,8,0].map(k=>Math.min(255,Math.round(((n>>k)&255)*f))).join(",")+")"};

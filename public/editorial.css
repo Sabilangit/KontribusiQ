@@ -281,3 +281,10 @@ button.bt{background:none;font:600 .9rem Inter,system-ui,sans-serif;cursor:point
 .in-wm .fr b{-webkit-text-fill-color:#6b97ff}
 @keyframes inshine{from{background-position:130% 0}to{background-position:-30% 0}}
 @media(prefers-reduced-motion:reduce){.in-wm .fr{animation:none}}
+
+/* perbaikan: caption langkah harus absolut di kiri bawah (sebelumnya jatuh ke kiri atas dan menimpa label) */
+.in-step{position:absolute;z-index:2;pointer-events:none}
+.in-cap{pointer-events:none}
+/* caption langkah dan kalimat penutup bergantian, tidak bertumpuk */
+.in-step{opacity:calc(max(0, 1 - var(--ui,0)*2.5)*(1 - var(--fade,0)))}
+.in-cap{opacity:calc(max(0, var(--ui,0)*2.5 - 1.5)*(1 - var(--fade,0)))}
