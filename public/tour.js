@@ -140,9 +140,14 @@
     const selectors = [step.target, step.fallbackTarget].filter(Boolean);
     for (const sel of selectors) {
       const node = document.querySelector(sel);
-      if (!node || node.hidden) continue;
+      if (!node || node.hidden || node.inert) continue;
+      const style = window.getComputedStyle(node);
+      if (style.display === "none" || style.visibility === "hidden") continue;
       const rect = node.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) return node;
+      // Pastikan elemen benar-benar terlihat di layar (bukan laci sidebar tersembunyi di luar viewport).
+      if (rect.width > 0 && rect.height > 0 && rect.right > 0 && rect.left < window.innerWidth) {
+        return node;
+      }
     }
     return null;
   }
@@ -154,11 +159,13 @@
 
     const pad = 16;
     const cw = Math.min(400, vw - pad * 2);
-    const ch = card.offsetHeight || 260;
+    const ch = Math.min(vh - pad * 2, card.offsetHeight || 260);
+    const clampLeft = (x) => Math.max(pad, Math.min(vw - cw - pad, x));
+    const clampTop = (y) => Math.max(pad, Math.min(vh - ch - pad, y));
 
     if (!rect) {
-      card.style.left = `${Math.round((vw - cw) / 2)}px`;
-      card.style.top = `${Math.round(Math.max(pad, (vh - ch) / 2))}px`;
+      card.style.left = `${Math.round(clampLeft((vw - cw) / 2))}px`;
+      card.style.top = `${Math.round(clampTop((vh - ch) / 2))}px`;
       return;
     }
 
@@ -167,25 +174,24 @@
     let top = rect.top;
 
     if (left + cw > vw - pad) {
-      // Coba di bawah target
-      left = Math.min(vw - cw - pad, Math.max(pad, rect.left));
+      left = clampLeft(rect.left);
       if (rect.bottom + 18 + ch <= vh - pad) {
         top = rect.bottom + 18;
       } else if (rect.top - 18 - ch >= pad) {
         top = rect.top - 18 - ch;
       } else if (rect.left - 18 - cw >= pad) {
         left = rect.left - 18 - cw;
-        top = Math.min(vh - ch - pad, Math.max(pad, rect.top));
+        top = clampTop(rect.top);
       } else {
-        left = Math.round((vw - cw) / 2);
-        top = Math.round(Math.max(pad, (vh - ch) / 2));
+        left = clampLeft((vw - cw) / 2);
+        top = clampTop((vh - ch) / 2);
       }
     } else {
-      top = Math.min(vh - ch - pad, Math.max(pad, rect.top));
+      top = clampTop(rect.top);
     }
 
-    card.style.left = `${Math.round(left)}px`;
-    card.style.top = `${Math.round(top)}px`;
+    card.style.left = `${Math.round(clampLeft(left))}px`;
+    card.style.top = `${Math.round(clampTop(top))}px`;
   }
 
   function mulai(user, { paksa = false } = {}) {
@@ -216,6 +222,7 @@
     function tutup(selesaiPenuh = false) {
       tandaiSelesai(user);
       window.removeEventListener("resize", sinkronPosisi);
+      window.removeEventListener("scroll", sinkronPosisi);
       document.removeEventListener("keydown", onKey);
       if (aktifLayer) {
         aktifLayer.remove();
@@ -226,8 +233,11 @@
       }
     }
 
+    backdrop.addEventListener("click", () => tutup(false));
+
     function sinkronPosisi() {
       const step = langkah[idx];
+      if (!step) return;
       const target = cariTarget(step);
       if (target) {
         const rect = target.getBoundingClientRect();
@@ -247,102 +257,118 @@
     }
 
     function gambar() {
-      const step = langkah[idx];
-      const target = cariTarget(step);
-      if (target && typeof target.scrollIntoView === "function") {
-        target.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
-      }
-
-      const top = document.createElement("div");
-      top.className = "tour-card-top";
-      const pill = document.createElement("span");
-      pill.className = "tour-pill";
-      pill.textContent = step.badge;
-      const num = document.createElement("span");
-      num.className = "tour-step-num";
-      num.textContent = `${idx + 1} / ${langkah.length}`;
-      top.append(pill, num);
-
-      const h3 = document.createElement("h3");
-      h3.textContent = step.judul;
-      const p = document.createElement("p");
-      p.textContent = step.isi;
-
-      const dots = document.createElement("div");
-      dots.className = "tour-dots";
-      dots.setAttribute("aria-hidden", "true");
-      langkah.forEach((_, i) => {
-        const d = document.createElement("span");
-        d.className = "tour-dot" + (i === idx ? " is-active" : i < idx ? " is-done" : "");
-        dots.append(d);
-      });
-
-      const btnLewati = document.createElement("button");
-      btnLewati.type = "button";
-      btnLewati.className = "btn btn-quiet btn-sm";
-      btnLewati.textContent = "Lewati";
-      btnLewati.addEventListener("click", () => tutup(false));
-
-      const navBtns = document.createElement("div");
-      navBtns.className = "tour-nav-btns";
-
-      if (idx > 0) {
-        const btnBalik = document.createElement("button");
-        btnBalik.type = "button";
-        btnBalik.className = "btn btn-secondary btn-sm";
-        btnBalik.textContent = "Kembali";
-        btnBalik.addEventListener("click", () => {
-          idx -= 1;
-          gambar();
-        });
-        navBtns.append(btnBalik);
-      }
-
-      const akhir = idx === langkah.length - 1;
-      const btnLanjut = document.createElement("button");
-      btnLanjut.type = "button";
-      btnLanjut.className = "btn btn-primary btn-sm";
-      btnLanjut.textContent = akhir ? "Mulai Sekarang" : "Lanjut";
-      btnLanjut.addEventListener("click", () => {
-        if (akhir) tutup(true);
-        else {
-          idx += 1;
-          gambar();
+      try {
+        const step = langkah[idx];
+        const target = cariTarget(step);
+        if (target && typeof target.scrollIntoView === "function") {
+          target.scrollIntoView({ behavior: "auto", block: "center", inline: "nearest" });
         }
-      });
-      navBtns.append(btnLanjut);
 
-      const actions = document.createElement("div");
-      actions.className = "tour-actions";
-      actions.append(btnLewati, navBtns);
+        const top = document.createElement("div");
+        top.className = "tour-card-top";
+        const pill = document.createElement("span");
+        pill.className = "tour-pill";
+        pill.textContent = step.badge;
 
-      const isi = [top];
-      if (step.hero) {
-        const mark = document.createElement("div");
-        mark.className = "tour-hero-mark";
-        mark.setAttribute("aria-hidden", "true");
-        mark.textContent = step.hero;
-        isi.push(mark);
-      }
-      isi.push(h3, p);
-      if (Array.isArray(step.chips) && step.chips.length) {
-        const chipsWrap = document.createElement("div");
-        chipsWrap.className = "tour-chips";
-        step.chips.forEach((c) => {
-          const ch = document.createElement("span");
-          ch.className = "tour-chip";
-          ch.textContent = c;
-          chipsWrap.append(ch);
+        const num = document.createElement("span");
+        num.className = "tour-step-num";
+        num.textContent = `${idx + 1} / ${langkah.length}`;
+
+        const btnClose = document.createElement("button");
+        btnClose.type = "button";
+        btnClose.className = "tour-close";
+        btnClose.setAttribute("aria-label", "Tutup panduan");
+        btnClose.append(typeof UI !== "undefined" && UI.ikon ? UI.ikon("x") : "×");
+        btnClose.addEventListener("click", () => tutup(false));
+
+        const topRight = document.createElement("div");
+        topRight.className = "tour-card-right";
+        topRight.append(num, btnClose);
+        top.append(pill, topRight);
+
+        const h3 = document.createElement("h3");
+        h3.textContent = step.judul;
+        const p = document.createElement("p");
+        p.textContent = step.isi;
+
+        const dots = document.createElement("div");
+        dots.className = "tour-dots";
+        dots.setAttribute("aria-hidden", "true");
+        langkah.forEach((_, i) => {
+          const d = document.createElement("span");
+          d.className = "tour-dot" + (i === idx ? " is-active" : i < idx ? " is-done" : "");
+          dots.append(d);
         });
-        isi.push(chipsWrap);
-      }
-      isi.push(dots, actions);
-      card.replaceChildren(...isi);
 
-      requestAnimationFrame(() => {
-        sinkronPosisi();
-        btnLanjut.focus();
-      });
+        const btnLewati = document.createElement("button");
+        btnLewati.type = "button";
+        btnLewati.className = "btn btn-quiet btn-sm";
+        btnLewati.textContent = "Lewati";
+        btnLewati.addEventListener("click", () => tutup(false));
+
+        const navBtns = document.createElement("div");
+        navBtns.className = "tour-nav-btns";
+
+        if (idx > 0) {
+          const btnBalik = document.createElement("button");
+          btnBalik.type = "button";
+          btnBalik.className = "btn btn-secondary btn-sm";
+          btnBalik.textContent = "Kembali";
+          btnBalik.addEventListener("click", () => {
+            idx -= 1;
+            gambar();
+          });
+          navBtns.append(btnBalik);
+        }
+
+        const akhir = idx === langkah.length - 1;
+        const btnLanjut = document.createElement("button");
+        btnLanjut.type = "button";
+        btnLanjut.className = "btn btn-primary btn-sm";
+        btnLanjut.textContent = akhir ? "Mulai Sekarang" : "Lanjut";
+        btnLanjut.addEventListener("click", () => {
+          if (akhir) tutup(true);
+          else {
+            idx += 1;
+            gambar();
+          }
+        });
+        navBtns.append(btnLanjut);
+
+        const actions = document.createElement("div");
+        actions.className = "tour-actions";
+        actions.append(btnLewati, navBtns);
+
+        const isi = [top];
+        if (step.hero) {
+          const mark = document.createElement("div");
+          mark.className = "tour-hero-mark";
+          mark.setAttribute("aria-hidden", "true");
+          mark.textContent = step.hero;
+          isi.push(mark);
+        }
+        isi.push(h3, p);
+        if (Array.isArray(step.chips) && step.chips.length) {
+          const chipsWrap = document.createElement("div");
+          chipsWrap.className = "tour-chips";
+          step.chips.forEach((c) => {
+            const ch = document.createElement("span");
+            ch.className = "tour-chip";
+            ch.textContent = c;
+            chipsWrap.append(ch);
+          });
+          isi.push(chipsWrap);
+        }
+        isi.push(dots, actions);
+        card.replaceChildren(...isi);
+
+        requestAnimationFrame(() => {
+          sinkronPosisi();
+          btnLanjut.focus({ preventScroll: true });
+        });
+      } catch {
+        tutup(false);
+      }
     }
 
     function onKey(event) {
@@ -360,6 +386,7 @@
     }
 
     window.addEventListener("resize", sinkronPosisi);
+    window.addEventListener("scroll", sinkronPosisi, { passive: true });
     document.addEventListener("keydown", onKey);
     gambar();
   }

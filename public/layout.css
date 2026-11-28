@@ -478,6 +478,7 @@ body.sidebar-collapsed .bp-wipe { left: 4.5rem; }
 .tour-backdrop {
   position: fixed;
   inset: 0;
+  z-index: 1;
   background: rgb(8 14 26 / 0.68);
   backdrop-filter: blur(2px);
   pointer-events: auto;
@@ -485,11 +486,12 @@ body.sidebar-collapsed .bp-wipe { left: 4.5rem; }
 }
 .tour-spot {
   position: fixed;
+  z-index: 2;
   border-radius: 14px;
   box-shadow: 0 0 0 9999px rgb(8 14 26 / 0.68), 0 0 0 2px var(--primary), 0 0 28px rgb(31 94 255 / 0.48);
   pointer-events: none;
-  transition: top 260ms var(--ease-fluid), left 260ms var(--ease-fluid),
-              width 260ms var(--ease-fluid), height 260ms var(--ease-fluid),
+  transition: top 220ms var(--ease-fluid), left 220ms var(--ease-fluid),
+              width 220ms var(--ease-fluid), height 220ms var(--ease-fluid),
               opacity 180ms linear;
 }
 .tour-spot::after {
@@ -498,15 +500,23 @@ body.sidebar-collapsed .bp-wipe { left: 4.5rem; }
   inset: -6px;
   border-radius: 18px;
   border: 1.5px solid rgb(107 151 255 / 0.65);
+  pointer-events: none;
   animation: tour-ring 1.7s ease-in-out infinite;
 }
 @keyframes tour-ring {
   0%, 100% { transform: scale(1); opacity: 0.85; }
   50% { transform: scale(1.03); opacity: 0.35; }
 }
+@keyframes tour-card-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 .tour-card {
   position: fixed;
+  z-index: 3;
   width: min(25rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
   padding: var(--s-5);
   background: var(--surface);
   color: var(--text);
@@ -514,9 +524,32 @@ body.sidebar-collapsed .bp-wipe { left: 4.5rem; }
   border-radius: var(--r-panel);
   box-shadow: var(--shadow-pop);
   pointer-events: auto;
-  overflow: hidden;
-  transition: top 260ms var(--ease-fluid), left 260ms var(--ease-fluid), transform 260ms var(--ease-fluid);
-  animation: panel-masuk 220ms var(--ease-expo);
+  transition: top 220ms var(--ease-fluid), left 220ms var(--ease-fluid);
+  animation: tour-card-in 200ms var(--ease-expo);
+}
+.tour-card-right {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.tour-close {
+  display: grid;
+  place-items: center;
+  width: 1.85rem;
+  height: 1.85rem;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.tour-close:hover {
+  background: var(--surface-sunken);
+  color: var(--text);
+}
+.tour-close .icon {
+  width: 1rem;
+  height: 1rem;
 }
 .tour-card::before {
   content: "";
