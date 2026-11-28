@@ -114,8 +114,14 @@
 
   const SHELL_KEY = "kontribusiq-shell-v1";
   const DASH_KEY = "kontribusiq-dash-v1";
+  const WIPE_KEY = "kontribusiq-wipe-v1";
   const SHELL_TTL_MS = 5 * 60 * 1000;
   const DASH_TTL_MS = 60 * 1000;
+  const WIPE_TTL_MS = 4000;
+  let wipeEl = null;
+  let wipeLabelEl = null;
+  let wipeListenersReady = false;
+  let wipeNavigating = false;
 
   function bacaStore(kunci) {
     try {
@@ -613,11 +619,127 @@
     return user;
   }
 
+  function pastikanWipeEl() {
+    if (wipeEl && wipeEl.isConnected) return wipeEl;
+    wipeLabelEl = h("span", { class: "bp-wipe-label" }, "MEMUAT HALAMAN");
+    wipeEl = h(
+      "div",
+      { class: "bp-wipe", "aria-hidden": "true" },
+      h("div", { class: "bp-wipe-bar" }),
+      h("div", { class: "bp-wipe-core" }, h("span", { class: "bp-wipe-mark" }, "Q"), wipeLabelEl)
+    );
+    document.body.append(wipeEl);
+    return wipeEl;
+  }
+
+  function resetWipe() {
+    wipeNavigating = false;
+    if (wipeEl) wipeEl.removeAttribute("data-phase");
+  }
+
+  function jalankanRevealWipe() {
+    const raw = bacaStore(WIPE_KEY);
+    try {
+      sessionStorage.removeItem(WIPE_KEY);
+    } catch {
+      // Abaikan bila storage tidak tersedia.
+    }
+    const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced || !raw || Date.now() - (raw.ts || 0) > WIPE_TTL_MS) return;
+
+    const elWipe = pastikanWipeEl();
+    if (wipeLabelEl) wipeLabelEl.textContent = raw.label || "KONTRIBUSIQ";
+    elWipe.setAttribute("data-phase", "hold");
+
+    const main = document.getElementById("konten");
+    if (main) main.classList.add("bp-page-enter");
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (!elWipe.isConnected) return;
+        elWipe.setAttribute("data-phase", "out");
+        let selesai = false;
+        const tutup = () => {
+          if (selesai) return;
+          selesai = true;
+          if (elWipe.getAttribute("data-phase") === "out") {
+            elWipe.removeAttribute("data-phase");
+          }
+          if (main) main.classList.remove("bp-page-enter");
+        };
+        elWipe.addEventListener("transitionend", tutup, { once: true });
+        setTimeout(tutup, 380);
+      });
+    });
+  }
+
+  function pasangWipeNavigasi() {
+    if (wipeListenersReady) return;
+    wipeListenersReady = true;
+
+    window.addEventListener("pageshow", () => {
+      resetWipe();
+    });
+
+    document.addEventListener("click", (event) => {
+      if (event.defaultPrevented || event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (wipeNavigating) return;
+
+      const link = event.target && event.target.closest ? event.target.closest("a[href]") : null;
+      if (!link) return;
+      if (link.hasAttribute("download")) return;
+      const targetAttr = link.getAttribute("target");
+      if (targetAttr && targetAttr !== "_self") return;
+
+      let tujuan;
+      try {
+        tujuan = new URL(link.href, location.href);
+      } catch {
+        return;
+      }
+      if (tujuan.origin !== location.origin) return;
+      if (tujuan.pathname.startsWith("/api/")) return;
+      if (tujuan.pathname === location.pathname && tujuan.search === location.search) return;
+      if (!tujuan.pathname.endsWith(".html") && tujuan.pathname !== "/") return;
+
+      // Optimistic active state pada sidebar agar terasa langsung merespons.
+      const sidebar = link.closest(".sidebar");
+      if (sidebar) {
+        sidebar.querySelectorAll('[aria-current="page"]').forEach((node) => node.removeAttribute("aria-current"));
+        link.setAttribute("aria-current", "page");
+      }
+
+      const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reduced) return;
+
+      event.preventDefault();
+      wipeNavigating = true;
+
+      const rawLabel = (link.getAttribute("title") || link.textContent || "").replace(/\s+/g, " ").trim();
+      const label = rawLabel && rawLabel.length <= 28 ? rawLabel : "KONTRIBUSIQ";
+      tulisStore(WIPE_KEY, { label, ts: Date.now() });
+
+      const elWipe = pastikanWipeEl();
+      if (wipeLabelEl) wipeLabelEl.textContent = label;
+      elWipe.removeAttribute("data-phase");
+      // Force reflow agar transisi clip-path selalu mulai dari tepi kiri.
+      void elWipe.offsetWidth;
+      elWipe.setAttribute("data-phase", "in");
+
+      setTimeout(() => {
+        location.href = tujuan.href;
+      }, 150);
+    });
+  }
+
   function pasangShellDom(wadah, user, aktif, konteks, peranNavigasi, notifCount) {
     activeUserId = user.id;
     document.body.classList.add("app-shell");
     const { sidebar, appbar, scrim, searchScrim } = buat(user, aktif, konteks, peranNavigasi);
     wadah.replaceWith(sidebar, appbar, scrim, searchScrim);
+    pasangWipeNavigasi();
+    jalankanRevealWipe();
     if (typeof notifCount === "number" && notifCount > 0) {
       setPengingat(notifCount);
     }
