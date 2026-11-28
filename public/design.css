@@ -86,6 +86,8 @@
   --t-base: 180ms;
   --ease: ease-out;
   --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.3, 1.5, 0.5, 1);
 
   /* Ukuran kontrol (area sentuh nyaman) */
   --h-control: 2.75rem;

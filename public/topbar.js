@@ -203,6 +203,25 @@
     };
     const labelSubmenu = (button, label) =>
       `${button.getAttribute("aria-expanded") === "true" ? "Tutup" : "Buka"} submenu ${label}`;
+    const tombolCollapse = h("button", {
+      class: "icon-btn sidebar-collapse",
+      type: "button",
+      "aria-label": "Perkecil sidebar",
+      "aria-expanded": "true",
+      title: "Perkecil sidebar",
+    }, UI.ikon("chevron-left"));
+    function aturCollapse(ringkas) {
+      document.body.classList.toggle("sidebar-collapsed", ringkas);
+      tombolCollapse.setAttribute("aria-expanded", String(!ringkas));
+      tombolCollapse.setAttribute("aria-label", ringkas ? "Perlebar sidebar" : "Perkecil sidebar");
+      tombolCollapse.title = ringkas ? "Perlebar sidebar" : "Perkecil sidebar";
+      localStorage.setItem("kontribusiq-sidebar-collapsed", String(ringkas));
+    }
+    aturCollapse(localStorage.getItem("kontribusiq-sidebar-collapsed") === "true");
+    tombolCollapse.addEventListener("click", () => {
+      aturCollapse(!document.body.classList.contains("sidebar-collapsed"));
+    });
+
     const navItems = navigasi.map((item) => {
       const currentChild = (item.submenu || []).find(cocokRoute);
       const selected = item.kunci === aktif || Boolean(currentChild) ||
@@ -215,23 +234,31 @@
 
       if (item.submenu) {
         const groupId = "submenu-" + item.kunci;
+        const openInit = Boolean(selected || currentChild);
         const toggle = h("button", {
           class: "side-toggle",
           type: "button",
-          "aria-label": `${selected || currentChild ? "Tutup" : "Buka"} submenu ${item.teks}`,
-          "aria-expanded": String(Boolean(selected || currentChild)),
+          "aria-label": `${openInit ? "Tutup" : "Buka"} submenu ${item.teks}`,
+          "aria-expanded": String(openInit),
           "aria-controls": groupId,
-          title: `${selected || currentChild ? "Tutup" : "Buka"} submenu ${item.teks}`,
+          title: `${openInit ? "Tutup" : "Buka"} submenu ${item.teks}`,
         }, UI.ikon("chevron-down"));
-        const children = h("div", { class: "side-subnav", id: groupId, role: "group", "aria-label": item.teks });
-        children.hidden = !(selected || currentChild);
+        const inner = h("div", { class: "side-subnav-in" });
+        const children = h("div", {
+          class: "side-subnav",
+          id: groupId,
+          role: "group",
+          "aria-label": item.teks,
+          "data-open": String(openInit),
+        }, inner);
+        children.inert = !openInit;
         for (const child of item.submenu) {
           if (child.href) {
             const childLink = h("a", { class: "side-sublink", href: child.href, title: child.teks }, child.teks);
             if (cocokRoute(child)) childLink.setAttribute("aria-current", "page");
-            children.append(childLink);
+            inner.append(childLink);
           } else {
-            children.append(h("span", {
+            inner.append(h("span", {
               class: "side-sublink is-disabled",
               title: child.alasan || "Fitur tidak tersedia",
               "aria-disabled": "true",
@@ -239,15 +266,14 @@
           }
         }
         toggle.addEventListener("click", () => {
-          if (document.body.classList.contains("sidebar-collapsed")) {
-            document.body.classList.remove("sidebar-collapsed");
-            localStorage.setItem("kontribusiq-sidebar-collapsed", "false");
-          }
-          const buka = toggle.getAttribute("aria-expanded") !== "true";
+          const wasCollapsed = document.body.classList.contains("sidebar-collapsed");
+          if (wasCollapsed) aturCollapse(false);
+          const buka = wasCollapsed ? true : toggle.getAttribute("aria-expanded") !== "true";
           toggle.setAttribute("aria-expanded", String(buka));
           toggle.setAttribute("aria-label", labelSubmenu(toggle, item.teks));
           toggle.title = labelSubmenu(toggle, item.teks);
-          children.hidden = !buka;
+          children.setAttribute("data-open", String(buka));
+          children.inert = !buka;
         });
         entry.append(toggle, children);
       }
@@ -258,23 +284,6 @@
       navigasi.find((item) => item.href && new URL(item.href, location.origin).pathname === route.pathname);
     const childAktif = tautanAktif && (tautanAktif.submenu || []).find(cocokRoute);
     const namaKonteks = childAktif ? childAktif.teks : tautanAktif ? tautanAktif.teks : "";
-    const tombolCollapse = h("button", {
-      class: "icon-btn sidebar-collapse",
-      type: "button",
-      "aria-label": "Perkecil sidebar",
-      title: "Perkecil sidebar",
-    }, UI.ikon("chevron-left"));
-    function aturCollapse(ringkas) {
-      document.body.classList.toggle("sidebar-collapsed", ringkas);
-      tombolCollapse.setAttribute("aria-label", ringkas ? "Perlebar sidebar" : "Perkecil sidebar");
-      tombolCollapse.title = ringkas ? "Perlebar sidebar" : "Perkecil sidebar";
-      tombolCollapse.replaceChildren(UI.ikon(ringkas ? "chevron-right" : "chevron-left"));
-      localStorage.setItem("kontribusiq-sidebar-collapsed", String(ringkas));
-    }
-    aturCollapse(localStorage.getItem("kontribusiq-sidebar-collapsed") === "true");
-    tombolCollapse.addEventListener("click", () => {
-      aturCollapse(!document.body.classList.contains("sidebar-collapsed"));
-    });
     const tutup = h("button", { class: "icon-btn side-close", type: "button", "aria-label": "Tutup menu" }, UI.ikon("x"));
     const keluarSide = h("button", { class: "side-link side-logout", type: "button", title: "Keluar" },
       UI.ikon("log-out"), h("span", { class: "side-link-text" }, "Keluar"));
