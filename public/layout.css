@@ -658,6 +658,19 @@ body.sidebar-collapsed .bp-wipe { left: 4.5rem; }
   align-items: center;
   gap: var(--s-2);
 }
+.tour-detail-link {
+  display: block;
+  margin-top: var(--s-3);
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--border-subtle);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--primary);
+  text-decoration: none;
+}
+.tour-detail-link:hover {
+  text-decoration: underline;
+}
 @media (max-width: 639px) {
   .tour-card {
     left: var(--s-4) !important;

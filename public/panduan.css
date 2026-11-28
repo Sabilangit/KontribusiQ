@@ -1,0 +1,317 @@
+/* Halaman Panduan Lengkap (Editorial Blueprint) */
+.guide-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s-4);
+  margin-bottom: var(--s-5);
+}
+.guide-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.guide-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin-bottom: var(--s-5);
+}
+.guide-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.guide-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 2.5rem;
+  padding: 0 var(--s-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.guide-tab:hover {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.guide-tab[aria-selected="true"] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+.guide-tab[aria-selected="true"] .badge {
+  background: rgb(255 255 255 / 0.2);
+  color: #ffffff;
+}
+.guide-empty {
+  grid-column: 1 / -1;
+  padding: var(--s-5);
+}
+.guide-tab .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.guide-search {
+  position: relative;
+  flex: 1 1 16rem;
+  max-width: 22rem;
+}
+.guide-search .icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1rem;
+  height: 1rem;
+  color: var(--text-2);
+  pointer-events: none;
+}
+.guide-search .input {
+  padding-left: 2.4rem;
+}
+
+.guide-role-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  margin-bottom: var(--s-5);
+  padding: var(--s-5);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--primary);
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-card);
+}
+.guide-role-banner h2 {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+}
+.guide-role-banner p {
+  margin: 0;
+  max-width: 64ch;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.guide-steps {
+  display: grid;
+  gap: var(--s-4);
+  margin-bottom: var(--s-6);
+}
+@media (min-width: 960px) {
+  .guide-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.guide-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-5);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-card);
+}
+.guide-step-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+.guide-num {
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex-shrink: 0;
+  border-radius: var(--r-control);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-family: var(--font-display);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.guide-step h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-md);
+  font-weight: 700;
+}
+.guide-step > p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+}
+.guide-bullets {
+  margin: 0;
+  padding-left: 1.15rem;
+  display: grid;
+  gap: 6px;
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+.guide-bullets li::marker {
+  color: var(--primary);
+}
+.guide-tip {
+  margin-top: auto;
+  padding: var(--s-3);
+  border-radius: var(--r-control);
+  background: var(--bg);
+  border: 1px solid var(--border-subtle);
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  line-height: 1.5;
+}
+.guide-tip strong {
+  color: var(--text);
+}
+
+.guide-extra-grid {
+  display: grid;
+  gap: var(--s-5);
+  margin-bottom: var(--s-6);
+}
+@media (min-width: 960px) {
+  .guide-extra-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.guide-formula {
+  padding: var(--s-5);
+}
+.guide-formula h2,
+.guide-shortcuts h2,
+.guide-faq h2 {
+  margin: 0 0 var(--s-3);
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+}
+.formula-bars {
+  display: grid;
+  gap: var(--s-3);
+  margin: var(--s-4) 0;
+}
+.formula-row {
+  display: grid;
+  gap: 6px;
+}
+.formula-row-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.formula-track {
+  height: 0.55rem;
+  border-radius: var(--r-pill);
+  background: var(--track-bg);
+  overflow: hidden;
+}
+.formula-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--r-pill);
+}
+.formula-fill-40-blue { width: 40%; background: var(--primary); }
+.formula-fill-20-green { width: 20%; background: var(--success); }
+.formula-fill-40-amber { width: 40%; background: var(--star-active); }
+
+.shortcut-list {
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shortcut-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-3);
+  border-radius: var(--r-control);
+  background: var(--bg);
+  border: 1px solid var(--border-subtle);
+  font-size: var(--fs-sm);
+}
+.shortcut-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.shortcut-keys kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.6rem;
+  height: 1.55rem;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+.guide-faq {
+  padding: var(--s-5);
+}
+.guide-faq details {
+  border-bottom: 1px solid var(--border-subtle);
+  padding: var(--s-3) 0;
+}
+.guide-faq details:last-of-type {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.guide-faq summary {
+  font-weight: 600;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+.guide-faq summary::-webkit-details-marker {
+  display: none;
+}
+.guide-faq summary::after {
+  content: "+";
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+.guide-faq details[open] summary::after {
+  content: "−";
+}
+.guide-faq details p {
+  margin: var(--s-2) 0 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}

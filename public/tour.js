@@ -360,6 +360,14 @@
           isi.push(chipsWrap);
         }
         isi.push(dots, actions);
+        if (idx === 0 || akhir) {
+          const linkDetail = document.createElement("a");
+          linkDetail.className = "tour-detail-link";
+          linkDetail.href = "/panduan.html";
+          linkDetail.textContent = "Ingin penjelasan lengkap? Buka Panduan Lengkap →";
+          linkDetail.addEventListener("click", () => tandaiSelesai(user));
+          isi.push(linkDetail);
+        }
         card.replaceChildren(...isi);
 
         requestAnimationFrame(() => {

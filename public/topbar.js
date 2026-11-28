@@ -607,14 +607,21 @@
       },
       {
         grup: "Aksi cepat",
-        label: "Mulai panduan penggunaan",
-        detail: "Putar ulang tur interaktif sesuai peranmu",
+        label: "Buka Panduan Lengkap",
+        detail: "Tutorial detail langkah demi langkah untuk semua peran",
         ikon: "book-open",
+        href: "/panduan.html",
+      },
+      {
+        grup: "Aksi cepat",
+        label: "Putar Tur Singkat",
+        detail: "Tur sorotan interaktif cepat di Dashboard",
+        ikon: "info",
         aksi: () => {
           if (location.pathname === "/dashboard.html" && window.Tour) {
             window.Tour.mulai({ ...user, peranNavigasi }, { paksa: true });
           } else {
-            navigasiDenganWipe("/dashboard.html?tour=1", "Panduan");
+            navigasiDenganWipe("/dashboard.html?tour=1", "Tur Singkat");
           }
         },
       },
@@ -777,13 +784,14 @@
     const keluarMenu = h("button", { class: "menu-item", type: "button" }, UI.ikon("log-out"), "Keluar");
     const profilMenu = h("a", { class: "menu-item", href: "/profil.html" }, UI.ikon("user"), "Profil Saya");
     const passwordMenu = h("a", { class: "menu-item", href: "/profil.html#password" }, UI.ikon("settings"), "Pengaturan Akun");
-    const panduanMenu = h("button", { class: "menu-item", type: "button" }, UI.ikon("book-open"), "Panduan Penggunaan");
+    const panduanLengkapMenu = h("a", { class: "menu-item", href: "/panduan.html" }, UI.ikon("book-open"), "Panduan Lengkap");
+    const panduanMenu = h("button", { class: "menu-item", type: "button" }, UI.ikon("info"), "Tur Singkat");
     panduanMenu.addEventListener("click", () => {
       aturAkun(false);
       if (location.pathname === "/dashboard.html" && window.Tour) {
         window.Tour.mulai({ ...user, peranNavigasi }, { paksa: true });
       } else {
-        navigasiDenganWipe("/dashboard.html?tour=1", "Panduan");
+        navigasiDenganWipe("/dashboard.html?tour=1", "Tur Singkat");
       }
     });
     const panelAkun = h("div", { class: "menu", id: "menuPengguna", hidden: "" },
@@ -792,6 +800,7 @@
         h("span", {}, (LABEL_PERAN[user.role] || user.role) + " · " + user.email)),
       profilMenu,
       passwordMenu,
+      panduanLengkapMenu,
       panduanMenu,
       keluarMenu);
     aksi.append(h("div", { class: "user-menu" }, tombolAkun, panelAkun));
