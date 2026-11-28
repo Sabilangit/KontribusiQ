@@ -31,31 +31,36 @@
 </div>
 <div id="bar"></div><div id="cnt" aria-hidden="true">0 %</div>
 <header class="hd"><a class="br" href="#start">Kontribusi<b>Q</b></a>
-<nav aria-label="Navigasi utama"><a href="#masalah">Masalah</a><a href="#skor">Skor</a><a href="#alur">Cara kerja</a><a href="#peran">Peran</a><a class="bt" href="masuk.html">Masuk</a><a class="bt p" href="daftar.html">Daftar</a></nav><button class="mus" id="mus" type="button" aria-pressed="false" aria-label="Putar musik"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="sl" d="M4 4l16 16"/></svg></button></header>
+<nav aria-label="Navigasi utama"><a href="#masalah">Masalah</a><a href="#skor">Skor</a><a href="#alur">Cara kerja</a><a href="#peran">Peran</a><a href="#faq">FAQ</a><a class="bt" href="masuk.html">Masuk</a><a class="bt p" href="daftar.html">Daftar</a></nav><div class="hd-ctl"><button class="ctl" id="mot" type="button" aria-pressed="false" aria-label="Jeda animasi"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ps" d="M8 6v12M16 6v12"/><path class="pl-ico" d="M8 6l10 6-10 6z"/></svg></button><button class="ctl mus" id="mus" type="button" aria-pressed="false" aria-label="Putar musik"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="sl" d="M4 4l16 16"/></svg></button><button class="ctl nav-tog" id="navBtn" type="button" aria-expanded="false" aria-controls="mobNav" aria-label="Buka menu navigasi"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="mn-o" d="M4 7h16M4 12h16M4 17h16"/><path class="mn-x" d="M6 6l12 12M18 6l-12 12"/></svg></button></div></header>
+<nav class="mob-nav" id="mobNav" aria-label="Menu mobile" hidden>
+  <div class="mob-links"><a href="#masalah">Masalah</a><a href="#skor">Skor</a><a href="#alur">Cara kerja</a><a href="#peran">Peran</a><a href="#faq">FAQ</a></div>
+  <div class="mob-acts"><button class="bt mob-mot" id="motMob" type="button" aria-pressed="false">Jeda animasi</button><div class="mob-auth"><a class="bt" href="masuk.html">Masuk</a><a class="bt p" href="daftar.html">Buat akun</a></div></div>
+</nav>
 <main id="konten">
-<section class="hero" id="start"><div class="sc" aria-hidden="true"><div class="st3" id="st3"><div class="pl" data-st="--i:0;--f:100%"><span>Tugas</span></div><div class="pl" data-st="--i:1;--f:75%"><span>Progres</span></div><div class="pl" data-st="--i:2;--f:55%"><span>Bukti</span></div><div class="pl" data-st="--i:3;--f:35%"><span>Laporan</span></div></div></div><div class="w">
-  <p class="cap">Manajemen kontribusi kelompok</p>
-  <h1 class="mega" id="mega" aria-label="Kontribusi kelompok."><span class="ln"><span>Kontribusi</span></span><span class="ln"><span>kelompok<b>.</b></span></span></h1>
-  <div class="hb"><div><p><strong>Setiap anggota punya peran. Setiap progres punya catatan.</strong> Bantu kelompok bekerja lebih terarah dan membuat kontribusi terlihat jelas.</p>
+<section class="hero" id="start"><div class="sc" aria-hidden="true"><div class="st3" id="st3"><div class="pl" data-st="--i:0;--f:100%"><div class="pl-hd"><span>Tugas</span><b class="pl-tag">Bobot 8</b></div><div class="pl-row">Rancangan sistem</div><div class="pl-meta">PIC: Raka · 100%</div></div><div class="pl" data-st="--i:1;--f:75%"><div class="pl-hd"><span>Progres</span><b class="pl-tag">Log aktif</b></div><div class="pl-row">Integrasi API selesai</div><div class="pl-meta">Diperbarui 14:20</div></div><div class="pl" data-st="--i:2;--f:55%"><div class="pl-hd"><span>Bukti</span><b class="pl-tag">Lampiran</b></div><div class="pl-row">bukti-tugas.pdf</div><div class="pl-meta">Tersimpan di log</div></div><div class="pl" data-st="--i:3;--f:88%"><div class="pl-hd"><span>Laporan</span><b class="pl-tag">Skor 88</b></div><div class="pl-row">40% Tugas · 20% Waktu · 40% Rekan</div><div class="pl-meta">Ekspor PDF / XLSX</div></div></div></div><div class="w">
+  <p class="cap">Aplikasi kontribusi kelompok akademik</p>
+  <h1 class="mega" id="mega" aria-label="Kontribusi tim terukur."><span class="ln"><span>Kontribusi tim</span></span><span class="ln"><span>terukur<b>.</b></span></span></h1>
+  <div class="hb"><div><p><strong>Setiap anggota punya peran, setiap progres punya bukti.</strong> Bagi tugas berbobot untuk mahasiswa, ketua, dan dosen dengan rekomendasi skor 40/20/40 serta ekspor PDF dan Excel.</p>
     <div class="acts"><a class="bt p" href="daftar.html">Buat akun</a><a class="bt" href="masuk.html">Masuk</a></div></div>
-    <div class="led" aria-label="Contoh catatan tugas"><div><span>Riset kebutuhan</span><span>100%</span></div><div><span>Rancangan sistem</span><span>100%</span></div><div><span>Dokumentasi</span><span>55%</span></div></div></div>
+    <div class="led" aria-label="Ringkasan progres tugas proyek"><div><span>Riset kebutuhan · Bobot 6</span><span>100%</span></div><div><span>Rancangan sistem · Bobot 8</span><span>100%</span></div><div><span>Dokumentasi · Bobot 5</span><span>55%</span></div></div></div>
 </div><span class="cue">Gulir ke bawah</span></section>
 
 <section class="stm" id="masalah"><div class="w">
+  <h2 class="stm-h">Mengapa kerja kelompok sering tidak seimbang.</h2>
   <p id="stm">Pembagian kerja dan perkembangan tugas sering tersebar di percakapan. Tanpa catatan yang utuh, proses di balik hasil akhir sulit dipahami bersama. KontribusiQ menyatukan tugas, progres, dan evaluasi dalam satu alur yang terstruktur.</p>
   <div class="iss">
-    <div class="rv"><i>01</i><h3>Pembagian tidak jelas</h3><p>Siapa mengerjakan apa mudah terlupakan saat hanya dibicarakan lewat chat.</p></div>
-    <div class="rv"><i>02</i><h3>Progres sulit dipantau</h3><p>Perkembangan dan hambatan tugas tidak selalu terlihat oleh seluruh tim.</p></div>
-    <div class="rv"><i>03</i><h3>Kontribusi tak terlihat</h3><p>Hasil akhir kelompok belum tentu menggambarkan usaha setiap anggota.</p></div>
+    <div class="rv"><span class="iss-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></span><h3>Pembagian tidak jelas</h3><p>Siapa mengerjakan apa mudah terlupakan saat hanya dibicarakan lewat chat.</p></div>
+    <div class="rv"><span class="iss-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></span><h3>Progres sulit dipantau</h3><p>Perkembangan dan hambatan tugas tidak selalu terlihat oleh seluruh tim.</p></div>
+    <div class="rv"><span class="iss-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/></svg></span><h3>Kontribusi tak terlihat</h3><p>Hasil akhir kelompok belum tentu menggambarkan usaha setiap anggota.</p></div>
   </div>
 </div></section>
 
 <section class="sk" id="skor"><div class="w g">
   <div><h2>Tiga komponen. <em>Satu rekomendasi.</em></h2><p class="n">Rata-rata penilaian rekan tampil setelah minimal dua penilaian, dan pada kondisi tertentu disembunyikan untuk menjaga anonimitas. Skor memberi konteks, bukan keputusan akhir. Keputusan nilai akhir ada pada dosen.</p></div>
   <div>
-    <div class="sc3" aria-hidden="true"><div class="world" id="world"><div class="flr"></div><div class="bx" data-st="--bx:-1"><i class="bf b-f"></i><i class="bf b-b"></i><i class="bf b-l"></i><i class="bf b-r"></i><i class="bf b-t"></i></div><div class="bx" data-st="--bx:0"><i class="bf b-f"></i><i class="bf b-b"></i><i class="bf b-l"></i><i class="bf b-r"></i><i class="bf b-t"></i></div><div class="bx" data-st="--bx:1"><i class="bf b-f"></i><i class="bf b-b"></i><i class="bf b-l"></i><i class="bf b-r"></i><i class="bf b-t"></i></div></div></div><div class="cms"><div class="cm" data-w="40"><small>Penyelesaian tugas berbobot</small><strong><span>0</span>%</strong><div class="tr"><u></u></div></div>
-    <div class="cm" data-w="20"><small>Ketepatan waktu</small><strong><span>0</span>%</strong><div class="tr"><u></u></div></div>
-    <div class="cm" data-w="40"><small>Penilaian rekan</small><strong><span>0</span>%</strong><div class="tr"><u></u></div></div>
+    <div class="sc3" aria-hidden="true"><div class="world" id="world"><div class="flr"></div><div class="bx" data-st="--bx:-1;--bh-k:1"><i class="bf b-f"></i><i class="bf b-b"></i><i class="bf b-l"></i><i class="bf b-r"></i><i class="bf b-t"></i></div><div class="bx" data-st="--bx:0;--bh-k:.5"><i class="bf b-f"></i><i class="bf b-b"></i><i class="bf b-l"></i><i class="bf b-r"></i><i class="bf b-t"></i></div><div class="bx" data-st="--bx:1;--bh-k:1"><i class="bf b-f"></i><i class="bf b-b"></i><i class="bf b-l"></i><i class="bf b-r"></i><i class="bf b-t"></i></div></div></div><div class="cms"><div class="cm" data-w="40"><small>Penyelesaian tugas berbobot</small><strong>40%</strong><div class="tr"><u></u></div></div>
+    <div class="cm" data-w="20"><small>Ketepatan waktu</small><strong>20%</strong><div class="tr"><u></u></div></div>
+    <div class="cm" data-w="40"><small>Penilaian rekan</small><strong>40%</strong><div class="tr"><u></u></div></div>
   </div></div></div></section>
 
 <section class="pin" id="alur"><div class="stg"><div class="w" data-st="position:relative;height:100%;width:min(1240px,100% - 3rem)">
@@ -66,8 +71,6 @@
   <div class="rail"><u id="rail"></u></div><div class="cb" aria-hidden="true"><div class="cube" id="cube"><div class="f" data-st="transform:rotateY(0deg) translateZ(var(--h))">01</div><div class="f" data-st="transform:rotateY(90deg) translateZ(var(--h))">02</div><div class="f" data-st="transform:rotateY(180deg) translateZ(var(--h))">03</div><div class="f" data-st="transform:rotateY(270deg) translateZ(var(--h))">04</div><div class="f tp"></div></div></div>
 </div></div></section>
 
-<div class="mq" aria-hidden="true"><div id="mq">Tugas <b>/</b> Progres <b>/</b> Bukti <b>/</b> Penilaian <b>/</b> Laporan <b>/</b> Tugas <b>/</b> Progres <b>/</b> Bukti <b>/</b> Penilaian <b>/</b> Laporan</div></div>
-
 <section class="pr" id="peran"><div class="rs"><div class="w">
   <h2>Tanggung jawab yang jelas untuk setiap peran.</h2>
   <div class="tabs" role="tablist" aria-label="Sorot peran"><button class="tb on" type="button" role="tab" aria-selected="true" data-t="0">Mahasiswa</button><button class="tb" type="button" role="tab" aria-selected="false" data-t="1">Ketua</button><button class="tb" type="button" role="tab" aria-selected="false" data-t="2">Dosen</button></div>
@@ -77,7 +80,7 @@
   <tr><th scope="row">Bisa</th><td data-c="0">Melihat tugas, mencatat perkembangan pekerjaan, dan menilai rekan</td><td data-c="1">Membuat proyek, menambah anggota, membagikan tugas, serta memantau progres dan laporan</td><td data-c="2">Memantau pekerjaan kelompok dan meninjau laporan kontribusi</td></tr>
   <tr><th scope="row">Catatan</th><td data-c="0">Penilaian rekan dijaga anonimitasnya</td><td data-c="1">Tugas punya bobot dan tenggat</td><td data-c="2">Keputusan nilai akhir tetap pada dosen</td></tr></tbody></table></div></section>
 
-<section class="fq"><div class="w" data-st="max-width:900px"><h2>Pertanyaan umum.</h2>
+<section class="fq" id="faq"><div class="w" data-st="max-width:900px"><h2>Pertanyaan umum.</h2>
   <details><summary>Apakah skor menentukan nilai akhir?</summary><p>Tidak. Skor hanya rekomendasi untuk ditinjau; keputusan nilai akhir tetap ada pada dosen.</p></details>
   <details><summary>Siapa yang melihat penilaian rekan?</summary><p>Rata-rata penilaian rekan ditampilkan setelah minimal dua penilaian, dan pada kondisi tertentu disembunyikan untuk menjaga anonimitas.</p></details>
   <details><summary>Bukti pekerjaan apa yang bisa dilampirkan?</summary><p>Tautan atau screenshot dapat disertakan pada catatan progres.</p></details>
