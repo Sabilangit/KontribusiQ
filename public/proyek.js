@@ -111,6 +111,7 @@ window.Proyek = (() => {
   let dibangun = false;
   const kotor = new Set(URUTAN);
   const terbuka = new Map(); // id tugas -> Set("progres" | "riwayat")
+  const tabBadges = new Map();
 
   const alertDi = (wadah, teks) => wadah.replaceChildren(alertGalat(teks));
   const terlambat = (t) => t.persen < 100 && t.deadline && t.deadline < ctx.hariIni;
@@ -164,6 +165,7 @@ window.Proyek = (() => {
       el("p", { class: "proj-progress-label" }, "Progres proyek"),
       pp === null ? el("span", { class: "muted" }, "Belum ada tugas") : progres(pp, p.nama));
 
+    perbaruiJumlahTab();
     projHead.hidden = false;
   }
 
@@ -535,13 +537,23 @@ window.Proyek = (() => {
     }
   }
 
+  function perbaruiJumlahTab() {
+    if (tabBadges.has("tugas")) tabBadges.get("tugas").textContent = String(ctx.tugas.length);
+    if (tabBadges.has("anggota")) tabBadges.get("anggota").textContent = String(ctx.anggota.length);
+  }
+
   function bangunTabs() {
     const tersedia = URUTAN.filter((k) => TAB[k] && TAB[k].boleh(ctx));
+    tabBadges.clear();
     tablist.replaceChildren(...tersedia.map((k) => {
+      const jumlah = (k === "tugas" || k === "anggota")
+        ? el("span", { class: "tab-count" }, String(k === "tugas" ? ctx.tugas.length : ctx.anggota.length))
+        : null;
+      if (jumlah) tabBadges.set(k, jumlah);
       const tab = el("button", {
         role: "tab", type: "button", class: "tab", id: "tab-" + k,
         "aria-controls": "panel-" + k, "aria-selected": "false", tabindex: "-1",
-      }, LABEL_TAB[k]);
+      }, LABEL_TAB[k], jumlah);
       tab.addEventListener("click", () => {
         location.hash = k;
       });

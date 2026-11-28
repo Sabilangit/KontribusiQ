@@ -133,6 +133,30 @@
         el("tbody", {}, ...baris)));
   }
 
+  function kartuBobot(b) {
+    const seg = (kelas, bobot) => {
+      const s = el("span", { class: "weight-seg " + kelas });
+      s.style.flexGrow = String(Number(bobot) || 0);
+      return s;
+    };
+    const item = (kelas, label, bobot) =>
+      el("span", { class: "weight-leg-item" },
+        el("span", { class: "weight-dot " + kelas, "aria-hidden": "true" }),
+        `${label} ${bobot}%`);
+    return el("div", { class: "panel weight-card" },
+      el("div", { class: "weight-head" },
+        el("strong", {}, "Komposisi skor rekomendasi"),
+        el("span", { class: "tnum" }, "Total 100%")),
+      el("div", { class: "weight-bar", "aria-hidden": "true" },
+        seg("weight-tugas", b.tugas),
+        seg("weight-waktu", b.waktu),
+        seg("weight-nilai", b.penilaian)),
+      el("div", { class: "weight-legend" },
+        item("weight-tugas", "Tugas", b.tugas),
+        item("weight-waktu", "Ketepatan waktu", b.waktu),
+        item("weight-nilai", "Penilaian rekan", b.penilaian)));
+  }
+
   async function renderKontribusi(panel, ctx) {
     const mahasiswa = ctx.user.role === "mahasiswa" && ctx.project.peran_proyek !== "ketua";
     const aksi = el("div", { class: "aksi" },
@@ -146,6 +170,7 @@
       panel.replaceChildren(
         kepala,
         el("div", { class: "alert alert-info kontribusi-info" }, UI.ikon("info"), el("p", {}, data.catatan)),
+        kartuBobot(data.bobot),
         tabelKontribusi(data));
     } catch (e) {
       panel.replaceChildren(kepala, alertGalat(e.message, tombolUlang("Coba lagi", () => renderKontribusi(panel, ctx))));

@@ -8,6 +8,19 @@
   inputNama.value = user.nama;
   document.getElementById("email").value = user.email;
 
+  const bagianNama = String(user.nama || "").trim().split(/\s+/).filter(Boolean);
+  document.getElementById("profilAvatar").textContent =
+    ((bagianNama[0] || "?").charAt(0) + (bagianNama[1] || "").charAt(0)).toUpperCase();
+  document.getElementById("profilNama").textContent = user.nama;
+  document.getElementById("profilEmail").textContent = user.email;
+  const labelPeran = {
+    admin: "Administrator",
+    dosen: "Dosen Pengampu",
+    ketua: "Mahasiswa · Ketua Proyek",
+    mahasiswa: "Mahasiswa",
+  };
+  document.getElementById("profilPeran").textContent = labelPeran[user.peranNavigasi] || labelPeran[user.role] || user.role;
+
   const PETA_GALAT_PASS = {
     "Password lama salah.": "password_lama",
     "Password baru minimal 8 karakter.": "password_baru",

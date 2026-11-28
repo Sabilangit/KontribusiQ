@@ -42,17 +42,19 @@ window.DashboardDosen = async (user) => {
       el("strong", {}, "Skor bukan nilai akhir."),
       el("p", {}, "Gunakan komponen dan bukti sebagai bahan pertimbangan. Pengawasan, bukan pengubahan pekerjaan.")));
 
-  const kpi = (label, nilai, bahaya) =>
-    el("div", { class: "kpi" + (bahaya ? " kpi-alert" : "") },
-      el("dt", {}, label),
-      el("dd", {}, bahaya ? UI.ikon("alert-triangle") : null, String(nilai)));
+  const kpi = (label, nilai, ikon, tone = "") =>
+    el("div", { class: "kpi" + (tone ? " kpi-" + tone : "") },
+      el("div", { class: "kpi-top" },
+        el("dt", {}, label),
+        el("span", { class: "kpi-ico", "aria-hidden": "true" }, UI.ikon(ikon))),
+      el("dd", {}, String(nilai)));
 
   function tampilKpi(r, perhatian) {
     kpis.replaceChildren(
-      kpi("Proyek", r.proyek, false),
-      kpi("Tugas", r.tugas, false),
-      kpi("Selesai", r.tugas_selesai, false),
-      kpi("Perlu perhatian", perhatian, perhatian > 0));
+      kpi("Proyek", r.proyek, "folder"),
+      kpi("Tugas", r.tugas, "clipboard-list"),
+      kpi("Selesai", r.tugas_selesai, "check-circle", "success"),
+      kpi("Perlu perhatian", perhatian, "alert-triangle", perhatian > 0 ? "alert" : ""));
   }
 
   function tampilKelompok(flagged, reportMap) {
@@ -126,7 +128,10 @@ window.DashboardDosen = async (user) => {
   function tampilMuat() {
     statusMuat.replaceChildren();
     kpis.replaceChildren(
-      ...["Proyek", "Tugas", "Selesai", "Perlu perhatian"].map((l) => el("div", { class: "kpi" }, el("dt", {}, l), el("dd", {}, "–"))));
+      kpi("Proyek", "–", "folder"),
+      kpi("Tugas", "–", "clipboard-list"),
+      kpi("Selesai", "–", "check-circle", "success"),
+      kpi("Perlu perhatian", "–", "alert-triangle"));
     isiKelompok.replaceChildren(skeleton(3));
     isiAktivitas.replaceChildren(skeleton(3));
   }

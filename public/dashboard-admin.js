@@ -39,16 +39,20 @@ window.DashboardAdmin = async (user) => {
             el("p", { class: "grp-help my-3-2" },
               "Admin membuat akun dosen dan melihat data. Admin tidak mengedit log, rating, tugas, atau skor mahasiswa."))))));
 
-  const kpi = (label, nilai) =>
-    el("div", { class: "kpi" }, el("dt", {}, label), el("dd", {}, String(nilai)));
+  const kpi = (label, nilai, ikon) =>
+    el("div", { class: "kpi" },
+      el("div", { class: "kpi-top" },
+        el("dt", {}, label),
+        el("span", { class: "kpi-ico", "aria-hidden": "true" }, UI.ikon(ikon))),
+      el("dd", {}, String(nilai)));
 
   function tampilKpi(counts) {
     kpis.replaceChildren(
-      kpi("Total pengguna", counts.total),
-      kpi("Mahasiswa", counts.mahasiswa),
-      kpi("Dosen", counts.dosen),
-      kpi("Admin", counts.admin),
-      kpi("Pengguna baru 7 hari", counts.baru_7_hari));
+      kpi("Total pengguna", counts.total, "users"),
+      kpi("Mahasiswa", counts.mahasiswa, "user"),
+      kpi("Dosen", counts.dosen, "book-open"),
+      kpi("Admin", counts.admin, "shield"),
+      kpi("Pengguna baru 7 hari", counts.baru_7_hari, "clock"));
   }
 
   function tampilAktivitas(terbaru) {

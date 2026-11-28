@@ -106,10 +106,12 @@
   }
 
   // ---------- Kartu angka ----------
-  function kpi(label, nilai, bahaya) {
-    return el("div", { class: "kpi" + (bahaya ? " kpi-alert" : "") },
-      el("dt", {}, label),
-      el("dd", {}, bahaya ? UI.ikon("alert-triangle") : null, String(nilai)));
+  function kpi(label, nilai, ikon, tone = "") {
+    return el("div", { class: "kpi" + (tone ? " kpi-" + tone : "") },
+      el("div", { class: "kpi-top" },
+        el("dt", {}, label),
+        el("span", { class: "kpi-ico", "aria-hidden": "true" }, UI.ikon(ikon))),
+      el("dd", {}, String(nilai)));
   }
 
   const terlambatSaya = (t) => t.persen < 100 && t.sisa_hari !== null && t.sisa_hari < 0;
@@ -119,18 +121,18 @@
     const telat = tugas.filter(terlambatSaya).length;
     const aktif = d.proyek.filter((p) => p.jumlah_tugas === 0 || p.tugas_selesai < p.jumlah_tugas).length;
     kpis.replaceChildren(
-      kpi("Proyek aktif", aktif, false),
-      kpi("Tugas saya", tugas.length, false),
-      kpi("Selesai", tugas.filter((t) => t.persen >= 100).length, false),
-      kpi("Terlambat", telat, telat > 0));
+      kpi("Proyek aktif", aktif, "folder"),
+      kpi("Tugas saya", tugas.length, "clipboard-list"),
+      kpi("Selesai", tugas.filter((t) => t.persen >= 100).length, "check-circle", "success"),
+      kpi("Terlambat", telat, "alert-triangle", telat > 0 ? "alert" : ""));
   }
 
   function tampilKpiSemua(r) {
     kpis.replaceChildren(
-      kpi("Proyek", r.proyek, false),
-      kpi("Tugas", r.tugas, false),
-      kpi("Selesai", r.tugas_selesai, false),
-      kpi("Terlambat", r.tugas_terlambat, r.tugas_terlambat > 0));
+      kpi("Proyek", r.proyek, "folder"),
+      kpi("Tugas", r.tugas, "clipboard-list"),
+      kpi("Selesai", r.tugas_selesai, "check-circle", "success"),
+      kpi("Terlambat", r.tugas_terlambat, "alert-triangle", r.tugas_terlambat > 0 ? "alert" : ""));
   }
 
   // ---------- Panel mahasiswa ----------
@@ -157,7 +159,7 @@
 
   function itemPengingat(n) {
     const j = JENIS_NOTIF[n.jenis] || JENIS_NOTIF.tanpa_pembaruan;
-    return el("a", { class: "rem-item", href: "/proyek.html?id=" + n.project_id },
+    return el("a", { class: "rem-item rem-" + (n.jenis || "tanpa_pembaruan"), href: "/proyek.html?id=" + n.project_id },
       badge(j.label, j.kelas, j.ikon),
       el("span", { class: "rem-text" }, n.pesan));
   }

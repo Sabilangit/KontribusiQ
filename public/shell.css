@@ -28,7 +28,6 @@
 .menu-item:hover { background: var(--surface-sunken); }
 .menu-item .icon { width: 1rem; height: 1rem; color: var(--text-2); }
 @media (max-width: 639px) { .user-name { display: none; } }
-@media (max-width: 479px) { .brand-text { display: none; } }
 
 /* ---------- Halaman ---------- */
 .page { width: min(72rem, 100% - 2rem); margin-inline: auto; padding: var(--s-5) 0 var(--s-8); }
@@ -40,17 +39,23 @@
 .page-sub { margin: var(--s-1) 0 0; color: var(--text-2); font-size: var(--fs-sm); }
 @media (min-width: 768px) { .page-head h1 { font-size: var(--fs-2xl); } .page { padding-top: var(--s-6); } }
 
-.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-panel); }
+.panel {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--r-panel); box-shadow: var(--shadow-card);
+}
 .panel-head {
   display: flex; align-items: center; justify-content: space-between; gap: var(--s-3);
-  padding: var(--s-4) var(--s-5); border-bottom: 1px solid var(--border);
+  padding: var(--s-4) var(--s-5); border-bottom: 1px solid var(--border-subtle);
 }
-.panel-head h2 { font-size: var(--fs-md); letter-spacing: -0.01em; }
+.panel-head h2 { font-family: var(--font-display); font-size: var(--fs-md); font-weight: 700; letter-spacing: -0.015em; }
 .panel-body { padding: var(--s-2) var(--s-5) var(--s-4); }
 .panel-form { padding-top: var(--s-4); }
 .panel-form [role="alert"]:not(:empty) { margin-bottom: var(--s-4); }
 .muted { color: var(--text-2); }
-.angka-besar { color: var(--primary); font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.angka-besar {
+  color: var(--primary); font-family: var(--font-display); font-size: 2rem; font-weight: 800;
+  letter-spacing: -0.03em; font-variant-numeric: tabular-nums;
+}
 
 /* ---------- Strip angka ---------- */
 .stats {
@@ -81,8 +86,8 @@
 
 /* ---------- Progres ---------- */
 .progress { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
-.progress-track { flex: 1; height: 0.5rem; overflow: hidden; background: #e4e7ed; border-radius: 99px; }
-.progress-fill { display: block; height: 100%; background: var(--primary); border-radius: 99px; }
+.progress-track { flex: 1; height: 0.5rem; overflow: hidden; background: var(--track-bg); border-radius: var(--r-pill); }
+.progress-fill { display: block; height: 100%; background: var(--primary); border-radius: var(--r-pill); }
 .progress-fill.done { background: var(--success); }
 .progress-val {
   min-width: 2.75rem; text-align: right; color: var(--text-2);
@@ -131,11 +136,16 @@
 .table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
 .table th, .table td {
   padding: var(--s-3) var(--s-4); text-align: left; vertical-align: middle;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.table thead th {
+  background: var(--bg); color: var(--text-2);
+  font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
   border-bottom: 1px solid var(--border);
 }
-.table thead th { background: var(--surface-sunken); color: var(--text-2); font-size: var(--fs-xs); font-weight: 600; }
+.table tbody tr { transition: background-color var(--t-fast) var(--ease); }
 .table tbody tr:last-child > * { border-bottom: 0; }
-.table tbody tr:hover { background: #fafbfc; }
+.table tbody tr:hover { background: var(--surface-hover); }
 .cell-nama { font-weight: 400; }
 .cell-nama a { color: var(--text); font-weight: 600; text-decoration: none; }
 .cell-nama a:hover { text-decoration: underline; }
@@ -147,7 +157,7 @@
     position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0);
   }
   .table, .table tbody, .table tr, .table th, .table td { display: block; }
-  .table tr { padding: var(--s-3) var(--s-4); border-bottom: 1px solid var(--border); }
+  .table tr { padding: var(--s-4); border-bottom: 1px solid var(--border); }
   .table tbody tr:last-child { border-bottom: 0; }
   .table th, .table td { padding: var(--s-1) 0; border: 0; }
   .table td { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
@@ -158,7 +168,7 @@
 
 /* ---------- Skeleton dan state kosong ---------- */
 .skeleton-list { display: grid; gap: var(--s-3); padding: var(--s-3) 0; }
-.skeleton { display: block; height: 1rem; border-radius: 4px; background: #e4e7ed; animation: denyut 1.2s ease-in-out infinite; }
+.skeleton { display: block; height: 1rem; border-radius: 4px; background: var(--track-bg); animation: denyut 1.2s ease-in-out infinite; }
 .skeleton-list .skeleton:nth-child(3n + 1) { width: 90%; }
 .skeleton-list .skeleton:nth-child(3n + 2) { width: 70%; }
 .skeleton-list .skeleton:nth-child(3n) { width: 80%; }
@@ -174,7 +184,9 @@
   background: var(--surface); color: var(--text);
   border: 1px solid var(--border); border-radius: var(--r-panel); box-shadow: var(--shadow-pop);
 }
-.dialog::backdrop { background: rgb(22 33 58 / 0.5); }
+.dialog[open] { animation: dlg-masuk var(--t-base) var(--ease-expo); }
+@keyframes dlg-masuk { from { opacity: 0; transform: translateY(8px) scale(0.985); } }
+.dialog::backdrop { background: rgb(12 21 38 / 0.52); }
 .dialog-head {
   display: flex; align-items: center; justify-content: space-between; gap: var(--s-3);
   padding: var(--s-4) var(--s-5); border-bottom: 1px solid var(--border);

@@ -5,28 +5,33 @@
    ========================================================== */
 
 :root {
-  /* Permukaan */
-  --bg: #f8fafc;
+  /* Permukaan (Editorial Blueprint, selaras landing page) */
+  --bg: #f4f7fc;
   --surface: #ffffff;
-  --surface-sunken: #f1f5f9;
-  --ink-panel: #0f172a;
+  --surface-sunken: #eaf0fa;
+  --surface-hover: #f7faff;
+  --ink-panel: #0c1526;
+  --ink-panel-2: #14213b;
 
   /* Garis */
-  --border: #e2e8f0;
-  --border-control: #7a889d;
+  --border: #d3ddee;
+  --border-subtle: #e4ebf6;
+  --border-control: #8b9bb8;
 
   /* Teks */
-  --text: #0f172a;
-  --text-2: #475569;
+  --text: #0c1526;
+  --text-2: #4f5f7a;
   --text-on-dark: #ffffff;
-  --text-on-dark-2: #cbd5e1;
+  --text-on-dark-2: #b8c7e0;
 
   /* Aksi */
-  --primary: #2563eb;
-  --primary-hover: #1d4ed8;
-  --primary-soft: #eff6ff;
+  --primary: #1f5eff;
+  --primary-hover: #1749cc;
+  --primary-soft: #e9f0ff;
+  --primary-soft-2: #d0dfff;
+  --primary-on-dark: #6b97ff;
 
-  /* Status */
+  /* Status & komponen */
   --success: #0b6b50;
   --success-bg: #e3f4ee;
   --success-border: #a9dcc9;
@@ -34,13 +39,20 @@
   --warning-bg: #fdf0d5;
   --warning-border: #ebcb8b;
   --error: #b3261e;
+  --error-hover: #931f18;
   --error-bg: #fcebea;
   --error-border: #eab1ad;
   --info: #1b5a9e;
   --info-bg: #e6effa;
   --info-border: #afc9e6;
+  --track-bg: #dde5f2;
+  --badge-bg: #eaf0fa;
+  --disabled-bg: #e6ecf6;
+  --star-muted: #93a2bc;
+  --star-active: #c27803;
 
   /* Tipografi */
+  --font-display: "Bricolage Grotesque", "Plus Jakarta Sans", system-ui, sans-serif;
   --font: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --fs-xs: 0.75rem;
   --fs-sm: 0.875rem;
@@ -62,15 +74,18 @@
   --s-7: 3rem;
   --s-8: 4rem;
 
-  /* Bentuk */
-  --r-control: 8px;
-  --r-panel: 12px;
-  --shadow-pop: 0 4px 16px rgb(15 23 42 / 0.12), 0 1px 3px rgb(15 23 42 / 0.08);
+  /* Bentuk & bayangan */
+  --r-control: 10px;
+  --r-panel: 16px;
+  --r-pill: 999px;
+  --shadow-card: 0 1px 2px rgb(12 21 38 / 0.04), 0 6px 20px -12px rgb(12 21 38 / 0.12);
+  --shadow-pop: 0 12px 32px -10px rgb(12 21 38 / 0.2), 0 2px 6px rgb(12 21 38 / 0.08);
 
   /* Gerak */
   --t-fast: 120ms;
-  --t-base: 160ms;
+  --t-base: 180ms;
   --ease: ease-out;
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
 
   /* Ukuran kontrol (area sentuh nyaman) */
   --h-control: 2.75rem;
@@ -91,16 +106,20 @@ body {
   font: 400 var(--fs-md) / var(--lh-body) var(--font);
 }
 
-h1, h2, h3, h4 { margin: 0; line-height: var(--lh-tight); letter-spacing: -0.02em; }
-h1 { font-size: var(--fs-2xl); font-weight: 700; }
+h1, h2, h3, h4 {
+  margin: 0; font-family: var(--font-display); line-height: var(--lh-tight);
+  letter-spacing: -0.025em; text-wrap: balance;
+}
+h1 { font-size: var(--fs-2xl); font-weight: 800; }
 h2 { font-size: var(--fs-xl); font-weight: 700; }
-h3 { font-size: var(--fs-lg); font-weight: 600; }
+h3 { font-size: var(--fs-lg); font-weight: 700; }
 p { margin: 0 0 var(--s-4); }
 
 :where(a) { color: var(--primary); text-underline-offset: 0.2em; }
 :where(a:hover) { color: var(--primary-hover); }
 
-button { font: inherit; }
+button { font: inherit; touch-action: manipulation; }
+a { touch-action: manipulation; }
 
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .on-dark :focus-visible { outline-color: #ffffff; }
@@ -134,17 +153,17 @@ button { font: inherit; }
 .brand {
   display: inline-flex; align-items: center; gap: var(--s-2);
   color: inherit; text-decoration: none;
-  font-size: var(--fs-lg); font-weight: 700; letter-spacing: -0.02em;
+  font-family: var(--font-display); font-size: 1.3rem; font-weight: 800; letter-spacing: -0.03em;
 }
 .brand-mark {
-  display: grid; place-items: center; width: 2rem; height: 2rem;
-  background: var(--primary); color: #ffffff;
-  border-radius: var(--r-control); font-weight: 700;
+  display: none; place-items: center; width: 2.25rem; height: 2.25rem;
+  background: var(--ink-panel); color: #ffffff;
+  border-radius: var(--r-control); font-family: var(--font-display); font-weight: 800;
 }
 .brand-q { color: var(--primary); }
 .on-dark .brand { color: var(--text-on-dark); }
 .on-dark .brand-mark { background: #ffffff; color: var(--ink-panel); }
-.on-dark .brand-q { color: #9db4ff; }
+.on-dark .brand-q { color: var(--primary-on-dark); }
 
 /* ---------- Tombol ---------- */
 .btn {
@@ -155,17 +174,23 @@ button { font: inherit; }
   text-decoration: none; cursor: pointer;
   transition: background-color var(--t-fast) var(--ease),
               border-color var(--t-fast) var(--ease),
-              color var(--t-fast) var(--ease);
+              color var(--t-fast) var(--ease),
+              box-shadow var(--t-fast) var(--ease),
+              transform var(--t-fast) var(--ease);
 }
+.btn:active:not(:disabled) { transform: scale(0.98); }
 .btn .icon { width: 1rem; height: 1rem; }
-.btn-primary { background: var(--primary); color: #ffffff; }
+.btn-primary {
+  background: var(--primary); color: #ffffff;
+  box-shadow: 0 1px 2px rgb(12 21 38 / 0.12);
+}
 .btn-primary:hover { background: var(--primary-hover); color: #ffffff; }
 .btn-secondary { background: var(--surface); color: var(--text); border-color: var(--border-control); }
-.btn-secondary:hover { background: var(--surface-sunken); color: var(--text); }
+.btn-secondary:hover { background: var(--surface-sunken); border-color: var(--text-2); color: var(--text); }
 .btn-quiet { background: transparent; color: var(--primary); }
 .btn-quiet:hover { background: var(--primary-soft); color: var(--primary-hover); }
 .btn-danger { background: var(--error); color: #ffffff; }
-.btn-danger:hover { background: #931f18; color: #ffffff; }
+.btn-danger:hover { background: var(--error-hover); color: #ffffff; }
 .btn-quiet.btn-danger { background: transparent; color: var(--error); }
 .btn-quiet.btn-danger:hover { background: var(--error-bg); color: var(--error); }
 .btn-sm { min-height: var(--h-control-sm); padding: 0 var(--s-3); }
@@ -174,7 +199,7 @@ button { font: inherit; }
 }
 .btn-block { width: 100%; }
 .btn:disabled:not([aria-busy="true"]) {
-  background: #e4e7ed; border-color: transparent; color: var(--text-2); cursor: not-allowed;
+  background: var(--disabled-bg); border-color: transparent; color: var(--text-2); cursor: not-allowed;
 }
 .btn[aria-busy="true"] { cursor: progress; }
 .btn[aria-busy="true"]::before {
@@ -193,12 +218,15 @@ button { font: inherit; }
   background: var(--surface); color: var(--text);
   border: 1px solid var(--border-control); border-radius: var(--r-control);
   font: inherit; font-size: var(--fs-md);
-  transition: border-color var(--t-fast) var(--ease);
+  transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
 }
 .input:hover { border-color: var(--text-2); }
-.input:focus-visible { outline: 2px solid var(--primary); outline-offset: 0; border-color: var(--primary); }
+.input:focus-visible {
+  outline: 2px solid var(--primary); outline-offset: 0;
+  border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft);
+}
 .input[aria-invalid="true"] { border-color: var(--error); }
-.input[aria-invalid="true"]:focus-visible { outline-color: var(--error); }
+.input[aria-invalid="true"]:focus-visible { outline-color: var(--error); box-shadow: 0 0 0 3px var(--error-bg); }
 .field-error {
   display: flex; align-items: flex-start; gap: 6px; margin: 0;
   font-size: var(--fs-xs); font-weight: 500; color: var(--error);
@@ -232,9 +260,9 @@ button { font: inherit; }
 /* ---------- Badge ---------- */
 .badge {
   display: inline-flex; align-items: center; gap: var(--s-1);
-  padding: 2px var(--s-2); border-radius: var(--r-control);
-  background: #e9ecf2; color: var(--text-2);
-  font-size: var(--fs-xs); font-weight: 600; line-height: 1.5; white-space: nowrap;
+  padding: 3px 10px; border-radius: var(--r-pill);
+  background: var(--badge-bg); color: var(--text-2);
+  font-size: var(--fs-xs); font-weight: 600; line-height: 1.45; white-space: nowrap;
 }
 .badge .icon { width: 0.875rem; height: 0.875rem; }
 .badge-primary { background: var(--primary-soft); color: var(--primary); }

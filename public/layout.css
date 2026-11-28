@@ -47,7 +47,14 @@ body.app-shell.sidebar-collapsed { grid-template-columns: 4.5rem minmax(0, 1fr);
 .side-link-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-entry > .side-link:only-child { grid-column: 1 / -1; }
 .side-link:hover { background: var(--surface-sunken); color: var(--text); }
-.side-link[aria-current="page"] { background: var(--primary-soft); color: var(--primary-hover); font-weight: 600; }
+.side-link[aria-current="page"] {
+  position: relative; background: var(--primary-soft); color: var(--primary); font-weight: 600;
+}
+.side-link[aria-current="page"]::before {
+  content: ""; position: absolute; left: 0; top: 0.55rem; bottom: 0.55rem;
+  width: 3px; border-radius: var(--r-pill); background: var(--primary);
+}
+body.sidebar-collapsed .side-link[aria-current="page"]::before { display: none; }
 .side-toggle {
   display: grid; place-items: center; width: 2.75rem; height: 2.75rem;
   background: transparent; border: 0; border-radius: var(--r-control); color: var(--text-2); cursor: pointer;
@@ -67,14 +74,18 @@ body.app-shell.sidebar-collapsed { grid-template-columns: 4.5rem minmax(0, 1fr);
 .sidebar-bottom { margin-top: auto; display: grid; gap: var(--s-2); padding-top: var(--s-4); }
 .side-user {
   display: flex; align-items: center; gap: var(--s-3); min-width: 0;
-  padding: var(--s-3); background: var(--surface-sunken); border-radius: var(--r-panel); color: var(--text); text-decoration: none;
+  padding: var(--s-3); background: var(--bg); border: 1px solid var(--border-subtle);
+  border-radius: var(--r-panel); color: var(--text); text-decoration: none;
+  transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
 }
+.side-user:hover { border-color: var(--border); background: var(--primary-soft); }
 .side-user div { min-width: 0; }
 .side-user strong { display: block; overflow: hidden; font-size: var(--fs-sm); text-overflow: ellipsis; white-space: nowrap; }
 .side-user .peran { font-size: var(--fs-xs); color: var(--text-2); }
 .side-close { display: none; }
 body.sidebar-collapsed .sidebar { padding-inline: var(--s-2); }
 body.sidebar-collapsed .sidebar-top { justify-content: center; padding-inline: 0; }
+body.sidebar-collapsed .brand-mark { display: grid; }
 body.sidebar-collapsed .brand-text,
 body.sidebar-collapsed .sidebar-label,
 body.sidebar-collapsed .side-link-text,
@@ -106,10 +117,14 @@ body.sidebar-collapsed .side-user { justify-content: center; padding-inline: 0; 
 .app-search-box > .icon { position: absolute; z-index: 1; left: var(--s-3); top: 50%; width: 1rem; height: 1rem; color: var(--text-2); transform: translateY(-50%); pointer-events: none; }
 .app-search-input {
   width: 100%; height: 2.75rem; padding: 0 var(--s-3) 0 2.25rem;
-  border: 1px solid var(--border); border-radius: var(--r-control);
-  background: var(--surface-sunken); color: var(--text); font: inherit;
+  border: 1px solid var(--border); border-radius: var(--r-pill);
+  background: var(--bg); color: var(--text); font: inherit;
+  transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
 }
-.app-search-input:focus { outline: 2px solid var(--primary-soft); border-color: var(--primary); background: var(--surface); }
+.app-search-input:focus {
+  outline: 2px solid var(--primary-soft); border-color: var(--primary);
+  background: var(--surface); box-shadow: 0 0 0 3px var(--primary-soft);
+}
 .app-search-close { display: none; margin: 0; flex-shrink: 0; }
 .app-search-scrim { display: none; }
 .app-search-results {
@@ -126,7 +141,10 @@ body.sidebar-collapsed .side-user { justify-content: center; padding-inline: 0; 
 .app-search-empty { margin: 0; padding: var(--s-3); color: var(--text-2); font-size: var(--fs-sm); }
 @media (max-width: 639px) {
   .app-search { width: 2.75rem; }
-  .app-search:not(.is-open) .app-search-input { padding: 0; color: transparent; caret-color: transparent; cursor: pointer; }
+  .app-search:not(.is-open) .app-search-input {
+    padding: 0; border-radius: var(--r-control);
+    color: transparent; caret-color: transparent; cursor: pointer;
+  }
   .app-search:not(.is-open) .app-search-input::placeholder { color: transparent; }
   .app-search:not(.is-open) .app-search-input::-webkit-search-cancel-button { display: none; }
   .app-search:not(.is-open) .app-search-box > .icon { left: 50%; transform: translate(-50%, -50%); }
@@ -136,9 +154,17 @@ body.sidebar-collapsed .side-user { justify-content: center; padding-inline: 0; 
     width: auto; height: 4.25rem; padding: 0 var(--s-4);
     background: var(--surface); border-bottom: 1px solid var(--border); box-shadow: var(--shadow-pop);
   }
+  .app-search.is-open .app-search-input { border-radius: var(--r-control); background: var(--bg); }
   .app-search.is-open .app-search-close { display: grid; }
-  .app-search-scrim { display: block; position: fixed; inset: 0; z-index: 75; background: rgb(15 23 42 / 0.35); }
+  .app-search-scrim { display: block; position: fixed; inset: 0; z-index: 75; background: rgb(12 21 38 / 0.4); }
   .app-search-results { position: fixed; left: var(--s-4); right: var(--s-4); top: 4.75rem; z-index: 81; width: auto; }
+}
+@media (max-width: 479px) {
+  .appbar-konteks > strong,
+  .appbar-konteks > span[aria-hidden="true"] { display: none; }
+  .appbar-konteks > span:last-child {
+    color: var(--text); font-weight: 700; overflow: hidden; text-overflow: ellipsis;
+  }
 }
 .icon-link {
   position: relative; display: grid; place-items: center; width: 2.75rem; height: 2.75rem;
@@ -168,6 +194,7 @@ body.sidebar-collapsed .side-user { justify-content: center; padding-inline: 0; 
   body.sidebar-collapsed .sidebar { width: min(18rem, 85vw); padding: var(--s-4) var(--s-3); }
   body.sidebar-collapsed .sidebar-top { justify-content: space-between; padding: var(--s-1) var(--s-2) var(--s-5); }
   body.sidebar-collapsed .sidebar-top-actions { flex-direction: row; }
+  body.sidebar-collapsed .brand-mark { display: none; }
   body.sidebar-collapsed .brand-text,
   body.sidebar-collapsed .sidebar-label,
   body.sidebar-collapsed .side-link-text,

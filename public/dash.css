@@ -1,18 +1,22 @@
-/* Komponen dashboard (desain M01) */
+/* Komponen dashboard (Editorial Workspace) */
 .crumbs { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-3); color: var(--text-2); font-size: var(--fs-xs); }
 .crumbs [aria-current] { color: var(--text); font-weight: 600; }
-.dash-title { font-size: clamp(1.5rem, 1.1rem + 1.8vw, 2.25rem); letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.dash-title {
+  font-family: var(--font-display); font-size: clamp(1.6rem, 1.15rem + 1.8vw, 2.35rem);
+  font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; overflow-wrap: anywhere;
+}
 .dash-lead { max-width: 62ch; margin: var(--s-2) 0 var(--s-4); color: var(--text-2); font-size: var(--fs-sm); }
 
 .pills { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-5); }
 .pill {
   display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 var(--s-4);
   background: var(--surface); color: var(--text);
-  border: 1px solid var(--border-control); border-radius: var(--r-control);
+  border: 1px solid var(--border); border-radius: var(--r-pill);
+  box-shadow: 0 1px 2px rgb(12 21 38 / 0.04);
   font-size: var(--fs-sm); font-weight: 600; text-decoration: none;
-  transition: background-color var(--t-fast) var(--ease);
+  transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
-.pill:hover { background: var(--surface-sunken); color: var(--text); }
+.pill:hover { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
 .pill-primary { background: var(--primary); border-color: var(--primary); color: #ffffff; }
 .pill-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); color: #ffffff; }
 
@@ -20,13 +24,29 @@
 @media (min-width: 768px) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (min-width: 768px) { .kpis-admin { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 1100px) { .kpis-admin { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
-.kpi { padding: var(--s-4) var(--s-5); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-panel); }
-.kpi dt { color: var(--text-2); font-size: var(--fs-sm); }
+.kpi {
+  padding: var(--s-4) var(--s-5); background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--r-panel);
+  box-shadow: var(--shadow-card);
+  transition: border-color var(--t-fast) var(--ease);
+}
+.kpi:hover { border-color: var(--border-control); }
+.kpi-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.kpi dt { color: var(--text-2); font-size: var(--fs-sm); font-weight: 500; }
+.kpi-ico {
+  display: grid; place-items: center; width: 2rem; height: 2rem; flex-shrink: 0;
+  border-radius: var(--r-control); background: var(--primary-soft); color: var(--primary);
+}
+.kpi-ico .icon { width: 1rem; height: 1rem; }
+.kpi-success .kpi-ico { background: var(--success-bg); color: var(--success); }
 .kpi dd {
   display: flex; align-items: center; gap: var(--s-2); margin: var(--s-2) 0 0;
-  font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
+  font-family: var(--font-display); font-size: 2rem; font-weight: 800;
+  letter-spacing: -0.03em; font-variant-numeric: tabular-nums;
 }
-.kpi dd .icon { width: 1.5rem; height: 1.5rem; }
+.kpi dd .icon { width: 1.35rem; height: 1.35rem; }
+.kpi-alert { border-color: var(--error-border); }
+.kpi-alert .kpi-ico { background: var(--error-bg); color: var(--error); }
 .kpi-alert dd { color: var(--error); }
 
 .dash-cols { display: grid; gap: var(--s-5); margin-bottom: var(--s-5); }
@@ -43,15 +63,40 @@
 .prio-meta .late { display: inline-flex; align-items: center; gap: 4px; color: var(--error); font-weight: 600; }
 .prio-meta .late .icon { width: 0.875rem; height: 0.875rem; }
 
-.rem-item { display: grid; gap: var(--s-1); padding: var(--s-3) 0; border-bottom: 1px solid var(--border); color: var(--text); text-decoration: none; }
+.rem-item {
+  display: grid; gap: var(--s-1); padding: var(--s-3) var(--s-3) var(--s-3) var(--s-4);
+  border-bottom: 1px solid var(--border-subtle); border-left: 3px solid var(--border);
+  color: var(--text); text-decoration: none;
+  transition: background-color var(--t-fast) var(--ease);
+}
 .rem-item:last-of-type { border-bottom: 0; }
 .rem-item .badge { justify-self: start; }
 .rem-text { font-size: var(--fs-sm); }
+.rem-item:hover { background: var(--surface-hover); }
 .rem-item:hover .rem-text { text-decoration: underline; }
+.rem-terlambat { border-left-color: var(--error); }
+.rem-segera { border-left-color: var(--warning); }
+.rem-tanpa_pembaruan { border-left-color: var(--info); }
 
-.note-card { margin-bottom: var(--s-5); padding: var(--s-4) var(--s-5); }
-.note-card strong { display: block; margin-bottom: var(--s-1); font-size: var(--fs-md); }
+.note-card {
+  margin-bottom: var(--s-5); padding: var(--s-4) var(--s-5);
+  background: var(--primary-soft); border-color: var(--primary-soft-2); border-left: 4px solid var(--primary);
+}
+.note-card strong { display: block; margin-bottom: var(--s-1); font-family: var(--font-display); font-size: var(--fs-md); color: var(--text); }
 .note-card p { margin: 0; color: var(--text-2); font-size: var(--fs-sm); }
+
+.profile-hero {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4);
+  margin-bottom: var(--s-5); padding: var(--s-5);
+}
+.profile-avatar {
+  display: grid; place-items: center; width: 3.5rem; height: 3.5rem; flex-shrink: 0;
+  border-radius: 50%; background: var(--ink-panel); color: var(--text-on-dark);
+  font-family: var(--font-display); font-size: var(--fs-lg); font-weight: 800;
+}
+.profile-meta { flex: 1; min-width: 12rem; }
+.profile-meta h2 { font-size: var(--fs-lg); margin-bottom: 2px; }
+.profile-meta p { margin: 0; color: var(--text-2); font-size: var(--fs-sm); word-break: break-word; }
 
 .mt-3 { margin-top: var(--s-3); }
 .mt-4 { margin-top: var(--s-4); }

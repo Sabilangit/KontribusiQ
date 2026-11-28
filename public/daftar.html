@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="design.css">
   <link rel="stylesheet" href="auth-page.css">
 </head>
@@ -19,11 +19,32 @@
         <span class="brand-mark" aria-hidden="true">Q</span><span>Kontribusi<span class="brand-q">Q</span></span>
       </a>
       <div>
+        <p class="auth-kicker">Workspace Kelompok Mahasiswa</p>
         <p class="auth-headline">Setiap kontribusi tercatat. Setiap anggota terlihat.</p>
+        <div class="auth-preview" aria-hidden="true">
+          <div class="auth-preview-head">
+            <span class="auth-preview-title">Kelompok 04 · RPL</span>
+            <span class="auth-preview-pill">Tercatat</span>
+          </div>
+          <div class="auth-preview-rows">
+            <div class="auth-preview-row">
+              <div class="auth-preview-meta"><span>Tugas terselesaikan</span><strong>88%</strong></div>
+              <div class="auth-preview-track"><span class="auth-preview-fill bar-88"></span></div>
+            </div>
+            <div class="auth-preview-row">
+              <div class="auth-preview-meta"><span>Ketepatan deadline</span><strong>95%</strong></div>
+              <div class="auth-preview-track"><span class="auth-preview-fill bar-95"></span></div>
+            </div>
+            <div class="auth-preview-row">
+              <div class="auth-preview-meta"><span>Indeks penilaian rekan</span><strong>82%</strong></div>
+              <div class="auth-preview-track"><span class="auth-preview-fill bar-82"></span></div>
+            </div>
+          </div>
+        </div>
         <ul class="auth-points">
-          <li>Tugas dan progres tersimpan sebagai riwayat.</li>
-          <li>Penilaian antaranggota bersifat anonim.</li>
-          <li>Skor kontribusi hanya rekomendasi; nilai akhir tetap ditentukan dosen.</li>
+          <li><span class="auth-num">01</span><span>Tugas dan bukti progres tersimpan sebagai riwayat.</span></li>
+          <li><span class="auth-num">02</span><span>Penilaian antaranggota dijaga anonim oleh sistem.</span></li>
+          <li><span class="auth-num">03</span><span>Skor kontribusi sebagai rekomendasi; nilai akhir di tangan dosen.</span></li>
         </ul>
       </div>
     </aside>
@@ -40,9 +61,9 @@
         <h1>Buat akun</h1>
         <p class="auth-lead">Daftar untuk mulai mencatat tugas dan kontribusi kelompokmu.</p>
 
-        <div class="alert alert-info">
+        <div class="auth-role-note">
           <svg class="icon" aria-hidden="true"><use href="icons.svg#info"/></svg>
-          <p>Halaman ini untuk akun mahasiswa. Akun dosen dibuat oleh admin.</p>
+          <span>Khusus pendaftaran mahasiswa. Akun dosen dibuat oleh admin.</span>
         </div>
 
         <div id="pesan" role="alert"></div>
