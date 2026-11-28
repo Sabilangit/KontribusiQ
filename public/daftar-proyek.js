@@ -1,5 +1,6 @@
 (async () => {
-  const user = await Topbar.pasang({ aktif: "proyek" });
+  const rosterAwal = new URLSearchParams(location.search).get("view") === "mahasiswa";
+  const user = await Topbar.pasang({ aktif: rosterAwal ? "mahasiswa" : "proyek" });
   if (user.role === "mahasiswa") {
     location.href = "/proyek-saya.html";
     return;
