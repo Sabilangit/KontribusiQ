@@ -106,12 +106,17 @@
   }
 
   // ---------- Kartu angka ----------
+  let kpiSudahAnimasi = false;
   function kpi(label, nilai, ikon, tone = "") {
+    const dd = el("dd", {}, String(nilai));
+    if (!kpiSudahAnimasi && typeof UI.hitungAngka === "function" && Number.isInteger(Number(nilai))) {
+      UI.hitungAngka(dd, Number(nilai));
+    }
     return el("div", { class: "kpi" + (tone ? " kpi-" + tone : "") },
       el("div", { class: "kpi-top" },
         el("dt", {}, label),
         el("span", { class: "kpi-ico", "aria-hidden": "true" }, UI.ikon(ikon))),
-      el("dd", {}, String(nilai)));
+      dd);
   }
 
   const terlambatSaya = (t) => t.persen < 100 && t.sisa_hari !== null && t.sisa_hari < 0;
@@ -257,6 +262,7 @@
       Topbar.setPengingat(d.notifikasi.length);
     }
     tampilProyek(d.proyek);
+    kpiSudahAnimasi = true;
   }
 
   async function muat(paksa = false) {

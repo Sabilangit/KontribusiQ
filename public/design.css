@@ -153,6 +153,45 @@
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.25), 0 8px 24px -12px rgb(0 0 0 / 0.55);
   --shadow-pop: 0 16px 40px -10px rgb(0 0 0 / 0.65), 0 2px 8px rgb(0 0 0 / 0.35);
 }
+[data-theme="dark"] .brand-mark,
+[data-theme="dark"] .profile-avatar {
+  background: var(--primary);
+  color: #ffffff;
+}
+[data-theme="dark"] .btn-danger {
+  background: #dc2626;
+  color: #ffffff;
+}
+[data-theme="dark"] .btn-danger:hover {
+  background: #b91c1c;
+}
+[data-theme="dark"] select.input option {
+  background: var(--surface);
+  color: var(--text);
+}
+
+/* ---------- Micro-celebration confetti ---------- */
+.kq-confetti-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 260;
+  overflow: hidden;
+  pointer-events: none;
+}
+.kq-confetti-piece {
+  position: absolute;
+  top: -12px;
+  width: 9px;
+  height: 14px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: kq-confetti-fall var(--dur, 1.3s) cubic-bezier(0.18, 0.72, 0.34, 1) var(--delay, 0ms) forwards;
+}
+@keyframes kq-confetti-fall {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(var(--dx, 0px), 78vh, 0) rotate(var(--rot, 320deg)); }
+}
 
 /* ---------- Dasar ---------- */
 *,

@@ -13,6 +13,152 @@
   const daftar = $("daftar");
   const hasil = $("hasil");
   const statusMuat = $("statusMuat");
+  const kalenderEl = $("kalenderDeadline");
+
+  const nowDate = new Date();
+  const calState = {
+    tahun: nowDate.getFullYear(),
+    bulan: nowDate.getMonth(),
+    terpilih: null,
+  };
+  const NAMA_BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+  const HARI_SINGKAT = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+
+  function statusDeadline(t) {
+    if (t.persen >= 100 || t.status === "selesai") return "done";
+    if (terlambatSaya(t)) return "late";
+    if (t.sisa_hari !== null && t.sisa_hari <= 3) return "soon";
+    return "ok";
+  }
+
+  function renderKalender() {
+    if (!kalenderEl) return;
+    const bertenggat = semua.filter((t) => Boolean(t.deadline));
+    if (!bertenggat.length) {
+      kalenderEl.hidden = true;
+      return;
+    }
+    kalenderEl.hidden = false;
+
+    const perTanggal = new Map();
+    for (const t of bertenggat) {
+      if (!perTanggal.has(t.deadline)) perTanggal.set(t.deadline, []);
+      perTanggal.get(t.deadline).push(t);
+    }
+
+    const { tahun, bulan } = calState;
+    const awalBulan = new Date(Date.UTC(tahun, bulan, 1));
+    const offsetHari = (awalBulan.getUTCDay() + 6) % 7; // Senin = 0
+    const jumlahHari = new Date(Date.UTC(tahun, bulan + 1, 0)).getUTCDate();
+    const hariIniIso = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, "0")}-${String(nowDate.getDate()).padStart(2, "0")}`;
+
+    const btnPrev = el("button", { type: "button", class: "icon-btn", "aria-label": "Bulan sebelumnya" }, UI.ikon("chevron-left"));
+    const btnNext = el("button", { type: "button", class: "icon-btn", "aria-label": "Bulan berikutnya" }, UI.ikon("chevron-right"));
+    const btnHariIni = el("button", { type: "button", class: "btn btn-quiet btn-sm" }, "Hari ini");
+    btnPrev.addEventListener("click", () => {
+      calState.bulan -= 1;
+      if (calState.bulan < 0) { calState.bulan = 11; calState.tahun -= 1; }
+      renderKalender();
+    });
+    btnNext.addEventListener("click", () => {
+      calState.bulan += 1;
+      if (calState.bulan > 11) { calState.bulan = 0; calState.tahun += 1; }
+      renderKalender();
+    });
+    btnHariIni.addEventListener("click", () => {
+      calState.tahun = nowDate.getFullYear();
+      calState.bulan = nowDate.getMonth();
+      calState.terpilih = null;
+      renderKalender();
+    });
+
+    const gridHari = el("div", { class: "cal-days" });
+    for (let i = 0; i < offsetHari; i++) {
+      gridHari.append(el("span", { class: "cal-day is-empty", "aria-hidden": "true" }));
+    }
+    for (let d = 1; d <= jumlahHari; d++) {
+      const iso = `${tahun}-${String(bulan + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      const list = perTanggal.get(iso) || [];
+      const kelas = ["cal-day"];
+      if (iso === hariIniIso) kelas.push("is-today");
+      if (calState.terpilih === iso) kelas.push("is-selected");
+      const dots = el("span", { class: "cal-dots", "aria-hidden": "true" },
+        ...list.slice(0, 3).map((t) => el("span", { class: "cal-dot cal-dot-" + statusDeadline(t) })));
+      const btn = el("button", {
+        type: "button",
+        class: kelas.join(" "),
+        "aria-label": `${d} ${NAMA_BULAN[bulan]} ${tahun}${list.length ? `, ${list.length} tugas` : ""}`,
+        "aria-pressed": String(calState.terpilih === iso),
+      }, String(d), dots);
+      btn.addEventListener("click", () => {
+        calState.terpilih = calState.terpilih === iso ? null : iso;
+        renderKalender();
+      });
+      gridHari.append(btn);
+    }
+
+    const calBox = el("div", { class: "cal-box" },
+      el("div", { class: "cal-head" },
+        el("strong", {}, `${NAMA_BULAN[bulan]} ${tahun}`),
+        el("div", { class: "cal-nav" }, btnHariIni, btnPrev, btnNext)),
+      el("div", { class: "cal-weekdays", "aria-hidden": "true" }, ...HARI_SINGKAT.map((h) => el("span", {}, h))),
+      gridHari,
+      el("div", { class: "cal-legend" },
+        el("span", { class: "cal-leg-item" }, el("span", { class: "cal-dot cal-dot-late" }), "Terlambat"),
+        el("span", { class: "cal-leg-item" }, el("span", { class: "cal-dot cal-dot-soon" }), "Mepet (≤3 hari)"),
+        el("span", { class: "cal-leg-item" }, el("span", { class: "cal-dot cal-dot-ok" }), "Terjadwal"),
+        el("span", { class: "cal-leg-item" }, el("span", { class: "cal-dot cal-dot-done" }), "Selesai")));
+
+    let judulAgenda = "Deadline terdekat (7 hari & terlambat)";
+    let daftarAgenda = [];
+    if (calState.terpilih) {
+      judulAgenda = `Deadline ${tgl(calState.terpilih)}`;
+      daftarAgenda = perTanggal.get(calState.terpilih) || [];
+    } else {
+      daftarAgenda = bertenggat
+        .filter((t) => t.persen < 100 && t.sisa_hari !== null && t.sisa_hari <= 7)
+        .sort((a, b) => a.deadline.localeCompare(b.deadline))
+        .slice(0, 5);
+    }
+
+    const btnResetTgl = calState.terpilih
+      ? (() => {
+          const b = el("button", { type: "button", class: "btn btn-quiet btn-sm" }, "Lihat terdekat");
+          b.addEventListener("click", () => { calState.terpilih = null; renderKalender(); });
+          return b;
+        })()
+      : null;
+
+    const isiAgenda = daftarAgenda.length
+      ? el("div", { class: "cal-agenda-list" },
+          ...daftarAgenda.map((t) => {
+            const st = statusDeadline(t);
+            const ket = st === "done"
+              ? "Selesai"
+              : st === "late"
+                ? `Terlambat ${-t.sisa_hari} hari`
+                : t.sisa_hari === 0
+                  ? "Hari ini"
+                  : `${t.sisa_hari} hari lagi`;
+            return el("a", {
+              class: `cal-task cal-task-${st}`,
+              href: `/proyek.html?id=${t.project_id}#tugas`,
+            },
+              el("div", { class: "cal-task-info" },
+                el("strong", {}, t.judul),
+                el("small", {}, `${t.project_nama} · ${tgl(t.deadline)} · ${ket}`)),
+              badge(`${t.persen}%`, st === "done" ? "badge-success" : st === "late" ? "badge-error" : st === "soon" ? "badge-warning" : ""));
+          }))
+      : el("p", { class: "muted" }, calState.terpilih
+          ? "Tidak ada deadline tugas di tanggal ini."
+          : "Tidak ada tugas yang terlambat atau jatuh tempo dalam 7 hari ke depan.");
+
+    const agendaBox = el("div", { class: "cal-agenda" },
+      el("div", { class: "cal-agenda-head" }, el("h2", {}, judulAgenda), btnResetTgl),
+      isiAgenda);
+
+    kalenderEl.replaceChildren(el("div", { class: "cal-grid-wrap" }, calBox, agendaBox));
+  }
 
   const FILTER = [
     ["semua", "Semua", () => true],
@@ -110,6 +256,7 @@
     const cached = !paksa && typeof Topbar.dashboardCache === "function" ? Topbar.dashboardCache() : null;
     if (cached && Array.isArray(cached.tugas_saya)) {
       semua = cached.tugas_saya;
+      renderKalender();
       bangunPil();
       render();
     } else {
@@ -118,6 +265,7 @@
     try {
       const d = await Topbar.dashboard(paksa);
       semua = d.tugas_saya;
+      renderKalender();
       bangunPil();
       render();
     } catch (e) {

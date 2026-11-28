@@ -299,7 +299,11 @@ window.Proyek = (() => {
         }
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || "Terjadi kesalahan.");
-        UI.toast("Progres berhasil dikirim.", "success");
+        if (angka === 100 && t.persen < 100 && typeof UI.selebrasi === "function") {
+          UI.selebrasi("Selamat! Tugas selesai 100%.");
+        } else {
+          UI.toast("Progres berhasil dikirim.", "success");
+        }
         await muatUtama();
       } catch (err) {
         const k = PETA_GALAT_PROGRES[err.message];

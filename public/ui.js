@@ -297,6 +297,52 @@
     pasangTogglePassword(document);
   }
 
+  // Animasi naik halus untuk angka KPI integer (menghormati prefers-reduced-motion).
+  function hitungAngka(elemen, target, durasi = 360) {
+    if (!elemen) return;
+    const nilai = Number(target);
+    const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!Number.isInteger(nilai) || nilai <= 0 || reduced || typeof requestAnimationFrame !== "function") {
+      elemen.textContent = String(target);
+      return;
+    }
+    const mulai = performance.now();
+    function langkah(sekarang) {
+      const t = Math.min(1, (sekarang - mulai) / durasi);
+      const eased = 1 - Math.pow(1 - t, 3);
+      elemen.textContent = String(Math.round(nilai * eased));
+      if (t < 1) requestAnimationFrame(langkah);
+      else elemen.textContent = String(nilai);
+    }
+    elemen.textContent = "0";
+    requestAnimationFrame(langkah);
+  }
+
+  // Selebrasi ringan (confetti Editorial Blueprint + toast) saat capaian 100%.
+  function selebrasi(pesan) {
+    if (pesan) toast(pesan, "success");
+    const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced || !document.body) return;
+
+    const warna = ["#1f5eff", "#6b97ff", "#34d399", "#f59e0b", "#eef3fc"];
+    const layer = document.createElement("div");
+    layer.className = "kq-confetti-layer";
+    layer.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < 24; i++) {
+      const p = document.createElement("span");
+      p.className = "kq-confetti-piece";
+      p.style.left = `${14 + Math.random() * 72}%`;
+      p.style.backgroundColor = warna[i % warna.length];
+      p.style.setProperty("--dx", `${Math.round((Math.random() - 0.5) * 180)}px`);
+      p.style.setProperty("--rot", `${Math.round((Math.random() - 0.5) * 720)}deg`);
+      p.style.setProperty("--dur", `${(1.0 + Math.random() * 0.55).toFixed(2)}s`);
+      p.style.setProperty("--delay", `${Math.round(Math.random() * 180)}ms`);
+      layer.append(p);
+    }
+    document.body.append(layer);
+    setTimeout(() => layer.remove(), 1800);
+  }
+
   window.UI = {
     ikon,
     sibuk,
@@ -309,5 +355,7 @@
     getTheme,
     setTheme,
     toggleTheme,
+    hitungAngka,
+    selebrasi,
   };
 })();

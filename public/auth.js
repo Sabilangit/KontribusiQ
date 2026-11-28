@@ -4,6 +4,24 @@
   const tombol = form.querySelector("button[type=submit]");
   const mode = form.dataset.mode;
 
+  // Pasang tombol ganti tema (Editorial Light / Night) pada bilah atas halaman auth.
+  const authBar = document.querySelector(".auth-bar");
+  if (authBar && typeof UI !== "undefined" && typeof UI.toggleTheme === "function") {
+    const btnTema = document.createElement("button");
+    btnTema.type = "button";
+    btnTema.className = "btn btn-quiet btn-sm";
+    btnTema.setAttribute("aria-label", "Ganti tema gelap atau terang");
+    const sinkron = () => {
+      const gelap = UI.getTheme() === "dark";
+      btnTema.replaceChildren(UI.ikon(gelap ? "sun" : "moon"), gelap ? "Terang" : "Gelap");
+      btnTema.setAttribute("aria-pressed", String(gelap));
+    };
+    sinkron();
+    btnTema.addEventListener("click", () => UI.toggleTheme());
+    window.addEventListener("kontribusiq:theme", sinkron);
+    authBar.append(btnTema);
+  }
+
   // Dialihkan dari halaman yang butuh login atau akun dinonaktifkan.
   const qs = new URLSearchParams(location.search);
   if (mode === "login" && qs.has("nonaktif")) {
