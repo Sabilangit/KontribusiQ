@@ -874,8 +874,34 @@
     keluarSide.addEventListener("click", () => keluar(keluarSide));
     keluarMenu.addEventListener("click", () => keluar(keluarMenu));
 
+    // Navigasi cepat bawah layar khusus mobile/tablet (< 1024px)
+    const LABEL_PENDEK_MOB = {
+      dashboard: "Beranda",
+      proyek: "Proyek",
+      tugas: "Tugas",
+      notifikasi: "Notif",
+      mahasiswa: "Mahasiswa",
+      laporan: "Laporan",
+      admin: "Pengguna",
+      "mata-kuliah": "Matkul",
+      "hak-akses": "Akses",
+      profil: "Profil",
+    };
+    const mobItems = navigasi
+      .filter((item) => Boolean(item.href))
+      .slice(0, 4)
+      .map((item) => {
+        const selected = item.kunci === aktif || Boolean((item.submenu || []).find(cocokRoute)) || (!item.submenu && cocokTanpaSubmenu(item));
+        const a = h("a", { class: "mob-bnav-link", href: item.href, title: item.teks },
+          UI.ikon(item.ikon),
+          h("span", {}, LABEL_PENDEK_MOB[item.kunci] || item.teks));
+        if (selected) a.setAttribute("aria-current", "page");
+        return a;
+      });
+    const mobBottomNav = h("nav", { class: "mob-bottom-nav", "aria-label": "Navigasi cepat mobile" }, ...mobItems);
+
     sinkron();
-    return { sidebar, appbar, scrim, searchScrim };
+    return { sidebar, appbar, scrim, searchScrim, mobBottomNav };
   }
 
   async function ambilMe() {
@@ -1038,8 +1064,8 @@
   function pasangShellDom(wadah, user, aktif, konteks, peranNavigasi, notifCount) {
     activeUserId = user.id;
     document.body.classList.add("app-shell");
-    const { sidebar, appbar, scrim, searchScrim } = buat(user, aktif, konteks, peranNavigasi);
-    wadah.replaceWith(sidebar, appbar, scrim, searchScrim);
+    const { sidebar, appbar, scrim, searchScrim, mobBottomNav } = buat(user, aktif, konteks, peranNavigasi);
+    wadah.replaceWith(sidebar, appbar, scrim, searchScrim, mobBottomNav);
     pasangWipeNavigasi();
     jalankanRevealWipe();
     muatPanduanHalaman({ ...user, peranNavigasi });

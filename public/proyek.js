@@ -187,12 +187,46 @@ window.Proyek = (() => {
 
     const persen = el("input", { class: "input", id: fid + "-persen", name: "persen", type: "number", inputmode: "numeric" });
     persen.value = String(Number(t.persen) || 0);
+    const slider = el("input", {
+      class: "progres-slider", type: "range", min: "0", max: "100", step: "5",
+      value: persen.value, "aria-label": "Geser persentase selesai",
+    });
+    const presetBtns = [25, 50, 75, 100].map((val) => {
+      const b = el("button", { type: "button", class: "progres-preset" }, `${val}%`);
+      b.addEventListener("click", () => {
+        persen.value = String(val);
+        slider.value = String(val);
+        sinkronPreset();
+      });
+      return [val, b];
+    });
+    function sinkronPreset() {
+      const cur = Number(persen.value);
+      presetBtns.forEach(([val, b]) => b.setAttribute("aria-pressed", String(cur === val)));
+    }
+    slider.addEventListener("input", () => {
+      persen.value = slider.value;
+      sinkronPreset();
+    });
+    persen.addEventListener("input", () => {
+      const n = Number(persen.value);
+      if (Number.isFinite(n)) slider.value = String(Math.max(0, Math.min(100, n)));
+      sinkronPreset();
+    });
+    sinkronPreset();
+    const quickPersen = el("div", { class: "progres-quick" },
+      slider,
+      el("div", { class: "progres-presets" }, ...presetBtns.map(([, b]) => b)));
+
     const catatan = el("textarea", { class: "input", id: fid + "-catatan", name: "catatan", rows: "3", maxlength: "1000" });
     const bukti = el("input", { class: "input", id: fid + "-bukti", name: "bukti_url", type: "url", placeholder: "https://..." });
     const gambar = el("input", {
       class: "input", id: fid + "-gambar", name: "screenshot", type: "file",
       accept: "image/png,image/jpeg,image/webp", "aria-describedby": fid + "-hint",
     });
+    const dropzone = el("div", { class: "shot-dropzone" },
+      gambar,
+      el("span", { class: "shot-drop-hint" }, "Tarik gambar ke sini atau tekan Ctrl+V untuk tempel screenshot langsung."));
     const previewThumb = el("img", { class: "file-preview-thumb", alt: "Pratinjau screenshot" });
     const previewNama = el("strong", {});
     const previewUkuran = el("span", {});
@@ -207,11 +241,46 @@ window.Proyek = (() => {
 
     const form = el("form", { class: "form-progres", id: fid, novalidate: "" },
       pesan,
-      kolom("persen", "Persentase selesai (0 sampai 100)", persen),
+      kolom("persen", "Persentase selesai (0 sampai 100)", persen, quickPersen),
       kolom("catatan", "Catatan progres", catatan),
       kolom("bukti", "Tautan bukti (opsional)", bukti),
-      kolom("gambar", "Screenshot bukti (opsional)", gambar, previewBox, hint),
+      kolom("gambar", "Screenshot bukti (opsional)", dropzone, previewBox, hint),
       kirim);
+
+    function pasangBerkasKeInput(file) {
+      if (!file || typeof DataTransfer !== "function") return;
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      gambar.files = dt.files;
+      gambar.dispatchEvent(new Event("change"));
+    }
+
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("is-dragover");
+    });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("is-dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("is-dragover");
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) pasangBerkasKeInput(file);
+    });
+    form.addEventListener("paste", (e) => {
+      const items = e.clipboardData && e.clipboardData.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.kind === "file" && item.type && item.type.startsWith("image/")) {
+          const file = item.getAsFile();
+          if (file) {
+            e.preventDefault();
+            pasangBerkasKeInput(file);
+            UI.toast("Screenshot dari clipboard berhasil ditempel.", "info");
+            break;
+          }
+        }
+      }
+    });
 
     gambar.addEventListener("change", () => {
       UI.bersihkanGalat(form, "screenshot");
@@ -315,12 +384,47 @@ window.Proyek = (() => {
     return form;
   }
 
+  let lightboxDlg = null;
+  let lightboxImg = null;
+  let lightboxCap = null;
+  let lightboxOpenLink = null;
+
+  function bukaLightbox(url, caption) {
+    if (typeof document.createElement !== "function") return;
+    if (!lightboxDlg) {
+      lightboxImg = el("img", { class: "lightbox-img", alt: "Pratinjau bukti screenshot penuh" });
+      lightboxCap = el("span", { class: "lightbox-cap" });
+      lightboxOpenLink = el("a", { class: "btn btn-secondary btn-sm", target: "_blank", rel: "noopener noreferrer" }, "Buka tab baru");
+      const btnTutup = el("button", { type: "button", class: "icon-btn", "aria-label": "Tutup pratinjau" }, UI.ikon("x"));
+      lightboxDlg = el("dialog", { class: "lightbox-dialog", "aria-label": "Pratinjau screenshot bukti" },
+        el("div", { class: "lightbox-head" }, lightboxCap, el("div", { class: "lightbox-acts" }, lightboxOpenLink, btnTutup)),
+        el("div", { class: "lightbox-stage" }, lightboxImg));
+      btnTutup.addEventListener("click", () => lightboxDlg.close());
+      lightboxDlg.addEventListener("click", (e) => {
+        if (e.target === lightboxDlg) lightboxDlg.close();
+      });
+      document.body.append(lightboxDlg);
+    }
+    lightboxImg.src = url;
+    lightboxCap.textContent = caption || "Bukti screenshot";
+    lightboxOpenLink.href = url;
+    if (typeof lightboxDlg.showModal === "function" && !lightboxDlg.open) {
+      lightboxDlg.showModal();
+    }
+  }
+
   function barisLog(l, taskId) {
     const urlGambar = `/api/projects/${id}/tasks/${taskId}/progress/${l.id}/file`;
     let blokShot = null;
     if (Number(l.ada_screenshot) === 1) {
-      const img = el("img", { class: "shot", src: urlGambar, alt: "Screenshot bukti progres", loading: "lazy" });
+      const img = el("img", { class: "shot shot-zoomable", src: urlGambar, alt: "Screenshot bukti progres", loading: "lazy", title: "Klik untuk perbesar" });
       const link = el("a", { href: urlGambar, target: "_blank", rel: "noopener noreferrer" }, img);
+      link.addEventListener("click", (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        if (typeof HTMLDialogElement === "undefined") return;
+        e.preventDefault();
+        bukaLightbox(urlGambar, `${l.pengirim} · ${l.persen}%`);
+      });
       img.addEventListener("error", () => {
         link.replaceWith(el("p", { class: "shot-err" }, "Gambar bukti tidak dapat dimuat."));
       });
@@ -455,10 +559,87 @@ window.Proyek = (() => {
     return el("th", a, teks);
   }
 
+  const TUGAS_VIEW_KEY = "kontribusiq-tugas-view";
+  function bacaViewTugas() {
+    try {
+      return localStorage.getItem(TUGAS_VIEW_KEY) === "kanban" ? "kanban" : "tabel";
+    } catch {
+      return "tabel";
+    }
+  }
+  function simpanViewTugas(v) {
+    try {
+      localStorage.setItem(TUGAS_VIEW_KEY, v);
+    } catch {
+      // Abaikan bila storage tidak tersedia.
+    }
+  }
+  let viewTugas = bacaViewTugas();
+
+  function papanKanban(tugasTampil, panel) {
+    const kolomSpec = [
+      { kunci: "belum_dimulai", label: "Belum dimulai", kelas: "" },
+      { kunci: "sedang_dikerjakan", label: "Sedang dikerjakan", kelas: "badge-info" },
+      { kunci: "selesai", label: "Selesai", kelas: "badge-success" },
+    ];
+    const kolomEls = kolomSpec.map((kol) => {
+      const items = tugasTampil.filter((t) => (t.status || "belum_dimulai") === kol.kunci);
+      const cards = items.length
+        ? items.map((t) => {
+            const late = terlambat(t);
+            const btnDetail = el("button", { type: "button", class: "btn btn-quiet btn-sm" }, "Detail & Progres", UI.ikon("arrow-right"));
+            btnDetail.addEventListener("click", () => {
+              viewTugas = "tabel";
+              simpanViewTugas("tabel");
+              terbuka.set(t.id, new Set(["progres"]));
+              tabTugas.render(panel);
+            });
+            return el("article", { class: "kanban-card" + (late ? " is-late" : "") },
+              el("div", { class: "kanban-card-top" },
+                el("strong", {}, t.judul),
+                badge("Bobot " + t.bobot)),
+              t.deskripsi ? el("p", { class: "kanban-desc" }, t.deskripsi) : null,
+              progres(t.persen, t.judul),
+              el("div", { class: "kanban-meta" },
+                el("span", { class: "kanban-pic" },
+                  el("span", { class: "avatar avatar-xs", "aria-hidden": "true" }, inisial(t.pic_nama || "?")),
+                  t.pic_nama || "—"),
+                el("span", { class: "due" + (late ? " late" : "") },
+                  late ? UI.ikon("alert-triangle") : UI.ikon("clock"),
+                  formatTanggal(t.deadline))),
+              el("div", { class: "kanban-foot" }, btnDetail));
+          })
+        : [el("p", { class: "kanban-empty" }, "Belum ada tugas di kolom ini.")];
+
+      return el("section", { class: "kanban-col", "aria-label": kol.label },
+        el("div", { class: "kanban-col-head" },
+          badge(kol.label, kol.kelas),
+          el("span", { class: "tab-count" }, String(items.length))),
+        el("div", { class: "kanban-col-body" }, ...cards));
+    });
+    return el("div", { class: "kanban-board" }, ...kolomEls);
+  }
+
   const tabTugas = {
     boleh: () => true,
     render(panel) {
       const ketua = ctx.project.peran_proyek === "ketua";
+      const btnTabel = el("button", { type: "button", class: "view-seg-btn", "aria-pressed": String(viewTugas === "tabel") }, "Tabel");
+      const btnKanban = el("button", { type: "button", class: "view-seg-btn", "aria-pressed": String(viewTugas === "kanban") }, "Kanban");
+      btnTabel.addEventListener("click", () => {
+        if (viewTugas === "tabel") return;
+        viewTugas = "tabel";
+        simpanViewTugas("tabel");
+        tabTugas.render(panel);
+      });
+      btnKanban.addEventListener("click", () => {
+        if (viewTugas === "kanban") return;
+        viewTugas = "kanban";
+        simpanViewTugas("kanban");
+        tabTugas.render(panel);
+      });
+      const switcher = el("div", { class: "view-seg", role: "group", "aria-label": "Mode tampilan tugas" }, btnTabel, btnKanban);
+
       const filter = el("select", { class: "input", "aria-label": "Filter status tugas" },
         el("option", { value: "semua" }, "Semua tugas"),
         el("option", { value: "belum_dimulai" }, "Belum dikerjakan"),
@@ -479,11 +660,13 @@ window.Proyek = (() => {
         (filterTugas === "terlambat" ? terlambat(t) : t.status === filterTugas);
       const tugasTampil = ctx.tugas.filter(cocokFilter);
       const isi = tugasTampil.length
-        ? el("div", { class: "panel table-panel" },
-            el("table", { class: "table tugas-table" },
-              el("thead", {}, el("tr", {},
-                th("Tugas"), th("PIC"), th("Bobot"), th("Deadline"), th("Progres", "col-progres"), th("Status"), th("Aksi"))),
-              el("tbody", {}, ...tugasTampil.flatMap(barisTugas))))
+        ? viewTugas === "kanban"
+          ? papanKanban(tugasTampil, panel)
+          : el("div", { class: "panel table-panel" },
+              el("table", { class: "table tugas-table" },
+                el("thead", {}, el("tr", {},
+                  th("Tugas"), th("PIC"), th("Bobot"), th("Deadline"), th("Progres", "col-progres"), th("Status"), th("Aksi"))),
+                el("tbody", {}, ...tugasTampil.flatMap(barisTugas))))
         : el("div", { class: "panel" },
             kosong("file-text", ctx.tugas.length
               ? "Tidak ada tugas yang cocok dengan filter ini."
@@ -491,7 +674,7 @@ window.Proyek = (() => {
       panel.replaceChildren(
         el("div", { class: "panel-toolbar" },
           el("h2", {}, `Tugas (${tugasTampil.length} dari ${ctx.tugas.length})`),
-          el("div", { class: "aksi" }, filter, tombolTambah)),
+          el("div", { class: "aksi" }, switcher, filter, tombolTambah)),
         isi);
     },
   };

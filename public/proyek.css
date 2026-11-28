@@ -241,6 +241,102 @@ select.input { appearance: auto; }
   background: var(--text); opacity: 0.45; pointer-events: none;
 }
 
+/* ---------- Switcher Tabel / Kanban & Papan Kanban ---------- */
+.view-seg {
+  display: inline-flex; padding: 3px; border-radius: var(--r-control);
+  background: var(--surface-sunken); border: 1px solid var(--border);
+}
+.view-seg-btn {
+  min-height: 2rem; padding: 0 var(--s-3); border: 0; border-radius: 7px;
+  background: transparent; color: var(--text-2); font-size: var(--fs-xs); font-weight: 600; cursor: pointer;
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.view-seg-btn[aria-pressed="true"] {
+  background: var(--surface); color: var(--primary); box-shadow: 0 1px 3px rgb(12 21 38 / 0.12);
+}
+
+.kanban-board {
+  display: grid; gap: var(--s-4); align-items: start;
+}
+@media (min-width: 960px) {
+  .kanban-board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.kanban-col {
+  background: var(--surface-sunken); border: 1px solid var(--border);
+  border-radius: var(--r-panel); padding: var(--s-3);
+  display: grid; gap: var(--s-3);
+}
+.kanban-col-head {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s-2);
+  padding: 2px var(--s-1);
+}
+.kanban-col-body { display: grid; gap: var(--s-3); }
+.kanban-card {
+  display: grid; gap: var(--s-2); padding: var(--s-4);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-control);
+  box-shadow: var(--shadow-card);
+  transition: border-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+}
+.kanban-card:hover { border-color: var(--primary); transform: translateY(-1px); }
+.kanban-card.is-late { border-left: 3px solid var(--error); }
+.kanban-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-2); }
+.kanban-card-top strong { font-size: var(--fs-sm); line-height: 1.35; overflow-wrap: anywhere; }
+.kanban-desc {
+  margin: 0; font-size: var(--fs-xs); color: var(--text-2);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.kanban-meta {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2);
+  font-size: var(--fs-xs); color: var(--text-2);
+}
+.kanban-pic { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--text); }
+.avatar-xs { width: 1.45rem; height: 1.45rem; font-size: 0.65rem; }
+.kanban-foot { display: flex; justify-content: flex-end; padding-top: var(--s-1); border-top: 1px solid var(--border-subtle); }
+.kanban-empty { margin: 0; padding: var(--s-4) var(--s-2); text-align: center; font-size: var(--fs-xs); color: var(--text-2); }
+
+/* ---------- Quick Progres (Slider, Preset, Dropzone) ---------- */
+.progres-quick { display: grid; gap: var(--s-2); margin-top: 4px; }
+.progres-slider { width: 100%; accent-color: var(--primary); cursor: pointer; }
+.progres-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.progres-preset {
+  min-height: 1.85rem; padding: 0 var(--s-3); border-radius: var(--r-pill);
+  border: 1px solid var(--border); background: var(--surface); color: var(--text-2);
+  font-size: var(--fs-xs); font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.progres-preset:hover { border-color: var(--primary); color: var(--primary); }
+.progres-preset[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: #ffffff; }
+
+.shot-dropzone {
+  display: grid; gap: 6px; padding: var(--s-3);
+  border: 1.5px dashed var(--border-control); border-radius: var(--r-control);
+  background: var(--bg); transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
+}
+.shot-dropzone.is-dragover { border-color: var(--primary); background: var(--primary-soft); }
+.shot-drop-hint { font-size: var(--fs-xs); color: var(--text-2); }
+
+/* ---------- Lightbox Screenshot ---------- */
+.shot-zoomable { cursor: zoom-in; transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease); }
+.shot-zoomable:hover { transform: scale(1.01); box-shadow: var(--shadow-card); }
+.lightbox-dialog {
+  width: min(64rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem);
+  padding: 0; overflow: hidden;
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--border); border-radius: var(--r-panel); box-shadow: var(--shadow-pop);
+}
+.lightbox-dialog::backdrop { background: rgb(8 14 26 / 0.82); backdrop-filter: blur(4px); }
+.lightbox-dialog[open] { display: flex; flex-direction: column; }
+.lightbox-head {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s-3);
+  padding: var(--s-3) var(--s-4); border-bottom: 1px solid var(--border);
+}
+.lightbox-cap { font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
+.lightbox-acts { display: flex; align-items: center; gap: var(--s-2); }
+.lightbox-stage {
+  flex: 1; display: grid; place-items: center; overflow: auto;
+  padding: var(--s-4); background: var(--ink-panel);
+}
+.lightbox-img { max-width: 100%; max-height: calc(100dvh - 8rem); object-fit: contain; border-radius: var(--r-control); }
+
 /* Aktivitas */
 .timeline { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border); }
 .timeline li { display: grid; gap: var(--s-1); padding: var(--s-3) 0; border-bottom: 1px solid var(--border); }
