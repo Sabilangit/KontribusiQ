@@ -106,6 +106,54 @@
   --h-control-sm: 2.25rem;
 }
 
+/* ---------- Editorial Night (Dark Mode) ---------- */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0b1220;
+  --surface: #121c31;
+  --surface-sunken: #182540;
+  --surface-hover: #1b2b4a;
+  --ink-panel: #080e1a;
+  --ink-panel-2: #101a2e;
+
+  --border: #253657;
+  --border-subtle: #1d2b47;
+  --border-control: #4a628d;
+
+  --text: #eef3fc;
+  --text-2: #9baed0;
+  --text-on-dark: #ffffff;
+  --text-on-dark-2: #b8c7e0;
+
+  --primary: #4f81ff;
+  --primary-hover: #6b97ff;
+  --primary-soft: #1a2d57;
+  --primary-soft-2: #243e75;
+  --primary-on-dark: #85abff;
+
+  --success: #34d399;
+  --success-bg: #0d2e24;
+  --success-border: #1b5944;
+  --warning: #fbbf24;
+  --warning-bg: #2f230b;
+  --warning-border: #6b4b12;
+  --error: #f87171;
+  --error-hover: #ef4444;
+  --error-bg: #321619;
+  --error-border: #6e262c;
+  --info: #60a5fa;
+  --info-bg: #122745;
+  --info-border: #244a7d;
+  --track-bg: #223252;
+  --badge-bg: #1b2a47;
+  --disabled-bg: #162238;
+  --star-muted: #4b6188;
+  --star-active: #f59e0b;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.25), 0 8px 24px -12px rgb(0 0 0 / 0.55);
+  --shadow-pop: 0 16px 40px -10px rgb(0 0 0 / 0.65), 0 2px 8px rgb(0 0 0 / 0.35);
+}
+
 /* ---------- Dasar ---------- */
 *,
 *::before,

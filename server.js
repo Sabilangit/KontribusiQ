@@ -118,6 +118,16 @@ app.use("/api/search", searchRoutes);
 app.use(createAdminPageGuard());
 app.use(staticFiles);
 
+app.use((req, res) => {
+  if (req.path === "/api" || req.path.startsWith("/api/")) {
+    return res.status(404).json({ error: "Endpoint tidak ditemukan." });
+  }
+  if (req.method === "GET" && req.accepts("html")) {
+    return res.status(404).sendFile(path.join(PUBLIC_DIR, "404.html"));
+  }
+  return res.status(404).end();
+});
+
 app.use((error, req, res, next) => {
   console.error(error);
   if (res.headersSent) return next(error);

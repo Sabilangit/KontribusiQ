@@ -180,6 +180,67 @@ select.input { appearance: auto; }
 .note.warn { color: var(--warning); font-weight: 500; }
 .kontribusi-info { margin-bottom: var(--s-4); }
 
+/* Grafik kontribusi 40/20/40 */
+.chart-grid {
+  display: grid; gap: var(--s-4); margin-bottom: var(--s-4);
+}
+@media (min-width: 960px) {
+  .chart-grid { grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr); align-items: stretch; }
+}
+.chart-card {
+  display: flex; flex-direction: column; justify-content: space-between;
+  padding: var(--s-4) var(--s-5);
+}
+.donut-wrap {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--s-4);
+  margin: var(--s-2) 0;
+}
+.donut-box {
+  position: relative; width: 8.5rem; height: 8.5rem; flex-shrink: 0;
+}
+.donut-svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.donut-track { fill: none; stroke: var(--track-bg); stroke-width: 14; }
+.donut-seg {
+  fill: none; stroke-width: 14; stroke-linecap: butt;
+  transition: stroke-dasharray 480ms var(--ease-expo);
+}
+.donut-tugas { stroke: var(--primary); }
+.donut-waktu { stroke: var(--success); }
+.donut-nilai { stroke: var(--star-active); }
+.donut-center {
+  position: absolute; inset: 0; display: grid; place-content: center; text-align: center;
+  pointer-events: none;
+}
+.donut-center strong {
+  font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; line-height: 1.05; color: var(--text);
+}
+.donut-center span { font-size: var(--fs-xs); color: var(--text-2); }
+.donut-legend { flex: 1; min-width: 10rem; display: grid; gap: var(--s-2); }
+.donut-leg-row {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s-2);
+  font-size: var(--fs-xs); color: var(--text-2);
+}
+.donut-leg-row strong { font-size: var(--fs-sm); color: var(--text); }
+
+.cmp-list { display: grid; gap: var(--s-3); margin: var(--s-2) 0; }
+.cmp-row { display: grid; gap: 6px; }
+.cmp-meta { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); font-size: var(--fs-sm); }
+.cmp-name { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); min-width: 0; }
+.cmp-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-val { font-weight: 700; color: var(--text); flex-shrink: 0; }
+.cmp-track {
+  position: relative; display: flex; gap: 2px; height: 0.75rem; overflow: hidden;
+  border-radius: var(--r-pill); background: var(--track-bg);
+}
+.cmp-seg {
+  display: block; height: 100%; min-width: 0;
+  transition: width 460ms var(--ease-expo);
+}
+.cmp-avg-line {
+  position: absolute; top: 0; bottom: 0; width: 2px;
+  background: var(--text); opacity: 0.45; pointer-events: none;
+}
+
 /* Aktivitas */
 .timeline { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border); }
 .timeline li { display: grid; gap: var(--s-1); padding: var(--s-3) 0; border-bottom: 1px solid var(--border); }

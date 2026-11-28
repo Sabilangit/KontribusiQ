@@ -502,6 +502,38 @@
       if (!event.target.closest(".app-search")) tutupCari();
     });
     aksi.append(pencarian);
+
+    // Tombol Command Palette (Ctrl+K)
+    const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || "");
+    const tombolCmd = h("button", {
+      class: "cmd-trigger",
+      type: "button",
+      "aria-label": "Buka Command Palette (Ctrl+K)",
+      title: isMac ? "Pencarian cepat (⌘K)" : "Pencarian cepat (Ctrl+K)",
+    },
+      UI.ikon("command"),
+      h("kbd", {}, isMac ? "⌘K" : "Ctrl K"));
+    aksi.append(tombolCmd);
+
+    // Tombol ganti tema (Editorial Night / Light)
+    const tombolTema = h("button", {
+      class: "icon-link theme-toggle",
+      type: "button",
+      "aria-label": "Ganti tema gelap atau terang",
+    });
+    function sinkronTema() {
+      const gelap = typeof UI.getTheme === "function" && UI.getTheme() === "dark";
+      tombolTema.replaceChildren(UI.ikon(gelap ? "sun" : "moon"));
+      tombolTema.setAttribute("aria-pressed", String(gelap));
+      tombolTema.title = gelap ? "Ganti ke tema terang" : "Ganti ke tema gelap";
+    }
+    sinkronTema();
+    tombolTema.addEventListener("click", () => {
+      if (typeof UI.toggleTheme === "function") UI.toggleTheme();
+    });
+    window.addEventListener("kontribusiq:theme", sinkronTema);
+    aksi.append(tombolTema);
+
     hitungEl = null;
     belEl = null;
     if (peranNavigasi === "mahasiswa" || peranNavigasi === "ketua" || user.role === "dosen") {
@@ -509,6 +541,218 @@
       belEl = h("a", { class: "icon-link", href: "/notifikasi.html", "aria-label": "Pengingat" }, UI.ikon("bell"), hitungEl);
       aksi.append(belEl);
     }
+
+    // ---------- Command Palette (Ctrl+K / ⌘K) ----------
+    const cmdInput = h("input", {
+      class: "cmd-input",
+      type: "search",
+      placeholder: "Ketik halaman, aksi, proyek, atau tugas...",
+      autocomplete: "off",
+      spellcheck: "false",
+      "aria-label": "Cari halaman atau perintah",
+    });
+    const cmdList = h("div", { class: "cmd-list", role: "listbox", "aria-label": "Hasil perintah" });
+    const cmdDialog = h("dialog", { class: "cmd-dialog", "aria-label": "Command Palette" },
+      h("div", { class: "cmd-head" },
+        UI.ikon("search"),
+        cmdInput,
+        h("kbd", { class: "cmd-esc" }, "ESC")),
+      cmdList,
+      h("div", { class: "cmd-foot" },
+        h("span", {}, h("kbd", {}, "↑"), h("kbd", {}, "↓"), " pilih"),
+        h("span", {}, h("kbd", {}, "↵"), " buka"),
+        h("span", {}, h("kbd", {}, "ESC"), " tutup")));
+
+    const itemStatis = [];
+    for (const item of navigasi) {
+      if (item.href) {
+        itemStatis.push({
+          grup: "Halaman",
+          label: item.teks,
+          detail: item.href,
+          ikon: item.ikon || "arrow-right",
+          href: item.href,
+        });
+      }
+      for (const sub of item.submenu || []) {
+        if (sub.href && sub.href !== item.href) {
+          itemStatis.push({
+            grup: "Halaman",
+            label: `${item.teks} · ${sub.teks}`,
+            detail: sub.href,
+            ikon: item.ikon || "arrow-right",
+            href: sub.href,
+          });
+        }
+      }
+    }
+    if (user.role === "mahasiswa") {
+      itemStatis.push({
+        grup: "Aksi cepat",
+        label: "Buat proyek baru",
+        detail: "Buka formulir proyek baru di Dashboard",
+        ikon: "plus",
+        href: "/dashboard.html#proyek-baru",
+      });
+    }
+    itemStatis.push(
+      {
+        grup: "Aksi cepat",
+        label: "Ganti tema gelap / terang",
+        detail: "Ubah tampilan Editorial Light ↔ Editorial Night",
+        ikon: "moon",
+        aksi: () => {
+          if (typeof UI.toggleTheme === "function") UI.toggleTheme();
+        },
+      },
+      {
+        grup: "Aksi cepat",
+        label: "Perkecil / perlebar sidebar",
+        detail: "Ubah lebar panel navigasi kiri",
+        ikon: "menu",
+        aksi: () => aturCollapse(!document.body.classList.contains("sidebar-collapsed")),
+      }
+    );
+
+    let cmdItems = [];
+    let cmdIdx = 0;
+    let cmdTimer = null;
+    let cmdReq = 0;
+
+    function jalankanCmd(item) {
+      if (!item) return;
+      cmdDialog.close();
+      if (typeof item.aksi === "function") {
+        item.aksi();
+        return;
+      }
+      if (item.href) {
+        navigasiDenganWipe(item.href, item.label);
+      }
+    }
+
+    function gambarCmd(remoteItems = [], sedangCari = false) {
+      const q = cmdInput.value.trim().toLowerCase();
+      const lokal = itemStatis.filter(
+        (x) => !q || x.label.toLowerCase().includes(q) || x.detail.toLowerCase().includes(q)
+      );
+      cmdItems = [...lokal, ...remoteItems];
+      cmdIdx = Math.min(cmdIdx, Math.max(0, cmdItems.length - 1));
+      cmdList.replaceChildren();
+
+      if (!cmdItems.length) {
+        cmdList.append(h("p", { class: "cmd-empty" }, sedangCari ? "Mencari di KontribusiQ..." : "Tidak ada perintah atau hasil yang cocok."));
+        return;
+      }
+
+      let grupTerakhir = "";
+      cmdItems.forEach((item, idx) => {
+        if (item.grup !== grupTerakhir) {
+          grupTerakhir = item.grup;
+          cmdList.append(h("div", { class: "cmd-group" }, item.grup));
+        }
+        const btn = h("button", {
+          type: "button",
+          class: "cmd-item" + (idx === cmdIdx ? " is-active" : ""),
+          role: "option",
+          "aria-selected": String(idx === cmdIdx),
+        },
+          UI.ikon(item.ikon || "arrow-right"),
+          h("span", { class: "cmd-item-body" },
+            h("strong", {}, item.label),
+            h("small", {}, item.detail)));
+        btn.addEventListener("mouseenter", () => {
+          cmdIdx = idx;
+          cmdList.querySelectorAll(".cmd-item").forEach((elItem, i) => {
+            elItem.classList.toggle("is-active", i === cmdIdx);
+            elItem.setAttribute("aria-selected", String(i === cmdIdx));
+          });
+        });
+        btn.addEventListener("click", () => jalankanCmd(item));
+        cmdList.append(btn);
+      });
+      if (sedangCari) {
+        cmdList.append(h("p", { class: "cmd-empty" }, "Mencari proyek & tugas..."));
+      }
+    }
+
+    function bukaCmd() {
+      if (!cmdDialog.isConnected) document.body.append(cmdDialog);
+      tutupCari();
+      cmdInput.value = "";
+      cmdIdx = 0;
+      gambarCmd();
+      if (typeof cmdDialog.showModal === "function" && !cmdDialog.open) {
+        cmdDialog.showModal();
+      }
+      cmdInput.focus();
+    }
+
+    cmdInput.addEventListener("input", () => {
+      clearTimeout(cmdTimer);
+      cmdIdx = 0;
+      const q = cmdInput.value.trim();
+      if (q.length < 2) {
+        cmdReq++;
+        gambarCmd();
+        return;
+      }
+      gambarCmd([], true);
+      const id = ++cmdReq;
+      cmdTimer = setTimeout(async () => {
+        try {
+          const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+          if (!res.ok || id !== cmdReq) return;
+          const data = await res.json().catch(() => ({ results: [] }));
+          if (id !== cmdReq) return;
+          const mapped = (data.results || [])
+            .filter((r) => typeof r.href === "string" && r.href.startsWith("/") && !r.href.startsWith("//"))
+            .slice(0, 8)
+            .map((r) => ({
+              grup: "Hasil pencarian",
+              label: r.label,
+              detail: `${r.type} · ${r.detail}`,
+              ikon: r.type === "Tugas" ? "clipboard-check" : r.type === "Proyek" ? "folder" : "search",
+              href: r.href,
+            }));
+          gambarCmd(mapped, false);
+        } catch {
+          if (id === cmdReq) gambarCmd([], false);
+        }
+      }, 180);
+    });
+
+    cmdInput.addEventListener("keydown", (event) => {
+      if (!cmdItems.length) return;
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        cmdIdx = (cmdIdx + 1) % cmdItems.length;
+        gambarCmd(cmdItems.filter((x) => x.grup === "Hasil pencarian"), false);
+        const aktifBtn = cmdList.querySelector(".cmd-item.is-active");
+        if (aktifBtn) aktifBtn.scrollIntoView({ block: "nearest" });
+      } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        cmdIdx = (cmdIdx - 1 + cmdItems.length) % cmdItems.length;
+        gambarCmd(cmdItems.filter((x) => x.grup === "Hasil pencarian"), false);
+        const aktifBtn = cmdList.querySelector(".cmd-item.is-active");
+        if (aktifBtn) aktifBtn.scrollIntoView({ block: "nearest" });
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        jalankanCmd(cmdItems[cmdIdx]);
+      }
+    });
+
+    cmdDialog.addEventListener("click", (event) => {
+      if (event.target === cmdDialog) cmdDialog.close();
+    });
+    tombolCmd.addEventListener("click", bukaCmd);
+    document.addEventListener("keydown", (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        if (cmdDialog.open) cmdDialog.close();
+        else bukaCmd();
+      }
+    });
 
     // Menu akun (pola disclosure)
     const tombolAkun = h("button", {
@@ -673,6 +917,28 @@
     });
   }
 
+  function navigasiDenganWipe(href, labelTeks) {
+    const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced || wipeNavigating) {
+      location.href = href;
+      return;
+    }
+    wipeNavigating = true;
+    const rawLabel = String(labelTeks || "").replace(/\s+/g, " ").trim();
+    const label = rawLabel && rawLabel.length <= 28 ? rawLabel : "KONTRIBUSIQ";
+    tulisStore(WIPE_KEY, { label, ts: Date.now() });
+
+    const elWipe = pastikanWipeEl();
+    if (wipeLabelEl) wipeLabelEl.textContent = label;
+    elWipe.removeAttribute("data-phase");
+    void elWipe.offsetWidth;
+    elWipe.setAttribute("data-phase", "in");
+
+    setTimeout(() => {
+      location.href = href;
+    }, 150);
+  }
+
   function pasangWipeNavigasi() {
     if (wipeListenersReady) return;
     wipeListenersReady = true;
@@ -714,22 +980,8 @@
       if (reduced) return;
 
       event.preventDefault();
-      wipeNavigating = true;
-
       const rawLabel = (link.getAttribute("title") || link.textContent || "").replace(/\s+/g, " ").trim();
-      const label = rawLabel && rawLabel.length <= 28 ? rawLabel : "KONTRIBUSIQ";
-      tulisStore(WIPE_KEY, { label, ts: Date.now() });
-
-      const elWipe = pastikanWipeEl();
-      if (wipeLabelEl) wipeLabelEl.textContent = label;
-      elWipe.removeAttribute("data-phase");
-      // Force reflow agar transisi clip-path selalu mulai dari tepi kiri.
-      void elWipe.offsetWidth;
-      elWipe.setAttribute("data-phase", "in");
-
-      setTimeout(() => {
-        location.href = tujuan.href;
-      }, 150);
+      navigasiDenganWipe(tujuan.href, rawLabel);
     });
   }
 

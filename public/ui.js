@@ -1,6 +1,43 @@
 /* Fungsi UI bersama KontribusiQ */
 (() => {
   const NS = "http://www.w3.org/2000/svg";
+  const THEME_KEY = "kontribusiq-theme";
+
+  function getTheme() {
+    try {
+      const saved = localStorage.getItem(THEME_KEY);
+      if (saved === "dark" || saved === "light") return saved;
+    } catch {
+      // Abaikan bila localStorage tidak tersedia.
+    }
+    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+
+  function applyTheme(theme) {
+    const mode = theme === "dark" ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", mode);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", mode === "dark" ? "#0b1220" : "#0c1526");
+    return mode;
+  }
+
+  function setTheme(theme) {
+    const mode = applyTheme(theme);
+    try {
+      localStorage.setItem(THEME_KEY, mode);
+    } catch {
+      // Abaikan bila localStorage tidak tersedia.
+    }
+    window.dispatchEvent(new CustomEvent("kontribusiq:theme", { detail: { theme: mode } }));
+    return mode;
+  }
+
+  function toggleTheme() {
+    return setTheme(getTheme() === "dark" ? "light" : "dark");
+  }
+
+  // Terapkan tema tersimpan seawal mungkin agar tidak berkedip saat pindah halaman.
+  applyTheme(getTheme());
 
   // Membuat elemen ikon dari icons.svg.
   function ikon(nama, kelas = "") {
@@ -260,5 +297,17 @@
     pasangTogglePassword(document);
   }
 
-  window.UI = { ikon, sibuk, toast, bersihkanGalat, tampilGalat, pasangDialog, konfirmasi, pasangTogglePassword };
+  window.UI = {
+    ikon,
+    sibuk,
+    toast,
+    bersihkanGalat,
+    tampilGalat,
+    pasangDialog,
+    konfirmasi,
+    pasangTogglePassword,
+    getTheme,
+    setTheme,
+    toggleTheme,
+  };
 })();
