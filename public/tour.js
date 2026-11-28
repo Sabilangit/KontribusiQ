@@ -194,11 +194,366 @@
     card.style.top = `${Math.round(clampTop(top))}px`;
   }
 
-  function mulai(user, { paksa = false } = {}) {
-    if (!user || aktifLayer) return;
-    if (!paksa && sudahSelesai(user)) return;
+  const PANDUAN_DETAIL = {
+    "mhs-kpi": [
+      {
+        badge: "Simulasi · Dashboard",
+        target: "#kpis",
+        judul: "1. Kartu Ringkasan KPI",
+        isi: "Empat kartu ini merangkum jumlah proyek aktif, total tugas yang kamu pegang (PIC), tugas selesai, dan jumlah tugas terlambat secara real-time.",
+      },
+      {
+        badge: "Simulasi · Prioritas",
+        target: "#daftarTugasSaya",
+        judul: "2. Prioritas Tugas Terdekat",
+        isi: "Tugas dengan tenggat paling dekat muncul di urutan teratas. Klik langsung judul tugas untuk membuka proyek dan memperbarui progresnya.",
+      },
+      {
+        badge: "Simulasi · Pengingat",
+        target: "#daftarPerhatian",
+        judul: "3. Daftar Perlu Perhatian",
+        isi: "Peringatan keterlambatan, deadline mepet (≤3 hari), atau tugas yang lama belum diperbarui langsung terkumpul di panel ini.",
+      },
+      {
+        badge: "Simulasi · Progres",
+        target: "#progresSaya",
+        fallbackTarget: "#catatan",
+        judul: "4. Progres vs Skor Kontribusi",
+        isi: "Bar ini menunjukkan rata-rata progres berbobot tugasmu. Ingat: progres berbeda dengan skor kontribusi 40/20/40 yang juga memperhitungkan ketepatan waktu dan penilaian rekan.",
+      },
+    ],
+    "mhs-kalender": [
+      {
+        badge: "Simulasi · Kalender",
+        target: "#kalenderDeadline",
+        fallbackTarget: "#daftar",
+        judul: "1. Mini-Kalender Deadline Interaktif",
+        isi: "Titik warna pada tanggal menunjukkan status deadline: merah (terlambat), kuning (mepet ≤3 hari), biru (terjadwal), dan hijau (selesai). Klik tanggal untuk melihat tugas di hari itu.",
+      },
+      {
+        badge: "Simulasi · Filter",
+        target: "#pillsStatus",
+        judul: "2. Filter Status Cepat",
+        isi: "Gunakan tombol filter ini untuk langsung menyaring tugas yang belum dimulai, sedang dikerjakan, selesai, atau terlambat.",
+      },
+      {
+        badge: "Simulasi · Pencarian",
+        target: "#cari",
+        judul: "3. Cari Tugas atau Proyek",
+        isi: "Ketik judul tugas atau nama proyek untuk menemukan pekerjaan tertentu dalam sekejap.",
+      },
+      {
+        badge: "Simulasi · Daftar",
+        target: "#daftar",
+        judul: "4. Buka Tugas Langsung",
+        isi: "Klik tombol 'Buka tugas' di baris mana saja untuk langsung melompat ke halaman proyek dan mengirim catatan progres.",
+      },
+    ],
+    "mhs-progres": [
+      {
+        badge: "Simulasi · Kirim Progres",
+        target: "#daftar",
+        judul: "1. Pilih Proyek Kelompokmu",
+        isi: "Klik nama proyek atau tombol 'Detail' pada proyek tempat kamu ditugaskan sebagai PIC untuk masuk ke ruang kerja proyek.",
+      },
+      {
+        badge: "Simulasi · Tab Tugas",
+        target: "#daftar",
+        judul: "2. Buka Detail Tugas & Isi Progres",
+        isi: "Di dalam halaman proyek (tab Tugas), klik 'Detail' pada tugasmu lalu masukkan persentase 0–100%, catatan pekerjaan, tautan bukti (http/https), atau screenshot PNG/JPG/WEBP maks. 2 MB.",
+      },
+      {
+        badge: "Simulasi · Selesai 100%",
+        target: "#pillsPeran",
+        fallbackTarget: "#daftar",
+        judul: "3. Aturan Kunci PIC & Capaian 100%",
+        isi: "Begitu progres pertama dikirim, PIC terkunci demi akurasi riwayat. Saat kamu mengirim progres 100%, tugas otomatis berstatus Selesai!",
+      },
+    ],
+    "mhs-nilai": [
+      {
+        badge: "Simulasi · Penilaian Anonim",
+        target: "#daftar",
+        judul: "1. Masuk ke Proyek Kelompok",
+        isi: "Pilih proyek yang ingin kamu nilai dari daftar ini, lalu buka tab 'Penilaian' di bagian atas halaman detail proyek.",
+      },
+      {
+        badge: "Simulasi · Skala Bintang",
+        target: "#daftar",
+        judul: "2. Pilih Bintang 1–5 untuk Tiap Rekan",
+        isi: "Klik bintang 1 (Sangat kurang) sampai 5 (Sangat baik) untuk masing-masing rekan kelompok. Nilai bisa diperbarui kapan saja sebelum proyek berakhir.",
+      },
+      {
+        badge: "Simulasi · Perlindungan Anonim",
+        target: ".sidebar",
+        judul: "3. Identitas Penilai Dijaga Sistem",
+        isi: "Temanmu tidak pernah tahu siapa yang memberi nilai. Pada kelompok 3 orang, rata-rata disembunyikan bagi mahasiswa agar tidak bisa ditebak dari selisih skor.",
+      },
+    ],
+    "mhs-skor": [
+      {
+        badge: "Simulasi · Skor 40/20/40",
+        target: "#daftar",
+        judul: "1. Buka Proyek & Tab Kontribusi",
+        isi: "Klik salah satu proyekmu lalu pilih tab 'Kontribusi' untuk melihat ringkasan skor rekomendasi pribadimu.",
+      },
+      {
+        badge: "Simulasi · Grafik Donut",
+        target: "#daftar",
+        judul: "2. Baca Grafik Donut 40 / 20 / 40",
+        isi: "Grafik menampilkan komposisi 40% Tugas Berbobot, 20% Ketepatan Waktu, dan 40% Penilaian Rekan lengkap dengan rincian per komponen.",
+      },
+      {
+        badge: "Simulasi · Batas Akses",
+        target: ".sidebar",
+        judul: "3. Privasi Skor Anggota",
+        isi: "Anggota hanya melihat skor miliknya sendiri, sedangkan perbandingan seluruh anggota kelompok dilihat oleh Ketua dan Dosen Pengampu.",
+      },
+    ],
+    "ketua-proyek": [
+      {
+        badge: "Simulasi · Buat Proyek",
+        target: "#btnProyekBaru",
+        fallbackTarget: "#daftarProyek",
+        judul: "1. Klik Tombol Proyek Baru",
+        isi: "Gunakan tombol ini untuk membuat proyek kelompok baru. Kamu sebagai pembuat proyek otomatis ditetapkan menjadi Ketua Kelompok.",
+      },
+      {
+        badge: "Simulasi · Daftar Proyek",
+        target: "#daftarProyek",
+        judul: "2. Kelola Proyek dari Tabel",
+        isi: "Proyek yang baru dibuat langsung muncul di sini dengan lencana 'Ketua'. Pilih mata kuliah yang tepat saat membuat proyek agar terpantau dosen pengampu.",
+      },
+      {
+        badge: "Simulasi · Pintasan Cepat",
+        target: ".cmd-trigger",
+        judul: "3. Buat Proyek via Ctrl+K",
+        isi: "Dari halaman mana saja, tekan Ctrl+K lalu pilih 'Buat proyek baru' untuk langsung membuka formulir proyek baru.",
+      },
+    ],
+    "ketua-anggota": [
+      {
+        badge: "Simulasi · Proyek Dikelola",
+        target: "#pillsPeran",
+        judul: "1. Filter Proyek Sebagai Ketua",
+        isi: "Filter 'Sebagai ketua' menampilkan khusus proyek yang kamu pimpin agar cepat ditemukan.",
+      },
+      {
+        badge: "Simulasi · Tambah Anggota",
+        target: "#daftar",
+        judul: "2. Buka Proyek → Tab Anggota",
+        isi: "Klik detail proyek lalu buka tab 'Anggota' dan klik 'Tambah anggota'. Masukkan email akun mahasiswa yang sudah terdaftar di KontribusiQ.",
+      },
+      {
+        badge: "Simulasi · Siap Bagi Tugas",
+        target: "#daftar",
+        judul: "3. Anggota Muncul di Pilihan PIC",
+        isi: "Setelah bergabung, seluruh anggota langsung tersedia di daftar pilihan PIC saat kamu membuat tugas baru.",
+      },
+    ],
+    "ketua-tugas": [
+      {
+        badge: "Simulasi · Bagi Tugas",
+        target: "#daftar",
+        judul: "1. Buka Proyek → Tab Tugas",
+        isi: "Pilih proyek yang kamu kelola lalu masuk ke tab 'Tugas' dan klik tombol 'Tambah tugas'.",
+      },
+      {
+        badge: "Simulasi · Bobot & Deadline",
+        target: "#daftar",
+        judul: "2. Atur Bobot (1–10) & PIC",
+        isi: "Bobot tugas menentukan besar pengaruhnya terhadap komponen 40% Tugas. Tetapkan PIC dan deadline yang jelas untuk tiap pekerjaan.",
+      },
+      {
+        badge: "Simulasi · Aturan Kunci PIC",
+        target: "#filterStatus",
+        fallbackTarget: "#daftar",
+        judul: "3. Penguncian PIC Otomatis",
+        isi: "PIC masih bisa diganti selama progres belum masuk. Setelah PIC mengirim progres pertama, PIC terkunci agar riwayat kontribusi tetap akurat.",
+      },
+    ],
+    "ketua-grafik": [
+      {
+        badge: "Simulasi · Grafik Tim",
+        target: "#daftar",
+        judul: "1. Buka Proyek → Tab Kontribusi",
+        isi: "Masuk ke detail proyek lalu buka tab 'Kontribusi' untuk melihat Grafik Donut 40/20/40 dan Grafik Perbandingan Anggota.",
+      },
+      {
+        badge: "Simulasi · Garis Rata-Rata",
+        target: "#daftar",
+        judul: "2. Deteksi Ketimpangan Lebih Cepat",
+        isi: "Garis vertikal pada grafik perbandingan menandai rata-rata skor kelompok sehingga anggota yang tertinggal langsung terlihat.",
+      },
+      {
+        badge: "Simulasi · Riwayat Aktivitas",
+        target: "#urut",
+        fallbackTarget: "#daftar",
+        judul: "3. Pantau Tab Aktivitas",
+        isi: "Buka tab 'Aktivitas' di dalam proyek untuk melihat kronologi pengiriman progres, perubahan tugas, dan anggota yang bergabung.",
+      },
+    ],
+    "ketua-ekspor": [
+      {
+        badge: "Simulasi · Ekspor Laporan",
+        target: "#daftar",
+        judul: "1. Buka Proyek → Tab Kontribusi / Aktivitas",
+        isi: "Pilih proyek dari daftar ini lalu buka tab 'Kontribusi' atau 'Aktivitas' di halaman detail proyek.",
+      },
+      {
+        badge: "Simulasi · PDF & Excel",
+        target: "#daftar",
+        judul: "2. Unduh Laporan PDF atau Excel",
+        isi: "Klik tombol 'Unduh PDF' untuk lampiran laporan akhir/presentasi, atau 'Unduh Excel' (.xlsx) untuk rekap angka komponen tiap anggota.",
+      },
+    ],
+    "dosen-dash": [
+      {
+        badge: "Simulasi · Ringkasan Dosen",
+        target: ".kpis",
+        judul: "1. Kartu Ringkasan Pengampuan",
+        isi: "Pantau total proyek dalam mata kuliah Anda, jumlah tugas, tugas selesai, dan kelompok yang perlu perhatian.",
+      },
+      {
+        badge: "Simulasi · Deteksi Dini",
+        target: "#hKelompok",
+        fallbackTarget: ".dash-cols",
+        judul: "2. Kelompok yang Perlu Perhatian",
+        isi: "Kelompok dengan tugas melewati deadline langsung disorot di panel ini. Klik 'Tinjau kelompok' untuk melihat grafik kontribusi mereka.",
+      },
+      {
+        badge: "Simulasi · Aktivitas Terbaru",
+        target: "#hAktivitas",
+        fallbackTarget: ".dash-cols",
+        judul: "3. Pantau Aktivitas Terbaru",
+        isi: "Panel ini menampilkan pembaruan progres dan perubahan tugas terbaru dari kelompok yang Anda ampu.",
+      },
+    ],
+    "dosen-daftar": [
+      {
+        badge: "Simulasi · Filter Proyek",
+        target: "#pillsStatus",
+        judul: "1. Saring Status Kelompok",
+        isi: "Gunakan filter Berjalan, Ada keterlambatan, Selesai, atau Belum ada tugas untuk fokus pada kelompok tertentu.",
+      },
+      {
+        badge: "Simulasi · Pencarian",
+        target: "#cari",
+        judul: "2. Cari Kelompok dengan Cepat",
+        isi: "Ketik nama proyek untuk langsung menemukan kelompok yang ingin ditinjau.",
+      },
+      {
+        badge: "Simulasi · Daftar Mahasiswa",
+        target: ".sidebar",
+        judul: "3. Lihat Daftar Mahasiswa",
+        isi: "Gunakan menu 'Daftar Mahasiswa' di sidebar untuk melihat profil serta daftar proyek tiap mahasiswa dalam lingkup pengampuan Anda.",
+      },
+    ],
+    "dosen-grafik": [
+      {
+        badge: "Simulasi · Grafik 40/20/40",
+        target: "#daftar",
+        judul: "1. Pilih Kelompok untuk Ditinjau",
+        isi: "Klik salah satu proyek pada tabel lalu buka tab 'Kontribusi' untuk melihat Grafik Donut 40/20/40 dan grafik batang perbandingan anggota.",
+      },
+      {
+        badge: "Simulasi · Lencana Anomali",
+        target: "#daftar",
+        judul: "2. Perhatikan Lencana 'Perlu Diperiksa'",
+        isi: "Jika selisih skor penilaian rekan mencapai ≥ 3 poin, sistem otomatis menampilkan peringatan 'Perlu diperiksa' sebagai sinyal untuk klarifikasi.",
+      },
+    ],
+    "dosen-bukti": [
+      {
+        badge: "Simulasi · Verifikasi Bukti",
+        target: "#daftar",
+        judul: "1. Buka Detail Proyek → Tab Tugas",
+        isi: "Pilih proyek pada tabel ini, buka tab 'Tugas', lalu klik 'Detail' pada tugas yang ingin diperiksa buktinya.",
+      },
+      {
+        badge: "Simulasi · Log & Screenshot",
+        target: "#daftar",
+        judul: "2. Periksa Catatan, Tautan & Screenshot",
+        isi: "Seluruh riwayat progres, tautan kerja, dan screenshot yang diunggah mahasiswa tampil berurutan beserta waktu pengiriman.",
+      },
+    ],
+    "dosen-ekspor": [
+      {
+        badge: "Simulasi · Cari Laporan",
+        target: "#cari",
+        judul: "1. Cari Proyek yang Akan Diekspor",
+        isi: "Ketik nama proyek kelompok untuk langsung menyaring daftar laporan di bawah.",
+      },
+      {
+        badge: "Simulasi · Unduh PDF & Excel",
+        target: "#daftar",
+        judul: "2. Unduh PDF, Excel, atau Lihat Skor",
+        isi: "Setiap baris proyek menyediakan tombol unduh PDF, Excel (.xlsx), dan pintasan 'Lihat skor' langsung ke grafik 40/20/40 proyek tersebut.",
+      },
+    ],
+    "admin-user": [
+      {
+        badge: "Simulasi · Kelola Pengguna",
+        target: "#cari",
+        fallbackTarget: ".toolbar",
+        judul: "1. Cari & Saring Pengguna",
+        isi: "Cari pengguna berdasarkan nama atau email, serta filter berdasarkan peran Mahasiswa, Dosen, atau Admin.",
+      },
+      {
+        badge: "Simulasi · Daftar Akun",
+        target: "#daftar",
+        fallbackTarget: ".table-panel",
+        judul: "2. Ubah Peran & Status Akun",
+        isi: "Anda dapat menambahkan akun Dosen baru, mengubah peran, atau menonaktifkan akun. Sesi pengguna otomatis diputus saat status/peran berubah.",
+      },
+    ],
+    "admin-ketua": [
+      {
+        badge: "Simulasi · Pengalihan Ketua",
+        target: "#daftar",
+        fallbackTarget: ".table-panel",
+        judul: "1. Penjagaan Ketua Tunggal",
+        isi: "Saat menonaktifkan atau mempromosikan mahasiswa yang menjadi satu-satunya Ketua di suatu proyek, sistem otomatis meminta pemilihan Ketua pengganti secara atomik.",
+      },
+      {
+        badge: "Simulasi · Admin Terakhir",
+        target: ".sidebar",
+        judul: "2. Penjagaan Admin Terakhir",
+        isi: "Sistem juga mencegah penurunan atau penonaktifan akun Admin aktif terakhir agar aplikasi tidak pernah kehilangan pengelola.",
+      },
+    ],
+    "admin-map": [
+      {
+        badge: "Simulasi · Mata Kuliah",
+        target: "#konten",
+        judul: "1. Kelola Daftar Mata Kuliah",
+        isi: "Tambahkan mata kuliah baru, tetapkan dosen pengampu, atau nonaktifkan mata kuliah yang sudah selesai dari halaman ini.",
+      },
+      {
+        badge: "Simulasi · Pemetaan Proyek",
+        target: ".sidebar",
+        judul: "2. Petakan Proyek di Daftar Proyek",
+        isi: "Setelah mata kuliah aktif tersedia, buka Daftar Proyek untuk memetakan proyek mahasiswa agar masuk ke ruang pantau dosen pengampu.",
+      },
+    ],
+    "admin-akses": [
+      {
+        badge: "Simulasi · Hak Akses",
+        target: "#konten",
+        judul: "1. Tinjau Matriks Kewenangan Peran",
+        isi: "Halaman ini merangkum batasan akses Mahasiswa, Ketua Kelompok, Dosen Pengampu, dan Admin agar pemisahan peran tetap jelas.",
+      },
+      {
+        badge: "Simulasi · Navigasi Cepat",
+        target: ".cmd-trigger",
+        judul: "2. Lompat Cepat dengan Ctrl+K",
+        isi: "Gunakan Ctrl+K kapan saja untuk berpindah antar menu administrasi atau mencari pengguna dan proyek secara instan.",
+      },
+    ],
+  };
 
-    const langkah = buatLangkah(user);
+  function jalankanTurLangkah(user, langkah, { modeDetail = false } = {}) {
+    if (!user || !Array.isArray(langkah) || !langkah.length || aktifLayer) return;
     let idx = 0;
 
     const layer = document.createElement("div");
@@ -220,7 +575,7 @@
     aktifLayer = layer;
 
     function tutup(selesaiPenuh = false) {
-      tandaiSelesai(user);
+      if (!modeDetail) tandaiSelesai(user);
       window.removeEventListener("resize", sinkronPosisi);
       window.removeEventListener("scroll", sinkronPosisi);
       document.removeEventListener("keydown", onKey);
@@ -229,7 +584,7 @@
         aktifLayer = null;
       }
       if (selesaiPenuh && typeof UI !== "undefined" && typeof UI.selebrasi === "function") {
-        UI.selebrasi("Panduan selesai! Selamat berkontribusi di KontribusiQ.");
+        UI.selebrasi(modeDetail ? "Simulasi panduan selesai!" : "Panduan selesai! Selamat berkontribusi di KontribusiQ.");
       }
     }
 
@@ -303,7 +658,7 @@
         const btnLewati = document.createElement("button");
         btnLewati.type = "button";
         btnLewati.className = "btn btn-quiet btn-sm";
-        btnLewati.textContent = "Lewati";
+        btnLewati.textContent = modeDetail ? "Tutup" : "Lewati";
         btnLewati.addEventListener("click", () => tutup(false));
 
         const navBtns = document.createElement("div");
@@ -325,7 +680,7 @@
         const btnLanjut = document.createElement("button");
         btnLanjut.type = "button";
         btnLanjut.className = "btn btn-primary btn-sm";
-        btnLanjut.textContent = akhir ? "Mulai Sekarang" : "Lanjut";
+        btnLanjut.textContent = akhir ? (modeDetail ? "Selesai" : "Mulai Sekarang") : "Lanjut";
         btnLanjut.addEventListener("click", () => {
           if (akhir) tutup(true);
           else {
@@ -360,7 +715,13 @@
           isi.push(chipsWrap);
         }
         isi.push(dots, actions);
-        if (idx === 0 || akhir) {
+        if (modeDetail) {
+          const linkBalik = document.createElement("a");
+          linkBalik.className = "tour-detail-link";
+          linkBalik.href = "/panduan.html";
+          linkBalik.textContent = "← Kembali ke daftar Panduan Lengkap";
+          isi.push(linkBalik);
+        } else if (idx === 0 || akhir) {
           const linkDetail = document.createElement("a");
           linkDetail.className = "tour-detail-link";
           linkDetail.href = "/panduan.html";
@@ -399,9 +760,32 @@
     gambar();
   }
 
+  function mulai(user, { paksa = false } = {}) {
+    if (!user || aktifLayer) return;
+    if (!paksa && sudahSelesai(user)) return;
+    jalankanTurLangkah(user, buatLangkah(user), { modeDetail: false });
+  }
+
+  function mulaiPanduan(guideId, user) {
+    const langkah = PANDUAN_DETAIL[guideId];
+    if (!langkah || !user) return;
+    jalankanTurLangkah(user, langkah, { modeDetail: true });
+  }
+
   function otomatis(user) {
     if (!user) return;
     const params = new URLSearchParams(location.search);
+    const guideId = params.get("guide");
+    if (guideId && PANDUAN_DETAIL[guideId]) {
+      if (typeof history.replaceState === "function") {
+        params.delete("guide");
+        const qs = params.toString();
+        history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
+      }
+      setTimeout(() => mulaiPanduan(guideId, user), 600);
+      return;
+    }
+
     const paksa = params.get("tour") === "1";
     if (!paksa && sudahSelesai(user)) return;
     if (paksa && typeof history.replaceState === "function") {
@@ -412,5 +796,5 @@
     setTimeout(() => mulai(user, { paksa }), 550);
   }
 
-  window.Tour = { mulai, otomatis };
+  window.Tour = { mulai, mulaiPanduan, otomatis };
 })();

@@ -1017,6 +1017,24 @@
     });
   }
 
+  function muatPanduanHalaman(userLengkap) {
+    const params = new URLSearchParams(location.search);
+    if (!params.has("guide")) return;
+    if (location.pathname === "/dashboard.html") return;
+    if (window.Tour && typeof window.Tour.otomatis === "function") {
+      window.Tour.otomatis(userLengkap);
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "/tour.js";
+    script.onload = () => {
+      if (window.Tour && typeof window.Tour.otomatis === "function") {
+        window.Tour.otomatis(userLengkap);
+      }
+    };
+    document.body.append(script);
+  }
+
   function pasangShellDom(wadah, user, aktif, konteks, peranNavigasi, notifCount) {
     activeUserId = user.id;
     document.body.classList.add("app-shell");
@@ -1024,6 +1042,7 @@
     wadah.replaceWith(sidebar, appbar, scrim, searchScrim);
     pasangWipeNavigasi();
     jalankanRevealWipe();
+    muatPanduanHalaman({ ...user, peranNavigasi });
     if (typeof notifCount === "number" && notifCount > 0) {
       setPengingat(notifCount);
     }
