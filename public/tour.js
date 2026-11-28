@@ -152,46 +152,101 @@
     return null;
   }
 
-  function posisikanKartu(card, rect) {
+  function luasTumpangTindih(a, b) {
+    const x = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
+    const y = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    return x * y;
+  }
+
+  function posisikanKartu(card, spotRect) {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     if (vw <= 639) return; // Mobile memakai bottom sheet via CSS.
 
     const pad = 16;
-    const cw = Math.min(400, vw - pad * 2);
-    const ch = Math.min(vh - pad * 2, card.offsetHeight || 260);
+    const gap = 16;
+    const cw = Math.min(card.offsetWidth || 360, vw - pad * 2);
+    const ch = Math.min(vh - pad * 2, card.offsetHeight || 240);
     const clampLeft = (x) => Math.max(pad, Math.min(vw - cw - pad, x));
     const clampTop = (y) => Math.max(pad, Math.min(vh - ch - pad, y));
 
-    if (!rect) {
+    if (!spotRect) {
       card.style.left = `${Math.round(clampLeft((vw - cw) / 2))}px`;
       card.style.top = `${Math.round(clampTop((vh - ch) / 2))}px`;
       return;
     }
 
-    // Pilih sisi terbaik: kanan -> bawah -> atas -> kiri -> tengah.
-    let left = rect.right + 18;
-    let top = rect.top;
+    const lebarDominan = spotRect.width > vw * 0.5;
+    const calon = [
+      // Bawah target (tengah horizontal sejajar target)
+      {
+        prioritas: lebarDominan ? 1 : 2,
+        left: clampLeft(spotRect.left + (spotRect.width - cw) / 2),
+        top: clampTop(spotRect.bottom + gap),
+        cocok: spotRect.bottom + gap + ch <= vh - pad,
+      },
+      // Kanan target
+      {
+        prioritas: lebarDominan ? 3 : 1,
+        left: clampLeft(spotRect.right + gap),
+        top: clampTop(spotRect.top),
+        cocok: spotRect.right + gap + cw <= vw - pad,
+      },
+      // Atas target
+      {
+        prioritas: lebarDominan ? 2 : 3,
+        left: clampLeft(spotRect.left + (spotRect.width - cw) / 2),
+        top: clampTop(spotRect.top - gap - ch),
+        cocok: spotRect.top - gap - ch >= pad,
+      },
+      // Kiri target
+      {
+        prioritas: 4,
+        left: clampLeft(spotRect.left - gap - cw),
+        top: clampTop(spotRect.top),
+        cocok: spotRect.left - gap - cw >= pad,
+      },
+      // Sudut layar (fallback bila target sangat besar — tidak pernah menumpuk di tengah!)
+      { prioritas: 5, left: vw - cw - pad, top: vh - ch - pad, cocok: false },
+      { prioritas: 6, left: vw - cw - pad, top: pad + 68, cocok: false },
+      { prioritas: 7, left: pad, top: vh - ch - pad, cocok: false },
+      { prioritas: 8, left: pad, top: pad + 68, cocok: false },
+    ];
 
-    if (left + cw > vw - pad) {
-      left = clampLeft(rect.left);
-      if (rect.bottom + 18 + ch <= vh - pad) {
-        top = rect.bottom + 18;
-      } else if (rect.top - 18 - ch >= pad) {
-        top = rect.top - 18 - ch;
-      } else if (rect.left - 18 - cw >= pad) {
-        left = rect.left - 18 - cw;
-        top = clampTop(rect.top);
-      } else {
-        left = clampLeft((vw - cw) / 2);
-        top = clampTop((vh - ch) / 2);
+    let terbaik = null;
+    for (const c of calon) {
+      const cardRect = { left: c.left, top: c.top, right: c.left + cw, bottom: c.top + ch };
+      const overlap = luasTumpangTindih(cardRect, spotRect);
+      if (
+        !terbaik ||
+        overlap < terbaik.overlap ||
+        (overlap === terbaik.overlap && c.prioritas < terbaik.prioritas)
+      ) {
+        terbaik = { ...c, overlap };
       }
-    } else {
-      top = clampTop(rect.top);
     }
 
-    card.style.left = `${Math.round(clampLeft(left))}px`;
-    card.style.top = `${Math.round(clampTop(top))}px`;
+    card.style.left = `${Math.round(terbaik.left)}px`;
+    card.style.top = `${Math.round(terbaik.top)}px`;
+  }
+
+  function gulirTargetCerdas(target) {
+    if (!target) return;
+    const rect = target.getBoundingClientRect();
+    const vh = window.innerHeight;
+    const headerH = 84;
+    // Untuk elemen tinggi/lebar, posisikan di dekat bagian atas agar ruang bawah terbuka lebar untuk kartu panduan.
+    const lebarDominan = rect.width > window.innerWidth * 0.5;
+    if (lebarDominan) {
+      const targetY = window.scrollY + rect.top - headerH;
+      window.scrollTo({ top: Math.max(0, targetY), behavior: "auto" });
+      return;
+    }
+    if (rect.top < headerH || rect.bottom > vh - 24) {
+      if (typeof target.scrollIntoView === "function") {
+        target.scrollIntoView({ behavior: "auto", block: "nearest", inline: "nearest" });
+      }
+    }
   }
 
   const PANDUAN_DETAIL = {
@@ -525,7 +580,8 @@
     "admin-map": [
       {
         badge: "Simulasi · Mata Kuliah",
-        target: "#konten",
+        target: ".table-panel",
+        fallbackTarget: ".panel",
         judul: "1. Kelola Daftar Mata Kuliah",
         isi: "Tambahkan mata kuliah baru, tetapkan dosen pengampu, atau nonaktifkan mata kuliah yang sudah selesai dari halaman ini.",
       },
@@ -539,7 +595,8 @@
     "admin-akses": [
       {
         badge: "Simulasi · Hak Akses",
-        target: "#konten",
+        target: ".table-panel",
+        fallbackTarget: ".panel",
         judul: "1. Tinjau Matriks Kewenangan Peran",
         isi: "Halaman ini merangkum batasan akses Mahasiswa, Ketua Kelompok, Dosen Pengampu, dan Admin agar pemisahan peran tetap jelas.",
       },
@@ -597,13 +654,28 @@
       if (target) {
         const rect = target.getBoundingClientRect();
         const pad = 6;
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const visLeft = Math.max(4, rect.left - pad);
+        const visTop = Math.max(4, rect.top - pad);
+        const visRight = Math.min(vw - 4, rect.right + pad);
+        const visBottom = Math.min(vh - 4, rect.bottom + pad);
+        const visWidth = Math.max(0, visRight - visLeft);
+        const visHeight = Math.max(0, visBottom - visTop);
         backdrop.hidden = true;
         spot.hidden = false;
-        spot.style.top = `${Math.max(4, rect.top - pad)}px`;
-        spot.style.left = `${Math.max(4, rect.left - pad)}px`;
-        spot.style.width = `${Math.min(window.innerWidth - 8, rect.width + pad * 2)}px`;
-        spot.style.height = `${Math.min(window.innerHeight - 8, rect.height + pad * 2)}px`;
-        posisikanKartu(card, rect);
+        spot.style.top = `${Math.round(visTop)}px`;
+        spot.style.left = `${Math.round(visLeft)}px`;
+        spot.style.width = `${Math.round(visWidth)}px`;
+        spot.style.height = `${Math.round(visHeight)}px`;
+        posisikanKartu(card, {
+          left: visLeft,
+          top: visTop,
+          right: visRight,
+          bottom: visBottom,
+          width: visWidth,
+          height: visHeight,
+        });
       } else {
         spot.hidden = true;
         backdrop.hidden = false;
@@ -615,9 +687,7 @@
       try {
         const step = langkah[idx];
         const target = cariTarget(step);
-        if (target && typeof target.scrollIntoView === "function") {
-          target.scrollIntoView({ behavior: "auto", block: "center", inline: "nearest" });
-        }
+        if (target) gulirTargetCerdas(target);
 
         const top = document.createElement("div");
         top.className = "tour-card-top";
