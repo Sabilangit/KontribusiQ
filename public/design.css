@@ -4,6 +4,18 @@
    Breakpoint (mobile-first): 480 / 768 / 960 / 1280 px
    ========================================================== */
 
+@view-transition {
+  navigation: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0.01ms !important;
+  }
+}
+
 :root {
   /* Permukaan (Editorial Blueprint, selaras landing page) */
   --bg: #f4f7fc;

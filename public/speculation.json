@@ -1,0 +1,26 @@
+{
+  "prerender": [
+    {
+      "where": {
+        "and": [
+          { "href_matches": "/*.html*" },
+          { "not": { "href_matches": "/masuk.html*" } },
+          { "not": { "href_matches": "/daftar.html*" } },
+          { "not": { "href_matches": "/api/*" } }
+        ]
+      },
+      "eagerness": "moderate"
+    }
+  ],
+  "prefetch": [
+    {
+      "where": {
+        "and": [
+          { "href_matches": "/*.html*" },
+          { "not": { "href_matches": "/api/*" } }
+        ]
+      },
+      "eagerness": "conservative"
+    }
+  ]
+}

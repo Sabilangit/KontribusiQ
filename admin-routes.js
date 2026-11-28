@@ -1,7 +1,7 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const store = require("./store");
-const { createRequireLogin, requireRole: defaultRequireRole } = require("./auth-middleware");
+const { createRequireLogin, requireRole: defaultRequireRole, invalidateUserCache } = require("./auth-middleware");
 const { readString } = require("./security");
 
 function uniqueCodeKey(code) {
@@ -50,6 +50,14 @@ function createRouter({
 } = {}) {
   const router = express.Router();
   router.use(requireLogin, requireRole("admin"));
+  router.use((req, res, next) => {
+    if (req.method !== "GET" && req.method !== "HEAD" && req.path.startsWith("/users")) {
+      res.on("finish", () => {
+        if (res.statusCode < 400) invalidateUserCache();
+      });
+    }
+    next();
+  });
 
   async function applyUserChangeWithLeaderTransfers({
     actorId,

@@ -245,21 +245,28 @@
     daftarProyek.replaceChildren(el("div", { class: "panel-body" }, skeleton(3)));
   }
 
+  function terapkanData(d) {
+    statusMuat.replaceChildren();
+    if (lihatSemua) {
+      tampilKpiSemua(d.ringkasan);
+    } else {
+      tampilKpiSaya(d);
+      tampilPrioritas(d.tugas_saya);
+      tampilPerhatian(d.notifikasi);
+      tampilProgres(d.tugas_saya);
+      Topbar.setPengingat(d.notifikasi.length);
+    }
+    tampilProyek(d.proyek);
+  }
+
   async function muat(paksa = false) {
+    const cached = !paksa && typeof Topbar.dashboardCache === "function" ? Topbar.dashboardCache() : null;
+    if (cached) terapkanData(cached);
     try {
       const d = await Topbar.dashboard(paksa);
-      statusMuat.replaceChildren();
-      if (lihatSemua) {
-        tampilKpiSemua(d.ringkasan);
-      } else {
-        tampilKpiSaya(d);
-        tampilPrioritas(d.tugas_saya);
-        tampilPerhatian(d.notifikasi);
-        tampilProgres(d.tugas_saya);
-        Topbar.setPengingat(d.notifikasi.length);
-      }
-      tampilProyek(d.proyek);
+      terapkanData(d);
     } catch (e) {
+      if (cached) return;
       const ulang = el("button", { type: "button", class: "btn btn-secondary btn-sm" }, "Coba lagi");
       ulang.addEventListener("click", () => {
         tampilMuat();
@@ -337,6 +344,6 @@
 
   if (!lihatSemua && location.hash === "#proyek-baru") bukaDialog();
 
-  tampilMuat();
+  if (!Topbar.dashboardCache || !Topbar.dashboardCache()) tampilMuat();
   muat();
 })();

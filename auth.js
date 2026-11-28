@@ -1,7 +1,7 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const store = require("./store");
-const { createRequireLogin, clearSession } = require("./auth-middleware");
+const { createRequireLogin, clearSession, getCachedUser, invalidateUserCache } = require("./auth-middleware");
 const { getSessionCookieOptions, readString } = require("./security");
 const { createAppLimiters } = require("./rate-limit");
 
@@ -11,6 +11,7 @@ const DUMMY_PASSWORD_HASH = "$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJ
 function createRouter({
   find = store.find,
   get = store.get,
+  list = store.list,
   createUnique = store.createUnique,
   update = store.update,
   transaction = store.transaction,
@@ -19,9 +20,11 @@ function createRouter({
   requireLogin = createRequireLogin({ get }),
   limiters = createAppLimiters(),
 } = {}) {
+  const useUserCache = get === store.get;
   const router = express.Router();
 
   function masuk(req, res, user, status) {
+    invalidateUserCache(user.id);
     req.session.regenerate((err) => {
       if (err) return res.status(500).json({ error: "Gagal membuat sesi." });
       req.session.userId = user.id;
@@ -122,7 +125,7 @@ function createRouter({
 
   router.get("/me", async (req, res) => {
     if (!req.session || !req.session.userId) return res.status(401).json({ error: "Belum login." });
-    const user = await get("users", req.session.userId);
+    const user = useUserCache ? await getCachedUser(req.session.userId) : await get("users", req.session.userId);
     if (!user) {
       await clearSession(req, res);
       return res.status(401).json({ error: "Belum login." });
@@ -137,7 +140,26 @@ function createRouter({
       await clearSession(req, res);
       return res.status(403).json({ error: "Akun ini tidak aktif." });
     }
-    res.json({ user: { id: user.id, nama: user.nama, email: user.email, role: user.role } });
+    let peranNavigasi = user.role;
+    if (user.role === "mahasiswa" && typeof list === "function") {
+      try {
+        const memberships = await list("project_members", [["user_id", "==", user.id]]);
+        if (Array.isArray(memberships) && memberships.some((m) => m && m.peran === "ketua")) {
+          peranNavigasi = "ketua";
+        }
+      } catch {
+        // Biarkan fallback ke role bawaan bila pengecekan ringan gagal.
+      }
+    }
+    res.json({
+      user: {
+        id: user.id,
+        nama: user.nama,
+        email: user.email,
+        role: user.role,
+        peran_navigasi: peranNavigasi,
+      },
+    });
   });
 
   router.patch("/profile", requireLogin, async (req, res) => {
@@ -149,6 +171,7 @@ function createRouter({
     if (nama.length > 100) return res.status(400).json({ error: "Nama maksimal 100 karakter." });
 
     await update("users", req.user.id, { nama });
+    invalidateUserCache(req.user.id);
     res.json({ user: { id: req.user.id, nama, email: req.user.email, role: req.user.role } });
   });
 
@@ -199,6 +222,7 @@ function createRouter({
       throw error;
     }
 
+    invalidateUserCache(req.user.id);
     req.session.regenerate((err) => {
       if (err) return res.status(500).json({ error: "Password diperbarui, tetapi gagal menyegarkan sesi." });
       req.session.userId = req.user.id;

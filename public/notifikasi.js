@@ -65,7 +65,15 @@
 
   async function muat(paksa = false) {
     statusMuat.replaceChildren();
-    daftar.replaceChildren(skeleton(4));
+    const cached = !paksa && typeof Topbar.dashboardCache === "function" ? Topbar.dashboardCache() : null;
+    if (cached && Array.isArray(cached.notifikasi)) {
+      semua = cached.notifikasi;
+      Topbar.setPengingat(semua.length);
+      bangunPil();
+      render();
+    } else {
+      daftar.replaceChildren(skeleton(4));
+    }
     try {
       const d = await Topbar.dashboard(paksa);
       semua = d.notifikasi;
@@ -73,6 +81,7 @@
       bangunPil();
       render();
     } catch (e) {
+      if (cached) return;
       const ulang = el("button", { type: "button", class: "btn btn-secondary btn-sm" }, "Coba lagi");
       ulang.addEventListener("click", () => muat(true));
       statusMuat.replaceChildren(alertGalat("Pengingat gagal dimuat: " + e.message, ulang));

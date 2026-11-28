@@ -110,6 +110,64 @@
   let hitungEl = null;
   let belEl = null;
   let cacheDash = null;
+  let activeUserId = null;
+
+  const SHELL_KEY = "kontribusiq-shell-v1";
+  const DASH_KEY = "kontribusiq-dash-v1";
+  const SHELL_TTL_MS = 5 * 60 * 1000;
+  const DASH_TTL_MS = 60 * 1000;
+
+  function bacaStore(kunci) {
+    try {
+      const raw = sessionStorage.getItem(kunci);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function tulisStore(kunci, nilai) {
+    try {
+      sessionStorage.setItem(kunci, JSON.stringify(nilai));
+    } catch {
+      // Abaikan bila quota penuh atau storage diblokir.
+    }
+  }
+
+  function hapusCacheSesi() {
+    try {
+      sessionStorage.removeItem(SHELL_KEY);
+      sessionStorage.removeItem(DASH_KEY);
+    } catch {
+      // Abaikan bila storage tidak tersedia.
+    }
+  }
+
+  function bacaShellCache() {
+    const item = bacaStore(SHELL_KEY);
+    if (!item || !item.user || !item.user.id) return null;
+    if (Date.now() - (item.ts || 0) > SHELL_TTL_MS) return null;
+    return item;
+  }
+
+  function simpanShellCache(user, peranNavigasi, notifCount) {
+    const lama = bacaStore(SHELL_KEY);
+    const count =
+      typeof notifCount === "number"
+        ? notifCount
+        : lama && lama.user && lama.user.id === user.id && typeof lama.notifCount === "number"
+          ? lama.notifCount
+          : 0;
+    tulisStore(SHELL_KEY, { user, peranNavigasi, notifCount: count, ts: Date.now() });
+  }
+
+  function dashboardCache() {
+    const item = bacaStore(DASH_KEY);
+    if (!item || !item.data) return null;
+    if (activeUserId && item.userId !== activeUserId) return null;
+    if (Date.now() - (item.ts || 0) > DASH_TTL_MS) return null;
+    return item.data;
+  }
 
   function h(tag, attrs = {}, ...anak) {
     const e = document.createElement(tag);
@@ -131,15 +189,24 @@
     if (!cacheDash || paksa) {
       cacheDash = fetch("/api/dashboard").then(async (res) => {
         if (res.status === 401) {
+          hapusCacheSesi();
           location.href = "/masuk.html?lanjut=1";
           return new Promise(() => {});
         }
         const data = await res.json().catch(() => ({}));
         if (res.status === 403 && data.error === "Akun ini tidak aktif.") {
+          hapusCacheSesi();
           location.href = "/masuk.html?nonaktif=1";
           return new Promise(() => {});
         }
         if (!res.ok) throw new Error(data.error || "Dashboard gagal dimuat.");
+        if (activeUserId) {
+          tulisStore(DASH_KEY, { userId: activeUserId, data, ts: Date.now() });
+        }
+        const shell = bacaStore(SHELL_KEY);
+        if (shell && shell.user && shell.user.id === activeUserId && Array.isArray(data.notifikasi)) {
+          simpanShellCache(shell.user, shell.peranNavigasi, data.notifikasi.length);
+        }
         return data;
       });
     }
@@ -515,6 +582,7 @@
 
     async function keluar(tombol) {
       UI.sibuk(tombol, true);
+      hapusCacheSesi();
       try {
         await fetch("/api/logout", { method: "POST", headers: { "X-Requested-With": "fetch" } });
       } finally {
@@ -528,41 +596,80 @@
     return { sidebar, appbar, scrim, searchScrim };
   }
 
-  async function pasang({ aktif, konteks } = {}) {
-    const wadah = document.getElementById("topbar");
+  async function ambilMe() {
     const res = await fetch("/api/me");
     if (res.status === 401) {
+      hapusCacheSesi();
       location.href = "/masuk.html?lanjut=1";
-      return new Promise(() => {});
+      return null;
     }
     if (res.status === 403) {
+      hapusCacheSesi();
       location.href = "/masuk.html?nonaktif=1";
-      return new Promise(() => {});
+      return null;
     }
     if (!res.ok) throw new Error("Gagal memuat akun.");
     const { user } = await res.json();
+    return user;
+  }
 
-    let peranNavigasi = user.role;
-    if (user.role === "mahasiswa") {
-      try {
-        const data = await dashboard();
-        if (data.proyek.some((project) => project.peran_proyek === "ketua")) peranNavigasi = "ketua";
-      } catch (error) {
-        console.error("Navigasi Ketua gagal dimuat.", error);
-      }
-    }
-
+  function pasangShellDom(wadah, user, aktif, konteks, peranNavigasi, notifCount) {
+    activeUserId = user.id;
     document.body.classList.add("app-shell");
     const { sidebar, appbar, scrim, searchScrim } = buat(user, aktif, konteks, peranNavigasi);
     wadah.replaceWith(sidebar, appbar, scrim, searchScrim);
-
+    if (typeof notifCount === "number" && notifCount > 0) {
+      setPengingat(notifCount);
+    }
     if (peranNavigasi === "mahasiswa" || peranNavigasi === "ketua" || user.role === "dosen") {
       dashboard().then((d) => setPengingat(d.notifikasi.length)).catch((error) => {
         console.error("Pengingat gagal dimuat.", error);
       });
     }
+  }
+
+  async function pasang({ aktif, konteks } = {}) {
+    const wadah = document.getElementById("topbar");
+    const cached = bacaShellCache();
+
+    // Render instan dari sessionStorage (0 ms), lalu validasi sesi di latar belakang.
+    if (cached) {
+      const { user, peranNavigasi, notifCount } = cached;
+      pasangShellDom(wadah, user, aktif, konteks, peranNavigasi, notifCount);
+
+      ambilMe()
+        .then((fresh) => {
+          if (!fresh) return;
+          const freshPeran = fresh.peran_navigasi || fresh.role;
+          simpanShellCache(fresh, freshPeran);
+          if (fresh.id !== user.id || fresh.role !== user.role || freshPeran !== peranNavigasi) {
+            location.reload();
+            return;
+          }
+          if (fresh.nama !== user.nama) {
+            const nameEl = document.querySelector(".user-name");
+            const avatarEl = document.querySelector(".user-btn .avatar");
+            const menuStrong = document.querySelector(".menu-info strong");
+            if (nameEl) nameEl.textContent = fresh.nama;
+            if (avatarEl) avatarEl.textContent = inisial(fresh.nama);
+            if (menuStrong) menuStrong.textContent = fresh.nama;
+          }
+        })
+        .catch(() => {
+          // Biarkan tampilan tetap berjalan bila validasi latar belakang gagal karena jaringan sementara.
+        });
+
+      return { ...user, peranNavigasi };
+    }
+
+    const user = await ambilMe();
+    if (!user) return new Promise(() => {});
+
+    const peranNavigasi = user.peran_navigasi || user.role;
+    simpanShellCache(user, peranNavigasi, 0);
+    pasangShellDom(wadah, user, aktif, konteks, peranNavigasi, 0);
     return { ...user, peranNavigasi };
   }
 
-  window.Topbar = { pasang, setKonteks, setPengingat, dashboard };
+  window.Topbar = { pasang, setKonteks, setPengingat, dashboard, dashboardCache, hapusCacheSesi };
 })();

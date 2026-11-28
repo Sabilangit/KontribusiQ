@@ -2,6 +2,41 @@ const { get } = require("./store");
 const { getSessionCookieOptions, normalizeStaticPath } = require("./security");
 
 const ADMIN_HTML_PATHS = new Set(["/admin.html", "/mata-kuliah.html", "/hak-akses.html"]);
+const USER_CACHE_TTL_MS = 15 * 1000;
+const USER_CACHE_MAX = 500;
+const userCache = new Map();
+
+function isAdminHtmlPath(reqPath) {
+  const canonical = normalizeStaticPath(reqPath);
+  return Boolean(canonical && ADMIN_HTML_PATHS.has(canonical));
+}
+
+function invalidateUserCache(userId) {
+  if (userId === undefined || userId === null) {
+    userCache.clear();
+    return;
+  }
+  userCache.delete(String(userId));
+}
+
+async function getCachedUser(userId) {
+  const key = String(userId);
+  const hit = userCache.get(key);
+  if (hit && Date.now() < hit.until) {
+    return hit.record;
+  }
+  const record = await get("users", userId);
+  if (record) {
+    if (userCache.size >= USER_CACHE_MAX && !userCache.has(key)) {
+      const oldest = userCache.keys().next().value;
+      if (oldest !== undefined) userCache.delete(oldest);
+    }
+    userCache.set(key, { record, until: Date.now() + USER_CACHE_TTL_MS });
+  } else {
+    userCache.delete(key);
+  }
+  return record;
+}
 
 async function clearSession(req, res) {
   if (req.session && typeof req.session.destroy === "function") {
@@ -11,7 +46,8 @@ async function clearSession(req, res) {
 }
 
 function createRequireLogin(deps = {}) {
-  const getUser = deps.get || get;
+  const useCache = !deps.get || deps.get === get;
+  const getUser = useCache ? (_, id) => getCachedUser(id) : deps.get;
   return async function requireLogin(req, res, next) {
     if (!req.session || !req.session.userId) return res.status(401).json({ error: "Belum login." });
     const record = await getUser("users", req.session.userId);
@@ -46,12 +82,12 @@ function requireRole(...roles) {
 }
 
 function createAdminPageGuard(deps = {}) {
-  const getUser = deps.get || get;
+  const useCache = !deps.get || deps.get === get;
+  const getUser = useCache ? (_, id) => getCachedUser(id) : deps.get;
   const clear = deps.clearSession || clearSession;
   return async function adminPageGuard(req, res, next) {
     if (req.method !== "GET" && req.method !== "HEAD") return next();
-    const canonical = normalizeStaticPath(req.path);
-    if (!canonical || !ADMIN_HTML_PATHS.has(canonical)) return next();
+    if (!isAdminHtmlPath(req.path)) return next();
 
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("Pragma", "no-cache");
@@ -77,4 +113,13 @@ function createAdminPageGuard(deps = {}) {
   };
 }
 
-module.exports = { requireLogin, requireRole, createRequireLogin, clearSession, createAdminPageGuard };
+module.exports = {
+  requireLogin,
+  requireRole,
+  createRequireLogin,
+  clearSession,
+  createAdminPageGuard,
+  isAdminHtmlPath,
+  invalidateUserCache,
+  getCachedUser,
+};

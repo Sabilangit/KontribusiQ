@@ -118,6 +118,12 @@
         UI.sibuk(tombol, false);
         return;
       }
+      try {
+        sessionStorage.removeItem("kontribusiq-shell-v1");
+        sessionStorage.removeItem("kontribusiq-dash-v1");
+      } catch {
+        // Abaikan bila storage tidak tersedia.
+      }
       location.href = "/dashboard.html";
     } catch {
       tampilAlert("Tidak bisa terhubung ke server. Periksa koneksimu lalu coba lagi.");

@@ -26,6 +26,7 @@ body.app-shell.sidebar-collapsed { grid-template-columns: 4.5rem minmax(0, 1fr);
   padding: var(--s-4) var(--s-3);
   background: var(--surface); border-right: 1px solid var(--border);
   transition: padding 320ms var(--ease-fluid);
+  view-transition-name: app-sidebar;
 }
 .sidebar-top {
   display: flex; align-items: center; justify-content: space-between; gap: var(--s-2);
@@ -158,6 +159,17 @@ body.sidebar-collapsed .side-user > div {
   display: flex; align-items: center; justify-content: space-between; gap: var(--s-4);
   min-height: 4.25rem; padding: 0 var(--s-6);
   background: var(--surface); border-bottom: 1px solid var(--border);
+  view-transition-name: app-bar;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 120ms;
+}
+::view-transition-old(app-sidebar),
+::view-transition-new(app-sidebar),
+::view-transition-old(app-bar),
+::view-transition-new(app-bar) {
+  animation: none;
 }
 .appbar.search-open,
 .appbar:has(.app-search.is-open) { z-index: 80; }

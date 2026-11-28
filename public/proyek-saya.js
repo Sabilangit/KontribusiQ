@@ -146,13 +146,21 @@
 
   async function muat(paksa = false) {
     statusMuat.replaceChildren();
-    daftar.replaceChildren(el("div", { class: "panel-body" }, skeleton(4)));
+    const cached = !paksa && typeof Topbar.dashboardCache === "function" ? Topbar.dashboardCache() : null;
+    if (cached && Array.isArray(cached.proyek)) {
+      semua = cached.proyek;
+      bangunPil();
+      render();
+    } else {
+      daftar.replaceChildren(el("div", { class: "panel-body" }, skeleton(4)));
+    }
     try {
       const d = await Topbar.dashboard(paksa);
       semua = d.proyek;
       bangunPil();
       render();
     } catch (e) {
+      if (cached) return;
       const ulang = el("button", { type: "button", class: "btn btn-secondary btn-sm" }, "Coba lagi");
       ulang.addEventListener("click", () => muat(true));
       statusMuat.replaceChildren(alertGalat("Proyek gagal dimuat: " + e.message, ulang));

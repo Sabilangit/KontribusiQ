@@ -9,7 +9,7 @@ const {
   csrfGuard,
   isBlockedStaticPath,
 } = require("./security");
-const { createAdminPageGuard } = require("./auth-middleware");
+const { createAdminPageGuard, isAdminHtmlPath } = require("./auth-middleware");
 const authRoutes = require("./auth");
 const projectRoutes = require("./projects");
 const taskRoutes = require("./tasks");
@@ -37,7 +37,48 @@ if (process.env.TRUST_PROXY !== undefined) {
   app.set("trust proxy", 1);
 }
 
+const PUBLIC_DIR = path.join(__dirname, "public");
+const CACHEABLE_ASSET_EXTS = new Set([".css", ".js", ".svg", ".png", ".jpg", ".jpeg", ".webp", ".woff2", ".ico"]);
+
+const staticFiles = express.static(PUBLIC_DIR, {
+  etag: true,
+  lastModified: true,
+  setHeaders(res, filePath) {
+    const ext = path.extname(filePath).toLowerCase();
+    if (ext === ".html") {
+      if (!res.getHeader("Cache-Control")) {
+        res.setHeader("Cache-Control", "no-cache");
+      }
+      res.setHeader("Speculation-Rules", '"/speculation.json"');
+    } else if (path.basename(filePath).toLowerCase() === "speculation.json") {
+      res.setHeader("Content-Type", "application/speculationrules+json; charset=utf-8");
+      res.setHeader("Cache-Control", "public, max-age=300");
+    } else if (CACHEABLE_ASSET_EXTS.has(ext)) {
+      res.setHeader("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
+    }
+  },
+});
+
 app.use(securityHeadersMiddleware);
+
+// Blokir eksposur file sisa non-aplikasi di public/ sebelum menyajikan file statis.
+app.isBlockedStaticPath = isBlockedStaticPath;
+app.adminPageGuard = createAdminPageGuard;
+app.use((req, res, next) => {
+  if (isBlockedStaticPath(req.path)) {
+    return res.status(404).end();
+  }
+  next();
+});
+
+// Layani file statis non-admin SEBELUM middleware session agar CSS/JS/SVG/HTML publik
+// tidak memicu pembacaan FirestoreSessionStore pada setiap request aset.
+app.use((req, res, next) => {
+  if (req.path === "/api" || req.path.startsWith("/api/")) return next();
+  if (isAdminHtmlPath(req.path)) return next();
+  return staticFiles(req, res, next);
+});
+
 app.use(express.json({ limit: "100kb" }));
 app.use((req, res, next) => {
   if (req.body === undefined || req.body === null) req.body = {};
@@ -73,17 +114,9 @@ app.use("/api/projects", projectRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/search", searchRoutes);
 
-// Blokir eksposur file sisa non-aplikasi di public/ dan lindungi halaman HTML admin.
-app.isBlockedStaticPath = isBlockedStaticPath;
-app.adminPageGuard = createAdminPageGuard;
-app.use((req, res, next) => {
-  if (isBlockedStaticPath(req.path)) {
-    return res.status(404).end();
-  }
-  next();
-});
+// Lindungi halaman HTML admin (butuh session) lalu sajikan file HTML-nya bila lolos.
 app.use(createAdminPageGuard());
-app.use(express.static(path.join(__dirname, "public")));
+app.use(staticFiles);
 
 app.use((error, req, res, next) => {
   console.error(error);
