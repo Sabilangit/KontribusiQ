@@ -607,6 +607,19 @@
       },
       {
         grup: "Aksi cepat",
+        label: "Mulai panduan penggunaan",
+        detail: "Putar ulang tur interaktif sesuai peranmu",
+        ikon: "book-open",
+        aksi: () => {
+          if (location.pathname === "/dashboard.html" && window.Tour) {
+            window.Tour.mulai({ ...user, peranNavigasi }, { paksa: true });
+          } else {
+            navigasiDenganWipe("/dashboard.html?tour=1", "Panduan");
+          }
+        },
+      },
+      {
+        grup: "Aksi cepat",
         label: "Perkecil / perlebar sidebar",
         detail: "Ubah lebar panel navigasi kiri",
         ikon: "menu",
@@ -764,12 +777,22 @@
     const keluarMenu = h("button", { class: "menu-item", type: "button" }, UI.ikon("log-out"), "Keluar");
     const profilMenu = h("a", { class: "menu-item", href: "/profil.html" }, UI.ikon("user"), "Profil Saya");
     const passwordMenu = h("a", { class: "menu-item", href: "/profil.html#password" }, UI.ikon("settings"), "Pengaturan Akun");
+    const panduanMenu = h("button", { class: "menu-item", type: "button" }, UI.ikon("book-open"), "Panduan Penggunaan");
+    panduanMenu.addEventListener("click", () => {
+      aturAkun(false);
+      if (location.pathname === "/dashboard.html" && window.Tour) {
+        window.Tour.mulai({ ...user, peranNavigasi }, { paksa: true });
+      } else {
+        navigasiDenganWipe("/dashboard.html?tour=1", "Panduan");
+      }
+    });
     const panelAkun = h("div", { class: "menu", id: "menuPengguna", hidden: "" },
       h("div", { class: "menu-info" },
         h("strong", {}, user.nama),
         h("span", {}, (LABEL_PERAN[user.role] || user.role) + " · " + user.email)),
       profilMenu,
       passwordMenu,
+      panduanMenu,
       keluarMenu);
     aksi.append(h("div", { class: "user-menu" }, tombolAkun, panelAkun));
 

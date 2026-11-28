@@ -1,5 +1,6 @@
 (async () => {
   const user = await Topbar.pasang({ aktif: "dashboard" });
+  if (window.Tour) window.Tour.otomatis(user);
   if (user.role === "dosen") return window.DashboardDosen(user);
   if (user.role === "admin") return window.DashboardAdmin(user);
   const lihatSemua = user.role !== "mahasiswa";

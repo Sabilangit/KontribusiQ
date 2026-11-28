@@ -467,3 +467,171 @@ body.sidebar-collapsed .bp-wipe { left: 4.5rem; }
   background: var(--bg); color: var(--text-2); font-size: var(--fs-xs);
 }
 .cmd-foot span { display: inline-flex; align-items: center; gap: 5px; }
+
+/* ---------- Blueprint Interactive Spotlight Tour ---------- */
+.tour-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 240;
+  pointer-events: none;
+}
+.tour-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(8 14 26 / 0.68);
+  backdrop-filter: blur(2px);
+  pointer-events: auto;
+  transition: opacity 220ms var(--ease-fluid);
+}
+.tour-spot {
+  position: fixed;
+  border-radius: 14px;
+  box-shadow: 0 0 0 9999px rgb(8 14 26 / 0.68), 0 0 0 2px var(--primary), 0 0 28px rgb(31 94 255 / 0.48);
+  pointer-events: none;
+  transition: top 260ms var(--ease-fluid), left 260ms var(--ease-fluid),
+              width 260ms var(--ease-fluid), height 260ms var(--ease-fluid),
+              opacity 180ms linear;
+}
+.tour-spot::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 18px;
+  border: 1.5px solid rgb(107 151 255 / 0.65);
+  animation: tour-ring 1.7s ease-in-out infinite;
+}
+@keyframes tour-ring {
+  0%, 100% { transform: scale(1); opacity: 0.85; }
+  50% { transform: scale(1.03); opacity: 0.35; }
+}
+.tour-card {
+  position: fixed;
+  width: min(25rem, calc(100vw - 2rem));
+  padding: var(--s-5);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-pop);
+  pointer-events: auto;
+  overflow: hidden;
+  transition: top 260ms var(--ease-fluid), left 260ms var(--ease-fluid), transform 260ms var(--ease-fluid);
+  animation: panel-masuk 220ms var(--ease-expo);
+}
+.tour-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--primary), #6b97ff, var(--success));
+}
+.tour-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  margin-bottom: var(--s-3);
+}
+.tour-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.tour-step-num {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.tour-hero-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-bottom: var(--s-3);
+  border-radius: 12px;
+  background: var(--primary);
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 800;
+  box-shadow: 0 10px 24px -8px rgb(31 94 255 / 0.55);
+}
+.tour-card h3 {
+  margin: 0 0 var(--s-2);
+  font-family: var(--font-display);
+  font-size: var(--fs-lg);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.tour-card p {
+  margin: 0 0 var(--s-4);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  color: var(--text-2);
+}
+.tour-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: calc(var(--s-2) * -1) 0 var(--s-4);
+}
+.tour-chip {
+  padding: 3px 9px;
+  border-radius: var(--r-pill);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text);
+}
+.tour-dots {
+  display: flex;
+  gap: 6px;
+  margin-bottom: var(--s-4);
+}
+.tour-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  background: var(--track-bg);
+  transition: width 220ms var(--ease-fluid), background-color 220ms var(--ease-fluid);
+}
+.tour-dot.is-active {
+  width: 22px;
+  background: var(--primary);
+}
+.tour-dot.is-done {
+  background: var(--primary-soft-2);
+}
+.tour-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+.tour-nav-btns {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+@media (max-width: 639px) {
+  .tour-card {
+    left: var(--s-4) !important;
+    right: var(--s-4) !important;
+    top: auto !important;
+    bottom: max(var(--s-4), env(safe-area-inset-bottom)) !important;
+    transform: none !important;
+    width: auto;
+  }
+}
