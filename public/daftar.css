@@ -31,6 +31,10 @@ button.pill { font-family: inherit; cursor: pointer; }
 .cal-head strong { font-family: var(--font-display); font-size: var(--fs-md); color: var(--text); }
 .cal-nav { display: flex; align-items: center; gap: 4px; }
 .cal-nav .icon-btn { width: 2rem; height: 2rem; }
+@media (max-width: 767px), (pointer: coarse) {
+  .cal-nav .icon-btn { width: 2.75rem; height: 2.75rem; }
+  .cal-day { min-height: 2.75rem; }
+}
 .cal-weekdays,
 .cal-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
 .cal-weekdays { margin-bottom: 6px; font-size: 0.7rem; font-weight: 700; color: var(--text-2); text-transform: uppercase; }

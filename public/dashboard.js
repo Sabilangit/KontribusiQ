@@ -45,7 +45,9 @@
   } else {
     if (user.peranNavigasi === "ketua") $("crumbRuang").textContent = "Ruang Ketua / Mahasiswa";
     const namaDepan = user.nama.trim().split(/\s+/)[0];
-    $("judul").textContent = `Selamat datang kembali, ${namaDepan}.`;
+    const jam = new Date().getHours();
+    const sapaWaktu = jam < 11 ? "Selamat pagi" : jam < 15 ? "Selamat siang" : jam < 18 ? "Selamat sore" : "Selamat malam";
+    $("judul").textContent = `${sapaWaktu}, ${namaDepan}.`;
     $("sapaan").textContent = "Pantau pekerjaanmu, catat progres, dan lihat tugas yang perlu perhatian.";
     btnProyekBaru.hidden = false;
   }

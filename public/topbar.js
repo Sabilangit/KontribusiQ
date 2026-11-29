@@ -515,17 +515,18 @@
       h("kbd", {}, isMac ? "⌘K" : "Ctrl K"));
     aksi.append(tombolCmd);
 
-    // Tombol ganti tema (Editorial Night / Light)
+    // Tombol ganti tema (Terang -> Warm Paper -> Editorial Night)
     const tombolTema = h("button", {
       class: "icon-link theme-toggle",
       type: "button",
-      "aria-label": "Ganti tema gelap atau terang",
+      "aria-label": "Ganti nuansa tema",
     });
+    const LABEL_TEMA = { light: "Terang", warm: "Warm Paper", dark: "Gelap" };
     function sinkronTema() {
-      const gelap = typeof UI.getTheme === "function" && UI.getTheme() === "dark";
-      tombolTema.replaceChildren(UI.ikon(gelap ? "sun" : "moon"));
-      tombolTema.setAttribute("aria-pressed", String(gelap));
-      tombolTema.title = gelap ? "Ganti ke tema terang" : "Ganti ke tema gelap";
+      const mode = typeof UI.getTheme === "function" ? UI.getTheme() : "light";
+      tombolTema.replaceChildren(UI.ikon(mode === "dark" ? "sun" : "moon"));
+      tombolTema.setAttribute("aria-pressed", String(mode !== "light"));
+      tombolTema.title = `Tema: ${LABEL_TEMA[mode] || "Terang"} (klik untuk ganti)`;
     }
     sinkronTema();
     tombolTema.addEventListener("click", () => {
@@ -775,10 +776,11 @@
     });
 
     // Menu akun (pola disclosure)
+    const avTone = typeof UI.avatarTone === "function" ? UI.avatarTone(user.nama) : "";
     const tombolAkun = h("button", {
       class: "user-btn", type: "button", "aria-expanded": "false", "aria-controls": "menuPengguna",
     },
-      h("span", { class: "avatar", "aria-hidden": "true" }, inisial(user.nama)),
+      h("span", { class: ("avatar " + avTone).trim(), "aria-hidden": "true" }, inisial(user.nama)),
       h("span", { class: "user-name" }, user.nama),
       UI.ikon("chevron-down"));
     const keluarMenu = h("button", { class: "menu-item", type: "button" }, UI.ikon("log-out"), "Keluar");
@@ -794,10 +796,50 @@
         navigasiDenganWipe("/dashboard.html?tour=1", "Tur Singkat");
       }
     });
+
+    // Pemilih Tampilan (Nuansa + Aksen) di dalam menu akun
+    const temaBtns = [
+      ["light", "Terang"],
+      ["warm", "Warm"],
+      ["dark", "Gelap"],
+    ].map(([k, label]) => {
+      const b = h("button", { type: "button", class: "appear-pill" }, label);
+      b.addEventListener("click", () => {
+        if (typeof UI.setTheme === "function") UI.setTheme(k);
+      });
+      return [k, b];
+    });
+    const aksenBtns = [
+      ["cobalt", "Biru Cobalt"],
+      ["teal", "Teal"],
+      ["indigo", "Indigo"],
+      ["amber", "Amber"],
+    ].map(([k, label]) => {
+      const b = h("button", { type: "button", class: "appear-dot appear-dot-" + k, "aria-label": "Aksen " + label, title: label });
+      b.addEventListener("click", () => {
+        if (typeof UI.setAccent === "function") UI.setAccent(k);
+      });
+      return [k, b];
+    });
+    function sinkronAppearance() {
+      const t = typeof UI.getTheme === "function" ? UI.getTheme() : "light";
+      const a = typeof UI.getAccent === "function" ? UI.getAccent() : "cobalt";
+      temaBtns.forEach(([k, b]) => b.setAttribute("aria-pressed", String(k === t)));
+      aksenBtns.forEach(([k, b]) => b.setAttribute("aria-pressed", String(k === a)));
+    }
+    sinkronAppearance();
+    window.addEventListener("kontribusiq:theme", sinkronAppearance);
+
+    const panelTampilan = h("div", { class: "menu-appear" },
+      h("span", { class: "menu-appear-label" }, "Tampilan & kenyamanan mata"),
+      h("div", { class: "appear-pills", role: "group", "aria-label": "Pilih nuansa tema" }, ...temaBtns.map(([, b]) => b)),
+      h("div", { class: "appear-dots", role: "group", "aria-label": "Pilih warna aksen" }, ...aksenBtns.map(([, b]) => b)));
+
     const panelAkun = h("div", { class: "menu", id: "menuPengguna", hidden: "" },
       h("div", { class: "menu-info" },
         h("strong", {}, user.nama),
         h("span", {}, (LABEL_PERAN[user.role] || user.role) + " · " + user.email)),
+      panelTampilan,
       profilMenu,
       passwordMenu,
       panduanLengkapMenu,

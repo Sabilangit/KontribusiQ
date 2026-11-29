@@ -2,11 +2,14 @@
 (() => {
   const NS = "http://www.w3.org/2000/svg";
   const THEME_KEY = "kontribusiq-theme";
+  const ACCENT_KEY = "kontribusiq-accent";
+  const VALID_THEMES = ["light", "warm", "dark"];
+  const VALID_ACCENTS = ["cobalt", "teal", "indigo", "amber"];
 
   function getTheme() {
     try {
       const saved = localStorage.getItem(THEME_KEY);
-      if (saved === "dark" || saved === "light") return saved;
+      if (VALID_THEMES.includes(saved)) return saved;
     } catch {
       // Abaikan bila localStorage tidak tersedia.
     }
@@ -14,10 +17,10 @@
   }
 
   function applyTheme(theme) {
-    const mode = theme === "dark" ? "dark" : "light";
+    const mode = VALID_THEMES.includes(theme) ? theme : "light";
     document.documentElement.setAttribute("data-theme", mode);
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", mode === "dark" ? "#0b1220" : "#0c1526");
+    if (meta) meta.setAttribute("content", mode === "dark" ? "#0b1220" : mode === "warm" ? "#f6f2ea" : "#0c1526");
     return mode;
   }
 
@@ -33,11 +36,99 @@
   }
 
   function toggleTheme() {
-    return setTheme(getTheme() === "dark" ? "light" : "dark");
+    const cur = getTheme();
+    const next = VALID_THEMES[(VALID_THEMES.indexOf(cur) + 1) % VALID_THEMES.length];
+    return setTheme(next);
   }
 
-  // Terapkan tema tersimpan seawal mungkin agar tidak berkedip saat pindah halaman.
+  function getAccent() {
+    try {
+      const saved = localStorage.getItem(ACCENT_KEY);
+      if (VALID_ACCENTS.includes(saved)) return saved;
+    } catch {
+      // Abaikan bila localStorage tidak tersedia.
+    }
+    return "cobalt";
+  }
+
+  function applyAccent(accent) {
+    const val = VALID_ACCENTS.includes(accent) ? accent : "cobalt";
+    if (val === "cobalt") document.documentElement.removeAttribute("data-accent");
+    else document.documentElement.setAttribute("data-accent", val);
+    return val;
+  }
+
+  function setAccent(accent) {
+    const val = applyAccent(accent);
+    try {
+      localStorage.setItem(ACCENT_KEY, val);
+    } catch {
+      // Abaikan bila localStorage tidak tersedia.
+    }
+    window.dispatchEvent(new CustomEvent("kontribusiq:theme", { detail: { theme: getTheme(), accent: val } }));
+    return val;
+  }
+
+  function avatarTone(nama) {
+    const str = String(nama || "").trim().toLowerCase();
+    let hash = 0;
+    for (let i = 0; i < str.length; i++) hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
+    return "av-" + (hash % 6);
+  }
+
+  // Terapkan tema & aksen tersimpan seawal mungkin agar tidak berkedip saat pindah halaman.
   applyTheme(getTheme());
+  applyAccent(getAccent());
+
+  // ---------- Indikator Offline / Online ----------
+  let offlineBanner = null;
+  function sinkronOffline() {
+    if (typeof navigator === "undefined" || !document.body) return;
+    if (navigator.onLine === false) {
+      if (!offlineBanner) {
+        offlineBanner = document.createElement("div");
+        offlineBanner.className = "offline-banner";
+        offlineBanner.setAttribute("role", "status");
+        offlineBanner.setAttribute("aria-live", "polite");
+        offlineBanner.append(ikon("alert-triangle"), "Koneksi internet terputus. Perubahan tidak dapat disimpan hingga kembali online.");
+        document.body.prepend(offlineBanner);
+      }
+    } else if (offlineBanner) {
+      offlineBanner.remove();
+      offlineBanner = null;
+      toast("Kembali terhubung ke internet.", "success");
+    }
+  }
+  window.addEventListener("offline", sinkronOffline);
+  window.addEventListener("online", sinkronOffline);
+
+  // ---------- Unsaved Changes Guard (mencegah isian form hilang tak sengaja) ----------
+  const dirtyForms = new WeakSet();
+  let adaDirtyForm = false;
+  document.addEventListener("input", (event) => {
+    const form = event.target && event.target.closest ? event.target.closest("form") : null;
+    if (!form || form.id === "authForm") return;
+    if (event.target.type === "search") return;
+    dirtyForms.add(form);
+    adaDirtyForm = true;
+  });
+  document.addEventListener("submit", (event) => {
+    if (event.target && dirtyForms.has(event.target)) {
+      dirtyForms.delete(event.target);
+      adaDirtyForm = false;
+    }
+  });
+  document.addEventListener("reset", (event) => {
+    if (event.target && dirtyForms.has(event.target)) {
+      dirtyForms.delete(event.target);
+      adaDirtyForm = false;
+    }
+  });
+  window.addEventListener("beforeunload", (event) => {
+    if (!adaDirtyForm) return;
+    event.preventDefault();
+    event.returnValue = "";
+  });
 
   // Membuat elemen ikon dari icons.svg.
   function ikon(nama, kelas = "") {
@@ -355,6 +446,9 @@
     getTheme,
     setTheme,
     toggleTheme,
+    getAccent,
+    setAccent,
+    avatarTone,
     hitungAngka,
     selebrasi,
   };

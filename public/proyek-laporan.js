@@ -289,13 +289,26 @@
         marker.style.left = Math.max(0, Math.min(100, avg)) + "%";
         track.append(marker);
       }
-      return el("div", { class: "cmp-row" },
+      const detailTeks = segs.length
+        ? segs.map((s) => `${s.label}: ${s.skor} (${s.porsi} poin)`).join(" · ")
+        : "Belum ada komponen skor yang tercatat.";
+      const detailBox = el("div", { class: "cmp-detail", hidden: "" }, detailTeks);
+      const rowBtn = el(
+        "button",
+        { type: "button", class: "cmp-row-btn", "aria-expanded": "false" },
         el("div", { class: "cmp-meta" },
           el("span", { class: "cmp-name" },
             el("strong", {}, a.nama),
             a.peran_proyek === "ketua" ? badge("Ketua", "badge-primary") : null),
           el("span", { class: "cmp-val tnum" }, a.skor_total === null ? "—" : String(a.skor_total))),
-        track);
+        track
+      );
+      rowBtn.addEventListener("click", () => {
+        const buka = detailBox.hidden;
+        detailBox.hidden = !buka;
+        rowBtn.setAttribute("aria-expanded", String(buka));
+      });
+      return el("div", { class: "cmp-row" }, rowBtn, detailBox);
     });
 
     return el("section", { class: "panel chart-card", "aria-label": "Perbandingan kontribusi anggota" },

@@ -602,7 +602,7 @@ window.Proyek = (() => {
               progres(t.persen, t.judul),
               el("div", { class: "kanban-meta" },
                 el("span", { class: "kanban-pic" },
-                  el("span", { class: "avatar avatar-xs", "aria-hidden": "true" }, inisial(t.pic_nama || "?")),
+                  el("span", { class: ("avatar avatar-xs " + (typeof UI.avatarTone === "function" ? UI.avatarTone(t.pic_nama) : "")).trim(), "aria-hidden": "true" }, inisial(t.pic_nama || "?")),
                   t.pic_nama || "—"),
                 el("span", { class: "due" + (late ? " late" : "") },
                   late ? UI.ikon("alert-triangle") : UI.ikon("clock"),
@@ -689,11 +689,13 @@ window.Proyek = (() => {
         tombolTambah = el("button", { type: "button", class: "btn btn-primary btn-sm" }, UI.ikon("plus"), "Tambah anggota");
         tombolTambah.addEventListener("click", bukaDialogAnggota);
       }
-      const baris = ctx.anggota.map((a) =>
-        el("div", { class: "member-row" },
-          el("span", { class: "avatar", "aria-hidden": "true" }, inisial(a.nama)),
+      const baris = ctx.anggota.map((a) => {
+        const avTone = typeof UI.avatarTone === "function" ? UI.avatarTone(a.nama) : "";
+        return el("div", { class: "member-row" },
+          el("span", { class: ("avatar " + avTone).trim(), "aria-hidden": "true" }, inisial(a.nama)),
           el("div", { class: "member-info" }, el("strong", {}, a.nama), el("small", {}, a.email)),
-          badge(LABEL_PERAN[a.peran_proyek] || a.peran_proyek, a.peran_proyek === "ketua" ? "badge-primary" : "")));
+          badge(LABEL_PERAN[a.peran_proyek] || a.peran_proyek, a.peran_proyek === "ketua" ? "badge-primary" : ""));
+      });
       panel.replaceChildren(
         el("div", { class: "panel-toolbar" }, el("h2", {}, `Anggota (${ctx.anggota.length})`), tombolTambah),
         el("div", { class: "member-list" }, ...baris));

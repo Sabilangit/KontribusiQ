@@ -331,7 +331,7 @@ body.sidebar-collapsed .bp-wipe { left: 4.5rem; }
   pointer-events: none;
   opacity: 1;
   clip-path: inset(0 0 0 100%);
-  transition: clip-path 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: clip-path 190ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .bp-wipe-bar {
   position: absolute;
@@ -714,10 +714,72 @@ body.sidebar-collapsed .bp-wipe { left: 4.5rem; }
   .app-shell > main.page {
     padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
   }
+  html {
+    scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
   .toasts {
     bottom: calc(4.75rem + env(safe-area-inset-bottom));
   }
 }
+
+/* ---------- Appearance Picker di Menu Akun ---------- */
+.menu-appear {
+  display: grid;
+  gap: 8px;
+  margin-bottom: var(--s-2);
+  padding: var(--s-2) var(--s-3) var(--s-3);
+  border-bottom: 1px solid var(--border);
+}
+.menu-appear-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.appear-pills {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.appear-pill {
+  min-height: 2rem;
+  padding: 0 6px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+.appear-pill[aria-pressed="true"] {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.appear-dots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.appear-dot {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform var(--t-fast) var(--ease);
+}
+.appear-dot:hover { transform: scale(1.1); }
+.appear-dot[aria-pressed="true"] {
+  border-color: var(--text);
+  box-shadow: 0 0 0 2px var(--surface) inset;
+}
+.appear-dot-cobalt { background: #1f5eff; }
+.appear-dot-teal { background: #0d9488; }
+.appear-dot-indigo { background: #4f46e5; }
+.appear-dot-amber { background: #d97706; }
 @media (max-width: 639px) {
   .tour-card {
     left: var(--s-4) !important;

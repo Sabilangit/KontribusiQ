@@ -106,6 +106,101 @@
   --h-control-sm: 2.25rem;
 }
 
+/* ---------- Warm Paper (Anti-Silau / Nyaman di Mata) ---------- */
+[data-theme="warm"] {
+  --bg: #f6f2ea;
+  --surface: #fffdf8;
+  --surface-sunken: #ede7dc;
+  --surface-hover: #faf6ee;
+  --ink-panel: #1f1b16;
+  --ink-panel-2: #2d2720;
+  --border: #ddd5c7;
+  --border-subtle: #eae3d7;
+  --border-control: #9e9382;
+  --text: #221d17;
+  --text-2: #62584c;
+  --track-bg: #e4ddd0;
+  --badge-bg: #efe9de;
+  --disabled-bg: #eae4d9;
+}
+
+/* ---------- Pilihan Warna Aksen ---------- */
+[data-accent="teal"] {
+  --primary: #0d9488;
+  --primary-hover: #0f766e;
+  --primary-soft: #e6f7f5;
+  --primary-soft-2: #b8ebe5;
+  --primary-on-dark: #2dd4bf;
+}
+[data-theme="dark"][data-accent="teal"] {
+  --primary: #2dd4bf;
+  --primary-hover: #5eead4;
+  --primary-soft: #0f2f2d;
+  --primary-soft-2: #174744;
+  --primary-on-dark: #5eead4;
+}
+[data-accent="indigo"] {
+  --primary: #4f46e5;
+  --primary-hover: #4338ca;
+  --primary-soft: #eef2ff;
+  --primary-soft-2: #d6ddff;
+  --primary-on-dark: #818cf8;
+}
+[data-theme="dark"][data-accent="indigo"] {
+  --primary: #818cf8;
+  --primary-hover: #a5b4fc;
+  --primary-soft: #1e214d;
+  --primary-soft-2: #2d326e;
+  --primary-on-dark: #a5b4fc;
+}
+[data-accent="amber"] {
+  --primary: #b45309;
+  --primary-hover: #92400e;
+  --primary-soft: #fef3c7;
+  --primary-soft-2: #fde68a;
+  --primary-on-dark: #fbbf24;
+}
+[data-theme="dark"][data-accent="amber"] {
+  --primary: #f59e0b;
+  --primary-hover: #fbbf24;
+  --primary-soft: #33240a;
+  --primary-soft-2: #4f3810;
+  --primary-on-dark: #fcd34d;
+}
+
+/* ---------- Avatar Warna Harmonis per Orang ---------- */
+.av-0 { background: #e6effd; color: #1d4ed8; }
+.av-1 { background: #e2f5ee; color: #047857; }
+.av-2 { background: #f1eaff; color: #6d28d9; }
+.av-3 { background: #fef1db; color: #b45309; }
+.av-4 { background: #fce7f3; color: #be185d; }
+.av-5 { background: #e0f2fe; color: #0369a1; }
+[data-theme="dark"] .av-0 { background: #1a2d57; color: #93c5fd; }
+[data-theme="dark"] .av-1 { background: #0d2e24; color: #6ee7b7; }
+[data-theme="dark"] .av-2 { background: #2a1d4f; color: #c4b5fd; }
+[data-theme="dark"] .av-3 { background: #33240a; color: #fcd34d; }
+[data-theme="dark"] .av-4 { background: #3b172b; color: #f9a8d4; }
+[data-theme="dark"] .av-5 { background: #0e2d44; color: #7dd3fc; }
+
+/* ---------- Banner Offline ---------- */
+.offline-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 250;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  padding: 8px var(--s-4);
+  background: var(--warning-bg);
+  border-bottom: 1px solid var(--warning-border);
+  color: var(--warning);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
 /* ---------- Editorial Night (Dark Mode) ---------- */
 [data-theme="dark"] {
   color-scheme: dark;

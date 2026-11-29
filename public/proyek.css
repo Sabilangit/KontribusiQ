@@ -337,6 +337,24 @@ select.input { appearance: auto; }
 }
 .lightbox-img { max-width: 100%; max-height: calc(100dvh - 8rem); object-fit: contain; border-radius: var(--r-control); }
 
+/* ---------- Rincian interaktif grafik & target sentuh mobile >= 44px ---------- */
+.cmp-row-btn {
+  display: grid; gap: 6px; width: 100%; padding: 6px 8px; margin: -6px -8px;
+  border: 0; border-radius: var(--r-control); background: transparent;
+  color: inherit; text-align: left; cursor: pointer;
+  transition: background-color var(--t-fast) var(--ease);
+}
+.cmp-row-btn:hover { background: var(--surface-hover); }
+.cmp-detail {
+  padding: 6px 10px; border-radius: 8px;
+  background: var(--bg); border: 1px solid var(--border-subtle);
+  font-size: var(--fs-xs); color: var(--text-2);
+}
+@media (max-width: 767px), (pointer: coarse) {
+  .progres-preset,
+  .view-seg-btn { min-height: 2.75rem; }
+}
+
 /* Aktivitas */
 .timeline { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border); }
 .timeline li { display: grid; gap: var(--s-1); padding: var(--s-3) 0; border-bottom: 1px solid var(--border); }
