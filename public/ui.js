@@ -434,6 +434,36 @@
     setTimeout(() => layer.remove(), 1800);
   }
 
+  // ---------- PWA Service Worker & Install Prompt ----------
+  let deferredInstallPrompt = null;
+  function canInstall() {
+    return Boolean(deferredInstallPrompt);
+  }
+  async function installApp() {
+    if (!deferredInstallPrompt) return false;
+    const promptEvent = deferredInstallPrompt;
+    deferredInstallPrompt = null;
+    window.dispatchEvent(new CustomEvent("kontribusiq:installable", { detail: { available: false } }));
+    promptEvent.prompt();
+    const choice = await promptEvent.userChoice.catch(() => ({ outcome: "dismissed" }));
+    return Boolean(choice && choice.outcome === "accepted");
+  }
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+    window.dispatchEvent(new CustomEvent("kontribusiq:installable", { detail: { available: true } }));
+  });
+  window.addEventListener("appinstalled", () => {
+    deferredInstallPrompt = null;
+    window.dispatchEvent(new CustomEvent("kontribusiq:installable", { detail: { available: false } }));
+    toast("KontribusiQ berhasil dipasang di perangkatmu.", "success");
+  });
+  if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    });
+  }
+
   window.UI = {
     ikon,
     sibuk,
@@ -451,5 +481,7 @@
     avatarTone,
     hitungAngka,
     selebrasi,
+    canInstall,
+    installApp,
   };
 })();

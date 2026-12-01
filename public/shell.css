@@ -217,3 +217,7 @@ textarea.input { min-height: 5rem; resize: vertical; }
   border-radius: var(--r-control); background: var(--warning-bg);
   border: 1px solid var(--warning-border); color: var(--warning); font-weight: 500;
 }
+.offline-card { max-width: 30rem; margin: 4rem auto; padding: var(--s-6); }
+.offline-brand { margin-bottom: var(--s-4); }
+.offline-mark { display: grid; }
+.offline-title { font-size: var(--fs-xl); margin-bottom: var(--s-2); }

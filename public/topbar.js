@@ -865,6 +865,16 @@
     const passwordMenu = h("a", { class: "menu-item", href: "/profil.html#password" }, UI.ikon("settings"), "Pengaturan Akun");
     const panduanLengkapMenu = h("a", { class: "menu-item", href: "/panduan.html" }, UI.ikon("book-open"), "Panduan Lengkap");
     const panduanMenu = h("button", { class: "menu-item", type: "button" }, UI.ikon("info"), "Tur Singkat");
+    const instalMenu = h("button", { class: "menu-item", type: "button", hidden: "" }, UI.ikon("download"), "Instal Aplikasi");
+    function sinkronInstal() {
+      instalMenu.hidden = !(typeof UI.canInstall === "function" && UI.canInstall());
+    }
+    sinkronInstal();
+    window.addEventListener("kontribusiq:installable", sinkronInstal);
+    instalMenu.addEventListener("click", () => {
+      aturAkun(false);
+      if (typeof UI.installApp === "function") UI.installApp();
+    });
     panduanMenu.addEventListener("click", () => {
       aturAkun(false);
       if (location.pathname === "/dashboard.html" && window.Tour) {
@@ -921,6 +931,7 @@
       passwordMenu,
       panduanLengkapMenu,
       panduanMenu,
+      instalMenu,
       keluarMenu);
     aksi.append(h("div", { class: "user-menu" }, tombolAkun, panelAkun));
 
