@@ -8,10 +8,31 @@
   const profilAvatar = document.getElementById("profilAvatar");
   const inputAvatar = document.getElementById("inputAvatar");
   const btnGantiFoto = document.getElementById("btnGantiFoto");
+  const btnKameraFoto = document.getElementById("btnKameraFoto");
   const btnHapusFoto = document.getElementById("btnHapusFoto");
   const inputNama = document.getElementById("nama");
-  inputNama.value = user.nama;
-  document.getElementById("email").value = user.email;
+  const inputNim = document.getElementById("nim");
+  const inputProdi = document.getElementById("prodi");
+  const inputBio = document.getElementById("bio");
+  const bioCount = document.getElementById("bioCount");
+  const profilAkademik = document.getElementById("profilAkademik");
+  const profilBioTeks = document.getElementById("profilBioTeks");
+  const profilStats = document.getElementById("profilStats");
+  const inputPwBaru = document.getElementById("passwordBaru");
+  const pwMeter = document.getElementById("pwMeter");
+  const pwLabel = document.getElementById("pwLabel");
+
+  inputNama.value = user.nama || "";
+  document.getElementById("email").value = user.email || "";
+  if (inputNim) inputNim.value = user.nim || "";
+  if (inputProdi) inputProdi.value = user.prodi || "";
+  if (inputBio) inputBio.value = user.bio || "";
+  if (user.role === "dosen" && document.getElementById("labelNim")) {
+    document.getElementById("labelNim").innerHTML = 'NIDN <span class="opsional">(opsional)</span>';
+    if (inputNim) inputNim.placeholder = "Contoh: 0412058901";
+  } else if (user.role === "mahasiswa" && document.getElementById("labelNim")) {
+    document.getElementById("labelNim").innerHTML = 'NIM <span class="opsional">(opsional)</span>';
+  }
 
   const MAX_SOURCE_BYTES = 8 * 1024 * 1024;
   const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
@@ -68,9 +89,25 @@
     btnHapusFoto.hidden = !avatarUrlAktif;
   }
 
+  function sinkronRingkasanIdentitas(data) {
+    document.getElementById("profilNama").textContent = data.nama;
+    document.getElementById("profilEmail").textContent = data.email;
+    const barisAkademik = [data.nim, data.prodi].filter(Boolean).join(" · ");
+    if (profilAkademik) {
+      profilAkademik.textContent = barisAkademik;
+      profilAkademik.hidden = !barisAkademik;
+    }
+    if (profilBioTeks) {
+      profilBioTeks.textContent = data.bio || "";
+      profilBioTeks.hidden = !data.bio;
+    }
+    if (bioCount && inputBio) {
+      bioCount.textContent = `${inputBio.value.length}/240`;
+    }
+  }
+
   renderProfilAvatar(avatarUrlAktif);
-  document.getElementById("profilNama").textContent = user.nama;
-  document.getElementById("profilEmail").textContent = user.email;
+  sinkronRingkasanIdentitas(user);
   const labelPeran = {
     admin: "Administrator",
     dosen: "Dosen Pengampu",
@@ -78,6 +115,97 @@
     mahasiswa: "Mahasiswa",
   };
   document.getElementById("profilPeran").textContent = labelPeran[user.peranNavigasi] || labelPeran[user.role] || user.role;
+
+  if (inputBio && bioCount) {
+    inputBio.addEventListener("input", () => {
+      bioCount.textContent = `${inputBio.value.length}/240`;
+    });
+  }
+
+  // Ringkasan aktivitas asli dari /api/dashboard
+  if (profilStats && typeof Topbar.dashboard === "function") {
+    Topbar.dashboard()
+      .then((d) => {
+        const items =
+          user.role === "mahasiswa"
+            ? [
+                ["Proyek diikuti", (d.proyek || []).length],
+                ["Tugas proyek selesai", (d.tugas_saya || []).filter((t) => t.persen >= 100).length],
+                ["Tugas individu selesai", d.tugas_individu_ringkasan ? d.tugas_individu_ringkasan.selesai : 0],
+              ]
+            : [
+                ["Proyek terpantau", d.ringkasan ? d.ringkasan.proyek : 0],
+                ["Tugas selesai", d.ringkasan ? d.ringkasan.tugas_selesai : 0],
+                ["Perlu perhatian", d.ringkasan ? d.ringkasan.tugas_terlambat : 0],
+              ];
+        profilStats.replaceChildren(
+          ...items.map(([label, val]) =>
+            el("div", { class: "profile-stat" }, el("dt", {}, label), el("dd", {}, String(val)))
+          )
+        );
+        profilStats.hidden = false;
+      })
+      .catch(() => {});
+  }
+
+  // Indikator kekuatan password real-time
+  function hitungKekuatanPassword(pw) {
+    if (!pw) return { level: 0, label: "" };
+    let skor = 0;
+    if (pw.length >= 8) skor++;
+    if (pw.length >= 12) skor++;
+    if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) skor++;
+    if (/\d/.test(pw)) skor++;
+    if (/[^A-Za-z0-9]/.test(pw)) skor++;
+    if (pw.length < 8 || skor <= 2) return { level: 1, label: "Lemah — tambahkan panjang atau variasi karakter" };
+    if (skor <= 3) return { level: 2, label: "Cukup kuat" };
+    return { level: 3, label: "Kuat" };
+  }
+  if (inputPwBaru && pwMeter && pwLabel) {
+    inputPwBaru.addEventListener("input", () => {
+      const { level, label } = hitungKekuatanPassword(inputPwBaru.value);
+      pwMeter.hidden = level === 0;
+      pwMeter.setAttribute("data-level", String(level));
+      pwLabel.textContent = label;
+    });
+  }
+
+  // Panel preferensi tema & aksen langsung di halaman profil
+  const prefTema = document.getElementById("prefTema");
+  const prefAksen = document.getElementById("prefAksen");
+  if (prefTema && prefAksen) {
+    const temaBtns = [
+      ["light", "Terang"],
+      ["warm", "Warm Paper"],
+      ["dark", "Gelap"],
+    ].map(([k, label]) => {
+      const b = el("button", { type: "button", class: "pref-choice" }, label);
+      b.addEventListener("click", () => { if (typeof UI.setTheme === "function") UI.setTheme(k); });
+      return [k, b];
+    });
+    const aksenBtns = [
+      ["cobalt", "Cobalt"],
+      ["teal", "Teal"],
+      ["indigo", "Indigo"],
+      ["amber", "Amber"],
+    ].map(([k, label]) => {
+      const b = el("button", { type: "button", class: "pref-choice" },
+        el("span", { class: "pref-swatch swatch-" + k, "aria-hidden": "true" }),
+        label);
+      b.addEventListener("click", () => { if (typeof UI.setAccent === "function") UI.setAccent(k); });
+      return [k, b];
+    });
+    prefTema.replaceChildren(...temaBtns.map(([, b]) => b));
+    prefAksen.replaceChildren(...aksenBtns.map(([, b]) => b));
+    function sinkronPref() {
+      const t = typeof UI.getTheme === "function" ? UI.getTheme() : "light";
+      const a = typeof UI.getAccent === "function" ? UI.getAccent() : "cobalt";
+      temaBtns.forEach(([k, b]) => b.setAttribute("aria-pressed", String(k === t)));
+      aksenBtns.forEach(([k, b]) => b.setAttribute("aria-pressed", String(k === a)));
+    }
+    sinkronPref();
+    window.addEventListener("kontribusiq:theme", sinkronPref);
+  }
 
   const PETA_GALAT_PASS = {
     "Password lama salah.": "password_lama",
@@ -234,11 +362,13 @@
     inputAvatar.value = "";
   });
 
-  btnGantiFoto.addEventListener("click", () => {
+  function bukaPemilihFoto() {
     pesanFoto.replaceChildren();
     inputAvatar.value = "";
     inputAvatar.click();
-  });
+  }
+  btnGantiFoto.addEventListener("click", bukaPemilihFoto);
+  if (btnKameraFoto) btnKameraFoto.addEventListener("click", bukaPemilihFoto);
 
   inputAvatar.addEventListener("change", () => {
     pesanFoto.replaceChildren();
@@ -371,12 +501,22 @@
       return;
     }
 
+    const payload = {
+      nama,
+      nim: inputNim ? inputNim.value.trim() : "",
+      prodi: inputProdi ? inputProdi.value.trim() : "",
+      bio: inputBio ? inputBio.value.trim() : "",
+    };
+
     const tombol = formProfil.querySelector("button[type=submit]");
     UI.sibuk(tombol, true);
     try {
-      await api("/api/profile", { method: "PATCH", body: { nama } });
+      const hasil = await api("/api/profile", { method: "PATCH", body: payload });
+      if (hasil && hasil.user) {
+        sinkronRingkasanIdentitas(hasil.user);
+      }
       UI.toast("Profil berhasil diperbarui.", "success");
-      setTimeout(() => location.reload(), 700);
+      setTimeout(() => location.reload(), 650);
     } catch (error) {
       tampilAlert(pesanProfil, error.message);
     } finally {
@@ -409,6 +549,7 @@
     try {
       await api("/api/password", { method: "PATCH", body: { password_lama, password_baru } });
       formPassword.reset();
+      if (pwMeter) pwMeter.hidden = true;
       UI.toast("Password berhasil diubah.", "success");
     } catch (error) {
       const kolom = PETA_GALAT_PASS[error.message];

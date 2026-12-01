@@ -203,6 +203,10 @@ function createRouter({
         role: user.role,
         peran_navigasi: peranNavigasi,
         avatar_url: buildAvatarUrl(user),
+        nim: user.nim || "",
+        prodi: user.prodi || "",
+        bio: user.bio || "",
+        created_at: user.created_at || null,
       },
     });
   });
@@ -215,7 +219,30 @@ function createRouter({
     if (!nama) return res.status(400).json({ error: "Nama wajib diisi." });
     if (nama.length > 100) return res.status(400).json({ error: "Nama maksimal 100 karakter." });
 
-    const updated = await update("users", req.user.id, { nama });
+    const patch = { nama };
+    if (body.nim !== undefined) {
+      const nimRes = readString(body.nim);
+      if (!nimRes.ok) return res.status(400).json({ error: "Format NIM/NIDN tidak valid." });
+      const nim = nimRes.value.trim();
+      if (nim.length > 30) return res.status(400).json({ error: "NIM/NIDN maksimal 30 karakter." });
+      patch.nim = nim;
+    }
+    if (body.prodi !== undefined) {
+      const prodiRes = readString(body.prodi);
+      if (!prodiRes.ok) return res.status(400).json({ error: "Format program studi tidak valid." });
+      const prodi = prodiRes.value.trim();
+      if (prodi.length > 100) return res.status(400).json({ error: "Program studi maksimal 100 karakter." });
+      patch.prodi = prodi;
+    }
+    if (body.bio !== undefined) {
+      const bioRes = readString(body.bio);
+      if (!bioRes.ok) return res.status(400).json({ error: "Format bio tidak valid." });
+      const bio = bioRes.value.trim();
+      if (bio.length > 240) return res.status(400).json({ error: "Bio maksimal 240 karakter." });
+      patch.bio = bio;
+    }
+
+    const updated = await update("users", req.user.id, patch);
     invalidateUserCache(req.user.id);
     res.json({
       user: {
@@ -224,6 +251,10 @@ function createRouter({
         email: req.user.email,
         role: req.user.role,
         avatar_url: buildAvatarUrl(updated),
+        nim: (updated && updated.nim) || "",
+        prodi: (updated && updated.prodi) || "",
+        bio: (updated && updated.bio) || "",
+        created_at: (updated && updated.created_at) || null,
       },
     });
   });

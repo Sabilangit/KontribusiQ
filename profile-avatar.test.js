@@ -136,6 +136,40 @@ test("profile avatar upload, private proxy delivery, replace cleanup, delete, va
   assert.equal(getAfterDel.status, 404);
 });
 
+test("PATCH /api/profile saves optional academic identity fields with length validation", async (t) => {
+  const store = createMockStore({
+    users: {
+      1: { id: 1, nama: "Budi", email: "budi@x.com", role: "mahasiswa", status: "aktif", session_version: 1 },
+    },
+  });
+  const baseUrl = await listen(t, setupAvatarApp(store, createMemoryStorage()));
+
+  const okRes = await fetch(`${baseUrl}/api/profile`, {
+    method: "PATCH",
+    headers: { "x-user-id": "1", "content-type": "application/json" },
+    body: JSON.stringify({
+      nama: "Budi Santoso",
+      nim: "2301010042",
+      prodi: "Teknik Informatika",
+      bio: "Fokus di frontend dan UI/UX.",
+    }),
+  });
+  assert.equal(okRes.status, 200);
+  const okBody = await okRes.json();
+  assert.equal(okBody.user.nama, "Budi Santoso");
+  assert.equal(okBody.user.nim, "2301010042");
+  assert.equal(okBody.user.prodi, "Teknik Informatika");
+  assert.equal(okBody.user.bio, "Fokus di frontend dan UI/UX.");
+
+  // Reject over-long bio
+  const badRes = await fetch(`${baseUrl}/api/profile`, {
+    method: "PATCH",
+    headers: { "x-user-id": "1", "content-type": "application/json" },
+    body: JSON.stringify({ nama: "Budi", bio: "x".repeat(241) }),
+  });
+  assert.equal(badRes.status, 400);
+});
+
 test("profil page exposes interactive avatar cropper dialog and controls", () => {
   const html = fs.readFileSync(path.join(__dirname, "public", "profil.html"), "utf8");
   const js = fs.readFileSync(path.join(__dirname, "public", "profil.js"), "utf8");
@@ -144,6 +178,9 @@ test("profil page exposes interactive avatar cropper dialog and controls", () =>
   assert.match(html, /id="cropCanvas"/);
   assert.match(html, /id="cropZoom"/);
   assert.match(html, /id="simpanCropAvatar"/);
+  assert.match(html, /id="profilStats"/);
+  assert.match(html, /id="pwMeter"/);
+  assert.match(html, /id="prefTema"/);
   assert.match(js, /eksporCropBlob/);
   assert.match(js, /pointerdown/);
 });
