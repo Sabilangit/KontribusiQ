@@ -10,7 +10,7 @@ if(navBtn&&mobNav){
   document.addEventListener("click",e=>{if(!mobNav.hidden&&!mobNav.contains(e.target)&&!navBtn.contains(e.target))setNav(false)});
   addEventListener("keydown",e=>{if(e.key==="Escape"&&!mobNav.hidden){setNav(false);navBtn.focus()}});
 }
-const flat=()=>{const f=mq.matches||rm.matches;H.classList.toggle("flat",f);H.classList.toggle("p3",!f);if(!mq.matches&&mobNav&&!mobNav.hidden)setNav(false);if(inited){mvt(Math.max(0,cur2));frame()}};flat();mq.addEventListener("change",flat);rm.addEventListener("change",flat);
+const flat=()=>{const f=mq.matches||rm.matches;H.classList.toggle("flat",f);H.classList.toggle("p3",!f);if(!mq.matches&&mobNav&&!mobNav.hidden)setNav(false);if(inited){requestAnimationFrame(()=>mvt(Math.max(0,cur2)));frame()}};flat();mq.addEventListener("change",flat);rm.addEventListener("change",flat);
 // kata pada pernyataan
 const st=$("#stm");st.innerHTML=st.textContent.split(" ").map(w=>'<span class="wd">'+w+"</span>").join(" ");const wd=$$(".wd");
 // tab peran
@@ -110,7 +110,7 @@ pms.forEach((el,i)=>{el.insertAdjacentHTML("afterbegin",'<span class="rb">PERAN 
 tbi=document.createElement("i");tbi.className="tbi";$(".tabs").prepend(tbi);
 function mvt(i){if(!tbi)return;const b=tbs[i];tbi.style.width=b.offsetWidth+"px";tbi.style.transform="translateX("+b.offsetLeft+"px)"}
 $(".tabs").addEventListener("keydown",e=>{const k=e.key;if(!["ArrowLeft","ArrowRight","Home","End"].includes(k))return;const curIdx=tbs.findIndex(b=>b===document.activeElement);if(curIdx<0)return;e.preventDefault();const next=k==="Home"?0:k==="End"?tbs.length-1:(curIdx+(k==="ArrowRight"?1:-1)+tbs.length)%tbs.length;tbs[next].focus();tbs[next].click()});
-addEventListener("resize",()=>mvt(Math.max(0,cur2)));addEventListener("load",()=>mvt(Math.max(0,cur2)));mvt(Math.max(0,cur2));
+addEventListener("resize",()=>requestAnimationFrame(()=>mvt(Math.max(0,cur2))));addEventListener("load",()=>mvt(Math.max(0,cur2)));mvt(Math.max(0,cur2));
 if(hov)pm.addEventListener("mousemove",e=>{if(paused)return;const r=pm.getBoundingClientRect();hx=(e.clientX-r.left)/r.width-.5;apply()});
 
 // ===== MUSIK (sintesis Web Audio, tanpa file) =====
@@ -166,7 +166,7 @@ for(let i=0;i<N;i++){const l=document.createElement("span");l.className="wl"+(i=
 W.append(wm);
 const CHD=[[0,-1100,-520,90,24,170],[1,1100,470,-90,-18,170],[2,1300,640,-90,-28,40]],chs=CHD.map(d=>{const g=fig(d[0]);Object.assign(g.style,{right:"auto",bottom:"auto",left:"0",top:"-150px",transformOrigin:"50% 100%",opacity:0});W.append(g);return{g,d}}),cs=Math.max(.55,1.2*u);
 const ICONS={star:'<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15 9 22 9.5 16.5 14 18 21 12 17.5 6 21 7.5 14 2 9.5 9 9"/></svg>',edit:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',clip:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>',dl:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>'};
-const CHP=[[ICONS.star,"Peer rating",-690,-420,-100],[ICONS.edit,"Log progres 55%",-640,-240,-60],[ICONS.clip,"bukti-tugas.pdf",560,-410,-100],[ICONS.dl,"Laporan .xlsx",630,-230,-100]],
+const CHP=[[ICONS.star,"Peer rating",-690,-420,-100],[ICONS.edit,"Log progres 55%",-640,-240,-60],[ICONS.clip,"screenshot-ui.png",560,-410,-100],[ICONS.dl,"Laporan .xlsx",630,-230,-100]],
 chips=CHP.map(d=>{const e=mkE("in-chip",{fontSize:Math.max(12,12*u)+"px"});e.innerHTML=d[0]+d[1];W.append(e);return{e,d}});
 const STEP=["Tugas dibagikan","Progres dicatat","Bukti dilampirkan","Kontribusi terlihat"],stEl=$("#inS");let stI=-1;
 const KF={cx:[[0,-80],[3.4,-24],[4,-24],[5.4,-3]],cy:[[0,-82],[3.4,-8],[4,-8],[5.4,0]],cz:[[0,-1150],[3.4,-300],[4,-300],[5.4,780]],sc:[[0,0],[.7,1]],
@@ -199,4 +199,5 @@ seq.pause();if(seq.position<4)seq.position=4;setTimeout(()=>dispatchEvent(new Ev
 go.addEventListener("click",()=>end());skip.addEventListener("click",()=>end());
 if(hov){go.addEventListener("mousemove",e=>{if(paused)return;const r=go.getBoundingClientRect();go.style.transform="translate("+(e.clientX-r.left-r.width/2)*.22+"px,"+(e.clientY-r.top-r.height/2)*.22+"px)"});go.addEventListener("mouseleave",()=>go.style.transform="")}
 addEventListener("keydown",e=>{if(e.key==="Escape"||(e.key==="Enter"&&intro.classList.contains("ready")))end()})}
-const req=()=>{if(!tk){tk=true;requestAnimationFrame(frame)}};addEventListener("scroll",req,{passive:true});addEventListener("resize",req);inited=true;frame()})();
+const req=()=>{if(!tk){tk=true;requestAnimationFrame(frame)}};addEventListener("scroll",req,{passive:true});addEventListener("resize",req);inited=true;frame();
+if("serviceWorker"in navigator){addEventListener("load",()=>{navigator.serviceWorker.register("/sw.js").catch(()=>{})})}})();

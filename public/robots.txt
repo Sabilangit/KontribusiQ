@@ -9,6 +9,10 @@ Disallow: /proyek.html
 Disallow: /proyek-saya.html
 Disallow: /daftar-proyek.html
 Disallow: /tugas-saya.html
+Disallow: /tugas-individu.html
 Disallow: /laporan.html
 Disallow: /notifikasi.html
 Disallow: /profil.html
+Disallow: /lupa-password.html
+Disallow: /reset-password.html
+Disallow: /offline.html
