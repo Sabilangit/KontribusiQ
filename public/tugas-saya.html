@@ -22,8 +22,15 @@
     <nav class="crumbs" aria-label="Breadcrumb">
       <span>Ruang mahasiswa</span><span aria-hidden="true">/</span><span aria-current="page">Tugas Saya</span>
     </nav>
-    <h1 class="dash-title">Tugas saya.</h1>
-    <p class="dash-lead">Semua tugas yang kamu pegang sebagai penanggung jawab (PIC), dari semua proyek.</p>
+    <div class="head-row">
+      <div>
+        <h1 class="dash-title">Tugas saya.</h1>
+        <p class="dash-lead">Semua tugas yang kamu pegang sebagai penanggung jawab (PIC), dari semua proyek.</p>
+      </div>
+      <button class="btn btn-secondary btn-sm" id="btnEksporIcsSaya" type="button">
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#download"/></svg>Ekspor .ics
+      </button>
+    </div>
 
     <div class="pills" id="pillsStatus" role="group" aria-label="Filter berdasarkan status"></div>
 

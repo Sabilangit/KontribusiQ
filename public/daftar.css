@@ -1,5 +1,6 @@
 /* Halaman daftar: Proyek Saya, Tugas Saya, Notifikasi */
 .head-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s-4); }
+.head-actions-notif { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
 button.pill { font-family: inherit; cursor: pointer; }
 .pill[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: #ffffff; }
 .pill[aria-pressed="true"]:hover { background: var(--primary-hover); border-color: var(--primary-hover); color: #ffffff; }

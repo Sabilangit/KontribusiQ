@@ -6,7 +6,13 @@ const { readString, readIntInRange } = require("./security");
 const { createAppLimiters } = require("./rate-limit");
 
 const MAX_PROJECT_TASKS = 200;
+const MAX_TASK_COMMENTS = 200;
 const LABEL = { judul: "judul", deskripsi: "deskripsi", pic_id: "PIC", bobot: "bobot", deadline: "deadline" };
+
+function buildUserAvatarUrl(user) {
+  if (!user || !user.avatar_cloudinary_id) return null;
+  return `/api/users/${user.id}/avatar?v=${user.avatar_version || 1}`;
+}
 
 function httpError(status, message) {
   const err = new Error(message);
@@ -324,6 +330,130 @@ function createRouter({
         diubah_oleh: userMap.get(item.diubah_oleh)?.nama || "?",
       }));
     res.json({ riwayat });
+  });
+
+  router.get("/:taskId/comments", async (req, res) => {
+    const akses = await getProjectAccess(req.params.projectId, req.user, deps);
+    if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
+    const taskId = validId(req.params.taskId);
+    const task = taskId ? await get("tasks", taskId) : null;
+    if (!task || task.project_id !== akses.project.id) {
+      return res.status(404).json({ error: "Tugas tidak ditemukan." });
+    }
+
+    const comments = await list("task_comments", [["task_id", "==", task.id]]);
+    const userMap = await getMany("users", comments.map((c) => c.author_id));
+    const komentar = comments
+      .sort((a, b) => a.id - b.id)
+      .map((c) => {
+        const author = userMap.get(c.author_id);
+        return {
+          id: c.id,
+          task_id: c.task_id,
+          author_id: c.author_id,
+          author_nama: author ? author.nama : "?",
+          author_role: author ? author.role : "mahasiswa",
+          author_avatar_url: buildUserAvatarUrl(author),
+          isi: c.isi,
+          created_at: c.created_at,
+        };
+      });
+    res.json({ komentar });
+  });
+
+  router.post("/:taskId/comments", limiters.taskMutateUser, async (req, res) => {
+    const akses = await getProjectAccess(req.params.projectId, req.user, deps);
+    if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
+    const bolehKomentar = (isStudentRole(req.user) && Boolean(akses.peranProyek)) || req.user.role === "dosen";
+    if (!bolehKomentar) {
+      return res.status(403).json({ error: "Hanya anggota proyek atau dosen pengampu yang dapat berkomentar." });
+    }
+
+    const taskId = validId(req.params.taskId);
+    if (!taskId) return res.status(404).json({ error: "Tugas tidak ditemukan." });
+
+    const isiRes = readString((req.body || {}).isi);
+    if (!isiRes.ok) return res.status(400).json({ error: "Format komentar tidak valid." });
+    const isi = isiRes.value.trim();
+    if (!isi) return res.status(400).json({ error: "Komentar wajib diisi." });
+    if (isi.length > 1000) return res.status(400).json({ error: "Komentar maksimal 1000 karakter." });
+
+    try {
+      const created = await transaction(async (tx) => {
+        const [actorSnap, taskSnap, commentsSnap, counterSnap] = await Promise.all([
+          tx.get(ref("users", req.user.id)),
+          tx.get(ref("tasks", taskId)),
+          tx.get(collection("task_comments").where("task_id", "==", taskId)),
+          tx.get(ref("_meta", "counter_task_comments")),
+        ]);
+
+        const actor = actorSnap.exists ? actorSnap.data() : null;
+        if (!actor || actor.status === "nonaktif") {
+          throw httpError(403, "Akun tidak aktif.");
+        }
+        if (!taskSnap.exists || taskSnap.data().project_id !== akses.project.id) {
+          throw httpError(404, "Tugas tidak ditemukan.");
+        }
+        if (commentsSnap.docs.length >= MAX_TASK_COMMENTS) {
+          throw httpError(400, `Jumlah komentar pada tugas ini sudah mencapai batas maksimal (${MAX_TASK_COMMENTS}).`);
+        }
+
+        const id = (counterSnap.exists ? counterSnap.data().value : 0) + 1;
+        const created_at = now();
+        const record = {
+          id,
+          project_id: akses.project.id,
+          task_id: taskId,
+          author_id: req.user.id,
+          isi,
+          created_at,
+        };
+        tx.set(ref("_meta", "counter_task_comments"), { value: id });
+        tx.create(ref("task_comments", id), record);
+        return {
+          ...record,
+          author_nama: actor.nama || "?",
+          author_role: actor.role || "mahasiswa",
+          author_avatar_url: buildUserAvatarUrl(actor),
+        };
+      });
+      res.status(201).json({ komentar: created });
+    } catch (error) {
+      if (error.status) return res.status(error.status).json({ error: error.message });
+      throw error;
+    }
+  });
+
+  router.delete("/:taskId/comments/:commentId", limiters.taskMutateUser, async (req, res) => {
+    const akses = await getProjectAccess(req.params.projectId, req.user, deps);
+    if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
+    const taskId = validId(req.params.taskId);
+    const commentId = validId(req.params.commentId);
+    if (!taskId || !commentId) return res.status(404).json({ error: "Komentar tidak ditemukan." });
+
+    try {
+      await transaction(async (tx) => {
+        const [taskSnap, commentSnap] = await Promise.all([
+          tx.get(ref("tasks", taskId)),
+          tx.get(ref("task_comments", commentId)),
+        ]);
+        if (!taskSnap.exists || taskSnap.data().project_id !== akses.project.id) {
+          throw httpError(404, "Tugas tidak ditemukan.");
+        }
+        if (!commentSnap.exists || commentSnap.data().task_id !== taskId) {
+          throw httpError(404, "Komentar tidak ditemukan.");
+        }
+        const cur = commentSnap.data();
+        if (cur.author_id !== req.user.id && req.user.role !== "admin") {
+          throw httpError(403, "Kamu hanya bisa menghapus komentarmu sendiri.");
+        }
+        tx.delete(ref("task_comments", commentId));
+      });
+      res.json({ ok: true, id: commentId });
+    } catch (error) {
+      if (error.status) return res.status(error.status).json({ error: error.message });
+      throw error;
+    }
   });
 
   return router;

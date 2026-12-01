@@ -79,5 +79,62 @@ window.K = (() => {
     return span;
   }
 
-  return { LABEL_PERAN, STATUS_TUGAS, JENIS_NOTIF, badge, tgl, progres, skeleton, kosong, alertGalat, statusProyek, terlambatSaya, pill, avatar };
+  function escapeIcs(raw) {
+    return String(raw || "")
+      .replace(/\\/g, "\\\\")
+      .replace(/\r?\n/g, "\\n")
+      .replace(/;/g, "\\;")
+      .replace(/,/g, "\\,");
+  }
+
+  function eksporIcs(namaFile, events) {
+    if (!Array.isArray(events) || !events.length) return false;
+    const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
+    const lines = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//KontribusiQ//Deadline Kalender//ID",
+      "CALSCALE:GREGORIAN",
+    ];
+    events.forEach((ev, idx) => {
+      if (!ev || !ev.tanggal || !/^\d{4}-\d{2}-\d{2}$/.test(ev.tanggal)) return;
+      const ymd = ev.tanggal.replace(/-/g, "");
+      const uid = `${ev.uid || `kq-${idx}-${ymd}`}@kontribusiq.local`;
+      lines.push("BEGIN:VEVENT", `UID:${uid}`, `DTSTAMP:${stamp}`);
+      if (ev.waktu && /^([01]\d|2[0-3]):[0-5]\d$/.test(ev.waktu)) {
+        const [hh, mm] = ev.waktu.split(":").map(Number);
+        const startStr = `${ymd}T${String(hh).padStart(2, "0")}${String(mm).padStart(2, "0")}00`;
+        const endTotal = Math.min(23 * 60 + 59, hh * 60 + mm + 30);
+        const endStr = `${ymd}T${String(Math.floor(endTotal / 60)).padStart(2, "0")}${String(endTotal % 60).padStart(2, "0")}00`;
+        lines.push(`DTSTART:${startStr}`, `DTEND:${endStr}`);
+      } else {
+        const [y, m, d] = ev.tanggal.split("-").map(Number);
+        const nextDay = new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10).replace(/-/g, "");
+        lines.push(`DTSTART;VALUE=DATE:${ymd}`, `DTEND;VALUE=DATE:${nextDay}`);
+      }
+      lines.push(`SUMMARY:${escapeIcs(ev.judul)}`);
+      if (ev.deskripsi) lines.push(`DESCRIPTION:${escapeIcs(ev.deskripsi)}`);
+      lines.push(
+        "BEGIN:VALARM",
+        "TRIGGER:-PT12H",
+        "ACTION:DISPLAY",
+        `DESCRIPTION:Pengingat deadline: ${escapeIcs(ev.judul)}`,
+        "END:VALARM",
+        "END:VEVENT"
+      );
+    });
+    lines.push("END:VCALENDAR");
+    const blob = new Blob([lines.join("\r\n") + "\r\n"], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = namaFile || "deadline-kontribusiq.ics";
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    return true;
+  }
+
+  return { LABEL_PERAN, STATUS_TUGAS, JENIS_NOTIF, badge, tgl, progres, skeleton, kosong, alertGalat, statusProyek, terlambatSaya, pill, avatar, eksporIcs };
 })();

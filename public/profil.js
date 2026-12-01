@@ -10,6 +10,8 @@
   const btnGantiFoto = document.getElementById("btnGantiFoto");
   const btnKameraFoto = document.getElementById("btnKameraFoto");
   const btnHapusFoto = document.getElementById("btnHapusFoto");
+  const btnVerifEmail = document.getElementById("btnVerifEmail");
+  const profilVerifBadge = document.getElementById("profilVerifBadge");
   const inputNama = document.getElementById("nama");
   const inputNim = document.getElementById("nim");
   const inputProdi = document.getElementById("prodi");
@@ -115,6 +117,53 @@
     mahasiswa: "Mahasiswa",
   };
   document.getElementById("profilPeran").textContent = labelPeran[user.peranNavigasi] || labelPeran[user.role] || user.role;
+
+  function renderStatusVerifikasi(verified) {
+    if (profilVerifBadge) {
+      profilVerifBadge.hidden = false;
+      profilVerifBadge.className = verified ? "badge badge-success" : "badge badge-warning";
+      profilVerifBadge.replaceChildren(
+        UI.ikon(verified ? "check" : "info"),
+        verified ? "Email terverifikasi" : "Email belum terverifikasi"
+      );
+    }
+    if (btnVerifEmail) btnVerifEmail.hidden = Boolean(verified);
+  }
+  renderStatusVerifikasi(Boolean(user.email_verified));
+
+  const verifyToken = new URLSearchParams(location.search).get("verify_token");
+  if (verifyToken) {
+    api("/api/verify-email/confirm", { method: "POST", body: { token: verifyToken } })
+      .then((res) => {
+        renderStatusVerifikasi(true);
+        if (typeof Topbar.hapusCacheSesi === "function") Topbar.hapusCacheSesi();
+        UI.toast(res.message || "Email berhasil diverifikasi.", "success");
+        history.replaceState({}, "", "/profil.html");
+      })
+      .catch((err) => {
+        tampilAlert(pesanFoto, err.message);
+      });
+  }
+
+  if (btnVerifEmail) {
+    btnVerifEmail.addEventListener("click", async () => {
+      pesanFoto.replaceChildren();
+      UI.sibuk(btnVerifEmail, true);
+      try {
+        const res = await api("/api/verify-email/request", { method: "POST" });
+        if (res.already_verified) {
+          renderStatusVerifikasi(true);
+          UI.toast(res.message, "success");
+        } else {
+          UI.toast(res.message, res.sent ? "success" : "info");
+        }
+      } catch (err) {
+        tampilAlert(pesanFoto, err.message);
+      } finally {
+        UI.sibuk(btnVerifEmail, false);
+      }
+    });
+  }
 
   if (inputBio && bioCount) {
     inputBio.addEventListener("input", () => {

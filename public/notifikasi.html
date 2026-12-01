@@ -27,9 +27,17 @@
         <h1 class="dash-title">Notifikasi.</h1>
         <p class="dash-lead">Pengingat dihitung otomatis dari deadline dan progres tugas proyek maupun tugas individu.</p>
       </div>
-      <button class="btn btn-secondary btn-sm" id="btnTandaiSemua" type="button" hidden>
-        <svg class="icon" aria-hidden="true"><use href="icons.svg#check"/></svg>Tandai semua dibaca
-      </button>
+      <div class="head-actions-notif">
+        <button class="btn btn-quiet btn-sm" id="btnBrowserNotif" type="button">
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#bell"/></svg>Pengingat browser
+        </button>
+        <button class="btn btn-secondary btn-sm" id="btnEmailDigest" type="button">
+          Kirim ringkasan email
+        </button>
+        <button class="btn btn-secondary btn-sm" id="btnTandaiSemua" type="button" hidden>
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#check"/></svg>Tandai semua dibaca
+        </button>
+      </div>
     </div>
 
     <div class="pills" id="pillsJenis" role="group" aria-label="Filter berdasarkan jenis"></div>

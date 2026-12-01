@@ -23,6 +23,9 @@
   const filterPrioritas = $("filterPrioritas");
   const urutkanSelect = $("urutkan");
   const btnTambah = $("btnTambahTugas");
+  const btnEksporIcs = $("btnEksporIcs");
+  const btnViewTabel = $("btnViewTabel");
+  const btnViewKanban = $("btnViewKanban");
 
   const dlg = $("dlgTugas");
   const judulDlg = $("judulDlgTugas");
@@ -76,12 +79,29 @@
     "Format tautan referensi tidak valid.": "tautan_url",
   };
 
+  const LABEL_PENGULANGAN = {
+    tidak: null,
+    harian: "Harian",
+    mingguan: "Mingguan",
+    bulanan: "Bulanan",
+  };
+
+  const VIEW_KEY = "kontribusiq-individu-view";
+  function bacaViewAwal() {
+    try {
+      return localStorage.getItem(VIEW_KEY) === "kanban" ? "kanban" : "tabel";
+    } catch {
+      return "tabel";
+    }
+  }
+
   const params = new URLSearchParams(location.search);
   const statusAwal = params.get("status");
   const state = {
     status: FILTER.some(([k]) => k === statusAwal) ? statusAwal : "semua",
     prioritas: "semua",
     urut: "deadline_asc",
+    view: bacaViewAwal(),
     q: "",
   };
 
@@ -370,27 +390,37 @@
     render();
   }
 
-  async function toggleSelesai(tugas, tombol) {
-    const selesaiBaru = tugas.status !== "selesai";
-    const statusBaru = selesaiBaru ? "selesai" : "belum_dikerjakan";
-    UI.sibuk(tombol, true);
+  async function ubahStatusTugas(tugas, statusBaru, tombol) {
+    if (tugas.status === statusBaru) return;
+    const selesaiBaru = statusBaru === "selesai";
+    if (tombol) UI.sibuk(tombol, true);
     try {
-      await api(`/api/individual-tasks/${tugas.id}`, {
+      const res = await api(`/api/individual-tasks/${tugas.id}`, {
         method: "PATCH",
         body: { status: statusBaru },
       });
       if (selesaiBaru) {
-        if (typeof UI.selebrasi === "function") UI.selebrasi(`Tugas "${tugas.judul}" ditandai selesai.`);
-        else UI.toast(`Tugas "${tugas.judul}" ditandai selesai.`, "success");
+        const pesanNext = res && res.tugas_berikutnya
+          ? ` Jadwal berikutnya otomatis dibuat untuk ${tgl(res.tugas_berikutnya.deadline_tanggal)}.`
+          : "";
+        const teks = `Tugas "${tugas.judul}" ditandai selesai.${pesanNext}`;
+        if (typeof UI.selebrasi === "function") UI.selebrasi(teks);
+        else UI.toast(teks, "success");
       } else {
-        UI.toast(`Tugas "${tugas.judul}" dibuka kembali.`, "info");
+        const label = (LABEL_STATUS[statusBaru] && LABEL_STATUS[statusBaru].label) || statusBaru;
+        UI.toast(`Status "${tugas.judul}" diubah ke ${label}.`, "info");
       }
       await muat();
     } catch (e) {
       UI.toast(e.message || "Gagal memperbarui status tugas.", "error");
     } finally {
-      UI.sibuk(tombol, false);
+      if (tombol) UI.sibuk(tombol, false);
     }
+  }
+
+  function toggleSelesai(tugas, tombol) {
+    const statusBaru = tugas.status !== "selesai" ? "selesai" : "belum_dikerjakan";
+    return ubahStatusTugas(tugas, statusBaru, tombol);
   }
 
   async function hapusTugas(tugas, tombol) {
@@ -511,7 +541,8 @@
         el("th", { scope: "row", class: "cell-nama" },
           el("div", { class: "individu-title" },
             el("strong", {}, t.judul),
-            t.mata_kuliah ? el("span", { class: "individu-course" }, t.mata_kuliah) : null),
+            t.mata_kuliah ? el("span", { class: "individu-course" }, t.mata_kuliah) : null,
+            LABEL_PENGULANGAN[t.pengulangan] ? badge(LABEL_PENGULANGAN[t.pengulangan], "badge-primary", "history") : null),
           t.deskripsi ? el("p", { class: "individu-desc" }, t.deskripsi) : null,
           safeLink,
           subBox),
@@ -538,8 +569,112 @@
       el("tbody", {}, ...baris));
   }
 
+  let dragTaskId = null;
+
+  function buatKanban(items) {
+    const kolomSpec = [
+      { kunci: "belum_dikerjakan", judul: "Belum dikerjakan", next: "sedang_dikerjakan", nextLabel: "Mulai" },
+      { kunci: "sedang_dikerjakan", judul: "Sedang dikerjakan", next: "selesai", nextLabel: "Selesaikan" },
+      { kunci: "selesai", judul: "Selesai", next: "belum_dikerjakan", nextLabel: "Buka lagi" },
+    ];
+
+    const kolomNodes = kolomSpec.map((kol) => {
+      const colItems = items.filter((t) => t.status === kol.kunci);
+      const body = el("div", { class: "ind-kanban-body" });
+
+      if (!colItems.length) {
+        body.append(el("p", { class: "ind-kanban-empty" }, "Tarik kartu ke sini atau belum ada tugas."));
+      } else {
+        for (const t of colItems) {
+          const prio = LABEL_PRIORITAS[t.prioritas] || LABEL_PRIORITAS.sedang;
+          const cd = formatCountdown(t);
+          const cardCls =
+            "ind-card" +
+            (t.status === "selesai" ? " is-done" : t.is_terlambat ? " is-late" : t.is_segera ? " is-soon" : "");
+
+          const btnPindah = el("button", {
+            type: "button",
+            class: "btn btn-quiet btn-sm",
+            "aria-label": `${kol.nextLabel} ${t.judul}`,
+          }, kol.nextLabel);
+          btnPindah.addEventListener("click", () => ubahStatusTugas(t, kol.next, btnPindah));
+
+          const btnUbah = el("button", { type: "button", class: "btn btn-quiet btn-sm" }, "Ubah");
+          btnUbah.addEventListener("click", () => bukaDialogEdit(t));
+
+          const subList = Array.isArray(t.subtugas) ? t.subtugas : [];
+          const subTag = subList.length
+            ? badge(`${subList.filter((s) => s.selesai).length}/${subList.length} langkah`, "")
+            : null;
+
+          const card = el("article", { class: cardCls, draggable: "true", "data-task-id": String(t.id) },
+            el("div", { class: "ind-card-top" },
+              el("span", { class: "ind-card-title" }, t.judul),
+              badge(prio.label, prio.kelas)),
+            el("div", { class: "ind-card-tags" },
+              t.mata_kuliah ? el("span", { class: "individu-course" }, t.mata_kuliah) : null,
+              LABEL_PENGULANGAN[t.pengulangan] ? badge(LABEL_PENGULANGAN[t.pengulangan], "badge-primary", "history") : null,
+              subTag),
+            el("div", {},
+              el("div", { class: "deadline-main" },
+                tgl(t.deadline_tanggal),
+                t.deadline_waktu ? el("span", { class: "deadline-time" }, ` · ${t.deadline_waktu}`) : null),
+              el("span", { class: ("due " + cd.kelas).trim() }, UI.ikon(cd.ikon), cd.teks)),
+            el("div", { class: "ind-card-foot" },
+              btnPindah,
+              btnUbah));
+
+          card.addEventListener("dragstart", (e) => {
+            dragTaskId = t.id;
+            card.classList.add("is-dragging");
+            if (e.dataTransfer) {
+              e.dataTransfer.effectAllowed = "move";
+              e.dataTransfer.setData("text/plain", String(t.id));
+            }
+          });
+          card.addEventListener("dragend", () => {
+            dragTaskId = null;
+            card.classList.remove("is-dragging");
+            document.querySelectorAll(".ind-kanban-col.is-drop-target").forEach((c) => c.classList.remove("is-drop-target"));
+          });
+
+          body.append(card);
+        }
+      }
+
+      const colEl = el("section", { class: "ind-kanban-col", "aria-label": `Kolom ${kol.judul}` },
+        el("div", { class: "ind-kanban-head" },
+          el("h3", {}, kol.judul),
+          badge(String(colItems.length), "")),
+        body);
+
+      colEl.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        colEl.classList.add("is-drop-target");
+      });
+      colEl.addEventListener("dragleave", (e) => {
+        if (!colEl.contains(e.relatedTarget)) colEl.classList.remove("is-drop-target");
+      });
+      colEl.addEventListener("drop", (e) => {
+        e.preventDefault();
+        colEl.classList.remove("is-drop-target");
+        const rawId = dragTaskId || Number(e.dataTransfer && e.dataTransfer.getData("text/plain"));
+        const target = semua.find((item) => item.id === Number(rawId));
+        if (target && target.status !== kol.kunci) {
+          ubahStatusTugas(target, kol.kunci);
+        }
+      });
+
+      return colEl;
+    });
+
+    return el("div", { class: "ind-kanban" }, ...kolomNodes);
+  }
+
   function render() {
     tombolPil.forEach(([k, b]) => b.setAttribute("aria-pressed", String(state.status === k)));
+    if (btnViewTabel) btnViewTabel.setAttribute("aria-pressed", String(state.view === "tabel"));
+    if (btnViewKanban) btnViewKanban.setAttribute("aria-pressed", String(state.view === "kanban"));
 
     if (!semua.length) {
       const btnMulai = el("button", { type: "button", class: "btn btn-primary btn-sm" }, UI.ikon("plus"), "Tambah tugas pertama");
@@ -571,7 +706,7 @@
         kosong("search", "Tidak ada tugas individu yang cocok dengan filter atau kata kunci.", btnReset)
       );
     } else {
-      daftarEl.replaceChildren(buatTabel(items));
+      daftarEl.replaceChildren(state.view === "kanban" ? buatKanban(items) : buatTabel(items));
     }
     hasilEl.textContent = `Menampilkan ${items.length} dari ${semua.length} tugas individu`;
   }
@@ -646,6 +781,7 @@
     btnSimpanDlg.textContent = "Simpan tugas";
     formTugas.elements.prioritas.value = "sedang";
     formTugas.elements.status.value = "belum_dikerjakan";
+    if (formTugas.elements.pengulangan) formTugas.elements.pengulangan.value = "tidak";
     if (formTugas.elements.tautan_url) formTugas.elements.tautan_url.value = "";
     renderSubtugasForm();
     dlg.showModal();
@@ -666,6 +802,7 @@
     formTugas.elements.deadline_waktu.value = t.deadline_waktu || "";
     formTugas.elements.prioritas.value = t.prioritas || "sedang";
     formTugas.elements.status.value = t.status || "belum_dikerjakan";
+    if (formTugas.elements.pengulangan) formTugas.elements.pengulangan.value = t.pengulangan || "tidak";
     formTugas.elements.deskripsi.value = t.deskripsi || "";
     if (formTugas.elements.tautan_url) formTugas.elements.tautan_url.value = t.tautan_url || "";
     renderSubtugasForm();
@@ -733,6 +870,7 @@
       deadline_waktu: formTugas.elements.deadline_waktu.value.trim() || null,
       prioritas: formTugas.elements.prioritas.value,
       status: formTugas.elements.status.value,
+      pengulangan: formTugas.elements.pengulangan ? formTugas.elements.pengulangan.value : "tidak",
       deskripsi: formTugas.elements.deskripsi.value.trim(),
       tautan_url: formTugas.elements.tautan_url ? formTugas.elements.tautan_url.value.trim() || null : null,
       subtugas: formSubtugas.map((s) => ({ id: s.id, teks: s.teks, selesai: Boolean(s.selesai) })),
@@ -744,9 +882,12 @@
 
     UI.sibuk(btnSimpanDlg, true);
     try {
-      await api(url, { method, body: payload });
+      const res = await api(url, { method, body: payload });
       tutupDialog();
-      UI.toast(isEdit ? "Tugas individu berhasil diperbarui." : "Tugas individu berhasil ditambahkan.", "success");
+      const pesanNext = res && res.tugas_berikutnya
+        ? ` Jadwal berikutnya otomatis dibuat untuk ${tgl(res.tugas_berikutnya.deadline_tanggal)}.`
+        : "";
+      UI.toast((isEdit ? "Tugas individu berhasil diperbarui." : "Tugas individu berhasil ditambahkan.") + pesanNext, "success");
       await muat();
     } catch (err) {
       const msg = err.message || "Gagal menyimpan tugas individu.";
@@ -783,6 +924,35 @@
     state.urut = e.target.value;
     render();
   });
+
+  function aturView(v) {
+    state.view = v;
+    try { localStorage.setItem(VIEW_KEY, v); } catch {}
+    render();
+  }
+  if (btnViewTabel) btnViewTabel.addEventListener("click", () => aturView("tabel"));
+  if (btnViewKanban) btnViewKanban.addEventListener("click", () => aturView("kanban"));
+
+  if (btnEksporIcs) {
+    btnEksporIcs.addEventListener("click", () => {
+      const aktif = semua.filter((t) => t.status !== "selesai" && t.deadline_tanggal);
+      if (!aktif.length) {
+        UI.toast("Tidak ada tugas individu aktif dengan deadline untuk diekspor.", "info");
+        return;
+      }
+      const events = aktif.map((t) => ({
+        uid: `ind-${t.id}`,
+        judul: t.mata_kuliah ? `[${t.mata_kuliah}] ${t.judul}` : t.judul,
+        tanggal: t.deadline_tanggal,
+        waktu: t.deadline_waktu || null,
+        deskripsi: [t.deskripsi, t.tautan_url ? `Tautan: ${t.tautan_url}` : ""].filter(Boolean).join("\n"),
+      }));
+      if (typeof K.eksporIcs === "function") {
+        K.eksporIcs("tugas-individu-kontribusiq.ics", events);
+        UI.toast(`${events.length} jadwal deadline diekspor ke file .ics.`, "success");
+      }
+    });
+  }
 
   async function muat() {
     statusMuatEl.replaceChildren();

@@ -47,19 +47,22 @@
     "Password minimal 8 karakter.": "password",
   };
 
-  // Kalau sudah login, langsung ke dashboard.
-  fetch("/api/me")
-    .then((r) => {
-      if (r.ok) location.href = "/dashboard.html";
-    })
-    .catch(() => {});
+  // Kalau sudah login, langsung ke dashboard (kecuali saat reset password).
+  if (mode !== "reset") {
+    fetch("/api/me")
+      .then((r) => {
+        if (r.ok) location.href = "/dashboard.html";
+      })
+      .catch(() => {});
+  }
 
-  function tampilAlert(teks) {
+  function tampilAlert(teks, jenis = "error") {
     const kotak = document.createElement("div");
-    kotak.className = "alert alert-error";
+    kotak.className = "alert alert-" + jenis;
     const p = document.createElement("p");
     p.textContent = teks;
-    kotak.append(UI.ikon("alert-circle"), p);
+    const namaIkon = jenis === "success" ? "check-circle" : jenis === "info" ? "info" : "alert-circle";
+    kotak.append(UI.ikon(namaIkon), p);
     wadahPesan.replaceChildren(kotak);
   }
 
@@ -67,17 +70,17 @@
     if (nama === "nama" && mode === "register") {
       return !data.nama.trim() ? "Nama lengkap wajib diisi." : "";
     }
-    if (nama === "email") {
+    if (nama === "email" && mode !== "reset") {
       if (!data.email.trim()) return "Email wajib diisi.";
       if (!/^\S+@\S+\.\S+$/.test(data.email.trim())) return "Format email belum benar.";
       return "";
     }
-    if (nama === "password") {
+    if (nama === "password" && mode !== "forgot") {
       if (!data.password) return "Password wajib diisi.";
-      if (mode === "register" && data.password.length < 8) return "Password minimal 8 karakter.";
+      if ((mode === "register" || mode === "reset") && data.password.length < 8) return "Password minimal 8 karakter.";
       return "";
     }
-    if (nama === "konfirmasi" && mode === "register") {
+    if (nama === "konfirmasi" && (mode === "register" || mode === "reset")) {
       return data.konfirmasi !== data.password ? "Konfirmasi password tidak sama." : "";
     }
     return "";
@@ -85,7 +88,13 @@
 
   function validasi(data) {
     const galat = {};
-    for (const nama of ["nama", "email", "password", "konfirmasi"]) {
+    const fields =
+      mode === "forgot"
+        ? ["email"]
+        : mode === "reset"
+          ? ["password", "konfirmasi"]
+          : ["nama", "email", "password", "konfirmasi"];
+    for (const nama of fields) {
       const pesan = validasiKolom(nama, data);
       if (pesan) galat[nama] = pesan;
     }
@@ -122,10 +131,26 @@
 
     UI.sibuk(tombol, true);
     try {
-      const res = await fetch("/api/" + (mode === "register" ? "register" : "login"), {
+      let endpoint = mode === "register" ? "/api/register" : "/api/login";
+      let payload = data;
+      if (mode === "forgot") {
+        endpoint = "/api/forgot-password";
+        payload = { email: data.email };
+      } else if (mode === "reset") {
+        const token = qs.get("token") || "";
+        if (!token) {
+          tampilAlert("Tautan reset password tidak memiliki token yang valid.");
+          UI.sibuk(tombol, false);
+          return;
+        }
+        endpoint = "/api/reset-password";
+        payload = { token, password_baru: data.password };
+      }
+
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Requested-With": "fetch" },
-        body: JSON.stringify(data),
+        body: JSON.stringify(payload),
       });
       const hasil = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -136,6 +161,20 @@
         UI.sibuk(tombol, false);
         return;
       }
+
+      if (mode === "forgot") {
+        form.reset();
+        tampilAlert(hasil.message || "Jika email terdaftar, tautan reset password telah dikirim.", "success");
+        UI.sibuk(tombol, false);
+        return;
+      }
+      if (mode === "reset") {
+        form.reset();
+        tampilAlert(hasil.message || "Password berhasil diatur ulang. Mengarahkan ke halaman masuk...", "success");
+        setTimeout(() => { location.href = "/masuk.html"; }, 1400);
+        return;
+      }
+
       try {
         sessionStorage.removeItem("kontribusiq-shell-v1");
         sessionStorage.removeItem("kontribusiq-dash-v1");

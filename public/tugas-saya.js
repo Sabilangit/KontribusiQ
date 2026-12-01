@@ -251,6 +251,27 @@
     render();
   });
 
+  const btnEksporIcsSaya = $("btnEksporIcsSaya");
+  if (btnEksporIcsSaya) {
+    btnEksporIcsSaya.addEventListener("click", () => {
+      const aktif = semua.filter((t) => t.persen < 100 && t.deadline);
+      if (!aktif.length) {
+        UI.toast("Tidak ada tugas proyek aktif dengan deadline untuk diekspor.", "info");
+        return;
+      }
+      const events = aktif.map((t) => ({
+        uid: `proj-task-${t.id}`,
+        judul: `[${t.project_nama}] ${t.judul}`,
+        tanggal: t.deadline,
+        deskripsi: `Proyek: ${t.project_nama} · Bobot: ${t.bobot} · Progres: ${t.persen}%`,
+      }));
+      if (typeof K.eksporIcs === "function") {
+        K.eksporIcs("tugas-proyek-kontribusiq.ics", events);
+        UI.toast(`${events.length} jadwal tugas proyek diekspor ke file .ics.`, "success");
+      }
+    });
+  }
+
   async function muat(paksa = false) {
     statusMuat.replaceChildren();
     const cached = !paksa && typeof Topbar.dashboardCache === "function" ? Topbar.dashboardCache() : null;

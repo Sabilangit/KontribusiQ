@@ -29,9 +29,14 @@
         <h1 class="dash-title">Tugas individu.</h1>
         <p class="dash-lead">Catat, atur tenggat, dan pantau tugas akademik pribadimu secara mandiri.</p>
       </div>
-      <button class="btn btn-primary" id="btnTambahTugas" type="button">
-        <svg class="icon" aria-hidden="true"><use href="icons.svg#plus"/></svg>Tambah tugas
-      </button>
+      <div class="head-actions-individu">
+        <button class="btn btn-secondary btn-sm" id="btnEksporIcs" type="button">
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#download"/></svg>Ekspor .ics
+        </button>
+        <button class="btn btn-primary" id="btnTambahTugas" type="button">
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#plus"/></svg>Tambah tugas
+        </button>
+      </div>
     </div>
 
     <div id="statusMuat" role="status"></div>
@@ -59,6 +64,10 @@
         <option value="created_desc">Terbaru dibuat</option>
         <option value="created_asc">Terlama dibuat</option>
       </select>
+      <div class="view-seg" role="group" aria-label="Tampilan daftar tugas">
+        <button class="view-seg-btn" id="btnViewTabel" type="button" aria-pressed="true">Tabel</button>
+        <button class="view-seg-btn" id="btnViewKanban" type="button" aria-pressed="false">Kanban</button>
+      </div>
     </div>
 
     <section class="panel cal-panel" id="kalenderDeadline" aria-label="Kalender deadline tugas individu" hidden></section>
@@ -69,7 +78,7 @@
     <p class="hasil-info" id="hasil" aria-live="polite"></p>
   </main>
 
-  <dialog class="dialog" id="dlgTugas" aria-labelledby="judulDlgTugas">
+  <dialog class="dialog" id="dlgTugas" aria-labelledby="judulDlgTugas" aria-modal="true">
     <div class="dialog-head">
       <h2 id="judulDlgTugas">Tambah tugas individu</h2>
       <button class="icon-btn" id="tutupDlgTugas" type="button" aria-label="Tutup">
@@ -121,6 +130,17 @@
             </select>
             <p class="field-hint">Status terlambat terdeteksi otomatis dari tenggat.</p>
           </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="inputPengulangan">Pengulangan <span class="opsional">(opsional)</span></label>
+          <select class="input" id="inputPengulangan" name="pengulangan">
+            <option value="tidak">Tidak berulang</option>
+            <option value="harian">Setiap hari</option>
+            <option value="mingguan">Setiap minggu</option>
+            <option value="bulanan">Setiap bulan</option>
+          </select>
+          <p class="field-hint">Saat ditandai selesai, jadwal berikutnya akan dibuat otomatis.</p>
         </div>
 
         <div class="field">

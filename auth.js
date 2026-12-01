@@ -2,7 +2,9 @@ const express = require("express");
 const bcrypt = require("bcryptjs");
 const crypto = require("crypto");
 const multer = require("multer");
+const { Timestamp } = require("firebase-admin/firestore");
 const cloudinaryStorage = require("./cloudinary-storage");
+const defaultMailer = require("./mailer");
 const store = require("./store");
 const { createRequireLogin, clearSession, getCachedUser, invalidateUserCache } = require("./auth-middleware");
 const { getAccessibleProjects } = require("./access");
@@ -13,6 +15,59 @@ const { createAppLimiters } = require("./rate-limit");
 const DUMMY_PASSWORD_HASH = "$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
 
 const AVATAR_MIME = { png: "image/png", jpg: "image/jpeg", webp: "image/webp" };
+const AVATAR_CACHE_MAX = 50;
+const AVATAR_CACHE_TTL_MS = 5 * 60 * 1000;
+const RESET_TOKEN_TTL_MS = 30 * 60 * 1000;
+const VERIFY_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
+const avatarCache = new Map();
+
+function hashToken(raw) {
+  return crypto.createHash("sha256").update(String(raw)).digest("hex");
+}
+
+function getCachedAvatar(publicId) {
+  const hit = avatarCache.get(publicId);
+  if (!hit) return null;
+  if (Date.now() >= hit.until) {
+    avatarCache.delete(publicId);
+    return null;
+  }
+  return hit;
+}
+
+function setCachedAvatar(publicId, buffer, format) {
+  if (!publicId || !Buffer.isBuffer(buffer) || buffer.length > 2 * 1024 * 1024) return;
+  if (avatarCache.size >= AVATAR_CACHE_MAX && !avatarCache.has(publicId)) {
+    const oldest = avatarCache.keys().next().value;
+    if (oldest !== undefined) avatarCache.delete(oldest);
+  }
+  avatarCache.set(publicId, { buffer, format, until: Date.now() + AVATAR_CACHE_TTL_MS });
+}
+
+function evictCachedAvatar(publicId) {
+  if (publicId) avatarCache.delete(publicId);
+}
+
+function resolveAppOrigin(req) {
+  if (process.env.APP_BASE_URL) return process.env.APP_BASE_URL.replace(/\/+$/, "");
+  const host = req.get("host") || "localhost:3000";
+  const proto = req.protocol || "http";
+  return `${proto}://${host}`;
+}
+
+function isTokenExpired(expiresAt, expiresAtMs) {
+  if (typeof expiresAtMs === "number" && Number.isFinite(expiresAtMs)) {
+    return expiresAtMs <= Date.now();
+  }
+  if (!expiresAt) return true;
+  if (typeof expiresAt.toMillis === "function") return expiresAt.toMillis() <= Date.now();
+  if (typeof expiresAt === "object") {
+    const secs = expiresAt._seconds ?? expiresAt.seconds;
+    if (typeof secs === "number" && Number.isFinite(secs)) return secs * 1000 <= Date.now();
+  }
+  const ms = Number(expiresAt);
+  return !Number.isFinite(ms) || ms <= Date.now();
+}
 const avatarUpload = multer({
   storage: multer.memoryStorage(),
   limits: {
@@ -55,15 +110,18 @@ function createRouter({
   validId = store.validId,
   getMember = store.getMember,
   createUnique = store.createUnique,
+  put = store.put,
   update = store.update,
   transaction = store.transaction,
   ref = store.ref,
   now = store.now,
   storage = cloudinaryStorage,
+  mailer = defaultMailer,
   requireLogin = createRequireLogin({ get }),
   limiters = createAppLimiters(),
 } = {}) {
   const useUserCache = get === store.get;
+  const useAvatarCache = storage === cloudinaryStorage;
   const accessDeps = { get, getMany, list, listIn, validId, getMember };
   const router = express.Router();
 
@@ -122,6 +180,7 @@ function createRouter({
         password_hash: hash,
         role: "mahasiswa",
         status: "aktif",
+        email_verified: false,
         session_version: 1,
         created_at: now(),
       },
@@ -209,6 +268,7 @@ function createRouter({
         role: user.role,
         peran_navigasi: peranNavigasi,
         avatar_url: buildAvatarUrl(user),
+        email_verified: Boolean(user.email_verified),
         nim: user.nim || "",
         prodi: user.prodi || "",
         bio: user.bio || "",
@@ -277,11 +337,23 @@ function createRouter({
     });
   }
 
-  async function streamUserAvatar(target, res) {
+  async function streamUserAvatar(target, req, res) {
     if (!target || !target.avatar_cloudinary_id) {
       return res.status(404).json({ error: "Foto profil tidak ditemukan." });
     }
     const format = AVATAR_MIME[target.avatar_format] ? target.avatar_format : "png";
+    const cacheHeader = req.query && req.query.v ? "private, max-age=3600, immutable" : "private, max-age=300";
+
+    if (useAvatarCache) {
+      const cached = getCachedAvatar(target.avatar_cloudinary_id);
+      if (cached) {
+        res.setHeader("Content-Type", AVATAR_MIME[cached.format] || AVATAR_MIME[format]);
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        res.setHeader("Cache-Control", cacheHeader);
+        return res.end(cached.buffer);
+      }
+    }
+
     let asset;
     try {
       asset = await storage.download(target.avatar_cloudinary_id, format);
@@ -295,7 +367,22 @@ function createRouter({
 
     res.setHeader("Content-Type", AVATAR_MIME[format]);
     res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("Cache-Control", "private, max-age=300");
+    res.setHeader("Cache-Control", cacheHeader);
+
+    if (useAvatarCache) {
+      const chunks = [];
+      let total = 0;
+      asset.stream.on("data", (chunk) => {
+        total += chunk.length;
+        if (total <= 2 * 1024 * 1024) chunks.push(chunk);
+      });
+      asset.stream.on("end", () => {
+        if (total > 0 && total <= 2 * 1024 * 1024) {
+          setCachedAvatar(target.avatar_cloudinary_id, Buffer.concat(chunks), format);
+        }
+      });
+    }
+
     asset.stream.on("error", () => {
       if (!res.headersSent) res.status(502).end();
       else res.destroy();
@@ -303,12 +390,12 @@ function createRouter({
     asset.stream.pipe(res);
   }
 
-  router.get("/profile/avatar", requireLogin, limiters.screenshotUser, async (req, res) => {
+  router.get("/profile/avatar", requireLogin, limiters.avatarUser, async (req, res) => {
     const user = useUserCache ? await getCachedUser(req.user.id) : await get("users", req.user.id);
-    return streamUserAvatar(user, res);
+    return streamUserAvatar(user, req, res);
   });
 
-  router.get("/users/:userId/avatar", requireLogin, limiters.screenshotUser, async (req, res) => {
+  router.get("/users/:userId/avatar", requireLogin, limiters.avatarUser, async (req, res) => {
     const targetId = validId(req.params.userId);
     if (!targetId) return res.status(404).json({ error: "Foto profil tidak ditemukan." });
 
@@ -331,7 +418,7 @@ function createRouter({
 
     if (!boleh) return res.status(404).json({ error: "Foto profil tidak ditemukan." });
     const target = useUserCache ? await getCachedUser(targetId) : await get("users", targetId);
-    return streamUserAvatar(target, res);
+    return streamUserAvatar(target, req, res);
   });
 
   router.post("/profile/avatar", requireLogin, limiters.progressUser, terimaAvatar, async (req, res) => {
@@ -386,6 +473,10 @@ function createRouter({
     }
 
     invalidateUserCache(req.user.id);
+    if (useAvatarCache) {
+      evictCachedAvatar(oldPublicId);
+      setCachedAvatar(uploaded.publicId, req.file.buffer, uploaded.format || format);
+    }
     if (oldPublicId && oldPublicId !== uploaded.publicId) {
       await storage.destroy(oldPublicId).catch(() => {});
     }
@@ -435,6 +526,7 @@ function createRouter({
     }
 
     invalidateUserCache(req.user.id);
+    if (useAvatarCache) evictCachedAvatar(oldPublicId);
     if (oldPublicId) {
       await storage.destroy(oldPublicId).catch(() => {});
     }
@@ -504,6 +596,185 @@ function createRouter({
       req.session.sessionVersion = nextVersion;
       res.json({ ok: true });
     });
+  });
+
+  router.post("/forgot-password", limiters.passwordResetIp, async (req, res) => {
+    const emailRes = readString((req.body || {}).email);
+    if (!emailRes.ok) return res.status(400).json({ error: "Format email tidak valid." });
+    const email = emailRes.value.trim().toLowerCase();
+    if (!email || email.length > 254 || !/^\S+@\S+\.\S+$/.test(email)) {
+      return res.status(400).json({ error: "Format email tidak valid." });
+    }
+
+    const user = await find("users", [["email", "==", email]]);
+    if (user && user.status !== "nonaktif") {
+      const rawToken = crypto.randomBytes(32).toString("hex");
+      const tokenHash = hashToken(rawToken);
+      const expMs = Date.now() + RESET_TOKEN_TTL_MS;
+      await put("_password_resets", tokenHash, {
+        token_hash: tokenHash,
+        user_id: user.id,
+        used: false,
+        created_at: now(),
+        expires_at_ms: expMs,
+        expiresAt: Timestamp.fromMillis(expMs),
+      });
+      const resetLink = `${resolveAppOrigin(req)}/reset-password.html?token=${rawToken}`;
+      try {
+        await mailer.sendEmail({
+          to: user.email,
+          subject: "Reset Password Akun KontribusiQ",
+          text: `Halo ${user.nama},\n\nKlik tautan berikut untuk mengatur ulang password akun KontribusiQ Anda (berlaku 30 menit):\n${resetLink}\n\nJika Anda tidak meminta reset password, abaikan email ini.`,
+          html: `<p>Halo <strong>${user.nama.replace(/[<>&"]/g, "")}</strong>,</p><p>Klik tautan berikut untuk mengatur ulang password akun KontribusiQ Anda (berlaku 30 menit):</p><p><a href="${resetLink}">${resetLink}</a></p><p>Jika Anda tidak meminta reset password, abaikan email ini.</p>`,
+        });
+      } catch (error) {
+        console.error("Gagal mengirim email reset password:", error.message);
+      }
+    }
+
+    res.json({
+      ok: true,
+      email_configured: typeof mailer.isEmailConfigured === "function" ? mailer.isEmailConfigured() : true,
+      message: "Jika email terdaftar dan aktif, tautan reset password telah dikirim.",
+    });
+  });
+
+  router.post("/reset-password", limiters.passwordResetIp, async (req, res) => {
+    const body = req.body || {};
+    const tokenRes = readString(body.token);
+    const passRes = readString(body.password_baru);
+    if (!tokenRes.ok || !passRes.ok) {
+      return res.status(400).json({ error: "Format permintaan reset password tidak valid." });
+    }
+    const rawToken = tokenRes.value.trim();
+    const passwordBaru = passRes.value;
+    if (!/^[a-f0-9]{64}$/i.test(rawToken)) {
+      return res.status(400).json({ error: "Tautan reset password tidak valid atau sudah kedaluwarsa." });
+    }
+    if (passwordBaru.length < 8) {
+      return res.status(400).json({ error: "Password baru minimal 8 karakter." });
+    }
+    if (Buffer.byteLength(passwordBaru, "utf8") > 72) {
+      return res.status(400).json({ error: "Password baru maksimal 72 byte." });
+    }
+
+    const tokenHash = hashToken(rawToken);
+    const password_hash = await bcrypt.hash(passwordBaru, 10);
+    let targetUserId = null;
+
+    try {
+      targetUserId = await transaction(async (tx) => {
+        const tokenRef = ref("_password_resets", tokenHash);
+        const tokenSnap = await tx.get(tokenRef);
+        const tokenDoc = tokenSnap.exists ? tokenSnap.data() : null;
+        if (!tokenDoc || tokenDoc.used || isTokenExpired(tokenDoc.expiresAt, tokenDoc.expires_at_ms)) {
+          const err = new Error("Tautan reset password tidak valid atau sudah kedaluwarsa.");
+          err.status = 400;
+          throw err;
+        }
+        const userRef = ref("users", tokenDoc.user_id);
+        const userSnap = await tx.get(userRef);
+        const user = userSnap.exists ? userSnap.data() : null;
+        if (!user || user.status === "nonaktif") {
+          const err = new Error("Akun tidak ditemukan atau tidak aktif.");
+          err.status = 403;
+          throw err;
+        }
+        const nextVer = (user.session_version || 1) + 1;
+        tx.update(userRef, { password_hash, session_version: nextVer });
+        tx.update(tokenRef, { used: true, used_at: now() });
+        return user.id;
+      });
+    } catch (error) {
+      if (error.status) return res.status(error.status).json({ error: error.message });
+      throw error;
+    }
+
+    invalidateUserCache(targetUserId);
+    res.json({ ok: true, message: "Password berhasil diatur ulang. Silakan masuk dengan password baru." });
+  });
+
+  router.post("/verify-email/request", requireLogin, limiters.passwordResetIp, async (req, res) => {
+    const user = useUserCache ? await getCachedUser(req.user.id) : await get("users", req.user.id);
+    if (!user) return res.status(401).json({ error: "Belum login." });
+    if (user.email_verified) {
+      return res.json({ ok: true, already_verified: true, message: "Email akun ini sudah terverifikasi." });
+    }
+
+    const rawToken = crypto.randomBytes(32).toString("hex");
+    const tokenHash = hashToken(rawToken);
+    const expMs = Date.now() + VERIFY_TOKEN_TTL_MS;
+    await put("_email_verifications", tokenHash, {
+      token_hash: tokenHash,
+      user_id: user.id,
+      email: user.email,
+      used: false,
+      created_at: now(),
+      expires_at_ms: expMs,
+      expiresAt: Timestamp.fromMillis(expMs),
+    });
+
+    const verifyLink = `${resolveAppOrigin(req)}/profil.html?verify_token=${rawToken}`;
+    let mailRes = { sent: false, reason: "unconfigured" };
+    try {
+      mailRes = await mailer.sendEmail({
+        to: user.email,
+        subject: "Verifikasi Email Akun KontribusiQ",
+        text: `Halo ${user.nama},\n\nKlik tautan berikut untuk memverifikasi email akun KontribusiQ Anda (berlaku 24 jam):\n${verifyLink}`,
+        html: `<p>Halo <strong>${user.nama.replace(/[<>&"]/g, "")}</strong>,</p><p>Klik tautan berikut untuk memverifikasi email akun KontribusiQ Anda (berlaku 24 jam):</p><p><a href="${verifyLink}">${verifyLink}</a></p>`,
+      });
+    } catch (error) {
+      console.error("Gagal mengirim email verifikasi:", error.message);
+      return res.status(502).json({ error: "Gagal mengirim email verifikasi. Coba lagi nanti." });
+    }
+
+    res.json({
+      ok: true,
+      sent: Boolean(mailRes.sent),
+      email_configured: typeof mailer.isEmailConfigured === "function" ? mailer.isEmailConfigured() : Boolean(mailRes.sent),
+      message: mailRes.sent
+        ? "Tautan verifikasi telah dikirim ke email Anda."
+        : "Layanan email belum dikonfigurasi di server (EMAIL_API_URL / EMAIL_API_KEY).",
+    });
+  });
+
+  router.post("/verify-email/confirm", limiters.passwordResetIp, async (req, res) => {
+    const tokenRes = readString((req.body || {}).token);
+    if (!tokenRes.ok || !/^[a-f0-9]{64}$/i.test(tokenRes.value.trim())) {
+      return res.status(400).json({ error: "Tautan verifikasi email tidak valid atau sudah kedaluwarsa." });
+    }
+    const tokenHash = hashToken(tokenRes.value.trim());
+    let verifiedUserId = null;
+
+    try {
+      verifiedUserId = await transaction(async (tx) => {
+        const tokenRef = ref("_email_verifications", tokenHash);
+        const tokenSnap = await tx.get(tokenRef);
+        const tokenDoc = tokenSnap.exists ? tokenSnap.data() : null;
+        if (!tokenDoc || tokenDoc.used || isTokenExpired(tokenDoc.expiresAt, tokenDoc.expires_at_ms)) {
+          const err = new Error("Tautan verifikasi email tidak valid atau sudah kedaluwarsa.");
+          err.status = 400;
+          throw err;
+        }
+        const userRef = ref("users", tokenDoc.user_id);
+        const userSnap = await tx.get(userRef);
+        const user = userSnap.exists ? userSnap.data() : null;
+        if (!user || user.status === "nonaktif") {
+          const err = new Error("Akun tidak ditemukan atau tidak aktif.");
+          err.status = 403;
+          throw err;
+        }
+        tx.update(userRef, { email_verified: true, email_verified_at: now() });
+        tx.update(tokenRef, { used: true, used_at: now() });
+        return user.id;
+      });
+    } catch (error) {
+      if (error.status) return res.status(error.status).json({ error: error.message });
+      throw error;
+    }
+
+    invalidateUserCache(verifiedUserId);
+    res.json({ ok: true, message: "Email berhasil diverifikasi." });
   });
 
   return router;

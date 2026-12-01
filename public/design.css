@@ -39,6 +39,7 @@
   /* Aksi */
   --primary: #1f5eff;
   --primary-hover: #1749cc;
+  --on-primary: #ffffff;
   --primary-soft: #e9f0ff;
   --primary-soft-2: #d0dfff;
   --primary-on-dark: #6b97ff;
@@ -126,8 +127,9 @@
 
 /* ---------- Pilihan Warna Aksen ---------- */
 [data-accent="teal"] {
-  --primary: #0d9488;
-  --primary-hover: #0f766e;
+  --primary: #0f766e;
+  --primary-hover: #115e59;
+  --on-primary: #ffffff;
   --primary-soft: #e6f7f5;
   --primary-soft-2: #b8ebe5;
   --primary-on-dark: #2dd4bf;
@@ -135,6 +137,7 @@
 [data-theme="dark"][data-accent="teal"] {
   --primary: #2dd4bf;
   --primary-hover: #5eead4;
+  --on-primary: #06201e;
   --primary-soft: #0f2f2d;
   --primary-soft-2: #174744;
   --primary-on-dark: #5eead4;
@@ -142,6 +145,7 @@
 [data-accent="indigo"] {
   --primary: #4f46e5;
   --primary-hover: #4338ca;
+  --on-primary: #ffffff;
   --primary-soft: #eef2ff;
   --primary-soft-2: #d6ddff;
   --primary-on-dark: #818cf8;
@@ -149,6 +153,7 @@
 [data-theme="dark"][data-accent="indigo"] {
   --primary: #818cf8;
   --primary-hover: #a5b4fc;
+  --on-primary: #0f102b;
   --primary-soft: #1e214d;
   --primary-soft-2: #2d326e;
   --primary-on-dark: #a5b4fc;
@@ -156,6 +161,7 @@
 [data-accent="amber"] {
   --primary: #b45309;
   --primary-hover: #92400e;
+  --on-primary: #ffffff;
   --primary-soft: #fef3c7;
   --primary-soft-2: #fde68a;
   --primary-on-dark: #fbbf24;
@@ -163,6 +169,7 @@
 [data-theme="dark"][data-accent="amber"] {
   --primary: #f59e0b;
   --primary-hover: #fbbf24;
+  --on-primary: #1c1202;
   --primary-soft: #33240a;
   --primary-soft-2: #4f3810;
   --primary-on-dark: #fcd34d;
@@ -377,10 +384,10 @@ a { touch-action: manipulation; }
 .btn:active:not(:disabled) { transform: scale(0.98); }
 .btn .icon { width: 1rem; height: 1rem; }
 .btn-primary {
-  background: var(--primary); color: #ffffff;
+  background: var(--primary); color: var(--on-primary, #ffffff);
   box-shadow: 0 1px 2px rgb(12 21 38 / 0.12);
 }
-.btn-primary:hover { background: var(--primary-hover); color: #ffffff; }
+.btn-primary:hover { background: var(--primary-hover); color: var(--on-primary, #ffffff); }
 .btn-secondary { background: var(--surface); color: var(--text); border-color: var(--border-control); }
 .btn-secondary:hover { background: var(--surface-sunken); border-color: var(--text-2); color: var(--text); }
 .btn-quiet { background: transparent; color: var(--primary); }

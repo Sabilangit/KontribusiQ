@@ -44,6 +44,7 @@
               <div class="profile-name-row">
                 <h2 id="profilNama">Memuat...</h2>
                 <span class="badge badge-primary" id="profilPeran">Akun</span>
+                <span class="badge" id="profilVerifBadge" hidden></span>
               </div>
               <p class="profile-email" id="profilEmail"></p>
               <p class="profile-academic" id="profilAkademik" hidden></p>
@@ -52,6 +53,7 @@
           </div>
           <div class="profile-head-actions">
             <input id="inputAvatar" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+            <button class="btn btn-quiet btn-sm" id="btnVerifEmail" type="button" hidden>Verifikasi email</button>
             <button class="btn btn-secondary btn-sm" id="btnGantiFoto" type="button">Ganti foto</button>
             <button class="btn btn-quiet btn-danger btn-sm" id="btnHapusFoto" type="button" hidden>Hapus foto</button>
           </div>
@@ -161,7 +163,7 @@
     </div>
   </main>
 
-  <dialog class="dialog crop-dialog" id="dlgCropAvatar" aria-labelledby="judulCropAvatar">
+  <dialog class="dialog crop-dialog" id="dlgCropAvatar" aria-labelledby="judulCropAvatar" aria-modal="true">
     <div class="dialog-head">
       <h2 id="judulCropAvatar">Sesuaikan foto profil</h2>
       <button class="icon-btn" id="tutupCropAvatar" type="button" aria-label="Tutup">

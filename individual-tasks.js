@@ -10,6 +10,28 @@ const MAX_SUBTASKS = 20;
 const BATAS_SEGERA = 3;
 const VALID_PRIORITIES = new Set(["rendah", "sedang", "tinggi"]);
 const VALID_STATUSES = new Set(["belum_dikerjakan", "sedang_dikerjakan", "selesai"]);
+const VALID_RECURRENCES = new Set(["tidak", "harian", "mingguan", "bulanan"]);
+
+function advanceCalendarDate(isoDate, pengulangan) {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  if (pengulangan === "harian") {
+    const dt = new Date(Date.UTC(y, m - 1, d + 1));
+    return dt.toISOString().slice(0, 10);
+  }
+  if (pengulangan === "mingguan") {
+    const dt = new Date(Date.UTC(y, m - 1, d + 7));
+    return dt.toISOString().slice(0, 10);
+  }
+  if (pengulangan === "bulanan") {
+    const targetMonthIndex = m; // 0-based next month (since m is 1-based)
+    const targetYear = y + Math.floor(targetMonthIndex / 12);
+    const normalizedMonth = targetMonthIndex % 12;
+    const maxDay = new Date(Date.UTC(targetYear, normalizedMonth + 1, 0)).getUTCDate();
+    const clampedDay = Math.min(d, maxDay);
+    return new Date(Date.UTC(targetYear, normalizedMonth, clampedDay)).toISOString().slice(0, 10);
+  }
+  return isoDate;
+}
 
 function httpError(status, message) {
   const err = new Error(message);
@@ -90,10 +112,12 @@ function enrichIndividualTask(task, nowParts) {
 
   const subtugas = Array.isArray(task.subtugas) ? task.subtugas : [];
   const subtugasSelesai = subtugas.filter((s) => Boolean(s && s.selesai)).length;
+  const pengulangan = VALID_RECURRENCES.has(task.pengulangan) ? task.pengulangan : "tidak";
 
   return {
     ...task,
     tautan_url: task.tautan_url || null,
+    pengulangan,
     subtugas,
     subtugas_total: subtugas.length,
     subtugas_selesai: subtugasSelesai,
@@ -224,6 +248,21 @@ function createRouter({
       }
     }
 
+    if (!parsial || src.pengulangan !== undefined) {
+      if (src.pengulangan === undefined || src.pengulangan === null || src.pengulangan === "") {
+        if (!parsial) hasil.pengulangan = "tidak";
+        else return { error: "Pengulangan harus tidak, harian, mingguan, atau bulanan." };
+      } else {
+        const repRes = readString(src.pengulangan);
+        if (!repRes.ok) return { error: "Format pengulangan tidak valid." };
+        const rep = repRes.value.trim().toLowerCase();
+        if (!VALID_RECURRENCES.has(rep)) {
+          return { error: "Pengulangan harus tidak, harian, mingguan, atau bulanan." };
+        }
+        hasil.pengulangan = rep;
+      }
+    }
+
     if (!parsial || src.tautan_url !== undefined) {
       const urlRes = readString(src.tautan_url);
       if (!urlRes.ok) return { error: "Format tautan referensi tidak valid." };
@@ -325,6 +364,8 @@ function createRouter({
           deadline_waktu: values.deadline_waktu,
           prioritas: values.prioritas,
           status: values.status,
+          pengulangan: values.pengulangan,
+          recurrence_spawned: false,
           tautan_url: values.tautan_url,
           subtugas: values.subtugas,
           completed_at: values.status === "selesai" ? timestamp : null,
@@ -356,11 +397,18 @@ function createRouter({
     }
 
     try {
-      const updated = await transaction(async (tx) => {
+      const { updated, nextTask } = await transaction(async (tx) => {
         const taskRef = ref("individual_tasks", taskId);
-        const [actorSnap, taskSnap] = await Promise.all([
+        const maybeCompleting = v.hasil.status === "selesai";
+        const [actorSnap, taskSnap, ownTasksSnap, counterSnap] = await Promise.all([
           tx.get(ref("users", req.user.id)),
           tx.get(taskRef),
+          maybeCompleting
+            ? tx.get(collection("individual_tasks").where("user_id", "==", req.user.id))
+            : Promise.resolve(null),
+          maybeCompleting
+            ? tx.get(ref("_meta", "counter_individual_tasks"))
+            : Promise.resolve(null),
         ]);
 
         const actor = actorSnap.exists ? actorSnap.data() : null;
@@ -389,12 +437,55 @@ function createRouter({
           changes.completed_at = changes.status === "selesai" ? timestamp : null;
         }
 
+        const merged = { ...lama, ...changes };
+        const effectiveRep = VALID_RECURRENCES.has(merged.pengulangan) ? merged.pengulangan : "tidak";
+        let spawned = null;
+
+        if (
+          changes.status === "selesai" &&
+          lama.status !== "selesai" &&
+          effectiveRep !== "tidak" &&
+          !lama.recurrence_spawned &&
+          ownTasksSnap &&
+          ownTasksSnap.docs.length < MAX_INDIVIDUAL_TASKS
+        ) {
+          const nextId = (counterSnap && counterSnap.exists ? counterSnap.data().value : 0) + 1;
+          const nextDeadline = advanceCalendarDate(merged.deadline_tanggal, effectiveRep);
+          const resetSubtugas = Array.isArray(merged.subtugas)
+            ? merged.subtugas.map((s) => ({ ...s, selesai: false }))
+            : [];
+          spawned = {
+            id: nextId,
+            user_id: req.user.id,
+            judul: merged.judul,
+            deskripsi: merged.deskripsi || "",
+            mata_kuliah: merged.mata_kuliah || "",
+            deadline_tanggal: nextDeadline,
+            deadline_waktu: merged.deadline_waktu || null,
+            prioritas: merged.prioritas || "sedang",
+            status: "belum_dikerjakan",
+            pengulangan: effectiveRep,
+            recurrence_spawned: false,
+            tautan_url: merged.tautan_url || null,
+            subtugas: resetSubtugas,
+            completed_at: null,
+            created_at: timestamp,
+            updated_at: timestamp,
+          };
+          changes.recurrence_spawned = true;
+          tx.set(ref("_meta", "counter_individual_tasks"), { value: nextId });
+          tx.create(ref("individual_tasks", nextId), spawned);
+        }
+
         tx.update(taskRef, changes);
-        return { ...lama, ...changes };
+        return { updated: { ...lama, ...changes }, nextTask: spawned };
       });
 
       const current = nowParts();
-      res.json({ tugas: enrichIndividualTask(updated, current) });
+      res.json({
+        tugas: enrichIndividualTask(updated, current),
+        ...(nextTask ? { tugas_berikutnya: enrichIndividualTask(nextTask, current) } : {}),
+      });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ error: error.message });
       throw error;

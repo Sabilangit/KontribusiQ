@@ -5,6 +5,12 @@
 .head-row-individu .dash-lead {
   margin-bottom: 0;
 }
+.head-actions-individu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
 
 /* Ringkasan 6 KPI responsif */
 .kpis-individu {
@@ -251,6 +257,138 @@ button.cal-task {
 }
 .subtask-form-item.is-checked span {
   text-decoration: line-through;
+  color: var(--text-2);
+}
+
+/* Switcher Tabel / Kanban & Drag-and-Drop Board */
+.view-seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: var(--r-control);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+}
+.view-seg-btn {
+  min-height: 2.25rem;
+  padding: 0 var(--s-3);
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.view-seg-btn[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--primary);
+  box-shadow: 0 1px 3px rgb(12 21 38 / 0.12);
+}
+
+.ind-kanban {
+  display: grid;
+  gap: var(--s-4);
+  padding: var(--s-4);
+  align-items: start;
+}
+@media (min-width: 960px) {
+  .ind-kanban {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.ind-kanban-col {
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--r-panel);
+  padding: var(--s-3);
+  display: grid;
+  gap: var(--s-3);
+  min-height: 12rem;
+  transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
+}
+.ind-kanban-col.is-drop-target {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+.ind-kanban-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  padding: 2px var(--s-1);
+}
+.ind-kanban-head h3 {
+  font-size: var(--fs-sm);
+  margin: 0;
+}
+.ind-kanban-body {
+  display: grid;
+  gap: var(--s-3);
+  align-content: start;
+}
+.ind-card {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-control);
+  box-shadow: var(--shadow-card);
+  cursor: grab;
+  transition: border-color var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease);
+}
+.ind-card:hover {
+  border-color: var(--primary);
+}
+.ind-card.is-dragging {
+  opacity: 0.45;
+  cursor: grabbing;
+}
+.ind-card.is-late {
+  border-left: 3px solid var(--error);
+}
+.ind-card.is-soon {
+  border-left: 3px solid var(--warning);
+}
+.ind-card.is-done {
+  opacity: 0.8;
+}
+.ind-card.is-done .ind-card-title {
+  text-decoration: line-through;
+  color: var(--text-2);
+}
+.ind-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+.ind-card-title {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.ind-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.ind-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-1);
+  padding-top: var(--s-2);
+  border-top: 1px solid var(--border-subtle);
+}
+.ind-kanban-empty {
+  margin: 0;
+  padding: var(--s-4) var(--s-2);
+  text-align: center;
+  font-size: var(--fs-xs);
   color: var(--text-2);
 }
 

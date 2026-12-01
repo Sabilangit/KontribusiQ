@@ -455,10 +455,12 @@ window.Proyek = (() => {
 
     const isiProgres = el("div", {});
     const isiRiwayat = el("div", {});
+    const isiDiskusi = el("div", {});
     const secProgres = el("section", { id: "dp-" + t.id, hidden: "" }, el("h3", {}, "Log progres"), isiProgres);
+    const secDiskusi = el("section", { id: "dd-" + t.id, hidden: "" }, el("h3", {}, "Diskusi tugas"), isiDiskusi);
     const secRiwayat = el("section", { id: "dr-" + t.id, hidden: "" }, el("h3", {}, "Riwayat perubahan tugas"), isiRiwayat);
     const detail = el("tr", { class: "detail-row", hidden: "" },
-      el("td", { colspan: "7" }, el("div", { class: "detail" }, secProgres, secRiwayat)));
+      el("td", { colspan: "7" }, el("div", { class: "detail" }, secProgres, secDiskusi, secRiwayat)));
 
     async function muatProgres() {
       isiProgres.replaceChildren(skeleton(3));
@@ -491,12 +493,123 @@ window.Proyek = (() => {
       }
     }
 
+    function buatAvatarKecil(nama, avatarUrl) {
+      const avTone = typeof UI.avatarTone === "function" ? UI.avatarTone(nama) : "";
+      const av = el("span", { class: ("avatar " + avTone).trim(), "aria-hidden": "true" });
+      if (typeof avatarUrl === "string" && avatarUrl.startsWith("/") && !avatarUrl.startsWith("//")) {
+        const img = el("img", { class: "avatar-img", src: avatarUrl, alt: "" });
+        img.addEventListener("error", () => {
+          av.replaceChildren(document.createTextNode(inisial(nama)));
+        });
+        av.append(img);
+      } else {
+        av.textContent = inisial(nama);
+      }
+      return av;
+    }
+
+    async function muatDiskusi() {
+      isiDiskusi.replaceChildren(skeleton(2));
+      try {
+        const { komentar } = await api(`/api/projects/${id}/tasks/${t.id}/comments`);
+        const bagian = [];
+        if (komentar.length) {
+          bagian.push(
+            el("div", { class: "comment-list" },
+              ...komentar.map((c) => {
+                let btnHapus = null;
+                if (c.author_id === user.id || user.role === "admin") {
+                  btnHapus = el("button", {
+                    type: "button",
+                    class: "btn btn-quiet btn-danger btn-sm",
+                    "aria-label": "Hapus komentar",
+                  }, "Hapus");
+                  btnHapus.addEventListener("click", async () => {
+                    const ok = await UI.konfirmasi({
+                      judul: "Hapus komentar?",
+                      pesan: "Komentar ini akan dihapus dari diskusi tugas.",
+                      labelYa: "Hapus",
+                      bahaya: true,
+                    });
+                    if (!ok) return;
+                    UI.sibuk(btnHapus, true);
+                    try {
+                      await api(`/api/projects/${id}/tasks/${t.id}/comments/${c.id}`, { method: "DELETE" });
+                      UI.toast("Komentar dihapus.", "success");
+                      await muatDiskusi();
+                    } catch (err) {
+                      UI.toast(err.message, "error");
+                      UI.sibuk(btnHapus, false);
+                    }
+                  });
+                }
+                return el("div", { class: "comment-item" },
+                  buatAvatarKecil(c.author_nama, c.author_avatar_url),
+                  el("div", { class: "comment-body" },
+                    el("div", { class: "comment-head" },
+                      el("strong", {}, c.author_nama),
+                      c.author_role === "dosen" ? badge("Dosen", "badge-info") : null,
+                      el("small", {}, formatWaktu(c.created_at)),
+                      btnHapus),
+                    el("p", { class: "comment-text" }, c.isi)));
+              }))
+          );
+        } else {
+          bagian.push(kosong("file-text", "Belum ada diskusi pada tugas ini."));
+        }
+
+        const bolehKirim = (user.role === "mahasiswa" && Boolean(ctx.project.peran_proyek)) || user.role === "dosen";
+        if (bolehKirim) {
+          const inputKomen = el("textarea", {
+            class: "input",
+            name: "isi",
+            rows: "2",
+            maxlength: "1000",
+            placeholder: "Tulis komentar, pertanyaan, atau arahan untuk tugas ini...",
+            "aria-label": "Tulis komentar tugas",
+          });
+          const btnKirim = el("button", { type: "submit", class: "btn btn-primary btn-sm" }, "Kirim komentar");
+          const errKomen = el("div", { role: "alert" });
+          const formKomen = el("form", { class: "comment-form", novalidate: "" },
+            errKomen,
+            inputKomen,
+            el("div", { class: "comment-form-actions" }, btnKirim));
+          formKomen.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            errKomen.replaceChildren();
+            const teks = inputKomen.value.trim();
+            if (!teks) {
+              errKomen.replaceChildren(alertGalat("Komentar wajib diisi."));
+              inputKomen.focus();
+              return;
+            }
+            UI.sibuk(btnKirim, true);
+            try {
+              await api(`/api/projects/${id}/tasks/${t.id}/comments`, { method: "POST", body: { isi: teks } });
+              inputKomen.value = "";
+              UI.toast("Komentar terkirim.", "success");
+              await muatDiskusi();
+            } catch (err) {
+              errKomen.replaceChildren(alertGalat(err.message));
+            } finally {
+              UI.sibuk(btnKirim, false);
+            }
+          });
+          bagian.push(formKomen);
+        }
+
+        isiDiskusi.replaceChildren(...bagian);
+      } catch (e) {
+        isiDiskusi.replaceChildren(alertGalat(e.message));
+      }
+    }
+
     function toggle(tombol, sec, kunci, muat) {
       tombol.addEventListener("click", async () => {
         const buka = sec.hidden;
         sec.hidden = !buka;
         tombol.setAttribute("aria-expanded", String(buka));
-        detail.hidden = secProgres.hidden && secRiwayat.hidden;
+        detail.hidden = secProgres.hidden && secRiwayat.hidden && secDiskusi.hidden;
         const s2 = terbuka.get(t.id) || new Set();
         if (buka) s2.add(kunci);
         else s2.delete(kunci);
@@ -509,11 +622,16 @@ window.Proyek = (() => {
       type: "button", class: "btn btn-quiet btn-sm toggle-btn", "aria-expanded": "false",
       "aria-controls": "dp-" + t.id, "aria-label": "Progres tugas " + t.judul,
     }, "Progres", UI.ikon("chevron-down"));
+    const bDiskusi = el("button", {
+      type: "button", class: "btn btn-quiet btn-sm toggle-btn", "aria-expanded": "false",
+      "aria-controls": "dd-" + t.id, "aria-label": "Diskusi tugas " + t.judul,
+    }, "Diskusi", UI.ikon("chevron-down"));
     const bRiwayat = el("button", {
       type: "button", class: "btn btn-quiet btn-sm toggle-btn", "aria-expanded": "false",
       "aria-controls": "dr-" + t.id, "aria-label": "Riwayat tugas " + t.judul,
     }, "Riwayat", UI.ikon("chevron-down"));
     toggle(bProgres, secProgres, "progres", muatProgres);
+    toggle(bDiskusi, secDiskusi, "diskusi", muatDiskusi);
     toggle(bRiwayat, secRiwayat, "riwayat", muatRiwayat);
 
     let bUbah = null;
@@ -528,6 +646,12 @@ window.Proyek = (() => {
       detail.hidden = false;
       bProgres.setAttribute("aria-expanded", "true");
       muatProgres();
+    }
+    if (set.has("diskusi")) {
+      secDiskusi.hidden = false;
+      detail.hidden = false;
+      bDiskusi.setAttribute("aria-expanded", "true");
+      muatDiskusi();
     }
     if (set.has("riwayat") || action === "history") {
       secRiwayat.hidden = false;
@@ -548,7 +672,7 @@ window.Proyek = (() => {
           late ? "Terlambat · " + formatTanggal(t.deadline) : formatTanggal(t.deadline))),
       el("td", { "data-label": "Progres" }, progres(t.persen, t.judul)),
       el("td", { "data-label": "Status" }, badge(s.label, s.kelas, s.ikon)),
-      el("td", { class: "aksi-sel", "data-label": "Aksi" }, bProgres, bRiwayat, bUbah));
+      el("td", { class: "aksi-sel", "data-label": "Aksi" }, bProgres, bDiskusi, bRiwayat, bUbah));
 
     return [ringkas, detail];
   }

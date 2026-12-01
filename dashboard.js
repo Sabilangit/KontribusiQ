@@ -3,6 +3,7 @@ const store = require("./store");
 const { createRequireLogin } = require("./auth-middleware");
 const { getAccessibleProjects } = require("./access");
 const { createAppLimiters } = require("./rate-limit");
+const defaultMailer = require("./mailer");
 const {
   getNowParts,
   enrichIndividualTask,
@@ -27,6 +28,7 @@ function createRouter({
   getMember = store.getMember,
   todayDate = store.todayDate,
   nowParts = () => getNowParts(),
+  mailer = defaultMailer,
   requireLogin = createRequireLogin({ get }),
   limiters = createAppLimiters(),
 } = {}) {
@@ -228,6 +230,81 @@ function createRouter({
       tugas_individu_ringkasan: tugasIndividuRingkasan,
       tugas_individu_segera: tugasIndividuSegera,
       notifikasi,
+    });
+  });
+
+  router.post("/email-reminder", limiters.passwordUser, async (req, res) => {
+    const user = req.user;
+    if (user.role !== "mahasiswa" && user.role !== "dosen") {
+      return res.status(403).json({ error: "Fitur pengingat email hanya untuk mahasiswa dan dosen." });
+    }
+    const hariIni = todayDate();
+    const currentNow = nowParts();
+    const projects = await getAccessibleProjects(user, deps);
+    const projectIds = projects.map((p) => p.id);
+    const [projectTasks, rawIndividualTasks] = await Promise.all([
+      projectIds.length ? listIn("tasks", "project_id", projectIds) : Promise.resolve([]),
+      user.role === "mahasiswa" ? list("individual_tasks", [["user_id", "==", user.id]]) : Promise.resolve([]),
+    ]);
+    const taskIds = projectTasks.map((t) => t.id);
+    const allLogs = taskIds.length ? await listIn("progress_logs", "task_id", taskIds) : [];
+    const latestPersen = new Map();
+    for (const log of allLogs) {
+      const prev = latestPersen.get(log.task_id);
+      if (!prev || log.id > prev.id) latestPersen.set(log.task_id, log);
+    }
+    const namaProyek = new Map(projects.map((p) => [p.id, p.nama]));
+    const ketuaDi = new Set(projects.filter((p) => p.peran_proyek === "ketua").map((p) => p.id));
+
+    const baris = [];
+    for (const task of projectTasks) {
+      const persen = latestPersen.get(task.id)?.persen || 0;
+      if (persen >= 100 || !task.deadline) continue;
+      if (user.role !== "dosen" && task.pic_id !== user.id && !ketuaDi.has(task.project_id)) continue;
+      const sisa = hariSelisih(task.deadline, hariIni);
+      if (sisa < 0) baris.push(`- [Terlambat] Tugas "${task.judul}" (${namaProyek.get(task.project_id)}): lewat ${-sisa} hari.`);
+      else if (sisa <= BATAS_SEGERA) baris.push(`- [Segera] Tugas "${task.judul}" (${namaProyek.get(task.project_id)}): ${sisa === 0 ? "hari ini" : `${sisa} hari lagi`}.`);
+    }
+    if (user.role === "mahasiswa") {
+      for (const raw of rawIndividualTasks) {
+        const item = enrichIndividualTask(raw, currentNow);
+        if (item.status === "selesai") continue;
+        if (item.is_terlambat) baris.push(`- [Terlambat] Tugas individu "${item.judul}": sudah melewati tenggat ${item.deadline_tanggal}.`);
+        else if (item.is_segera) baris.push(`- [Segera] Tugas individu "${item.judul}": tenggat ${item.deadline_tanggal}${item.deadline_waktu ? ` ${item.deadline_waktu}` : ""}.`);
+      }
+    }
+
+    if (!baris.length) {
+      return res.json({
+        ok: true,
+        sent: false,
+        count: 0,
+        email_configured: typeof mailer.isEmailConfigured === "function" ? mailer.isEmailConfigured() : true,
+        message: "Tidak ada deadline mendesak atau terlambat saat ini.",
+      });
+    }
+
+    let mailRes = { sent: false, reason: "unconfigured" };
+    try {
+      mailRes = await mailer.sendEmail({
+        to: user.email,
+        subject: `Pengingat Deadline KontribusiQ (${baris.length} tugas perlu perhatian)`,
+        text: `Halo ${user.nama},\n\nBerikut ringkasan tugas yang perlu segera diperhatikan:\n\n${baris.join("\n")}\n\nBuka KontribusiQ untuk memperbarui progresmu.`,
+        html: `<p>Halo <strong>${user.nama.replace(/[<>&"]/g, "")}</strong>,</p><p>Berikut ringkasan tugas yang perlu segera diperhatikan:</p><ul>${baris.map((b) => `<li>${b.replace(/^- /, "").replace(/[<>&"]/g, "")}</li>`).join("")}</ul>`,
+      });
+    } catch (error) {
+      console.error("Gagal mengirim ringkasan email:", error.message);
+      return res.status(502).json({ error: "Gagal mengirim email pengingat. Coba lagi nanti." });
+    }
+
+    res.json({
+      ok: true,
+      sent: Boolean(mailRes.sent),
+      count: baris.length,
+      email_configured: typeof mailer.isEmailConfigured === "function" ? mailer.isEmailConfigured() : Boolean(mailRes.sent),
+      message: mailRes.sent
+        ? `Ringkasan ${baris.length} pengingat telah dikirim ke ${user.email}.`
+        : "Layanan email belum dikonfigurasi di server (EMAIL_API_URL / EMAIL_API_KEY).",
     });
   });
 

@@ -362,3 +362,19 @@ select.input { appearance: auto; }
 .timeline-isi { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-2); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 @media (min-width: 768px) { .timeline li { grid-template-columns: 10rem 1fr; gap: var(--s-4); } }
 .timeline-lagi { margin-top: var(--s-4); }
+
+/* Diskusi / Komentar tugas */
+.comment-list { display: grid; gap: var(--s-3); margin-bottom: var(--s-4); }
+.comment-item {
+  display: flex; align-items: flex-start; gap: var(--s-3);
+  padding: var(--s-3); border-radius: var(--r-control);
+  background: var(--bg); border: 1px solid var(--border-subtle);
+}
+.comment-item .avatar { flex-shrink: 0; }
+.comment-body { flex: 1; min-width: 0; }
+.comment-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-bottom: 4px; }
+.comment-head strong { font-size: var(--fs-sm); color: var(--text); }
+.comment-head small { font-size: var(--fs-xs); color: var(--text-2); margin-right: auto; }
+.comment-text { margin: 0; font-size: var(--fs-sm); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.comment-form { display: grid; gap: var(--s-2); margin-top: var(--s-3); }
+.comment-form-actions { display: flex; justify-content: flex-end; }

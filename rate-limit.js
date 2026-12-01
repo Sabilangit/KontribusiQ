@@ -215,6 +215,13 @@ function createAppLimiters({ store, failClosed = true } = {}) {
       keyGenerator: userOrIpKey,
       ...opts,
     }),
+    passwordResetIp: createRateLimiter({
+      name: "password_reset_ip",
+      windowMs: 15 * 60 * 1000,
+      max: 10,
+      keyGenerator: (req) => normalizeClientIp(req.ip),
+      ...opts,
+    }),
     projectCreateUser: createRateLimiter({
       name: "project_create",
       windowMs: 15 * 60 * 1000,
@@ -247,6 +254,13 @@ function createAppLimiters({ store, failClosed = true } = {}) {
       name: "screenshot_get",
       windowMs: 5 * 60 * 1000,
       max: 120,
+      keyGenerator: userOrIpKey,
+      ...opts,
+    }),
+    avatarUser: createRateLimiter({
+      name: "avatar_get",
+      windowMs: 5 * 60 * 1000,
+      max: 300,
       keyGenerator: userOrIpKey,
       ...opts,
     }),

@@ -18,9 +18,103 @@
   const filterSumber = $("filterSumber");
   const filterBaca = $("filterBaca");
   const btnTandaiSemua = $("btnTandaiSemua");
+  const btnBrowserNotif = $("btnBrowserNotif");
+  const btnEmailDigest = $("btnEmailDigest");
 
   if (user.role === "mahasiswa" && filterSumber) {
     filterSumber.hidden = false;
+  }
+
+  const BROWSER_NOTIF_KEY = `kontribusiq-browser-notif-v1-${user.id}`;
+  const BROWSER_NOTIF_LAST_KEY = `kontribusiq-browser-notif-last-v1-${user.id}`;
+
+  function sinkronTombolBrowserNotif() {
+    if (!btnBrowserNotif) return;
+    if (typeof Notification === "undefined") {
+      btnBrowserNotif.hidden = true;
+      return;
+    }
+    let aktif = false;
+    try { aktif = localStorage.getItem(BROWSER_NOTIF_KEY) === "1"; } catch {}
+    const granted = Notification.permission === "granted";
+    const on = aktif && granted;
+    btnBrowserNotif.setAttribute("aria-pressed", String(on));
+    btnBrowserNotif.replaceChildren(
+      UI.ikon("bell"),
+      on ? "Pengingat browser aktif" : "Aktifkan pengingat browser"
+    );
+  }
+
+  function kirimNotifBrowserJikaPerlu(list) {
+    if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+    let aktif = false;
+    try { aktif = localStorage.getItem(BROWSER_NOTIF_KEY) === "1"; } catch {}
+    if (!aktif) return;
+
+    const mendesak = list.filter((n) => (n.jenis === "terlambat" || n.jenis === "segera") && !readSet.has(keyOf(n)));
+    if (!mendesak.length) return;
+
+    const hariIni = new Date().toISOString().slice(0, 10);
+    const sig = `${hariIni}:${mendesak.length}`;
+    try {
+      if (localStorage.getItem(BROWSER_NOTIF_LAST_KEY) === sig) return;
+      localStorage.setItem(BROWSER_NOTIF_LAST_KEY, sig);
+    } catch {}
+
+    try {
+      const notif = new Notification(`KontribusiQ · ${mendesak.length} deadline perlu perhatian`, {
+        body: mendesak[0].pesan,
+        icon: "/favicon.svg",
+      });
+      notif.onclick = () => {
+        window.focus();
+        location.href = "/notifikasi.html";
+      };
+    } catch {
+      // Abaikan bila lingkungan browser membatasi Notification constructor.
+    }
+  }
+
+  if (btnBrowserNotif) {
+    sinkronTombolBrowserNotif();
+    btnBrowserNotif.addEventListener("click", async () => {
+      if (typeof Notification === "undefined") {
+        UI.toast("Browser ini tidak mendukung notifikasi desktop.", "warning");
+        return;
+      }
+      let aktif = false;
+      try { aktif = localStorage.getItem(BROWSER_NOTIF_KEY) === "1"; } catch {}
+      if (aktif && Notification.permission === "granted") {
+        try { localStorage.setItem(BROWSER_NOTIF_KEY, "0"); } catch {}
+        sinkronTombolBrowserNotif();
+        UI.toast("Pengingat browser dinonaktifkan.", "info");
+        return;
+      }
+      const perm = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+      if (perm !== "granted") {
+        UI.toast("Izin notifikasi browser ditolak. Aktifkan melalui pengaturan browser.", "warning");
+        sinkronTombolBrowserNotif();
+        return;
+      }
+      try { localStorage.setItem(BROWSER_NOTIF_KEY, "1"); } catch {}
+      sinkronTombolBrowserNotif();
+      UI.toast("Pengingat browser diaktifkan.", "success");
+      kirimNotifBrowserJikaPerlu(semua);
+    });
+  }
+
+  if (btnEmailDigest) {
+    btnEmailDigest.addEventListener("click", async () => {
+      UI.sibuk(btnEmailDigest, true);
+      try {
+        const res = await api("/api/dashboard/email-reminder", { method: "POST" });
+        UI.toast(res.message || "Permintaan ringkasan email diproses.", res.sent ? "success" : "info");
+      } catch (e) {
+        UI.toast(e.message || "Gagal mengirim ringkasan email.", "error");
+      } finally {
+        UI.sibuk(btnEmailDigest, false);
+      }
+    });
   }
 
   const STORAGE_KEY = `kontribusiq-notif-read-v1-${user.id}`;
@@ -218,6 +312,7 @@
       sinkronLencana();
       bangunPil();
       render();
+      kirimNotifBrowserJikaPerlu(semua);
     } catch (e) {
       if (cached) return;
       const ulang = el("button", { type: "button", class: "btn btn-secondary btn-sm" }, "Coba lagi");
