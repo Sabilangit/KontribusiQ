@@ -13,9 +13,41 @@
   inputNama.value = user.nama;
   document.getElementById("email").value = user.email;
 
-  const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
+  const MAX_SOURCE_BYTES = 8 * 1024 * 1024;
+  const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
   const ALLOWED_AVATAR_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
   let avatarUrlAktif = user.avatar_url || null;
+
+  const dlgCrop = document.getElementById("dlgCropAvatar");
+  const cropStage = document.getElementById("cropStage");
+  const cropCanvas = document.getElementById("cropCanvas");
+  const cropZoom = document.getElementById("cropZoom");
+  const cropZoomVal = document.getElementById("cropZoomVal");
+  const btnResetCrop = document.getElementById("btnResetCrop");
+  const btnTutupCrop = document.getElementById("tutupCropAvatar");
+  const btnBatalCrop = document.getElementById("batalCropAvatar");
+  const btnSimpanCrop = document.getElementById("simpanCropAvatar");
+  const pesanCrop = document.getElementById("pesanCrop");
+  const STAGE_SIZE = 280;
+  const CROP_INSET = 12;
+  const CROP_SIZE = STAGE_SIZE - CROP_INSET * 2;
+  const EXPORT_SIZE = 512;
+
+  UI.pasangDialog(dlgCrop);
+
+  const cropState = {
+    img: null,
+    baseScale: 1,
+    zoom: 1,
+    offsetX: 0,
+    offsetY: 0,
+    dragging: false,
+    pointerId: null,
+    startX: 0,
+    startY: 0,
+    startOffX: 0,
+    startOffY: 0,
+  };
 
   function inisialNama(nama) {
     const bagian = String(nama || "").trim().split(/\s+/).filter(Boolean);
@@ -59,13 +91,156 @@
     );
   }
 
+  function clampCropOffsets() {
+    if (!cropState.img) return;
+    const scale = cropState.baseScale * cropState.zoom;
+    const drawW = cropState.img.naturalWidth * scale;
+    const drawH = cropState.img.naturalHeight * scale;
+    const maxX = Math.max(0, (drawW - CROP_SIZE) / 2);
+    const maxY = Math.max(0, (drawH - CROP_SIZE) / 2);
+    cropState.offsetX = Math.max(-maxX, Math.min(maxX, cropState.offsetX));
+    cropState.offsetY = Math.max(-maxY, Math.min(maxY, cropState.offsetY));
+  }
+
+  function gambarCrop() {
+    if (!cropState.img || !cropCanvas) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (cropCanvas.width !== STAGE_SIZE * dpr || cropCanvas.height !== STAGE_SIZE * dpr) {
+      cropCanvas.width = STAGE_SIZE * dpr;
+      cropCanvas.height = STAGE_SIZE * dpr;
+    }
+    const ctx = cropCanvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, STAGE_SIZE, STAGE_SIZE);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+
+    clampCropOffsets();
+    const scale = cropState.baseScale * cropState.zoom;
+    const drawW = cropState.img.naturalWidth * scale;
+    const drawH = cropState.img.naturalHeight * scale;
+    const x = STAGE_SIZE / 2 + cropState.offsetX - drawW / 2;
+    const y = STAGE_SIZE / 2 + cropState.offsetY - drawH / 2;
+    ctx.drawImage(cropState.img, x, y, drawW, drawH);
+    cropZoomVal.textContent = `${cropState.zoom.toFixed(1)}×`;
+  }
+
+  function resetCropState() {
+    cropState.zoom = 1;
+    cropState.offsetX = 0;
+    cropState.offsetY = 0;
+    cropZoom.value = "1";
+    gambarCrop();
+  }
+
+  function tutupDialogCrop() {
+    cropState.img = null;
+    cropState.dragging = false;
+    pesanCrop.replaceChildren();
+    inputAvatar.value = "";
+    if (dlgCrop.open) dlgCrop.close();
+  }
+
+  function eksporCropBlob() {
+    return new Promise((resolve, reject) => {
+      if (!cropState.img) return reject(new Error("Gambar belum siap."));
+      const out = document.createElement("canvas");
+      out.width = EXPORT_SIZE;
+      out.height = EXPORT_SIZE;
+      const ctx = out.getContext("2d");
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+
+      clampCropOffsets();
+      const ratio = EXPORT_SIZE / CROP_SIZE;
+      const scale = cropState.baseScale * cropState.zoom;
+      const expW = cropState.img.naturalWidth * scale * ratio;
+      const expH = cropState.img.naturalHeight * scale * ratio;
+      const expX = EXPORT_SIZE / 2 + cropState.offsetX * ratio - expW / 2;
+      const expY = EXPORT_SIZE / 2 + cropState.offsetY * ratio - expH / 2;
+      ctx.drawImage(cropState.img, expX, expY, expW, expH);
+
+      const previewDataUrl = out.toDataURL("image/webp", 0.9);
+      out.toBlob(
+        (blob) => {
+          if (blob) return resolve({ blob, previewDataUrl, ext: blob.type === "image/png" ? "png" : "webp" });
+          out.toBlob(
+            (jpgBlob) => {
+              if (!jpgBlob) return reject(new Error("Gagal memproses hasil potongan foto."));
+              resolve({ blob: jpgBlob, previewDataUrl: out.toDataURL("image/jpeg", 0.92), ext: "jpg" });
+            },
+            "image/jpeg",
+            0.92
+          );
+        },
+        "image/webp",
+        0.9
+      );
+    });
+  }
+
+  cropStage.addEventListener("pointerdown", (e) => {
+    if (!cropState.img) return;
+    cropState.dragging = true;
+    cropState.pointerId = e.pointerId;
+    cropState.startX = e.clientX;
+    cropState.startY = e.clientY;
+    cropState.startOffX = cropState.offsetX;
+    cropState.startOffY = cropState.offsetY;
+    cropStage.setPointerCapture(e.pointerId);
+  });
+
+  cropStage.addEventListener("pointermove", (e) => {
+    if (!cropState.dragging || e.pointerId !== cropState.pointerId) return;
+    const rect = cropStage.getBoundingClientRect();
+    const scaleFactor = rect.width ? STAGE_SIZE / rect.width : 1;
+    cropState.offsetX = cropState.startOffX + (e.clientX - cropState.startX) * scaleFactor;
+    cropState.offsetY = cropState.startOffY + (e.clientY - cropState.startY) * scaleFactor;
+    gambarCrop();
+  });
+
+  function akhiriDrag(e) {
+    if (!cropState.dragging || (e.pointerId !== undefined && e.pointerId !== cropState.pointerId)) return;
+    cropState.dragging = false;
+    cropState.pointerId = null;
+  }
+  cropStage.addEventListener("pointerup", akhiriDrag);
+  cropStage.addEventListener("pointercancel", akhiriDrag);
+
+  cropStage.addEventListener(
+    "wheel",
+    (e) => {
+      if (!cropState.img) return;
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.12 : -0.12;
+      cropState.zoom = Math.max(1, Math.min(3, Math.round((cropState.zoom + delta) * 100) / 100));
+      cropZoom.value = String(cropState.zoom);
+      gambarCrop();
+    },
+    { passive: false }
+  );
+
+  cropZoom.addEventListener("input", () => {
+    cropState.zoom = Math.max(1, Math.min(3, Number(cropZoom.value) || 1));
+    gambarCrop();
+  });
+
+  btnResetCrop.addEventListener("click", resetCropState);
+  btnTutupCrop.addEventListener("click", tutupDialogCrop);
+  btnBatalCrop.addEventListener("click", tutupDialogCrop);
+  dlgCrop.addEventListener("cancel", () => {
+    cropState.img = null;
+    pesanCrop.replaceChildren();
+    inputAvatar.value = "";
+  });
+
   btnGantiFoto.addEventListener("click", () => {
     pesanFoto.replaceChildren();
     inputAvatar.value = "";
     inputAvatar.click();
   });
 
-  inputAvatar.addEventListener("change", async () => {
+  inputAvatar.addEventListener("change", () => {
     pesanFoto.replaceChildren();
     const file = inputAvatar.files && inputAvatar.files[0];
     if (!file) return;
@@ -75,24 +250,59 @@
       inputAvatar.value = "";
       return;
     }
-    if (file.size > MAX_AVATAR_BYTES) {
-      tampilAlert(pesanFoto, "Ukuran foto profil maksimal 2 MB.");
+    if (file.size > MAX_SOURCE_BYTES) {
+      tampilAlert(pesanFoto, "Ukuran file foto sumber maksimal 8 MB.");
       inputAvatar.value = "";
       return;
     }
 
-    const avatarSebelumnya = avatarUrlAktif;
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === "string") renderProfilAvatar(reader.result);
+      if (typeof reader.result !== "string") return;
+      const img = new Image();
+      img.onload = () => {
+        if (!img.naturalWidth || !img.naturalHeight) {
+          tampilAlert(pesanFoto, "File gambar tidak dapat dibaca.");
+          inputAvatar.value = "";
+          return;
+        }
+        cropState.img = img;
+        cropState.baseScale = Math.max(CROP_SIZE / img.naturalWidth, CROP_SIZE / img.naturalHeight);
+        cropState.zoom = 1;
+        cropState.offsetX = 0;
+        cropState.offsetY = 0;
+        cropZoom.value = "1";
+        pesanCrop.replaceChildren();
+        dlgCrop.showModal();
+        gambarCrop();
+      };
+      img.onerror = () => {
+        tampilAlert(pesanFoto, "File gambar rusak atau format tidak didukung.");
+        inputAvatar.value = "";
+      };
+      img.src = reader.result;
+    };
+    reader.onerror = () => {
+      tampilAlert(pesanFoto, "Gagal membaca file gambar.");
+      inputAvatar.value = "";
     };
     reader.readAsDataURL(file);
+  });
 
-    UI.sibuk(btnGantiFoto, true);
-    btnHapusFoto.disabled = true;
+  btnSimpanCrop.addEventListener("click", async () => {
+    pesanCrop.replaceChildren();
+    const avatarSebelumnya = avatarUrlAktif;
+    UI.sibuk(btnSimpanCrop, true);
+    btnBatalCrop.disabled = true;
     try {
+      const { blob, previewDataUrl, ext } = await eksporCropBlob();
+      if (blob.size > MAX_UPLOAD_BYTES) {
+        throw new Error("Hasil potongan foto melebihi batas 2 MB. Coba pilih foto lain.");
+      }
+
+      renderProfilAvatar(previewDataUrl);
       const formData = new FormData();
-      formData.append("avatar", file);
+      formData.append("avatar", blob, `avatar.${ext}`);
       const res = await fetch("/api/profile/avatar", {
         method: "POST",
         headers: { "X-Requested-With": "fetch" },
@@ -110,15 +320,15 @@
       renderProfilAvatar(avatarUrlAktif);
       if (typeof Topbar.hapusCacheSesi === "function") Topbar.hapusCacheSesi();
       if (typeof Topbar.setAvatar === "function") Topbar.setAvatar(avatarUrlAktif, user.nama);
+      tutupDialogCrop();
       UI.toast("Foto profil berhasil diperbarui.", "success");
     } catch (error) {
       avatarUrlAktif = avatarSebelumnya;
       renderProfilAvatar(avatarUrlAktif);
-      tampilAlert(pesanFoto, error.message);
+      tampilAlert(pesanCrop, error.message);
     } finally {
-      inputAvatar.value = "";
-      UI.sibuk(btnGantiFoto, false);
-      btnHapusFoto.disabled = false;
+      UI.sibuk(btnSimpanCrop, false);
+      btnBatalCrop.disabled = false;
     }
   });
 

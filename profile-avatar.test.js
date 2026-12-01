@@ -1,6 +1,8 @@
 process.env.FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || "test-project";
 
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const test = require("node:test");
 const { Readable } = require("node:stream");
 const authRouter = require("./auth");
@@ -132,4 +134,16 @@ test("profile avatar upload, private proxy delivery, replace cleanup, delete, va
 
   const getAfterDel = await fetch(`${baseUrl}/api/profile/avatar`, { headers: { "x-user-id": "1" } });
   assert.equal(getAfterDel.status, 404);
+});
+
+test("profil page exposes interactive avatar cropper dialog and controls", () => {
+  const html = fs.readFileSync(path.join(__dirname, "public", "profil.html"), "utf8");
+  const js = fs.readFileSync(path.join(__dirname, "public", "profil.js"), "utf8");
+
+  assert.match(html, /id="dlgCropAvatar"/);
+  assert.match(html, /id="cropCanvas"/);
+  assert.match(html, /id="cropZoom"/);
+  assert.match(html, /id="simpanCropAvatar"/);
+  assert.match(js, /eksporCropBlob/);
+  assert.match(js, /pointerdown/);
 });

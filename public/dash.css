@@ -111,6 +111,31 @@
 .profile-hero-alert { flex-basis: 100%; }
 .profile-hero-alert:empty { display: none; }
 
+/* ---------- Dialog Crop Foto Profil ---------- */
+.crop-dialog { width: min(26rem, calc(100vw - 2rem)); }
+.crop-stage-wrap { display: grid; justify-items: center; gap: var(--s-3); }
+.crop-stage {
+  position: relative; width: 280px; height: 280px; max-width: 100%; aspect-ratio: 1 / 1;
+  border-radius: var(--r-panel); overflow: hidden;
+  background: var(--ink-panel); border: 1px solid var(--border);
+  cursor: grab; touch-action: none; user-select: none;
+}
+.crop-stage:active { cursor: grabbing; }
+.crop-stage canvas { display: block; width: 100%; height: 100%; }
+.crop-ring {
+  position: absolute; inset: 12px; border-radius: 50%; pointer-events: none;
+  border: 2px solid rgb(255 255 255 / 0.9);
+  box-shadow: 0 0 0 9999px rgb(8 14 26 / 0.54);
+}
+.crop-help { margin: 0; font-size: var(--fs-xs); color: var(--text-2); text-align: center; }
+.crop-controls {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2);
+  margin-top: var(--s-4); padding-top: var(--s-3); border-top: 1px solid var(--border-subtle);
+}
+.crop-slider { flex: 1 1 8rem; accent-color: var(--primary); cursor: pointer; }
+.crop-zoom-val { min-width: 2.75rem; text-align: right; font-size: var(--fs-xs); font-weight: 600; color: var(--text-2); }
+.dialog-body #pesanCrop:not(:empty) { margin-bottom: var(--s-3); }
+
 .mt-3 { margin-top: var(--s-3); }
 .mt-4 { margin-top: var(--s-4); }
 .my-3-2 { margin: var(--s-3) 0 var(--s-2); }
