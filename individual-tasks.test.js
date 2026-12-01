@@ -5,6 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const individualTasksRouter = require("./individual-tasks");
+const dashboardRouter = require("./dashboard");
 const searchRouter = require("./search-routes");
 const { createAppLimiters, createMemoryRateLimitStore } = require("./rate-limit");
 const { createMockStore, createMemoryApp, listen } = require("./mock-store.helper");
@@ -24,6 +25,15 @@ function setupApp(store, { nowParts } = {}) {
     app.use(
       "/api/individual-tasks",
       individualTasksRouter.createRouter({
+        ...store,
+        requireLogin,
+        limiters,
+        ...(nowParts ? { nowParts } : {}),
+      })
+    );
+    app.use(
+      "/api/dashboard",
+      dashboardRouter.createRouter({
         ...store,
         requireLogin,
         limiters,
@@ -325,17 +335,121 @@ test("Tugas Individu enforces strict student ownership, role boundaries, and inp
   assert.equal(searchAdmin.results.length, 0);
 });
 
+test("Dashboard integrates student Tugas Individu notifications and summary without leaking to dosen/admin", async (t) => {
+  const store = createMockStore({
+    users: {
+      1: { id: 1, nama: "Mahasiswa A", email: "a@x.com", role: "mahasiswa", status: "aktif" },
+      2: { id: 2, nama: "Mahasiswa B", email: "b@x.com", role: "mahasiswa", status: "aktif" },
+      3: { id: 3, nama: "Dosen", email: "d@x.com", role: "dosen", status: "aktif" },
+      4: { id: 4, nama: "Admin", email: "adm@x.com", role: "admin", status: "aktif" },
+    },
+    individual_tasks: {
+      10: {
+        id: 10,
+        user_id: 1,
+        judul: "Esai Etika Profesi",
+        mata_kuliah: "Etika Profesi",
+        deskripsi: "",
+        deadline_tanggal: "2026-11-29",
+        deadline_waktu: "23:59",
+        prioritas: "tinggi",
+        status: "belum_dikerjakan",
+        completed_at: null,
+        created_at: "2026-11-20 08:00:00",
+        updated_at: "2026-11-20 08:00:00",
+      },
+      11: {
+        id: 11,
+        user_id: 1,
+        judul: "Latihan Jaringan",
+        mata_kuliah: "Jarkom",
+        deskripsi: "",
+        deadline_tanggal: "2026-12-03",
+        deadline_waktu: null,
+        prioritas: "sedang",
+        status: "sedang_dikerjakan",
+        completed_at: null,
+        created_at: "2026-11-28 08:00:00",
+        updated_at: "2026-11-28 08:00:00",
+      },
+      12: {
+        id: 12,
+        user_id: 1,
+        judul: "Tugas Sudah Beres",
+        mata_kuliah: "",
+        deskripsi: "",
+        deadline_tanggal: "2026-11-25",
+        deadline_waktu: null,
+        prioritas: "rendah",
+        status: "selesai",
+        completed_at: "2026-11-24 10:00:00",
+        created_at: "2026-11-20 08:00:00",
+        updated_at: "2026-11-24 10:00:00",
+      },
+    },
+  });
+
+  const fixedNow = () => ({
+    tanggal: "2026-12-01",
+    waktu: "14:00",
+    waktuDetik: "14:00:00",
+    timezone: "Asia/Makassar",
+  });
+  const baseUrl = await listen(t, setupApp(store, { nowParts: fixedNow }));
+
+  // Student A gets overdue + imminent individual notifications (completed task excluded)
+  const dashA = await (await fetch(`${baseUrl}/api/dashboard`, { headers: { "x-user-id": "1" } })).json();
+  assert.deepEqual(dashA.tugas_individu_ringkasan, {
+    total: 3,
+    belum_dikerjakan: 1,
+    sedang_dikerjakan: 1,
+    selesai: 1,
+    terlambat: 1,
+    segera: 1,
+  });
+  assert.equal(dashA.tugas_individu_segera.length, 2);
+  const indNotifs = dashA.notifikasi.filter((n) => n.sumber === "tugas_individu");
+  assert.equal(indNotifs.length, 2);
+  assert.equal(indNotifs[0].jenis, "terlambat");
+  assert.equal(indNotifs[0].href, "/tugas-individu.html");
+  assert.equal(indNotifs[1].jenis, "segera");
+  assert.equal(indNotifs[1].href, "/tugas-individu.html");
+
+  // Student B sees zero of Student A's personal tasks
+  const dashB = await (await fetch(`${baseUrl}/api/dashboard`, { headers: { "x-user-id": "2" } })).json();
+  assert.equal(dashB.tugas_individu_ringkasan.total, 0);
+  assert.equal(dashB.notifikasi.length, 0);
+
+  // Dosen & Admin do not receive any student personal task data or notifications
+  const dashDosen = await (await fetch(`${baseUrl}/api/dashboard`, { headers: { "x-user-id": "3" } })).json();
+  assert.equal(dashDosen.tugas_individu_ringkasan, null);
+  assert.deepEqual(dashDosen.tugas_individu_segera, []);
+  assert.equal(dashDosen.notifikasi.some((n) => n.sumber === "tugas_individu"), false);
+
+  const dashAdmin = await (await fetch(`${baseUrl}/api/dashboard`, { headers: { "x-user-id": "4" } })).json();
+  assert.equal(dashAdmin.tugas_individu_ringkasan, null);
+  assert.deepEqual(dashAdmin.tugas_individu_segera, []);
+});
+
 test("Tugas Individu static page and topbar navigation wiring stay role-scoped", () => {
   const html = fs.readFileSync(path.join(__dirname, "public", "tugas-individu.html"), "utf8");
+  const dashHtml = fs.readFileSync(path.join(__dirname, "public", "dashboard.html"), "utf8");
   const topbar = fs.readFileSync(path.join(__dirname, "public", "topbar.js"), "utf8");
+  const panduan = fs.readFileSync(path.join(__dirname, "public", "panduan.js"), "utf8");
+  const tour = fs.readFileSync(path.join(__dirname, "public", "tour.js"), "utf8");
 
   assert.match(html, /id="dlgTugas"/);
   assert.match(html, /id="formTugas"/);
   assert.match(html, /id="kpis"/);
+  assert.match(html, /id="kalenderDeadline"/);
+  assert.match(html, /id="daftarMataKuliah"/);
   assert.match(html, /id="filterPrioritas"/);
   assert.match(html, /id="urutkan"/);
   assert.match(html, /src="tugas-individu\.js"/);
 
+  assert.match(dashHtml, /id="daftarIndividuDash"/);
   assert.match(topbar, /kunci:\s*"tugas-individu"/);
   assert.match(topbar, /href:\s*"\/tugas-individu\.html"/);
+  assert.match(panduan, /Tugas Individu/);
+  assert.match(tour, /Tugas Individu/);
 });

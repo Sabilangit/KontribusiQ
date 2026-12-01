@@ -17,6 +17,8 @@
   const daftarEl = $("daftar");
   const hasilEl = $("hasil");
   const statusMuatEl = $("statusMuat");
+  const kalenderEl = $("kalenderDeadline");
+  const daftarMataKuliahEl = $("daftarMataKuliah");
   const cariInput = $("cari");
   const filterPrioritas = $("filterPrioritas");
   const urutkanSelect = $("urutkan");
@@ -83,6 +85,168 @@
   let tombolPil = [];
   let editId = null;
   let kpiSudahAnimasi = false;
+  let hariIniServer = null;
+
+  const nowDate = new Date();
+  const calState = {
+    tahun: nowDate.getFullYear(),
+    bulan: nowDate.getMonth(),
+    terpilih: null,
+  };
+  const NAMA_BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+  const HARI_SINGKAT = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+
+  function statusKalender(t) {
+    if (t.status === "selesai") return "done";
+    if (t.is_terlambat) return "late";
+    if (t.is_segera) return "soon";
+    return "ok";
+  }
+
+  function renderKalender() {
+    if (!kalenderEl) return;
+    if (!semua.length) {
+      kalenderEl.hidden = true;
+      return;
+    }
+    kalenderEl.hidden = false;
+
+    const perTanggal = new Map();
+    for (const t of semua) {
+      if (!t.deadline_tanggal) continue;
+      if (!perTanggal.has(t.deadline_tanggal)) perTanggal.set(t.deadline_tanggal, []);
+      perTanggal.get(t.deadline_tanggal).push(t);
+    }
+
+    const { tahun, bulan } = calState;
+    const awalBulan = new Date(Date.UTC(tahun, bulan, 1));
+    const offsetHari = (awalBulan.getUTCDay() + 6) % 7;
+    const jumlahHari = new Date(Date.UTC(tahun, bulan + 1, 0)).getUTCDate();
+    const hariIniIso =
+      hariIniServer ||
+      `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, "0")}-${String(nowDate.getDate()).padStart(2, "0")}`;
+
+    const btnPrev = el("button", { type: "button", class: "icon-btn", "aria-label": "Bulan sebelumnya" }, UI.ikon("chevron-left"));
+    const btnNext = el("button", { type: "button", class: "icon-btn", "aria-label": "Bulan berikutnya" }, UI.ikon("chevron-right"));
+    const btnHariIni = el("button", { type: "button", class: "btn btn-quiet btn-sm" }, "Hari ini");
+    btnPrev.addEventListener("click", () => {
+      calState.bulan -= 1;
+      if (calState.bulan < 0) { calState.bulan = 11; calState.tahun -= 1; }
+      renderKalender();
+    });
+    btnNext.addEventListener("click", () => {
+      calState.bulan += 1;
+      if (calState.bulan > 11) { calState.bulan = 0; calState.tahun += 1; }
+      renderKalender();
+    });
+    btnHariIni.addEventListener("click", () => {
+      const [y, m] = hariIniIso.split("-").map(Number);
+      calState.tahun = y;
+      calState.bulan = m - 1;
+      calState.terpilih = null;
+      renderKalender();
+    });
+
+    const gridHari = el("div", { class: "cal-days" });
+    for (let i = 0; i < offsetHari; i++) {
+      gridHari.append(el("span", { class: "cal-day is-empty", "aria-hidden": "true" }));
+    }
+    for (let d = 1; d <= jumlahHari; d++) {
+      const iso = `${tahun}-${String(bulan + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      const list = perTanggal.get(iso) || [];
+      const kelas = ["cal-day"];
+      if (iso === hariIniIso) kelas.push("is-today");
+      if (calState.terpilih === iso) kelas.push("is-selected");
+      const dots = el("span", { class: "cal-dots", "aria-hidden": "true" },
+        ...list.slice(0, 3).map((t) => el("span", { class: "cal-dot cal-dot-" + statusKalender(t) })));
+      const btn = el("button", {
+        type: "button",
+        class: kelas.join(" "),
+        "aria-label": `${d} ${NAMA_BULAN[bulan]} ${tahun}${list.length ? `, ${list.length} tugas individu` : ""}`,
+        "aria-pressed": String(calState.terpilih === iso),
+      }, String(d), dots);
+      btn.addEventListener("click", () => {
+        calState.terpilih = calState.terpilih === iso ? null : iso;
+        renderKalender();
+      });
+      gridHari.append(btn);
+    }
+
+    const calBox = el("div", { class: "cal-box" },
+      el("div", { class: "cal-head" },
+        el("strong", {}, `${NAMA_BULAN[bulan]} ${tahun}`),
+        el("div", { class: "cal-nav" }, btnHariIni, btnPrev, btnNext)),
+      el("div", { class: "cal-weekdays", "aria-hidden": "true" }, ...HARI_SINGKAT.map((h) => el("span", {}, h))),
+      gridHari,
+      el("div", { class: "cal-legend" },
+        el("span", { class: "cal-leg-item" }, el("span", { class: "cal-dot cal-dot-late" }), "Terlambat"),
+        el("span", { class: "cal-leg-item" }, el("span", { class: "cal-dot cal-dot-soon" }), "Mepet (≤3 hari)"),
+        el("span", { class: "cal-leg-item" }, el("span", { class: "cal-dot cal-dot-ok" }), "Terjadwal"),
+        el("span", { class: "cal-leg-item" }, el("span", { class: "cal-dot cal-dot-done" }), "Selesai")));
+
+    let judulAgenda = "Deadline terdekat (7 hari & terlambat)";
+    let daftarAgenda = [];
+    if (calState.terpilih) {
+      judulAgenda = `Deadline ${tgl(calState.terpilih)}`;
+      daftarAgenda = perTanggal.get(calState.terpilih) || [];
+    } else {
+      daftarAgenda = semua
+        .filter((t) => t.status !== "selesai" && (t.is_terlambat || t.sisa_hari <= 7))
+        .slice(0, 5);
+    }
+
+    const btnResetTgl = calState.terpilih
+      ? (() => {
+          const b = el("button", { type: "button", class: "btn btn-quiet btn-sm" }, "Lihat terdekat");
+          b.addEventListener("click", () => { calState.terpilih = null; renderKalender(); });
+          return b;
+        })()
+      : null;
+
+    const isiAgenda = daftarAgenda.length
+      ? el("div", { class: "cal-agenda-list" },
+          ...daftarAgenda.map((t) => {
+            const st = statusKalender(t);
+            const cd = formatCountdown(t);
+            const prio = LABEL_PRIORITAS[t.prioritas] || LABEL_PRIORITAS.sedang;
+            const sub = [t.mata_kuliah || null, tgl(t.deadline_tanggal) + (t.deadline_waktu ? ` · ${t.deadline_waktu}` : ""), cd.teks]
+              .filter(Boolean)
+              .join(" · ");
+            const btnItem = el("button", {
+              type: "button",
+              class: `cal-task cal-task-${st}`,
+              "aria-label": `Ubah tugas individu ${t.judul}`,
+            },
+              el("div", { class: "cal-task-info" },
+                el("strong", {}, t.judul),
+                el("small", {}, sub)),
+              badge(prio.label, prio.kelas));
+            btnItem.addEventListener("click", () => bukaDialogEdit(t));
+            return btnItem;
+          }))
+      : el("p", { class: "muted" }, calState.terpilih
+          ? "Tidak ada deadline tugas individu di tanggal ini."
+          : "Tidak ada tugas individu yang terlambat atau jatuh tempo dalam 7 hari ke depan.");
+
+    const agendaBox = el("div", { class: "cal-agenda" },
+      el("div", { class: "cal-agenda-head" }, el("h2", {}, judulAgenda), btnResetTgl),
+      isiAgenda);
+
+    kalenderEl.replaceChildren(el("div", { class: "cal-grid-wrap" }, calBox, agendaBox));
+  }
+
+  async function muatSaranMataKuliah() {
+    if (!daftarMataKuliahEl) return;
+    try {
+      const { courses } = await api("/api/projects/courses");
+      if (!Array.isArray(courses)) return;
+      daftarMataKuliahEl.replaceChildren(
+        ...courses.map((c) => el("option", { value: c.nama }, `${c.kode} — ${c.nama}`))
+      );
+    } catch {
+      // Tetap biarkan input mata kuliah berfungsi bebas bila daftar mata kuliah gagal dimuat.
+    }
+  }
 
   function formatCountdown(t) {
     if (t.status === "selesai") {
@@ -498,7 +662,16 @@
       const data = await api("/api/individual-tasks");
       semua = Array.isArray(data.tugas) ? data.tugas : [];
       ringkasan = data.ringkasan || null;
+      if (data.hari_ini && !hariIniServer) {
+        hariIniServer = data.hari_ini;
+        const [y, m] = data.hari_ini.split("-").map(Number);
+        if (y && m) {
+          calState.tahun = y;
+          calState.bulan = m - 1;
+        }
+      }
       renderKpis();
+      renderKalender();
       bangunPil();
       render();
     } catch (e) {
@@ -512,7 +685,7 @@
     }
   }
 
-  await muat();
+  await Promise.all([muat(), muatSaranMataKuliah()]);
 
   if (params.get("action") === "add") {
     bukaDialogTambah();

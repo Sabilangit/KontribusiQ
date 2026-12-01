@@ -119,6 +119,13 @@
   color: var(--text-2);
 }
 
+button.cal-task {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
 @media (max-width: 767px) {
   .status-stack {
     align-items: flex-end;

@@ -33,6 +33,17 @@
           tip: "Tip: Gunakan filter status (Belum dimulai, Sedang dikerjakan, Terlambat) untuk fokus menyelesaikan prioritas utama.",
         },
         {
+          tourUrl: "/tugas-individu.html",
+          judul: "Kelola Tugas Individu Secara Mandiri",
+          isi: "Buka menu Tugas Individu untuk mencatat, menjadwalkan, dan memantau tugas akademik pribadimu di luar proyek kelompok.",
+          poin: [
+            "Tambahkan judul, mata kuliah (opsional dengan saran otomatis), tanggal deadline, jam opsional, prioritas, dan catatan.",
+            "Status Terlambat terdeteksi otomatis berdasarkan tenggat; tugas yang sudah selesai otomatis keluar dari daftar terlambat.",
+            "Pengingat tugas individu yang mepet (≤3 hari) atau terlambat juga muncul otomatis di Dashboard dan halaman Notifikasi.",
+          ],
+          tip: "Tip: Tekan Ctrl+K lalu pilih 'Tambah tugas individu' untuk mencatat tugas baru dari halaman mana saja.",
+        },
+        {
           tourUrl: "/proyek-saya.html?guide=mhs-progres",
           judul: "Kirim Progres & Bukti Pekerjaan",
           isi: "Di dalam halaman detail proyek (tab Tugas), klik Detail pada tugas yang PIC-nya adalah kamu untuk memperbarui progres.",

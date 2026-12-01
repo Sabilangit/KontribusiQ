@@ -111,8 +111,8 @@
       {
         badge: "Navigasi",
         target: ".sidebar",
-        judul: "Menu Utama & Mini-Kalender",
-        isi: "Buka Proyek Saya untuk melihat kelompokmu, atau Tugas Saya untuk melihat jadwal deadline dalam bentuk Mini-Kalender interaktif.",
+        judul: "Menu Utama, Tugas Individu & Mini-Kalender",
+        isi: "Buka Proyek Saya untuk melihat kelompokmu, Tugas Saya untuk tugas kelompok, atau Tugas Individu untuk mencatat dan memantau deadline tugas pribadimu secara mandiri.",
       },
       {
         badge: "Ringkasan",

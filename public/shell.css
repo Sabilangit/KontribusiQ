@@ -3,9 +3,11 @@
 .user-menu { position: relative; }
 .user-btn {
   display: flex; align-items: center; gap: var(--s-2); min-height: 2.75rem; padding: 0 var(--s-2);
+  flex-shrink: 0; white-space: nowrap;
   background: transparent; border: 1px solid transparent; border-radius: var(--r-control);
   color: var(--text); font-size: var(--fs-sm); font-weight: 500; cursor: pointer;
 }
+.user-name { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .user-btn:hover { background: var(--surface-sunken); }
 .user-btn .icon { width: 1rem; height: 1rem; color: var(--text-2); }
 .avatar {

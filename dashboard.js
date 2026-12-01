@@ -3,6 +3,12 @@ const store = require("./store");
 const { createRequireLogin } = require("./auth-middleware");
 const { getAccessibleProjects } = require("./access");
 const { createAppLimiters } = require("./rate-limit");
+const {
+  getNowParts,
+  enrichIndividualTask,
+  compareByNearestDeadline,
+  buildSummary,
+} = require("./individual-tasks");
 
 const BATAS_SEGERA = 3;
 const BATAS_DIAM = 3;
@@ -20,6 +26,7 @@ function createRouter({
   validId = store.validId,
   getMember = store.getMember,
   todayDate = store.todayDate,
+  nowParts = () => getNowParts(),
   requireLogin = createRequireLogin({ get }),
   limiters = createAppLimiters(),
 } = {}) {
@@ -34,9 +41,12 @@ function createRouter({
     const projects = await getAccessibleProjects(user, deps);
     const projectIds = projects.map((p) => p.id);
 
-    const [allMemberships, projectTasks] = await Promise.all([
+    const [allMemberships, projectTasks, rawIndividualTasks] = await Promise.all([
       projectIds.length ? listIn("project_members", "project_id", projectIds) : Promise.resolve([]),
       projectIds.length ? listIn("tasks", "project_id", projectIds) : Promise.resolve([]),
+      user.role === "mahasiswa"
+        ? list("individual_tasks", [["user_id", "==", user.id]])
+        : Promise.resolve([]),
     ]);
 
     const jumlahAnggota = new Map();
@@ -123,6 +133,18 @@ function createRouter({
               a.id - b.id
           );
 
+    const currentNow = nowParts();
+    const tugasIndividuLengkap =
+      user.role === "mahasiswa"
+        ? rawIndividualTasks
+            .map((item) => enrichIndividualTask(item, currentNow))
+            .sort(compareByNearestDeadline)
+        : [];
+    const tugasIndividuRingkasan = user.role === "mahasiswa" ? buildSummary(tugasIndividuLengkap) : null;
+    const tugasIndividuSegera = tugasIndividuLengkap
+      .filter((t) => t.status !== "selesai")
+      .slice(0, 5);
+
     const notifikasi = [];
     if (!lihatSemua || user.role === "dosen") {
       for (const task of tasks) {
@@ -154,6 +176,40 @@ function createRouter({
         }
         if (jenis) notifikasi.push({ jenis, project_id: task.project_id, task_id: task.id, pesan });
       }
+
+      if (user.role === "mahasiswa") {
+        for (const item of tugasIndividuLengkap) {
+          if (item.status === "selesai") continue;
+          const labelMk = item.mata_kuliah ? ` (${item.mata_kuliah})` : "";
+          if (item.is_terlambat) {
+            const lewat = item.sisa_hari < 0 ? `${-item.sisa_hari} hari` : "tenggat hari ini";
+            notifikasi.push({
+              jenis: "terlambat",
+              sumber: "tugas_individu",
+              individual_task_id: item.id,
+              href: "/tugas-individu.html",
+              pesan: `Tugas individu "${item.judul}"${labelMk} sudah lewat ${lewat}.`,
+            });
+          } else if (item.is_segera) {
+            const frase =
+              item.sisa_hari === 0
+                ? item.deadline_waktu
+                  ? `deadline hari ini pukul ${item.deadline_waktu}`
+                  : "deadline hari ini"
+                : item.sisa_hari === 1
+                  ? "deadline besok"
+                  : `deadline ${item.sisa_hari} hari lagi`;
+            notifikasi.push({
+              jenis: "segera",
+              sumber: "tugas_individu",
+              individual_task_id: item.id,
+              href: "/tugas-individu.html",
+              pesan: `Tugas individu "${item.judul}"${labelMk}: ${frase}.`,
+            });
+          }
+        }
+      }
+
       const urutan = { terlambat: 0, segera: 1, tanpa_pembaruan: 2 };
       notifikasi.sort((a, b) => urutan[a.jenis] - urutan[b.jenis]);
     }
@@ -169,6 +225,8 @@ function createRouter({
       },
       proyek: daftarProyek,
       tugas_saya: tugasSaya,
+      tugas_individu_ringkasan: tugasIndividuRingkasan,
+      tugas_individu_segera: tugasIndividuSegera,
       notifikasi,
     });
   });

@@ -61,6 +61,8 @@
       </select>
     </div>
 
+    <section class="panel cal-panel" id="kalenderDeadline" aria-label="Kalender deadline tugas individu" hidden></section>
+
     <section class="panel table-panel" aria-label="Daftar tugas individu">
       <div id="daftar"></div>
     </section>
@@ -85,7 +87,8 @@
 
         <div class="field">
           <label class="field-label" for="inputMataKuliah">Mata kuliah / subjek <span class="opsional">(opsional)</span></label>
-          <input class="input" id="inputMataKuliah" name="mata_kuliah" type="text" maxlength="100" autocomplete="off" placeholder="Contoh: Pemrograman Web">
+          <input class="input" id="inputMataKuliah" name="mata_kuliah" type="text" maxlength="100" list="daftarMataKuliah" autocomplete="off" placeholder="Contoh: Pemrograman Web">
+          <datalist id="daftarMataKuliah"></datalist>
         </div>
 
         <div class="field-grid">

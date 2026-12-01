@@ -28,7 +28,11 @@
 
   function item(n) {
     const j = JENIS_NOTIF[n.jenis] || JENIS_NOTIF.tanpa_pembaruan;
-    return el("a", { class: "rem-item rem-" + (n.jenis || "tanpa_pembaruan"), href: "/proyek.html?id=" + n.project_id },
+    const href =
+      typeof n.href === "string" && n.href.startsWith("/") && !n.href.startsWith("//")
+        ? n.href
+        : "/proyek.html?id=" + n.project_id;
+    return el("a", { class: "rem-item rem-" + (n.jenis || "tanpa_pembaruan"), href },
       badge(j.label, j.kelas, j.ikon),
       el("span", { class: "rem-text" }, n.pesan));
   }

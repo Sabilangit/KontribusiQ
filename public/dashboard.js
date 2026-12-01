@@ -167,7 +167,11 @@
 
   function itemPengingat(n) {
     const j = JENIS_NOTIF[n.jenis] || JENIS_NOTIF.tanpa_pembaruan;
-    return el("a", { class: "rem-item rem-" + (n.jenis || "tanpa_pembaruan"), href: "/proyek.html?id=" + n.project_id },
+    const href =
+      typeof n.href === "string" && n.href.startsWith("/") && !n.href.startsWith("//")
+        ? n.href
+        : "/proyek.html?id=" + n.project_id;
+    return el("a", { class: "rem-item rem-" + (n.jenis || "tanpa_pembaruan"), href },
       badge(j.label, j.kelas, j.ikon),
       el("span", { class: "rem-text" }, n.pesan));
   }
@@ -250,7 +254,36 @@
     daftarTugasSaya.replaceChildren(skeleton(3));
     daftarPerhatian.replaceChildren(skeleton(3));
     progresSaya.replaceChildren(skeleton(2));
+    if ($("daftarIndividuDash")) $("daftarIndividuDash").replaceChildren(skeleton(2));
     daftarProyek.replaceChildren(el("div", { class: "panel-body" }, skeleton(3)));
+  }
+
+  function tampilTugasIndividu(items, ringkasan) {
+    const wadah = $("daftarIndividuDash");
+    if (!wadah) return;
+    const daftar = Array.isArray(items) ? items : [];
+    if (!daftar.length) {
+      const btn = el("a", { class: "btn btn-secondary btn-sm", href: "/tugas-individu.html?action=add" }, UI.ikon("plus"), "Tambah tugas individu");
+      wadah.replaceChildren(
+        kosong("check-square", ringkasan && ringkasan.selesai > 0 ? "Semua tugas individumu sudah selesai." : "Belum ada tugas individu aktif.", btn)
+      );
+      return;
+    }
+    const baris = daftar.slice(0, 4).map((t) => {
+      const waktuTeks = t.deadline_waktu ? `${tgl(t.deadline_tanggal)} · ${t.deadline_waktu}` : tgl(t.deadline_tanggal);
+      const metaStatus = t.is_terlambat
+        ? el("span", { class: "late" }, UI.ikon("alert-triangle"), t.sisa_hari < 0 ? `Terlambat ${-t.sisa_hari} hari` : "Terlambat")
+        : t.is_hari_ini
+          ? el("span", {}, "Hari ini")
+          : el("span", {}, `${t.sisa_hari} hari lagi`);
+      return el("a", { class: "prio-item", href: "/tugas-individu.html" },
+        el("strong", {}, t.judul),
+        el("div", { class: "prio-meta" },
+          el("span", {}, waktuTeks),
+          metaStatus,
+          t.mata_kuliah ? el("span", {}, t.mata_kuliah) : null));
+    });
+    wadah.replaceChildren(...baris);
   }
 
   function terapkanData(d) {
@@ -262,6 +295,7 @@
       tampilPrioritas(d.tugas_saya);
       tampilPerhatian(d.notifikasi);
       tampilProgres(d.tugas_saya);
+      tampilTugasIndividu(d.tugas_individu_segera, d.tugas_individu_ringkasan);
       Topbar.setPengingat(d.notifikasi.length);
     }
     tampilProyek(d.proyek);
@@ -286,6 +320,7 @@
       daftarTugasSaya.replaceChildren();
       daftarPerhatian.replaceChildren();
       progresSaya.replaceChildren();
+      if ($("daftarIndividuDash")) $("daftarIndividuDash").replaceChildren();
       daftarProyek.replaceChildren();
     }
   }
