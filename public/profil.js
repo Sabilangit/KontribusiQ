@@ -4,13 +4,39 @@
   const formPassword = document.getElementById("formPassword");
   const pesanProfil = document.getElementById("pesanProfil");
   const pesanPassword = document.getElementById("pesanPassword");
+  const pesanFoto = document.getElementById("pesanFoto");
+  const profilAvatar = document.getElementById("profilAvatar");
+  const inputAvatar = document.getElementById("inputAvatar");
+  const btnGantiFoto = document.getElementById("btnGantiFoto");
+  const btnHapusFoto = document.getElementById("btnHapusFoto");
   const inputNama = document.getElementById("nama");
   inputNama.value = user.nama;
   document.getElementById("email").value = user.email;
 
-  const bagianNama = String(user.nama || "").trim().split(/\s+/).filter(Boolean);
-  document.getElementById("profilAvatar").textContent =
-    ((bagianNama[0] || "?").charAt(0) + (bagianNama[1] || "").charAt(0)).toUpperCase();
+  const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
+  const ALLOWED_AVATAR_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+  let avatarUrlAktif = user.avatar_url || null;
+
+  function inisialNama(nama) {
+    const bagian = String(nama || "").trim().split(/\s+/).filter(Boolean);
+    return ((bagian[0] || "?").charAt(0) + (bagian[1] || "").charAt(0)).toUpperCase();
+  }
+
+  function renderProfilAvatar(url) {
+    profilAvatar.replaceChildren();
+    if (url) {
+      const img = el("img", { class: "avatar-img", src: url, alt: "" });
+      img.addEventListener("error", () => {
+        profilAvatar.replaceChildren(document.createTextNode(inisialNama(user.nama)));
+      });
+      profilAvatar.append(img);
+    } else {
+      profilAvatar.textContent = inisialNama(user.nama);
+    }
+    btnHapusFoto.hidden = !avatarUrlAktif;
+  }
+
+  renderProfilAvatar(avatarUrlAktif);
   document.getElementById("profilNama").textContent = user.nama;
   document.getElementById("profilEmail").textContent = user.email;
   const labelPeran = {
@@ -32,6 +58,97 @@
       el("div", { class: "alert alert-error" }, UI.ikon("alert-circle"), el("p", {}, teks))
     );
   }
+
+  btnGantiFoto.addEventListener("click", () => {
+    pesanFoto.replaceChildren();
+    inputAvatar.value = "";
+    inputAvatar.click();
+  });
+
+  inputAvatar.addEventListener("change", async () => {
+    pesanFoto.replaceChildren();
+    const file = inputAvatar.files && inputAvatar.files[0];
+    if (!file) return;
+
+    if (!ALLOWED_AVATAR_TYPES.has(file.type)) {
+      tampilAlert(pesanFoto, "Format foto harus PNG, JPG, atau WEBP.");
+      inputAvatar.value = "";
+      return;
+    }
+    if (file.size > MAX_AVATAR_BYTES) {
+      tampilAlert(pesanFoto, "Ukuran foto profil maksimal 2 MB.");
+      inputAvatar.value = "";
+      return;
+    }
+
+    const avatarSebelumnya = avatarUrlAktif;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") renderProfilAvatar(reader.result);
+    };
+    reader.readAsDataURL(file);
+
+    UI.sibuk(btnGantiFoto, true);
+    btnHapusFoto.disabled = true;
+    try {
+      const formData = new FormData();
+      formData.append("avatar", file);
+      const res = await fetch("/api/profile/avatar", {
+        method: "POST",
+        headers: { "X-Requested-With": "fetch" },
+        body: formData,
+      });
+      if (res.status === 401) {
+        if (typeof Topbar.hapusCacheSesi === "function") Topbar.hapusCacheSesi();
+        location.href = "/masuk.html?lanjut=1";
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Gagal mengunggah foto profil.");
+
+      avatarUrlAktif = (data.user && data.user.avatar_url) || null;
+      renderProfilAvatar(avatarUrlAktif);
+      if (typeof Topbar.hapusCacheSesi === "function") Topbar.hapusCacheSesi();
+      if (typeof Topbar.setAvatar === "function") Topbar.setAvatar(avatarUrlAktif, user.nama);
+      UI.toast("Foto profil berhasil diperbarui.", "success");
+    } catch (error) {
+      avatarUrlAktif = avatarSebelumnya;
+      renderProfilAvatar(avatarUrlAktif);
+      tampilAlert(pesanFoto, error.message);
+    } finally {
+      inputAvatar.value = "";
+      UI.sibuk(btnGantiFoto, false);
+      btnHapusFoto.disabled = false;
+    }
+  });
+
+  btnHapusFoto.addEventListener("click", async () => {
+    pesanFoto.replaceChildren();
+    const setuju = await UI.konfirmasi({
+      judul: "Hapus foto profil?",
+      pesan: "Foto profilmu akan dihapus dan kembali menampilkan inisial nama.",
+      labelYa: "Hapus foto",
+      labelBatal: "Batal",
+      bahaya: true,
+    });
+    if (!setuju) return;
+
+    UI.sibuk(btnHapusFoto, true);
+    btnGantiFoto.disabled = true;
+    try {
+      await api("/api/profile/avatar", { method: "DELETE" });
+      avatarUrlAktif = null;
+      renderProfilAvatar(null);
+      if (typeof Topbar.hapusCacheSesi === "function") Topbar.hapusCacheSesi();
+      if (typeof Topbar.setAvatar === "function") Topbar.setAvatar(null, user.nama);
+      UI.toast("Foto profil dihapus.", "success");
+    } catch (error) {
+      tampilAlert(pesanFoto, error.message);
+    } finally {
+      UI.sibuk(btnHapusFoto, false);
+      btnGantiFoto.disabled = false;
+    }
+  });
 
   formProfil.addEventListener("submit", async (event) => {
     event.preventDefault();

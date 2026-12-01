@@ -1,5 +1,8 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
+const crypto = require("crypto");
+const multer = require("multer");
+const cloudinaryStorage = require("./cloudinary-storage");
 const store = require("./store");
 const { createRequireLogin, clearSession, getCachedUser, invalidateUserCache } = require("./auth-middleware");
 const { getSessionCookieOptions, readString } = require("./security");
@@ -7,6 +10,40 @@ const { createAppLimiters } = require("./rate-limit");
 
 // Hash dummy bcrypt valid (cost 10) untuk menyamakan waktu komputasi saat email tidak ditemukan.
 const DUMMY_PASSWORD_HASH = "$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
+
+const AVATAR_MIME = { png: "image/png", jpg: "image/jpeg", webp: "image/webp" };
+const avatarUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 2 * 1024 * 1024,
+    files: 1,
+    fields: 4,
+    fieldSize: 1024,
+    parts: 6,
+    headerPairs: 50,
+  },
+});
+
+function detectImageFormat(buf) {
+  if (!buf || !Buffer.isBuffer(buf)) return null;
+  if (buf.length >= 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+    return "png";
+  }
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "jpg";
+  if (
+    buf.length >= 12 &&
+    buf.subarray(0, 4).toString("ascii") === "RIFF" &&
+    buf.subarray(8, 12).toString("ascii") === "WEBP"
+  ) {
+    return "webp";
+  }
+  return null;
+}
+
+function buildAvatarUrl(user) {
+  if (!user || !user.avatar_cloudinary_id) return null;
+  return `/api/profile/avatar?v=${user.avatar_version || 1}`;
+}
 
 function createRouter({
   find = store.find,
@@ -17,6 +54,7 @@ function createRouter({
   transaction = store.transaction,
   ref = store.ref,
   now = store.now,
+  storage = cloudinaryStorage,
   requireLogin = createRequireLogin({ get }),
   limiters = createAppLimiters(),
 } = {}) {
@@ -30,7 +68,13 @@ function createRouter({
       req.session.userId = user.id;
       req.session.sessionVersion = user.session_version || 1;
       res.status(status).json({
-        user: { id: user.id, nama: user.nama, email: user.email, role: user.role },
+        user: {
+          id: user.id,
+          nama: user.nama,
+          email: user.email,
+          role: user.role,
+          avatar_url: buildAvatarUrl(user),
+        },
       });
     });
   }
@@ -158,6 +202,7 @@ function createRouter({
         email: user.email,
         role: user.role,
         peran_navigasi: peranNavigasi,
+        avatar_url: buildAvatarUrl(user),
       },
     });
   });
@@ -170,9 +215,172 @@ function createRouter({
     if (!nama) return res.status(400).json({ error: "Nama wajib diisi." });
     if (nama.length > 100) return res.status(400).json({ error: "Nama maksimal 100 karakter." });
 
-    await update("users", req.user.id, { nama });
+    const updated = await update("users", req.user.id, { nama });
     invalidateUserCache(req.user.id);
-    res.json({ user: { id: req.user.id, nama, email: req.user.email, role: req.user.role } });
+    res.json({
+      user: {
+        id: req.user.id,
+        nama,
+        email: req.user.email,
+        role: req.user.role,
+        avatar_url: buildAvatarUrl(updated),
+      },
+    });
+  });
+
+  function terimaAvatar(req, res, next) {
+    avatarUpload.single("avatar")(req, res, (err) => {
+      if (err) {
+        if (err.code === "LIMIT_FILE_SIZE") {
+          return res.status(400).json({ error: "Ukuran foto profil maksimal 2 MB." });
+        }
+        return res.status(400).json({ error: "Gagal membaca file foto yang diunggah." });
+      }
+      next();
+    });
+  }
+
+  router.get("/profile/avatar", requireLogin, limiters.screenshotUser, async (req, res) => {
+    const user = useUserCache ? await getCachedUser(req.user.id) : await get("users", req.user.id);
+    if (!user || !user.avatar_cloudinary_id) {
+      return res.status(404).json({ error: "Foto profil tidak ditemukan." });
+    }
+    const format = AVATAR_MIME[user.avatar_format] ? user.avatar_format : "png";
+    let asset;
+    try {
+      asset = await storage.download(user.avatar_cloudinary_id, format);
+    } catch (error) {
+      console.error("Gagal mengambil foto profil:", error.message);
+      return res.status(502).json({ error: "Gagal memuat foto profil." });
+    }
+    if (!asset || !asset.stream) {
+      return res.status(404).json({ error: "Foto profil tidak ditemukan." });
+    }
+
+    res.setHeader("Content-Type", AVATAR_MIME[format]);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "private, max-age=300");
+    asset.stream.on("error", () => {
+      if (!res.headersSent) res.status(502).end();
+      else res.destroy();
+    });
+    asset.stream.pipe(res);
+  });
+
+  router.post("/profile/avatar", requireLogin, limiters.progressUser, terimaAvatar, async (req, res) => {
+    if (!req.file || !req.file.buffer) {
+      return res.status(400).json({ error: "Pilih file foto terlebih dahulu." });
+    }
+    const format = detectImageFormat(req.file.buffer);
+    if (!format) {
+      return res.status(400).json({ error: "Format foto harus PNG, JPG, atau WEBP." });
+    }
+
+    const publicId = `kontribusiq/avatars/u_${req.user.id}_${crypto.randomBytes(8).toString("hex")}`;
+    let uploaded;
+    try {
+      uploaded = await storage.upload(req.file.buffer, { publicId, format, overwrite: false });
+    } catch (error) {
+      console.error("Gagal mengunggah foto profil ke Cloudinary:", error.message);
+      return res.status(503).json({ error: "Gagal mengunggah foto profil. Pastikan layanan penyimpanan aktif." });
+    }
+
+    let oldPublicId = null;
+    let updatedUser = null;
+    try {
+      updatedUser = await transaction(async (tx) => {
+        const userRef = ref("users", req.user.id);
+        const snap = await tx.get(userRef);
+        const cur = snap.exists ? snap.data() : null;
+        if (!cur) {
+          const err = new Error("Belum login.");
+          err.status = 401;
+          throw err;
+        }
+        if (cur.status === "nonaktif") {
+          const err = new Error("Akun ini tidak aktif.");
+          err.status = 403;
+          throw err;
+        }
+        oldPublicId = cur.avatar_cloudinary_id || null;
+        const nextVersion = (cur.avatar_version || 0) + 1;
+        const patch = {
+          avatar_cloudinary_id: uploaded.publicId,
+          avatar_format: uploaded.format || format,
+          avatar_version: nextVersion,
+        };
+        tx.update(userRef, patch);
+        return { ...cur, ...patch };
+      });
+    } catch (error) {
+      await storage.destroy(uploaded.publicId).catch(() => {});
+      if (error.status) return res.status(error.status).json({ error: error.message });
+      throw error;
+    }
+
+    invalidateUserCache(req.user.id);
+    if (oldPublicId && oldPublicId !== uploaded.publicId) {
+      await storage.destroy(oldPublicId).catch(() => {});
+    }
+
+    res.json({
+      user: {
+        id: updatedUser.id,
+        nama: updatedUser.nama,
+        email: updatedUser.email,
+        role: updatedUser.role,
+        avatar_url: buildAvatarUrl(updatedUser),
+      },
+    });
+  });
+
+  router.delete("/profile/avatar", requireLogin, limiters.progressUser, async (req, res) => {
+    let oldPublicId = null;
+    let updatedUser = null;
+    try {
+      updatedUser = await transaction(async (tx) => {
+        const userRef = ref("users", req.user.id);
+        const snap = await tx.get(userRef);
+        const cur = snap.exists ? snap.data() : null;
+        if (!cur) {
+          const err = new Error("Belum login.");
+          err.status = 401;
+          throw err;
+        }
+        if (cur.status === "nonaktif") {
+          const err = new Error("Akun ini tidak aktif.");
+          err.status = 403;
+          throw err;
+        }
+        oldPublicId = cur.avatar_cloudinary_id || null;
+        const nextVersion = (cur.avatar_version || 0) + 1;
+        const patch = {
+          avatar_cloudinary_id: null,
+          avatar_format: null,
+          avatar_version: nextVersion,
+        };
+        tx.update(userRef, patch);
+        return { ...cur, ...patch };
+      });
+    } catch (error) {
+      if (error.status) return res.status(error.status).json({ error: error.message });
+      throw error;
+    }
+
+    invalidateUserCache(req.user.id);
+    if (oldPublicId) {
+      await storage.destroy(oldPublicId).catch(() => {});
+    }
+
+    res.json({
+      user: {
+        id: updatedUser.id,
+        nama: updatedUser.nama,
+        email: updatedUser.email,
+        role: updatedUser.role,
+        avatar_url: null,
+      },
+    });
   });
 
   router.patch("/password", requireLogin, limiters.passwordUser, async (req, res) => {

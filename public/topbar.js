@@ -205,6 +205,27 @@
     return ((b[0] || "?").charAt(0) + (b[1] || "").charAt(0)).toUpperCase();
   }
 
+  function isiAvatar(elemen, nama, avatarUrl) {
+    if (!elemen) return;
+    elemen.replaceChildren();
+    if (typeof avatarUrl === "string" && avatarUrl.startsWith("/") && !avatarUrl.startsWith("//")) {
+      const img = h("img", { class: "avatar-img", src: avatarUrl, alt: "" });
+      img.addEventListener("error", () => {
+        elemen.replaceChildren(document.createTextNode(inisial(nama)));
+      });
+      elemen.append(img);
+    } else {
+      elemen.textContent = inisial(nama);
+    }
+  }
+
+  function setAvatar(avatarUrl, nama) {
+    const namaAktif = nama || (document.querySelector(".user-name") && document.querySelector(".user-name").textContent) || "?";
+    document.querySelectorAll(".side-user .avatar, .user-btn .avatar").forEach((node) => {
+      isiAvatar(node, namaAktif, avatarUrl);
+    });
+  }
+
   // Data dashboard dipakai bersama (lencana lonceng dan halaman dashboard), jadi cukup satu permintaan.
   function dashboard(paksa = false) {
     if (!cacheDash || paksa) {
@@ -376,6 +397,9 @@
     const keluarSide = h("button", { class: "side-link side-logout", type: "button", title: "Keluar" },
       UI.ikon("log-out"), h("span", { class: "side-link-text" }, "Keluar"));
 
+    const sideAvatar = h("span", { class: "avatar", "aria-hidden": "true" });
+    isiAvatar(sideAvatar, user.nama, user.avatar_url);
+
     const sidebar = h("aside", { class: "sidebar", id: "sidebar", "aria-label": "Menu utama" },
       h("div", { class: "sidebar-top" }, brand, h("div", { class: "sidebar-top-actions" }, tombolCollapse, tutup)),
       h("p", { class: "sidebar-label" }, LABEL_RUANG[peranNavigasi] || LABEL_RUANG[user.role] || ""),
@@ -383,7 +407,7 @@
       h("div", { class: "sidebar-bottom" },
         keluarSide,
         h("a", { class: "side-user", href: "/profil.html", title: user.nama },
-          h("span", { class: "avatar", "aria-hidden": "true" }, inisial(user.nama)),
+          sideAvatar,
           h("div", {}, h("strong", {}, user.nama),
             h("span", { class: "peran" },
               peranNavigasi === "ketua" ? "Mahasiswa · Ketua Proyek" : LABEL_PERAN[user.role] || user.role)))));
@@ -801,10 +825,12 @@
 
     // Menu akun (pola disclosure)
     const avTone = typeof UI.avatarTone === "function" ? UI.avatarTone(user.nama) : "";
+    const topAvatar = h("span", { class: ("avatar " + avTone).trim(), "aria-hidden": "true" });
+    isiAvatar(topAvatar, user.nama, user.avatar_url);
     const tombolAkun = h("button", {
       class: "user-btn", type: "button", "aria-expanded": "false", "aria-controls": "menuPengguna",
     },
-      h("span", { class: ("avatar " + avTone).trim(), "aria-hidden": "true" }, inisial(user.nama)),
+      topAvatar,
       h("span", { class: "user-name" }, user.nama),
       UI.ikon("chevron-down"));
     const keluarMenu = h("button", { class: "menu-item", type: "button" }, UI.ikon("log-out"), "Keluar");
@@ -1164,13 +1190,12 @@
             location.reload();
             return;
           }
-          if (fresh.nama !== user.nama) {
+          if (fresh.nama !== user.nama || fresh.avatar_url !== user.avatar_url) {
             const nameEl = document.querySelector(".user-name");
-            const avatarEl = document.querySelector(".user-btn .avatar");
             const menuStrong = document.querySelector(".menu-info strong");
             if (nameEl) nameEl.textContent = fresh.nama;
-            if (avatarEl) avatarEl.textContent = inisial(fresh.nama);
             if (menuStrong) menuStrong.textContent = fresh.nama;
+            setAvatar(fresh.avatar_url, fresh.nama);
           }
         })
         .catch(() => {
@@ -1189,5 +1214,5 @@
     return { ...user, peranNavigasi };
   }
 
-  window.Topbar = { pasang, setKonteks, setPengingat, dashboard, dashboardCache, hapusCacheSesi };
+  window.Topbar = { pasang, setKonteks, setPengingat, setAvatar, dashboard, dashboardCache, hapusCacheSesi };
 })();

@@ -32,8 +32,15 @@
       <div class="profile-meta">
         <h2 id="profilNama">Memuat...</h2>
         <p id="profilEmail"></p>
+        <div class="profile-photo-actions">
+          <input id="inputAvatar" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+          <button class="btn btn-secondary btn-sm" id="btnGantiFoto" type="button">Ganti foto</button>
+          <button class="btn btn-quiet btn-danger btn-sm" id="btnHapusFoto" type="button" hidden>Hapus foto</button>
+          <span class="profile-photo-hint">PNG, JPG, atau WEBP · Maks. 2 MB</span>
+        </div>
       </div>
       <span class="badge badge-primary" id="profilPeran">Akun</span>
+      <div class="profile-hero-alert" id="pesanFoto" role="alert"></div>
     </section>
     <div class="dash-cols">
       <section class="panel" aria-labelledby="hProfil">
