@@ -15,6 +15,41 @@
   const daftar = $("daftar");
   const hasil = $("hasil");
   const statusMuat = $("statusMuat");
+  const filterSumber = $("filterSumber");
+  const filterBaca = $("filterBaca");
+  const btnTandaiSemua = $("btnTandaiSemua");
+
+  if (user.role === "mahasiswa" && filterSumber) {
+    filterSumber.hidden = false;
+  }
+
+  const STORAGE_KEY = `kontribusiq-notif-read-v1-${user.id}`;
+  const keyOf = (n) =>
+    typeof Topbar.notifKey === "function"
+      ? Topbar.notifKey(n)
+      : n.sumber === "tugas_individu"
+        ? `ind:${n.individual_task_id || ""}:${n.jenis || ""}`
+        : `proj:${n.project_id || ""}:task:${n.task_id || ""}:${n.jenis || ""}`;
+
+  function loadReadSet() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(arr) ? arr.filter((x) => typeof x === "string") : []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  function saveReadSet(set) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify([...set]));
+    } catch {
+      // Abaikan bila localStorage penuh/diblokir.
+    }
+  }
+
+  let readSet = loadReadSet();
 
   const FILTER = [
     ["semua", "Semua"],
@@ -22,19 +57,75 @@
     ["segera", "Segera"],
     ["tanpa_pembaruan", "Perlu update"],
   ];
-  const state = { filter: "semua" };
+  const state = { filter: "semua", sumber: "semua", baca: "semua" };
   let semua = [];
   let tombolPil = [];
 
+  function sumberOf(n) {
+    return n.sumber === "tugas_individu" ? "tugas_individu" : "proyek";
+  }
+
+  function sinkronLencana() {
+    const belum = semua.filter((n) => !readSet.has(keyOf(n))).length;
+    Topbar.setPengingat(belum);
+    if (btnTandaiSemua) btnTandaiSemua.hidden = belum === 0;
+  }
+
+  function pruneReadSet() {
+    const aktif = new Set(semua.map(keyOf));
+    let berubah = false;
+    for (const k of [...readSet]) {
+      if (!aktif.has(k)) {
+        readSet.delete(k);
+        berubah = true;
+      }
+    }
+    if (berubah) saveReadSet(readSet);
+  }
+
+  function setStatusBaca(kunci, dibaca) {
+    if (dibaca) readSet.add(kunci);
+    else readSet.delete(kunci);
+    saveReadSet(readSet);
+    sinkronLencana();
+    render();
+  }
+
   function item(n) {
     const j = JENIS_NOTIF[n.jenis] || JENIS_NOTIF.tanpa_pembaruan;
+    const kunci = keyOf(n);
+    const sudahBaca = readSet.has(kunci);
     const href =
       typeof n.href === "string" && n.href.startsWith("/") && !n.href.startsWith("//")
         ? n.href
         : "/proyek.html?id=" + n.project_id;
-    return el("a", { class: "rem-item rem-" + (n.jenis || "tanpa_pembaruan"), href },
-      badge(j.label, j.kelas, j.ikon),
+    const labelSumber = sumberOf(n) === "tugas_individu" ? "Tugas individu" : "Proyek";
+
+    const tautan = el("a", { class: "notif-link", href },
+      el("div", { class: "notif-badges" },
+        badge(j.label, j.kelas, j.ikon),
+        user.role === "mahasiswa" ? badge(labelSumber, sumberOf(n) === "tugas_individu" ? "badge-primary" : "") : null,
+        sudahBaca ? badge("Dibaca", "") : null),
       el("span", { class: "rem-text" }, n.pesan));
+
+    tautan.addEventListener("click", () => {
+      if (!readSet.has(kunci)) {
+        readSet.add(kunci);
+        saveReadSet(readSet);
+        sinkronLencana();
+      }
+    });
+
+    const btnBaca = el("button", {
+      type: "button",
+      class: "btn btn-quiet btn-sm notif-read-btn",
+      "aria-label": sudahBaca ? "Tandai belum dibaca" : "Tandai sudah dibaca",
+    }, sudahBaca ? "Belum dibaca" : "Tandai dibaca");
+    btnBaca.addEventListener("click", () => setStatusBaca(kunci, !sudahBaca));
+
+    return el("div", { class: `rem-item rem-${n.jenis || "tanpa_pembaruan"} notif-row${sudahBaca ? " is-read" : ""}` },
+      tautan,
+      btnBaca);
   }
 
   function render() {
@@ -45,13 +136,32 @@
       hasil.textContent = "";
       return;
     }
-    const items = semua.filter((n) => state.filter === "semua" || n.jenis === state.filter);
+
+    const items = semua.filter((n) => {
+      if (state.filter !== "semua" && n.jenis !== state.filter) return false;
+      if (state.sumber !== "semua" && sumberOf(n) !== state.sumber) return false;
+      const sudahBaca = readSet.has(keyOf(n));
+      if (state.baca === "belum" && sudahBaca) return false;
+      if (state.baca === "dibaca" && !sudahBaca) return false;
+      return true;
+    });
+
     if (!items.length) {
-      daftar.replaceChildren(kosong("check-circle", "Tidak ada pengingat untuk jenis ini."));
+      const btnReset = el("button", { type: "button", class: "btn btn-secondary btn-sm" }, "Reset filter");
+      btnReset.addEventListener("click", () => {
+        state.filter = "semua";
+        state.sumber = "semua";
+        state.baca = "semua";
+        if (filterSumber) filterSumber.value = "semua";
+        if (filterBaca) filterBaca.value = "semua";
+        render();
+      });
+      daftar.replaceChildren(kosong("check-circle", "Tidak ada pengingat yang cocok dengan filter.", btnReset));
     } else {
       daftar.replaceChildren(...items.map(item));
     }
-    hasil.textContent = `Menampilkan ${items.length} dari ${semua.length} pengingat`;
+    const belum = semua.filter((n) => !readSet.has(keyOf(n))).length;
+    hasil.textContent = `Menampilkan ${items.length} dari ${semua.length} pengingat (${belum} belum dibaca)`;
   }
 
   function bangunPil() {
@@ -67,12 +177,35 @@
     $("pillsJenis").replaceChildren(...tombolPil.map(([, b]) => b));
   }
 
+  if (filterSumber) {
+    filterSumber.addEventListener("change", () => {
+      state.sumber = filterSumber.value;
+      render();
+    });
+  }
+  if (filterBaca) {
+    filterBaca.addEventListener("change", () => {
+      state.baca = filterBaca.value;
+      render();
+    });
+  }
+  if (btnTandaiSemua) {
+    btnTandaiSemua.addEventListener("click", () => {
+      semua.forEach((n) => readSet.add(keyOf(n)));
+      saveReadSet(readSet);
+      sinkronLencana();
+      render();
+      UI.toast("Semua pengingat ditandai sudah dibaca.", "success");
+    });
+  }
+
   async function muat(paksa = false) {
     statusMuat.replaceChildren();
     const cached = !paksa && typeof Topbar.dashboardCache === "function" ? Topbar.dashboardCache() : null;
     if (cached && Array.isArray(cached.notifikasi)) {
       semua = cached.notifikasi;
-      Topbar.setPengingat(semua.length);
+      pruneReadSet();
+      sinkronLencana();
       bangunPil();
       render();
     } else {
@@ -81,7 +214,8 @@
     try {
       const d = await Topbar.dashboard(paksa);
       semua = d.notifikasi;
-      Topbar.setPengingat(semua.length);
+      pruneReadSet();
+      sinkronLencana();
       bangunPil();
       render();
     } catch (e) {

@@ -6,6 +6,7 @@ const path = require("node:path");
 const test = require("node:test");
 const { Readable } = require("node:stream");
 const authRouter = require("./auth");
+const projectsRouter = require("./projects");
 const { createAppLimiters, createMemoryRateLimitStore } = require("./rate-limit");
 const { createMockStore, createMemoryApp, listen } = require("./mock-store.helper");
 
@@ -50,6 +51,7 @@ function setupAvatarApp(store, storage) {
 
   return createMemoryApp((app) => {
     app.use("/api", authRouter.createRouter({ ...store, storage, requireLogin, limiters }));
+    app.use("/api/projects", projectsRouter.createRouter({ ...store, requireLogin, limiters }));
   });
 }
 
@@ -168,6 +170,53 @@ test("PATCH /api/profile saves optional academic identity fields with length val
     body: JSON.stringify({ nama: "Budi", bio: "x".repeat(241) }),
   });
   assert.equal(badRes.status, 400);
+});
+
+test("scoped /api/users/:userId/avatar allows teammates, assigned dosen, and admin while blocking outsiders", async (t) => {
+  const storage = createMemoryStorage();
+  await storage.upload(PNG_BYTES, { publicId: "kontribusiq/avatars/u_1_abc", format: "png" });
+
+  const store = createMockStore({
+    users: {
+      1: { id: 1, nama: "Ketua A", email: "a@x.com", role: "mahasiswa", status: "aktif", avatar_cloudinary_id: "kontribusiq/avatars/u_1_abc", avatar_format: "png", avatar_version: 3 },
+      2: { id: 2, nama: "Teman Proyek", email: "b@x.com", role: "mahasiswa", status: "aktif" },
+      3: { id: 3, nama: "Mahasiswa Luar", email: "c@x.com", role: "mahasiswa", status: "aktif" },
+      4: { id: 4, nama: "Dosen Pengampu", email: "d1@x.com", role: "dosen", status: "aktif" },
+      5: { id: 5, nama: "Dosen Lain", email: "d2@x.com", role: "dosen", status: "aktif" },
+      6: { id: 6, nama: "Admin", email: "adm@x.com", role: "admin", status: "aktif" },
+    },
+    courses: {
+      10: { id: 10, kode: "IF101", nama: "RPL", dosen_id: 4, aktif: true },
+      11: { id: 11, kode: "IF102", nama: "Basdat", dosen_id: 5, aktif: true },
+    },
+    projects: {
+      100: { id: 100, nama: "Proyek Tim A", deskripsi: "", deadline: null, course_id: 10, created_by: 1 },
+    },
+    project_members: {
+      "100_1": { project_id: 100, user_id: 1, peran_proyek: "ketua" },
+      "100_2": { project_id: 100, user_id: 2, peran_proyek: "anggota" },
+    },
+  });
+
+  const baseUrl = await listen(t, setupAvatarApp(store, storage));
+
+  // Project detail exposes avatar_url for member 1 and null for member 2
+  const projRes = await fetch(`${baseUrl}/api/projects/100`, { headers: { "x-user-id": "2" } });
+  assert.equal(projRes.status, 200);
+  const projData = await projRes.json();
+  const m1 = projData.anggota.find((m) => m.id === 1);
+  const m2 = projData.anggota.find((m) => m.id === 2);
+  assert.equal(m1.avatar_url, "/api/users/1/avatar?v=3");
+  assert.equal(m2.avatar_url, null);
+
+  // Teammate, assigned dosen, and admin can fetch member 1's avatar
+  assert.equal((await fetch(`${baseUrl}/api/users/1/avatar`, { headers: { "x-user-id": "2" } })).status, 200);
+  assert.equal((await fetch(`${baseUrl}/api/users/1/avatar`, { headers: { "x-user-id": "4" } })).status, 200);
+  assert.equal((await fetch(`${baseUrl}/api/users/1/avatar`, { headers: { "x-user-id": "6" } })).status, 200);
+
+  // Outsider student and unrelated dosen receive 404
+  assert.equal((await fetch(`${baseUrl}/api/users/1/avatar`, { headers: { "x-user-id": "3" } })).status, 404);
+  assert.equal((await fetch(`${baseUrl}/api/users/1/avatar`, { headers: { "x-user-id": "5" } })).status, 404);
 });
 
 test("profil page exposes interactive avatar cropper dialog and controls", () => {

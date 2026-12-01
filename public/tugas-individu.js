@@ -31,6 +31,9 @@
   const btnSimpanDlg = $("simpanDlgTugas");
   const formTugas = $("formTugas");
   const pesanForm = $("pesanForm");
+  const inputSubtugasBaru = $("inputSubtugasBaru");
+  const btnTambahSubtugas = $("btnTambahSubtugas");
+  const daftarSubtugasForm = $("daftarSubtugasForm");
 
   UI.pasangDialog(dlg);
 
@@ -69,6 +72,8 @@
     "Prioritas harus rendah, sedang, atau tinggi.": "prioritas",
     "Status harus belum_dikerjakan, sedang_dikerjakan, atau selesai.": "status",
     "Deskripsi tugas maksimal 2000 karakter.": "deskripsi",
+    "Tautan referensi harus diawali http:// atau https:// (maksimal 500 karakter).": "tautan_url",
+    "Format tautan referensi tidak valid.": "tautan_url",
   };
 
   const params = new URLSearchParams(location.search);
@@ -86,6 +91,7 @@
   let editId = null;
   let kpiSudahAnimasi = false;
   let hariIniServer = null;
+  let formSubtugas = [];
 
   const nowDate = new Date();
   const calState = {
@@ -408,6 +414,25 @@
     }
   }
 
+  async function toggleSubtugasInline(tugas, subId, selesaiBaru, checkbox) {
+    const salinan = (tugas.subtugas || []).map((s) =>
+      s.id === subId ? { ...s, selesai: selesaiBaru } : s
+    );
+    checkbox.disabled = true;
+    try {
+      await api(`/api/individual-tasks/${tugas.id}`, {
+        method: "PATCH",
+        body: { subtugas: salinan },
+      });
+      await muat();
+    } catch (e) {
+      checkbox.checked = !selesaiBaru;
+      UI.toast(e.message || "Gagal memperbarui sub-tugas.", "error");
+    } finally {
+      checkbox.disabled = false;
+    }
+  }
+
   function buatTabel(items) {
     const baris = items.map((t) => {
       const prio = LABEL_PRIORITAS[t.prioritas] || LABEL_PRIORITAS.sedang;
@@ -449,12 +474,47 @@
         t.is_terlambat ? el("span", { class: "status-sub" }, stAsli.label) : null
       );
 
+      const safeLink =
+        typeof t.tautan_url === "string" && /^https?:\/\//i.test(t.tautan_url)
+          ? el("div", { class: "individu-extras" },
+              el("a", {
+                class: "individu-link",
+                href: t.tautan_url,
+                target: "_blank",
+                rel: "noopener noreferrer",
+              }, UI.ikon("arrow-right"), "Buka tautan referensi"))
+          : null;
+
+      const subList = Array.isArray(t.subtugas) ? t.subtugas : [];
+      let subBox = null;
+      if (subList.length) {
+        const doneCount = subList.filter((s) => s.selesai).length;
+        const allDone = doneCount === subList.length;
+        const ul = el("ul", { class: "subtask-inline-list" },
+          ...subList.map((s) => {
+            const cb = el("input", { type: "checkbox", "aria-label": `Langkah ${s.teks}` });
+            cb.checked = Boolean(s.selesai);
+            cb.addEventListener("change", () => toggleSubtugasInline(t, s.id, cb.checked, cb));
+            return el("li", { class: "subtask-inline-item" + (s.selesai ? " is-checked" : "") },
+              cb,
+              el("span", {}, s.teks));
+          })
+        );
+        subBox = el("details", { class: "subtask-details" },
+          el("summary", { class: allDone ? "is-complete" : "" },
+            UI.ikon("check-square"),
+            `${doneCount}/${subList.length} langkah`),
+          ul);
+      }
+
       return el("tr", { class: rowClass },
         el("th", { scope: "row", class: "cell-nama" },
           el("div", { class: "individu-title" },
             el("strong", {}, t.judul),
             t.mata_kuliah ? el("span", { class: "individu-course" }, t.mata_kuliah) : null),
-          t.deskripsi ? el("p", { class: "individu-desc" }, t.deskripsi) : null),
+          t.deskripsi ? el("p", { class: "individu-desc" }, t.deskripsi) : null,
+          safeLink,
+          subBox),
         el("td", { "data-label": "Deadline" },
           el("div", {},
             el("div", { class: "deadline-main" },
@@ -516,16 +576,69 @@
     hasilEl.textContent = `Menampilkan ${items.length} dari ${semua.length} tugas individu`;
   }
 
+  function renderSubtugasForm() {
+    if (!daftarSubtugasForm) return;
+    daftarSubtugasForm.replaceChildren(
+      ...formSubtugas.map((s, idx) => {
+        const cb = el("input", { type: "checkbox" });
+        cb.checked = Boolean(s.selesai);
+        cb.addEventListener("change", () => {
+          formSubtugas[idx].selesai = cb.checked;
+          renderSubtugasForm();
+        });
+        const btnHapus = el("button", {
+          type: "button",
+          class: "icon-btn",
+          "aria-label": `Hapus langkah ${s.teks}`,
+        }, UI.ikon("x"));
+        btnHapus.addEventListener("click", () => {
+          formSubtugas.splice(idx, 1);
+          renderSubtugasForm();
+        });
+        return el("li", { class: "subtask-form-item" + (s.selesai ? " is-checked" : "") },
+          el("label", { class: "subtask-form-label" }, cb, el("span", {}, s.teks)),
+          btnHapus);
+      })
+    );
+  }
+
+  function tambahSubtugasDariInput() {
+    if (!inputSubtugasBaru) return;
+    const teks = inputSubtugasBaru.value.trim();
+    if (!teks) return;
+    if (formSubtugas.length >= 20) {
+      UI.toast("Maksimal 20 langkah sub-tugas.", "warning");
+      return;
+    }
+    formSubtugas.push({ id: `s_${Date.now()}_${formSubtugas.length + 1}`, teks, selesai: false });
+    inputSubtugasBaru.value = "";
+    renderSubtugasForm();
+    inputSubtugasBaru.focus();
+  }
+
+  if (btnTambahSubtugas) btnTambahSubtugas.addEventListener("click", tambahSubtugasDariInput);
+  if (inputSubtugasBaru) {
+    inputSubtugasBaru.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        tambahSubtugasDariInput();
+      }
+    });
+  }
+
   function tutupDialog() {
     formTugas.reset();
     UI.bersihkanGalat(formTugas);
     pesanForm.replaceChildren();
     editId = null;
+    formSubtugas = [];
+    renderSubtugasForm();
     if (dlg.open) dlg.close();
   }
 
   function bukaDialogTambah() {
     editId = null;
+    formSubtugas = [];
     formTugas.reset();
     UI.bersihkanGalat(formTugas);
     pesanForm.replaceChildren();
@@ -533,12 +646,15 @@
     btnSimpanDlg.textContent = "Simpan tugas";
     formTugas.elements.prioritas.value = "sedang";
     formTugas.elements.status.value = "belum_dikerjakan";
+    if (formTugas.elements.tautan_url) formTugas.elements.tautan_url.value = "";
+    renderSubtugasForm();
     dlg.showModal();
     formTugas.elements.judul.focus();
   }
 
   function bukaDialogEdit(t) {
     editId = t.id;
+    formSubtugas = Array.isArray(t.subtugas) ? t.subtugas.map((s) => ({ ...s })) : [];
     formTugas.reset();
     UI.bersihkanGalat(formTugas);
     pesanForm.replaceChildren();
@@ -551,6 +667,8 @@
     formTugas.elements.prioritas.value = t.prioritas || "sedang";
     formTugas.elements.status.value = t.status || "belum_dikerjakan";
     formTugas.elements.deskripsi.value = t.deskripsi || "";
+    if (formTugas.elements.tautan_url) formTugas.elements.tautan_url.value = t.tautan_url || "";
+    renderSubtugasForm();
     dlg.showModal();
     formTugas.elements.judul.focus();
   }
@@ -562,6 +680,7 @@
     const deadlineTanggal = formTugas.elements.deadline_tanggal.value.trim();
     const deadlineWaktu = formTugas.elements.deadline_waktu.value.trim();
     const deskripsi = formTugas.elements.deskripsi.value.trim();
+    const tautanUrl = formTugas.elements.tautan_url ? formTugas.elements.tautan_url.value.trim() : "";
 
     if (!judul) galat.judul = "Judul tugas wajib diisi.";
     else if (judul.length > 150) galat.judul = "Judul tugas maksimal 150 karakter.";
@@ -578,6 +697,12 @@
     }
 
     if (deskripsi.length > 2000) galat.deskripsi = "Deskripsi tugas maksimal 2000 karakter.";
+
+    if (tautanUrl) {
+      if (tautanUrl.length > 500 || !/^https?:\/\/\S+$/i.test(tautanUrl)) {
+        galat.tautan_url = "Tautan referensi harus diawali http:// atau https://.";
+      }
+    }
 
     return galat;
   }
@@ -597,6 +722,10 @@
       return;
     }
 
+    if (inputSubtugasBaru && inputSubtugasBaru.value.trim()) {
+      tambahSubtugasDariInput();
+    }
+
     const payload = {
       judul: formTugas.elements.judul.value.trim(),
       mata_kuliah: formTugas.elements.mata_kuliah.value.trim(),
@@ -605,6 +734,8 @@
       prioritas: formTugas.elements.prioritas.value,
       status: formTugas.elements.status.value,
       deskripsi: formTugas.elements.deskripsi.value.trim(),
+      tautan_url: formTugas.elements.tautan_url ? formTugas.elements.tautan_url.value.trim() || null : null,
+      subtugas: formSubtugas.map((s) => ({ id: s.id, teks: s.teks, selesai: Boolean(s.selesai) })),
     };
 
     const isEdit = editId !== null;

@@ -276,7 +276,8 @@
         : el("p", { class: "muted" }, "Tidak ada proyek dalam lingkup pengampuan.");
       daftar.replaceChildren(
         el("section", { class: "panel" },
-          el("div", { class: "panel-head" }, el("h2", {}, student.nama)),
+          el("div", { class: "panel-head" },
+            el("div", { class: "student-cell" }, K.avatar ? K.avatar(student.nama, student.avatar_url) : null, el("h2", {}, student.nama))),
           el("div", { class: "panel-body" },
             el("p", {}, student.email),
             el("p", {}, badge(student.status === "aktif" ? "Aktif" : "Nonaktif", student.status === "aktif" ? "badge-success" : "badge-error")),
@@ -302,7 +303,9 @@
       const baris = items.map((student) =>
         el("tr", {},
           el("th", { scope: "row", class: "cell-nama" },
-            el("a", { href: `/daftar-proyek.html?view=mahasiswa&student=${encodeURIComponent(student.id)}` }, student.nama)),
+            el("div", { class: "student-cell" },
+              K.avatar ? K.avatar(student.nama, student.avatar_url) : null,
+              el("a", { href: `/daftar-proyek.html?view=mahasiswa&student=${encodeURIComponent(student.id)}` }, student.nama))),
           el("td", { "data-label": "Email" }, student.email),
           el("td", { "data-label": "Proyek" },
             ...student.proyek.map((project, index) => [

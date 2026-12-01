@@ -2,10 +2,11 @@ const express = require("express");
 const store = require("./store");
 const { createRequireLogin, requireRole } = require("./auth-middleware");
 const { isStudentRole } = require("./access");
-const { readString } = require("./security");
+const { readString, isSafeHttpUrl } = require("./security");
 const { createAppLimiters } = require("./rate-limit");
 
 const MAX_INDIVIDUAL_TASKS = 200;
+const MAX_SUBTASKS = 20;
 const BATAS_SEGERA = 3;
 const VALID_PRIORITIES = new Set(["rendah", "sedang", "tinggi"]);
 const VALID_STATUSES = new Set(["belum_dikerjakan", "sedang_dikerjakan", "selesai"]);
@@ -87,8 +88,15 @@ function enrichIndividualTask(task, nowParts) {
   const isHariIni = task.deadline_tanggal === nowParts.tanggal;
   const isSegera = !selesai && !isTerlambat && sisaHari >= 0 && sisaHari <= BATAS_SEGERA;
 
+  const subtugas = Array.isArray(task.subtugas) ? task.subtugas : [];
+  const subtugasSelesai = subtugas.filter((s) => Boolean(s && s.selesai)).length;
+
   return {
     ...task,
+    tautan_url: task.tautan_url || null,
+    subtugas,
+    subtugas_total: subtugas.length,
+    subtugas_selesai: subtugasSelesai,
     is_terlambat: isTerlambat,
     is_hari_ini: isHariIni,
     is_segera: isSegera,
@@ -216,6 +224,52 @@ function createRouter({
       }
     }
 
+    if (!parsial || src.tautan_url !== undefined) {
+      const urlRes = readString(src.tautan_url);
+      if (!urlRes.ok) return { error: "Format tautan referensi tidak valid." };
+      const rawUrl = urlRes.value.trim();
+      if (rawUrl && !isSafeHttpUrl(rawUrl, 500)) {
+        return { error: "Tautan referensi harus diawali http:// atau https:// (maksimal 500 karakter)." };
+      }
+      hasil.tautan_url = rawUrl || null;
+    }
+
+    if (!parsial || src.subtugas !== undefined) {
+      if (src.subtugas === undefined || src.subtugas === null) {
+        if (!parsial) hasil.subtugas = [];
+        else return { error: "Format daftar sub-tugas tidak valid." };
+      } else {
+        if (!Array.isArray(src.subtugas)) {
+          return { error: "Format daftar sub-tugas tidak valid." };
+        }
+        if (src.subtugas.length > MAX_SUBTASKS) {
+          return { error: `Jumlah sub-tugas maksimal ${MAX_SUBTASKS} langkah.` };
+        }
+        const bersih = [];
+        const seenIds = new Set();
+        for (let i = 0; i < src.subtugas.length; i++) {
+          const item = src.subtugas[i];
+          if (!item || typeof item !== "object" || Array.isArray(item)) {
+            return { error: "Format item sub-tugas tidak valid." };
+          }
+          const teksRes = readString(item.teks);
+          if (!teksRes.ok) return { error: "Format teks sub-tugas tidak valid." };
+          const teks = teksRes.value.trim();
+          if (!teks) return { error: "Teks sub-tugas tidak boleh kosong." };
+          if (teks.length > 150) return { error: "Teks sub-tugas maksimal 150 karakter." };
+          if (item.selesai !== undefined && typeof item.selesai !== "boolean") {
+            return { error: "Status selesai sub-tugas harus boolean." };
+          }
+          const idRes = readString(item.id);
+          let itemId = idRes.ok && idRes.value.trim() ? idRes.value.trim().slice(0, 40) : `s${i + 1}`;
+          while (seenIds.has(itemId)) itemId = `${itemId}_${i + 1}`;
+          seenIds.add(itemId);
+          bersih.push({ id: itemId, teks, selesai: Boolean(item.selesai) });
+        }
+        hasil.subtugas = bersih;
+      }
+    }
+
     return { hasil };
   }
 
@@ -271,6 +325,8 @@ function createRouter({
           deadline_waktu: values.deadline_waktu,
           prioritas: values.prioritas,
           status: values.status,
+          tautan_url: values.tautan_url,
+          subtugas: values.subtugas,
           completed_at: values.status === "selesai" ? timestamp : null,
           created_at: timestamp,
           updated_at: timestamp,
@@ -316,7 +372,12 @@ function createRouter({
         }
 
         const lama = taskSnap.data();
-        const perubahan = Object.entries(v.hasil).filter(([key, value]) => lama[key] !== value);
+        const perubahan = Object.entries(v.hasil).filter(([key, value]) => {
+          if (key === "subtugas") {
+            return JSON.stringify(Array.isArray(lama.subtugas) ? lama.subtugas : []) !== JSON.stringify(value);
+          }
+          return (lama[key] ?? null) !== (value ?? null);
+        });
         if (!perubahan.length) {
           throw httpError(400, "Tidak ada perubahan.");
         }

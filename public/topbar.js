@@ -130,7 +130,34 @@
   const SHELL_KEY = "kontribusiq-shell-v1";
   const DASH_KEY = "kontribusiq-dash-v1";
   const WIPE_KEY = "kontribusiq-wipe-v1";
+  const NOTIF_READ_PREFIX = "kontribusiq-notif-read-v1-";
   const SHELL_TTL_MS = 5 * 60 * 1000;
+
+  function notifKey(n) {
+    if (!n || typeof n !== "object") return "";
+    if (n.sumber === "tugas_individu") {
+      return `ind:${n.individual_task_id || ""}:${n.jenis || ""}`;
+    }
+    return `proj:${n.project_id || ""}:task:${n.task_id || ""}:${n.jenis || ""}`;
+  }
+
+  function bacaNotifDibaca(userId) {
+    if (!userId) return new Set();
+    try {
+      const raw = localStorage.getItem(NOTIF_READ_PREFIX + userId);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(parsed) ? parsed.filter((x) => typeof x === "string") : []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  function hitungBelumDibaca(notifikasi, userId = activeUserId) {
+    if (!Array.isArray(notifikasi) || !notifikasi.length) return 0;
+    const dibaca = bacaNotifDibaca(userId);
+    if (!dibaca.size) return notifikasi.length;
+    return notifikasi.filter((n) => !dibaca.has(notifKey(n))).length;
+  }
   const DASH_TTL_MS = 60 * 1000;
   const WIPE_TTL_MS = 4000;
   let wipeEl = null;
@@ -247,7 +274,7 @@
         }
         const shell = bacaStore(SHELL_KEY);
         if (shell && shell.user && shell.user.id === activeUserId && Array.isArray(data.notifikasi)) {
-          simpanShellCache(shell.user, shell.peranNavigasi, data.notifikasi.length);
+          simpanShellCache(shell.user, shell.peranNavigasi, hitungBelumDibaca(data.notifikasi, activeUserId));
         }
         return data;
       });
@@ -1166,7 +1193,7 @@
       setPengingat(notifCount);
     }
     if (peranNavigasi === "mahasiswa" || peranNavigasi === "ketua" || user.role === "dosen") {
-      dashboard().then((d) => setPengingat(d.notifikasi.length)).catch((error) => {
+      dashboard().then((d) => setPengingat(hitungBelumDibaca(d.notifikasi, user.id))).catch((error) => {
         console.error("Pengingat gagal dimuat.", error);
       });
     }
@@ -1214,5 +1241,5 @@
     return { ...user, peranNavigasi };
   }
 
-  window.Topbar = { pasang, setKonteks, setPengingat, setAvatar, dashboard, dashboardCache, hapusCacheSesi };
+  window.Topbar = { pasang, setKonteks, setPengingat, setAvatar, notifKey, hitungBelumDibaca, dashboard, dashboardCache, hapusCacheSesi };
 })();

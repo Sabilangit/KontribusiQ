@@ -62,5 +62,22 @@ window.K = (() => {
     return el("button", { type: "button", class: "pill", "aria-pressed": String(aktif) }, label);
   }
 
-  return { LABEL_PERAN, STATUS_TUGAS, JENIS_NOTIF, badge, tgl, progres, skeleton, kosong, alertGalat, statusProyek, terlambatSaya, pill };
+  function avatar(nama, avatarUrl) {
+    const bagian = String(nama || "").trim().split(/\s+/).filter(Boolean);
+    const inisial = ((bagian[0] || "?").charAt(0) + (bagian[1] || "").charAt(0)).toUpperCase();
+    const tone = window.UI && typeof UI.avatarTone === "function" ? UI.avatarTone(nama) : "";
+    const span = el("span", { class: ("avatar " + tone).trim(), "aria-hidden": "true" });
+    if (typeof avatarUrl === "string" && avatarUrl.startsWith("/") && !avatarUrl.startsWith("//")) {
+      const img = el("img", { class: "avatar-img", src: avatarUrl, alt: "" });
+      img.addEventListener("error", () => {
+        span.replaceChildren(document.createTextNode(inisial));
+      });
+      span.append(img);
+    } else {
+      span.textContent = inisial;
+    }
+    return span;
+  }
+
+  return { LABEL_PERAN, STATUS_TUGAS, JENIS_NOTIF, badge, tgl, progres, skeleton, kosong, alertGalat, statusProyek, terlambatSaya, pill, avatar };
 })();

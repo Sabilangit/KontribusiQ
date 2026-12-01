@@ -126,6 +126,134 @@ button.cal-task {
   font: inherit;
 }
 
+/* Tautan & Checklist Sub-tugas */
+.individu-extras {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  margin-top: 6px;
+}
+.individu-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--primary);
+  text-decoration: none;
+}
+.individu-link:hover {
+  text-decoration: underline;
+}
+.individu-link .icon {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+
+.subtask-details {
+  margin-top: 6px;
+}
+.subtask-details summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: var(--surface-sunken);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.subtask-details summary::-webkit-details-marker {
+  display: none;
+}
+.subtask-details summary.is-complete {
+  background: var(--success-bg);
+  color: var(--success);
+}
+.subtask-inline-list {
+  margin: 6px 0 0;
+  padding: 6px 0 0;
+  border-top: 1px solid var(--border-subtle);
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+.subtask-inline-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-xs);
+  color: var(--text);
+}
+.subtask-inline-item input[type="checkbox"] {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--primary);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.subtask-inline-item.is-checked span {
+  text-decoration: line-through;
+  color: var(--text-2);
+}
+
+.subtask-add-row {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+}
+.subtask-add-row .input {
+  flex: 1;
+  min-width: 0;
+}
+.subtask-form-list {
+  margin: var(--s-2) 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.subtask-form-list:empty {
+  display: none;
+}
+.subtask-form-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  padding: 6px var(--s-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-control);
+  background: var(--bg);
+  font-size: var(--fs-xs);
+}
+.subtask-form-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+  cursor: pointer;
+}
+.subtask-form-label input[type="checkbox"] {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--primary);
+  flex-shrink: 0;
+}
+.subtask-form-label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.subtask-form-item.is-checked span {
+  text-decoration: line-through;
+  color: var(--text-2);
+}
+
 @media (max-width: 767px) {
   .status-stack {
     align-items: flex-end;

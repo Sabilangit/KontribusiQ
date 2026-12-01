@@ -5,6 +5,7 @@ const multer = require("multer");
 const cloudinaryStorage = require("./cloudinary-storage");
 const store = require("./store");
 const { createRequireLogin, clearSession, getCachedUser, invalidateUserCache } = require("./auth-middleware");
+const { getAccessibleProjects } = require("./access");
 const { getSessionCookieOptions, readString } = require("./security");
 const { createAppLimiters } = require("./rate-limit");
 
@@ -48,7 +49,11 @@ function buildAvatarUrl(user) {
 function createRouter({
   find = store.find,
   get = store.get,
+  getMany = store.getMany,
   list = store.list,
+  listIn = store.listIn,
+  validId = store.validId,
+  getMember = store.getMember,
   createUnique = store.createUnique,
   update = store.update,
   transaction = store.transaction,
@@ -59,6 +64,7 @@ function createRouter({
   limiters = createAppLimiters(),
 } = {}) {
   const useUserCache = get === store.get;
+  const accessDeps = { get, getMany, list, listIn, validId, getMember };
   const router = express.Router();
 
   function masuk(req, res, user, status) {
@@ -271,15 +277,14 @@ function createRouter({
     });
   }
 
-  router.get("/profile/avatar", requireLogin, limiters.screenshotUser, async (req, res) => {
-    const user = useUserCache ? await getCachedUser(req.user.id) : await get("users", req.user.id);
-    if (!user || !user.avatar_cloudinary_id) {
+  async function streamUserAvatar(target, res) {
+    if (!target || !target.avatar_cloudinary_id) {
       return res.status(404).json({ error: "Foto profil tidak ditemukan." });
     }
-    const format = AVATAR_MIME[user.avatar_format] ? user.avatar_format : "png";
+    const format = AVATAR_MIME[target.avatar_format] ? target.avatar_format : "png";
     let asset;
     try {
-      asset = await storage.download(user.avatar_cloudinary_id, format);
+      asset = await storage.download(target.avatar_cloudinary_id, format);
     } catch (error) {
       console.error("Gagal mengambil foto profil:", error.message);
       return res.status(502).json({ error: "Gagal memuat foto profil." });
@@ -296,6 +301,37 @@ function createRouter({
       else res.destroy();
     });
     asset.stream.pipe(res);
+  }
+
+  router.get("/profile/avatar", requireLogin, limiters.screenshotUser, async (req, res) => {
+    const user = useUserCache ? await getCachedUser(req.user.id) : await get("users", req.user.id);
+    return streamUserAvatar(user, res);
+  });
+
+  router.get("/users/:userId/avatar", requireLogin, limiters.screenshotUser, async (req, res) => {
+    const targetId = validId(req.params.userId);
+    if (!targetId) return res.status(404).json({ error: "Foto profil tidak ditemukan." });
+
+    let boleh = req.user.id === targetId || req.user.role === "admin";
+    if (!boleh && req.user.role === "dosen") {
+      const [projects, targetMemberships] = await Promise.all([
+        getAccessibleProjects(req.user, accessDeps),
+        list("project_members", [["user_id", "==", targetId]]),
+      ]);
+      const accessibleIds = new Set(projects.map((p) => p.id));
+      boleh = targetMemberships.some((m) => accessibleIds.has(m.project_id));
+    } else if (!boleh && req.user.role === "mahasiswa") {
+      const [myMemberships, targetMemberships] = await Promise.all([
+        list("project_members", [["user_id", "==", req.user.id]]),
+        list("project_members", [["user_id", "==", targetId]]),
+      ]);
+      const myProjectIds = new Set(myMemberships.map((m) => m.project_id));
+      boleh = targetMemberships.some((m) => myProjectIds.has(m.project_id));
+    }
+
+    if (!boleh) return res.status(404).json({ error: "Foto profil tidak ditemukan." });
+    const target = useUserCache ? await getCachedUser(targetId) : await get("users", targetId);
+    return streamUserAvatar(target, res);
   });
 
   router.post("/profile/avatar", requireLogin, limiters.progressUser, terimaAvatar, async (req, res) => {

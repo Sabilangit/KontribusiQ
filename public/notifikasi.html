@@ -22,10 +22,32 @@
     <nav class="crumbs" aria-label="Breadcrumb">
       <span>Ruang mahasiswa</span><span aria-hidden="true">/</span><span aria-current="page">Notifikasi</span>
     </nav>
-    <h1 class="dash-title">Notifikasi.</h1>
-    <p class="dash-lead">Pengingat dihitung otomatis dari deadline dan progres tugas setiap kali halaman dibuka. Tidak ada pengiriman lewat email atau notifikasi push.</p>
+    <div class="head-row">
+      <div>
+        <h1 class="dash-title">Notifikasi.</h1>
+        <p class="dash-lead">Pengingat dihitung otomatis dari deadline dan progres tugas proyek maupun tugas individu.</p>
+      </div>
+      <button class="btn btn-secondary btn-sm" id="btnTandaiSemua" type="button" hidden>
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#check"/></svg>Tandai semua dibaca
+      </button>
+    </div>
 
     <div class="pills" id="pillsJenis" role="group" aria-label="Filter berdasarkan jenis"></div>
+
+    <div class="toolbar">
+      <label class="sr-only" for="filterSumber">Filter sumber pengingat</label>
+      <select class="input" id="filterSumber" aria-label="Filter sumber pengingat" hidden>
+        <option value="semua">Semua sumber</option>
+        <option value="proyek">Tugas proyek</option>
+        <option value="tugas_individu">Tugas individu</option>
+      </select>
+      <label class="sr-only" for="filterBaca">Filter status baca</label>
+      <select class="input" id="filterBaca" aria-label="Filter status baca">
+        <option value="semua">Semua pengingat</option>
+        <option value="belum">Belum dibaca</option>
+        <option value="dibaca">Sudah dibaca</option>
+      </select>
+    </div>
 
     <div id="statusMuat" role="status"></div>
 

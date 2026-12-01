@@ -691,8 +691,18 @@ window.Proyek = (() => {
       }
       const baris = ctx.anggota.map((a) => {
         const avTone = typeof UI.avatarTone === "function" ? UI.avatarTone(a.nama) : "";
+        const av = el("span", { class: ("avatar " + avTone).trim(), "aria-hidden": "true" });
+        if (typeof a.avatar_url === "string" && a.avatar_url.startsWith("/") && !a.avatar_url.startsWith("//")) {
+          const img = el("img", { class: "avatar-img", src: a.avatar_url, alt: "" });
+          img.addEventListener("error", () => {
+            av.replaceChildren(document.createTextNode(inisial(a.nama)));
+          });
+          av.append(img);
+        } else {
+          av.textContent = inisial(a.nama);
+        }
         return el("div", { class: "member-row" },
-          el("span", { class: ("avatar " + avTone).trim(), "aria-hidden": "true" }, inisial(a.nama)),
+          av,
           el("div", { class: "member-info" }, el("strong", {}, a.nama), el("small", {}, a.email)),
           badge(LABEL_PERAN[a.peran_proyek] || a.peran_proyek, a.peran_proyek === "ketua" ? "badge-primary" : ""));
       });

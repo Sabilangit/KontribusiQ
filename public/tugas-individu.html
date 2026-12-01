@@ -125,7 +125,21 @@
 
         <div class="field">
           <label class="field-label" for="inputDeskripsi">Deskripsi / catatan <span class="opsional">(opsional)</span></label>
-          <textarea class="input" id="inputDeskripsi" name="deskripsi" rows="3" maxlength="2000" placeholder="Tambahkan rincian tugas, link referensi, atau catatan pengumpulan..."></textarea>
+          <textarea class="input" id="inputDeskripsi" name="deskripsi" rows="3" maxlength="2000" placeholder="Tambahkan rincian tugas atau catatan pengumpulan..."></textarea>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="inputTautan">Tautan referensi / LMS <span class="opsional">(opsional)</span></label>
+          <input class="input" id="inputTautan" name="tautan_url" type="url" maxlength="500" autocomplete="off" placeholder="https://classroom.google.com/...">
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="inputSubtugasBaru">Checklist sub-tugas <span class="opsional">(opsional, maks. 20)</span></label>
+          <div class="subtask-add-row">
+            <input class="input" id="inputSubtugasBaru" type="text" maxlength="150" autocomplete="off" placeholder="Tambah langkah (mis. Cari referensi, Buat draf)...">
+            <button class="btn btn-secondary btn-sm" id="btnTambahSubtugas" type="button">Tambah</button>
+          </div>
+          <ul class="subtask-form-list" id="daftarSubtugasForm" aria-label="Daftar langkah sub-tugas"></ul>
         </div>
       </div>
       <div class="dialog-foot">

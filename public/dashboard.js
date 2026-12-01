@@ -296,7 +296,9 @@
       tampilPerhatian(d.notifikasi);
       tampilProgres(d.tugas_saya);
       tampilTugasIndividu(d.tugas_individu_segera, d.tugas_individu_ringkasan);
-      Topbar.setPengingat(d.notifikasi.length);
+      Topbar.setPengingat(
+        typeof Topbar.hitungBelumDibaca === "function" ? Topbar.hitungBelumDibaca(d.notifikasi, user.id) : d.notifikasi.length
+      );
     }
     tampilProyek(d.proyek);
     kpiSudahAnimasi = true;

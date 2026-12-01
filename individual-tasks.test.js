@@ -431,9 +431,80 @@ test("Dashboard integrates student Tugas Individu notifications and summary with
   assert.deepEqual(dashAdmin.tugas_individu_segera, []);
 });
 
+test("Tugas Individu supports optional reference URL and subtasks checklist with validation", async (t) => {
+  const store = createMockStore({
+    users: {
+      1: { id: 1, nama: "Budi", email: "budi@x.com", role: "mahasiswa", status: "aktif" },
+    },
+  });
+  const baseUrl = await listen(t, setupApp(store));
+  const headers = { "x-user-id": "1", "content-type": "application/json" };
+
+  // Create with valid URL + subtasks
+  const createRes = await fetch(`${baseUrl}/api/individual-tasks`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      judul: "Makalah AI",
+      deadline_tanggal: "2026-12-10",
+      tautan_url: "https://classroom.google.com/c/123",
+      subtugas: [
+        { id: "s1", teks: "Cari jurnal", selesai: true },
+        { id: "s2", teks: "Tulis draf", selesai: false },
+      ],
+    }),
+  });
+  assert.equal(createRes.status, 201);
+  const created = (await createRes.json()).tugas;
+  assert.equal(created.tautan_url, "https://classroom.google.com/c/123");
+  assert.equal(created.subtugas_total, 2);
+  assert.equal(created.subtugas_selesai, 1);
+
+  // Toggle subtask via PATCH
+  const patchRes = await fetch(`${baseUrl}/api/individual-tasks/${created.id}`, {
+    method: "PATCH",
+    headers,
+    body: JSON.stringify({
+      subtugas: [
+        { id: "s1", teks: "Cari jurnal", selesai: true },
+        { id: "s2", teks: "Tulis draf", selesai: true },
+      ],
+    }),
+  });
+  assert.equal(patchRes.status, 200);
+  const patched = (await patchRes.json()).tugas;
+  assert.equal(patched.subtugas_selesai, 2);
+
+  // Reject unsafe URL protocol
+  const badUrlRes = await fetch(`${baseUrl}/api/individual-tasks`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      judul: "XSS URL",
+      deadline_tanggal: "2026-12-10",
+      tautan_url: "javascript:alert(1)",
+    }),
+  });
+  assert.equal(badUrlRes.status, 400);
+
+  // Reject > 20 subtasks
+  const tooManySubs = Array.from({ length: 21 }, (_, i) => ({ teks: `Langkah ${i + 1}`, selesai: false }));
+  const badSubRes = await fetch(`${baseUrl}/api/individual-tasks`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      judul: "Terlalu banyak langkah",
+      deadline_tanggal: "2026-12-10",
+      subtugas: tooManySubs,
+    }),
+  });
+  assert.equal(badSubRes.status, 400);
+});
+
 test("Tugas Individu static page and topbar navigation wiring stay role-scoped", () => {
   const html = fs.readFileSync(path.join(__dirname, "public", "tugas-individu.html"), "utf8");
   const dashHtml = fs.readFileSync(path.join(__dirname, "public", "dashboard.html"), "utf8");
+  const notifHtml = fs.readFileSync(path.join(__dirname, "public", "notifikasi.html"), "utf8");
   const topbar = fs.readFileSync(path.join(__dirname, "public", "topbar.js"), "utf8");
   const panduan = fs.readFileSync(path.join(__dirname, "public", "panduan.js"), "utf8");
   const tour = fs.readFileSync(path.join(__dirname, "public", "tour.js"), "utf8");
@@ -443,11 +514,16 @@ test("Tugas Individu static page and topbar navigation wiring stay role-scoped",
   assert.match(html, /id="kpis"/);
   assert.match(html, /id="kalenderDeadline"/);
   assert.match(html, /id="daftarMataKuliah"/);
+  assert.match(html, /id="inputTautan"/);
+  assert.match(html, /id="inputSubtugasBaru"/);
   assert.match(html, /id="filterPrioritas"/);
   assert.match(html, /id="urutkan"/);
   assert.match(html, /src="tugas-individu\.js"/);
 
   assert.match(dashHtml, /id="daftarIndividuDash"/);
+  assert.match(notifHtml, /id="filterSumber"/);
+  assert.match(notifHtml, /id="filterBaca"/);
+  assert.match(notifHtml, /id="btnTandaiSemua"/);
   assert.match(topbar, /kunci:\s*"tugas-individu"/);
   assert.match(topbar, /href:\s*"\/tugas-individu\.html"/);
   assert.match(panduan, /Tugas Individu/);

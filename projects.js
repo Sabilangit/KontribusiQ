@@ -8,6 +8,11 @@ const { createAppLimiters } = require("./rate-limit");
 const MAX_PROJECT_MEMBERS = 20;
 const MAX_PAGE_LIMIT = 200;
 
+function buildUserAvatarUrl(user) {
+  if (!user || !user.avatar_cloudinary_id) return null;
+  return `/api/users/${user.id}/avatar?v=${user.avatar_version || 1}`;
+}
+
 function httpError(status, message) {
   const err = new Error(message);
   err.status = status;
@@ -67,6 +72,7 @@ function createRouter({
           nama: userRecord.nama,
           email: userRecord.email,
           status: userRecord.status || "aktif",
+          avatar_url: buildUserAvatarUrl(userRecord),
           proyek: [],
         });
       }
@@ -208,6 +214,7 @@ function createRouter({
               nama: user.nama,
               email: user.email,
               peran_proyek: membership.peran_proyek,
+              avatar_url: buildUserAvatarUrl(user),
             }
           : null;
       })
