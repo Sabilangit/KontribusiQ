@@ -32,6 +32,13 @@
     { teks: "Selesai", href: "/tugas-saya.html?filter=selesai", query: ["filter", "selesai"] },
     { teks: "Terlambat", href: "/tugas-saya.html?filter=terlambat", query: ["filter", "terlambat"] },
   ];
+  const TUGAS_INDIVIDU_SUBMENU = [
+    { teks: "Semua Tugas", href: "/tugas-individu.html" },
+    { teks: "Belum Dikerjakan", href: "/tugas-individu.html?status=belum_dikerjakan", query: ["status", "belum_dikerjakan"] },
+    { teks: "Sedang Dikerjakan", href: "/tugas-individu.html?status=sedang_dikerjakan", query: ["status", "sedang_dikerjakan"] },
+    { teks: "Selesai", href: "/tugas-individu.html?status=selesai", query: ["status", "selesai"] },
+    { teks: "Terlambat", href: "/tugas-individu.html?status=terlambat", query: ["status", "terlambat"] },
+  ];
   const MENU = {
     mahasiswa: [
       { ...DASH, teks: "Dashboard" },
@@ -45,6 +52,10 @@
       {
         kunci: "tugas", teks: "Tugas Saya", href: "/tugas-saya.html", ikon: "clipboard-check",
         submenu: TUGAS_SUBMENU,
+      },
+      {
+        kunci: "tugas-individu", teks: "Tugas Individu", href: "/tugas-individu.html", ikon: "check-square",
+        submenu: TUGAS_INDIVIDU_SUBMENU,
       },
       { kunci: "notifikasi", teks: "Notifikasi", href: "/notifikasi.html", ikon: "bell" },
       PROFIL,
@@ -62,6 +73,10 @@
       {
         kunci: "tugas", teks: "Tugas Saya", href: "/tugas-saya.html", ikon: "clipboard-check",
         submenu: TUGAS_SUBMENU,
+      },
+      {
+        kunci: "tugas-individu", teks: "Tugas Individu", href: "/tugas-individu.html", ikon: "check-square",
+        submenu: TUGAS_INDIVIDU_SUBMENU,
       },
       { kunci: "notifikasi", teks: "Notifikasi", href: "/notifikasi.html", ikon: "bell" },
       PROFIL,
@@ -588,13 +603,22 @@
       }
     }
     if (user.role === "mahasiswa") {
-      itemStatis.push({
-        grup: "Aksi cepat",
-        label: "Buat proyek baru",
-        detail: "Buka formulir proyek baru di Dashboard",
-        ikon: "plus",
-        href: "/dashboard.html#proyek-baru",
-      });
+      itemStatis.push(
+        {
+          grup: "Aksi cepat",
+          label: "Buat proyek baru",
+          detail: "Buka formulir proyek baru di Dashboard",
+          ikon: "plus",
+          href: "/dashboard.html#proyek-baru",
+        },
+        {
+          grup: "Aksi cepat",
+          label: "Tambah tugas individu",
+          detail: "Catat tugas akademik pribadimu di Tugas Individu",
+          ikon: "check-square",
+          href: "/tugas-individu.html?action=add",
+        }
+      );
     }
     itemStatis.push(
       {
@@ -733,7 +757,7 @@
               grup: "Hasil pencarian",
               label: r.label,
               detail: `${r.type} · ${r.detail}`,
-              ikon: r.type === "Tugas" ? "clipboard-check" : r.type === "Proyek" ? "folder" : "search",
+              ikon: r.type === "Tugas Individu" ? "check-square" : r.type === "Tugas" ? "clipboard-check" : r.type === "Proyek" ? "folder" : "search",
               href: r.href,
             }));
           gambarCmd(mapped, false);
@@ -921,6 +945,7 @@
       dashboard: "Beranda",
       proyek: "Proyek",
       tugas: "Tugas",
+      "tugas-individu": "Individu",
       notifikasi: "Notif",
       mahasiswa: "Mahasiswa",
       laporan: "Laporan",

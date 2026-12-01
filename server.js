@@ -20,6 +20,7 @@ const reportRoutes = require("./laporan");
 const dashboardRoutes = require("./dashboard");
 const adminRoutes = require("./admin-routes");
 const searchRoutes = require("./search-routes");
+const individualTaskRoutes = require("./individual-tasks");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -113,6 +114,7 @@ app.use("/api/projects/:projectId/report", reportRoutes);
 app.use("/api/projects", projectRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/search", searchRoutes);
+app.use("/api/individual-tasks", individualTaskRoutes);
 
 // Lindungi halaman HTML admin (butuh session) lalu sajikan file HTML-nya bila lolos.
 app.use(createAdminPageGuard());

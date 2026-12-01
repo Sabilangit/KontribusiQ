@@ -32,7 +32,8 @@ function createRouter({
     if (q.length < 2) return res.json({ results: [] });
 
     const isAdmin = req.user.role === "admin";
-    const [projects, adminQueries] = await Promise.all([
+    const isStudent = req.user.role === "mahasiswa";
+    const [projects, adminQueries, individualTasks] = await Promise.all([
       getAccessibleProjects(req.user, deps),
       isAdmin
         ? Promise.all([
@@ -45,6 +46,7 @@ function createRouter({
             collection("users").orderBy("id", "asc").limit(ADMIN_USER_SCAN_LIMIT + 1).get(),
           ])
         : Promise.resolve(null),
+      isStudent ? list("individual_tasks", [["user_id", "==", req.user.id]]) : Promise.resolve([]),
     ]);
 
     const matchedUsers = [];
@@ -89,19 +91,51 @@ function createRouter({
       }
     }
 
+    const matchedIndividualTasks = [];
+    if (isStudent) {
+      for (const task of individualTasks) {
+        if (
+          String(task.judul || "").toLowerCase().includes(q) ||
+          String(task.mata_kuliah || "").toLowerCase().includes(q) ||
+          String(task.deskripsi || "").toLowerCase().includes(q)
+        ) {
+          const detailParts = [];
+          if (task.mata_kuliah) detailParts.push(task.mata_kuliah);
+          if (task.deadline_tanggal) {
+            detailParts.push(
+              task.deadline_waktu
+                ? `Deadline ${task.deadline_tanggal} ${task.deadline_waktu}`
+                : `Deadline ${task.deadline_tanggal}`
+            );
+          }
+          matchedIndividualTasks.push({
+            type: "Tugas Individu",
+            label: task.judul,
+            detail: detailParts.join(" · ") || "Tugas pribadi",
+            href: "/tugas-individu.html",
+          });
+        }
+      }
+    }
+
     const projQuota = isAdmin
       ? Math.min(matchedProjects.length, Math.max(ADMIN_PROJECT_QUOTA, MAX_RESULTS - matchedUsers.length))
       : Math.min(matchedProjects.length, MAX_RESULTS);
     const userQuota = isAdmin ? Math.min(matchedUsers.length, MAX_RESULTS - projQuota) : 0;
+    const individualQuota = isStudent
+      ? Math.min(matchedIndividualTasks.length, Math.max(0, MAX_RESULTS - projQuota))
+      : 0;
 
     const results = [
       ...matchedUsers.slice(0, userQuota),
       ...matchedProjects.slice(0, projQuota),
+      ...matchedIndividualTasks.slice(0, individualQuota),
     ];
 
     const userDisplayOmitted = isAdmin && (emailLimitReached || matchedUsers.length > userQuota);
     const projectResultsOmitted = matchedProjects.length > projQuota;
-    const truncated = Boolean(nameScanTruncated || userDisplayOmitted || projectResultsOmitted);
+    const individualResultsOmitted = matchedIndividualTasks.length > individualQuota;
+    const truncated = Boolean(nameScanTruncated || userDisplayOmitted || projectResultsOmitted || individualResultsOmitted);
 
     let notice = "";
     if (truncated) {
@@ -119,6 +153,9 @@ function createRouter({
       }
       if (projectResultsOmitted) {
         parts.push("Sebagian hasil proyek tidak ditampilkan; buka Daftar Proyek untuk melihat seluruhnya.");
+      }
+      if (individualResultsOmitted) {
+        parts.push("Sebagian tugas individu tidak ditampilkan; buka halaman Tugas Individu untuk melihat seluruhnya.");
       }
       if (nameScanTruncated || userDisplayOmitted) {
         parts.push("Gunakan halaman Kelola Pengguna untuk pencarian pengguna yang lebih lengkap.");

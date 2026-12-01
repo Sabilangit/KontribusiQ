@@ -1,0 +1,136 @@
+/* Gaya khusus halaman Tugas Individu (mengikuti token design.css) */
+.head-row-individu {
+  margin-bottom: var(--s-4);
+}
+.head-row-individu .dash-lead {
+  margin-bottom: 0;
+}
+
+/* Ringkasan 6 KPI responsif */
+.kpis-individu {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 768px) {
+  .kpis-individu {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1200px) {
+  .kpis-individu {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+.kpi-warn {
+  border-color: var(--warning-border);
+}
+.kpi-warn .kpi-ico {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+.kpi-warn dd {
+  color: var(--warning);
+}
+.kpi:nth-child(6) {
+  animation-delay: 175ms;
+}
+
+/* Grid 2 kolom dalam form dialog */
+.field-grid {
+  display: grid;
+  gap: 0 var(--s-4);
+}
+@media (min-width: 560px) {
+  .field-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.dialog-body #pesanForm:not(:empty) {
+  margin-bottom: var(--s-4);
+}
+
+/* Baris tabel tugas individu */
+.table tbody tr.row-late {
+  box-shadow: inset 3px 0 0 var(--error);
+}
+.table tbody tr.row-soon {
+  box-shadow: inset 3px 0 0 var(--warning);
+}
+.table tbody tr.row-done td,
+.table tbody tr.row-done th {
+  opacity: 0.78;
+}
+.table tbody tr.row-done .cell-nama strong {
+  text-decoration: line-through;
+  color: var(--text-2);
+}
+
+.individu-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+.individu-course {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: var(--surface-sunken);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.individu-desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 46ch;
+  margin-top: 3px;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+}
+
+/* Indikator tenggat dan status */
+.deadline-main {
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.deadline-time {
+  color: var(--text-2);
+  font-weight: 500;
+}
+.due.soon {
+  color: var(--warning);
+}
+.due.done {
+  color: var(--success);
+}
+.status-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+.status-sub {
+  font-size: 0.72rem;
+  color: var(--text-2);
+}
+
+@media (max-width: 767px) {
+  .status-stack {
+    align-items: flex-end;
+  }
+  .individu-desc {
+    max-width: none;
+  }
+  .table td.cell-aksi {
+    justify-content: flex-end;
+    padding-top: var(--s-2);
+  }
+  .table td.cell-aksi::before {
+    display: none;
+  }
+}

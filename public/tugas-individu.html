@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tugas Individu — KontribusiQ</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="design.css">
+  <link rel="stylesheet" href="shell.css">
+  <link rel="stylesheet" href="layout.css">
+  <link rel="stylesheet" href="dash.css">
+  <link rel="stylesheet" href="daftar.css">
+  <link rel="stylesheet" href="tugas-individu.css">
+</head>
+<body>
+  <a class="skip-link" href="#konten">Lewati ke konten utama</a>
+  <div id="topbar"></div>
+
+  <main class="page" id="konten">
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <span id="crumbRuang">Ruang mahasiswa</span><span aria-hidden="true">/</span><span aria-current="page">Tugas Individu</span>
+    </nav>
+
+    <div class="head-row head-row-individu">
+      <div>
+        <h1 class="dash-title">Tugas individu.</h1>
+        <p class="dash-lead">Catat, atur tenggat, dan pantau tugas akademik pribadimu secara mandiri.</p>
+      </div>
+      <button class="btn btn-primary" id="btnTambahTugas" type="button">
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#plus"/></svg>Tambah tugas
+      </button>
+    </div>
+
+    <div id="statusMuat" role="status"></div>
+
+    <dl class="kpis kpis-individu" id="kpis" aria-label="Ringkasan tugas individu"></dl>
+
+    <div class="pills" id="pillsStatus" role="group" aria-label="Filter berdasarkan status"></div>
+
+    <div class="toolbar">
+      <div class="search">
+        <label class="sr-only" for="cari">Cari tugas individu</label>
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#search"/></svg>
+        <input class="input" id="cari" type="search" placeholder="Cari judul, mata kuliah, atau catatan..." autocomplete="off">
+      </div>
+      <label class="sr-only" for="filterPrioritas">Filter prioritas</label>
+      <select class="input" id="filterPrioritas" aria-label="Filter prioritas">
+        <option value="semua">Semua prioritas</option>
+        <option value="tinggi">Prioritas tinggi</option>
+        <option value="sedang">Prioritas sedang</option>
+        <option value="rendah">Prioritas rendah</option>
+      </select>
+      <label class="sr-only" for="urutkan">Urutkan tugas</label>
+      <select class="input" id="urutkan" aria-label="Urutkan tugas">
+        <option value="deadline_asc">Deadline terdekat</option>
+        <option value="created_desc">Terbaru dibuat</option>
+        <option value="created_asc">Terlama dibuat</option>
+      </select>
+    </div>
+
+    <section class="panel table-panel" aria-label="Daftar tugas individu">
+      <div id="daftar"></div>
+    </section>
+    <p class="hasil-info" id="hasil" aria-live="polite"></p>
+  </main>
+
+  <dialog class="dialog" id="dlgTugas" aria-labelledby="judulDlgTugas">
+    <div class="dialog-head">
+      <h2 id="judulDlgTugas">Tambah tugas individu</h2>
+      <button class="icon-btn" id="tutupDlgTugas" type="button" aria-label="Tutup">
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg>
+      </button>
+    </div>
+    <form id="formTugas" novalidate>
+      <div class="dialog-body">
+        <div id="pesanForm" role="alert"></div>
+
+        <div class="field">
+          <label class="field-label" for="inputJudul">Judul tugas</label>
+          <input class="input" id="inputJudul" name="judul" type="text" maxlength="150" autocomplete="off" placeholder="Contoh: Makalah Sistem Terdistribusi" required autofocus>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="inputMataKuliah">Mata kuliah / subjek <span class="opsional">(opsional)</span></label>
+          <input class="input" id="inputMataKuliah" name="mata_kuliah" type="text" maxlength="100" autocomplete="off" placeholder="Contoh: Pemrograman Web">
+        </div>
+
+        <div class="field-grid">
+          <div class="field">
+            <label class="field-label" for="inputDeadlineTanggal">Tanggal deadline</label>
+            <input class="input" id="inputDeadlineTanggal" name="deadline_tanggal" type="date" required>
+          </div>
+          <div class="field">
+            <label class="field-label" for="inputDeadlineWaktu">Waktu deadline <span class="opsional">(opsional)</span></label>
+            <input class="input" id="inputDeadlineWaktu" name="deadline_waktu" type="time">
+            <p class="field-hint">Kosongkan bila berlaku hingga akhir hari.</p>
+          </div>
+        </div>
+
+        <div class="field-grid">
+          <div class="field">
+            <label class="field-label" for="inputPrioritas">Prioritas</label>
+            <select class="input" id="inputPrioritas" name="prioritas">
+              <option value="rendah">Rendah</option>
+              <option value="sedang" selected>Sedang</option>
+              <option value="tinggi">Tinggi</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label" for="inputStatus">Status pengerjaan</label>
+            <select class="input" id="inputStatus" name="status">
+              <option value="belum_dikerjakan">Belum dikerjakan</option>
+              <option value="sedang_dikerjakan">Sedang dikerjakan</option>
+              <option value="selesai">Selesai</option>
+            </select>
+            <p class="field-hint">Status terlambat terdeteksi otomatis dari tenggat.</p>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="inputDeskripsi">Deskripsi / catatan <span class="opsional">(opsional)</span></label>
+          <textarea class="input" id="inputDeskripsi" name="deskripsi" rows="3" maxlength="2000" placeholder="Tambahkan rincian tugas, link referensi, atau catatan pengumpulan..."></textarea>
+        </div>
+      </div>
+      <div class="dialog-foot">
+        <button class="btn btn-secondary" id="batalDlgTugas" type="button">Batal</button>
+        <button class="btn btn-primary" id="simpanDlgTugas" type="submit">Simpan tugas</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="ui.js"></script>
+  <script src="app.js"></script>
+  <script src="topbar.js"></script>
+  <script src="komponen.js"></script>
+  <script src="tugas-individu.js"></script>
+</body>
+</html>
