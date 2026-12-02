@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const express = require("express");
 const store = require("./store");
 const { createRequireLogin, requireRole: defaultRequireRole } = require("./auth-middleware");
@@ -7,6 +8,35 @@ const { createAppLimiters } = require("./rate-limit");
 
 const MAX_PROJECT_MEMBERS = 20;
 const MAX_PAGE_LIMIT = 200;
+const INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const INVITE_LENGTH = 6;
+
+function generateInviteCode() {
+  const bytes = crypto.randomBytes(INVITE_LENGTH);
+  let out = "";
+  for (let i = 0; i < INVITE_LENGTH; i++) {
+    out += INVITE_ALPHABET[bytes[i] % INVITE_ALPHABET.length];
+  }
+  return out;
+}
+
+function normalizeInviteCode(raw) {
+  const cleaned = String(raw || "")
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, "");
+  return /^[A-Z0-9]{6}$/.test(cleaned) ? cleaned : null;
+}
+
+function sanitizeProjectPublic(project, includeInviteCode = false) {
+  if (!project) return project;
+  const copy = { ...project };
+  if (!includeInviteCode) {
+    delete copy.invite_code;
+    delete copy.invite_code_updated_at;
+  }
+  return copy;
+}
 
 function buildUserAvatarUrl(user) {
   if (!user || !user.avatar_cloudinary_id) return null;
@@ -184,7 +214,7 @@ function createRouter({
 
     const sorted = daftar
       .map((project) => ({
-        ...project,
+        ...sanitizeProjectPublic(project, false),
         jumlah_anggota: memberCount.get(project.id) || 0,
       }))
       .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")) || b.id - a.id);
@@ -197,6 +227,79 @@ function createRouter({
       cappedLimit !== null ? sorted.slice(safeOffset, safeOffset + cappedLimit) : sorted;
 
     res.json({ projects, total: sorted.length });
+  });
+
+  router.post("/join", limiters.memberAddUser, async (req, res) => {
+    if (!isStudentRole(req.user)) {
+      return res.status(403).json({ error: "Hanya mahasiswa yang dapat bergabung ke proyek menggunakan kode undangan." });
+    }
+    const kodeRes = readString((req.body || {}).kode);
+    if (!kodeRes.ok) {
+      return res.status(400).json({ error: "Format kode undangan tidak valid." });
+    }
+    const kode = normalizeInviteCode(kodeRes.value);
+    if (!kode) {
+      return res.status(400).json({ error: "Kode undangan harus 6 karakter huruf atau angka." });
+    }
+
+    try {
+      const joined = await transaction(async (tx) => {
+        const inviteRef = ref("_project_invites", kode);
+        const actorRef = ref("users", req.user.id);
+        const [inviteSnap, actorSnap] = await Promise.all([tx.get(inviteRef), tx.get(actorRef)]);
+
+        const actor = actorSnap.exists ? actorSnap.data() : null;
+        if (!actor || !isStudentRole(actor) || actor.status === "nonaktif") {
+          throw httpError(403, "Hanya akun mahasiswa aktif yang dapat bergabung ke proyek.");
+        }
+        const invite = inviteSnap.exists ? inviteSnap.data() : null;
+        if (!invite || !invite.project_id) {
+          throw httpError(404, "Kode undangan tidak ditemukan atau sudah dinonaktifkan.");
+        }
+
+        const projectId = invite.project_id;
+        const projectRef = ref("projects", projectId);
+        const memberRef = ref("project_members", memberKey(projectId, req.user.id));
+        const [projectSnap, existingMemberSnap, projectMembersSnap] = await Promise.all([
+          tx.get(projectRef),
+          tx.get(memberRef),
+          tx.get(collection("project_members").where("project_id", "==", projectId)),
+        ]);
+
+        const project = projectSnap.exists ? projectSnap.data() : null;
+        if (!project || project.invite_code !== kode) {
+          throw httpError(404, "Kode undangan tidak ditemukan atau sudah dinonaktifkan.");
+        }
+        if (existingMemberSnap.exists) {
+          throw httpError(409, "Kamu sudah menjadi anggota proyek ini.");
+        }
+        if (projectMembersSnap.docs.length >= MAX_PROJECT_MEMBERS) {
+          throw httpError(400, `Jumlah anggota proyek sudah mencapai batas maksimal (${MAX_PROJECT_MEMBERS} orang).`);
+        }
+
+        tx.create(memberRef, {
+          project_id: projectId,
+          user_id: req.user.id,
+          peran_proyek: "anggota",
+          joined_at: now(),
+        });
+
+        return {
+          id: project.id,
+          nama: project.nama,
+          deadline: project.deadline || null,
+        };
+      });
+
+      res.status(201).json({
+        ok: true,
+        project: joined,
+        message: `Berhasil bergabung ke proyek "${joined.nama}".`,
+      });
+    } catch (error) {
+      if (error.status) return res.status(error.status).json({ error: error.message });
+      throw error;
+    }
   });
 
   router.get("/:id", async (req, res) => {
@@ -221,10 +324,124 @@ function createRouter({
       .filter(Boolean)
       .sort((a, b) => (a.peran_proyek === "ketua" ? -1 : 0) - (b.peran_proyek === "ketua" ? -1 : 0) || a.nama.localeCompare(b.nama));
 
+    const isKetua = isStudentRole(req.user) && akses.peranProyek === "ketua";
     res.json({
-      project: { ...akses.project, peran_proyek: akses.peranProyek, hari_ini: todayDate() },
+      project: {
+        ...sanitizeProjectPublic(akses.project, isKetua),
+        peran_proyek: akses.peranProyek,
+        hari_ini: todayDate(),
+      },
       anggota,
     });
+  });
+
+  router.post("/:id/invite-code", limiters.memberAddUser, async (req, res) => {
+    const akses = await getProjectAccess(req.params.id, req.user, deps);
+    if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
+    if (!isStudentRole(req.user) || akses.peranProyek !== "ketua") {
+      return res.status(403).json({ error: "Hanya ketua kelompok yang bisa mengatur kode undangan." });
+    }
+
+    const projectId = akses.project.id;
+    let lastConflict = false;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const candidate = generateInviteCode();
+      try {
+        const result = await transaction(async (tx) => {
+          const projectRef = ref("projects", projectId);
+          const actorRef = ref("users", req.user.id);
+          const memberRef = ref("project_members", memberKey(projectId, req.user.id));
+          const newInviteRef = ref("_project_invites", candidate);
+
+          const [projectSnap, actorSnap, memberSnap, newInviteSnap] = await Promise.all([
+            tx.get(projectRef),
+            tx.get(actorRef),
+            tx.get(memberRef),
+            tx.get(newInviteRef),
+          ]);
+
+          if (!projectSnap.exists) throw httpError(404, "Proyek tidak ditemukan.");
+          const actor = actorSnap.exists ? actorSnap.data() : null;
+          const member = memberSnap.exists ? memberSnap.data() : null;
+          if (!actor || !isStudentRole(actor) || actor.status === "nonaktif" || !member || member.peran_proyek !== "ketua") {
+            throw httpError(403, "Hanya ketua kelompok yang bisa mengatur kode undangan.");
+          }
+          if (newInviteSnap.exists) {
+            const err = new Error("COLLISION");
+            err.collision = true;
+            throw err;
+          }
+
+          const currentProject = projectSnap.data();
+          const oldCode = currentProject.invite_code ? String(currentProject.invite_code) : null;
+          const oldInviteRef = oldCode && oldCode !== candidate ? ref("_project_invites", oldCode) : null;
+          const oldInviteSnap = oldInviteRef ? await tx.get(oldInviteRef) : null;
+
+          const updatedAt = now();
+          tx.update(projectRef, { invite_code: candidate, invite_code_updated_at: updatedAt });
+          tx.create(newInviteRef, { project_id: projectId, code: candidate, updated_at: updatedAt });
+          if (oldInviteRef && oldInviteSnap && oldInviteSnap.exists && oldInviteSnap.data().project_id === projectId) {
+            tx.delete(oldInviteRef);
+          }
+          return { invite_code: candidate, invite_code_updated_at: updatedAt };
+        });
+        return res.json(result);
+      } catch (error) {
+        if (error.collision) {
+          lastConflict = true;
+          continue;
+        }
+        if (error.status) return res.status(error.status).json({ error: error.message });
+        throw error;
+      }
+    }
+    if (lastConflict) {
+      return res.status(503).json({ error: "Gagal menghasilkan kode undangan unik. Coba lagi." });
+    }
+    return res.status(500).json({ error: "Gagal membuat kode undangan." });
+  });
+
+  router.delete("/:id/invite-code", limiters.memberAddUser, async (req, res) => {
+    const akses = await getProjectAccess(req.params.id, req.user, deps);
+    if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
+    if (!isStudentRole(req.user) || akses.peranProyek !== "ketua") {
+      return res.status(403).json({ error: "Hanya ketua kelompok yang bisa menonaktifkan kode undangan." });
+    }
+
+    const projectId = akses.project.id;
+    try {
+      await transaction(async (tx) => {
+        const projectRef = ref("projects", projectId);
+        const actorRef = ref("users", req.user.id);
+        const memberRef = ref("project_members", memberKey(projectId, req.user.id));
+        const [projectSnap, actorSnap, memberSnap] = await Promise.all([
+          tx.get(projectRef),
+          tx.get(actorRef),
+          tx.get(memberRef),
+        ]);
+
+        if (!projectSnap.exists) throw httpError(404, "Proyek tidak ditemukan.");
+        const actor = actorSnap.exists ? actorSnap.data() : null;
+        const member = memberSnap.exists ? memberSnap.data() : null;
+        if (!actor || !isStudentRole(actor) || actor.status === "nonaktif" || !member || member.peran_proyek !== "ketua") {
+          throw httpError(403, "Hanya ketua kelompok yang bisa menonaktifkan kode undangan.");
+        }
+
+        const currentProject = projectSnap.data();
+        const oldCode = currentProject.invite_code ? String(currentProject.invite_code) : null;
+        const oldInviteRef = oldCode ? ref("_project_invites", oldCode) : null;
+        const oldInviteSnap = oldInviteRef ? await tx.get(oldInviteRef) : null;
+
+        tx.update(projectRef, { invite_code: null, invite_code_updated_at: null });
+        if (oldInviteRef && oldInviteSnap && oldInviteSnap.exists && oldInviteSnap.data().project_id === projectId) {
+          tx.delete(oldInviteRef);
+        }
+      });
+      res.json({ ok: true, invite_code: null });
+    } catch (error) {
+      if (error.status) return res.status(error.status).json({ error: error.message });
+      throw error;
+    }
   });
 
   router.post("/:id/members", limiters.memberAddUser, async (req, res) => {

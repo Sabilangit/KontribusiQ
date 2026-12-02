@@ -19,6 +19,58 @@ function hariSelisih(a, b) {
   return Math.round((Date.parse(a + "T00:00:00Z") - Date.parse(b + "T00:00:00Z")) / 86400000);
 }
 
+async function collectUrgentReminders(
+  user,
+  {
+    get = store.get,
+    getMany = store.getMany,
+    list = store.list,
+    listIn = store.listIn,
+    validId = store.validId,
+    getMember = store.getMember,
+    todayDate = store.todayDate,
+    nowParts = defaultNowParts,
+  } = {}
+) {
+  const deps = { get, getMany, list, listIn, validId, getMember };
+  const hariIni = todayDate();
+  const currentNow = nowParts();
+  const projects = await getAccessibleProjects(user, deps);
+  const projectIds = projects.map((p) => p.id);
+  const [projectTasks, rawIndividualTasks] = await Promise.all([
+    projectIds.length ? listIn("tasks", "project_id", projectIds) : Promise.resolve([]),
+    user.role === "mahasiswa" ? list("individual_tasks", [["user_id", "==", user.id]]) : Promise.resolve([]),
+  ]);
+  const taskIds = projectTasks.map((t) => t.id);
+  const allLogs = taskIds.length ? await listIn("progress_logs", "task_id", taskIds) : [];
+  const latestPersen = new Map();
+  for (const log of allLogs) {
+    const prev = latestPersen.get(log.task_id);
+    if (!prev || log.id > prev.id) latestPersen.set(log.task_id, log);
+  }
+  const namaProyek = new Map(projects.map((p) => [p.id, p.nama]));
+  const ketuaDi = new Set(projects.filter((p) => p.peran_proyek === "ketua").map((p) => p.id));
+
+  const baris = [];
+  for (const task of projectTasks) {
+    const persen = latestPersen.get(task.id)?.persen || 0;
+    if (persen >= 100 || !task.deadline) continue;
+    if (user.role !== "dosen" && task.pic_id !== user.id && !ketuaDi.has(task.project_id)) continue;
+    const sisa = hariSelisih(task.deadline, hariIni);
+    if (sisa < 0) baris.push(`- [Terlambat] Tugas "${task.judul}" (${namaProyek.get(task.project_id)}): lewat ${-sisa} hari.`);
+    else if (sisa <= BATAS_SEGERA) baris.push(`- [Segera] Tugas "${task.judul}" (${namaProyek.get(task.project_id)}): ${sisa === 0 ? "hari ini" : `${sisa} hari lagi`}.`);
+  }
+  if (user.role === "mahasiswa") {
+    for (const raw of rawIndividualTasks) {
+      const item = enrichIndividualTask(raw, currentNow);
+      if (item.status === "selesai") continue;
+      if (item.is_terlambat) baris.push(`- [Terlambat] Tugas individu "${item.judul}": sudah melewati tenggat ${item.deadline_tanggal}.`);
+      else if (item.is_segera) baris.push(`- [Segera] Tugas individu "${item.judul}": tenggat ${item.deadline_tanggal}${item.deadline_waktu ? ` ${item.deadline_waktu}` : ""}.`);
+    }
+  }
+  return baris;
+}
+
 function createRouter({
   get = store.get,
   getMany = store.getMany,
@@ -238,41 +290,7 @@ function createRouter({
     if (user.role !== "mahasiswa" && user.role !== "dosen") {
       return res.status(403).json({ error: "Fitur pengingat email hanya untuk mahasiswa dan dosen." });
     }
-    const hariIni = todayDate();
-    const currentNow = nowParts();
-    const projects = await getAccessibleProjects(user, deps);
-    const projectIds = projects.map((p) => p.id);
-    const [projectTasks, rawIndividualTasks] = await Promise.all([
-      projectIds.length ? listIn("tasks", "project_id", projectIds) : Promise.resolve([]),
-      user.role === "mahasiswa" ? list("individual_tasks", [["user_id", "==", user.id]]) : Promise.resolve([]),
-    ]);
-    const taskIds = projectTasks.map((t) => t.id);
-    const allLogs = taskIds.length ? await listIn("progress_logs", "task_id", taskIds) : [];
-    const latestPersen = new Map();
-    for (const log of allLogs) {
-      const prev = latestPersen.get(log.task_id);
-      if (!prev || log.id > prev.id) latestPersen.set(log.task_id, log);
-    }
-    const namaProyek = new Map(projects.map((p) => [p.id, p.nama]));
-    const ketuaDi = new Set(projects.filter((p) => p.peran_proyek === "ketua").map((p) => p.id));
-
-    const baris = [];
-    for (const task of projectTasks) {
-      const persen = latestPersen.get(task.id)?.persen || 0;
-      if (persen >= 100 || !task.deadline) continue;
-      if (user.role !== "dosen" && task.pic_id !== user.id && !ketuaDi.has(task.project_id)) continue;
-      const sisa = hariSelisih(task.deadline, hariIni);
-      if (sisa < 0) baris.push(`- [Terlambat] Tugas "${task.judul}" (${namaProyek.get(task.project_id)}): lewat ${-sisa} hari.`);
-      else if (sisa <= BATAS_SEGERA) baris.push(`- [Segera] Tugas "${task.judul}" (${namaProyek.get(task.project_id)}): ${sisa === 0 ? "hari ini" : `${sisa} hari lagi`}.`);
-    }
-    if (user.role === "mahasiswa") {
-      for (const raw of rawIndividualTasks) {
-        const item = enrichIndividualTask(raw, currentNow);
-        if (item.status === "selesai") continue;
-        if (item.is_terlambat) baris.push(`- [Terlambat] Tugas individu "${item.judul}": sudah melewati tenggat ${item.deadline_tanggal}.`);
-        else if (item.is_segera) baris.push(`- [Segera] Tugas individu "${item.judul}": tenggat ${item.deadline_tanggal}${item.deadline_waktu ? ` ${item.deadline_waktu}` : ""}.`);
-      }
-    }
+    const baris = await collectUrgentReminders(user, { ...deps, todayDate, nowParts });
 
     if (!baris.length) {
       return res.json({
@@ -313,4 +331,5 @@ function createRouter({
 
 const router = createRouter();
 router.createRouter = createRouter;
+router.collectUrgentReminders = collectUrgentReminders;
 module.exports = router;

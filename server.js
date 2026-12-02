@@ -21,6 +21,7 @@ const dashboardRoutes = require("./dashboard");
 const adminRoutes = require("./admin-routes");
 const searchRoutes = require("./search-routes");
 const individualTaskRoutes = require("./individual-tasks");
+const cronRoutes = require("./cron-routes");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -90,6 +91,7 @@ app.use((req, res, next) => {
   if (req.body === undefined || req.body === null) req.body = {};
   next();
 });
+app.use("/api/cron", cronRoutes);
 app.use(
   session({
     store: new FirestoreSessionStore(),

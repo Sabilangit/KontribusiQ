@@ -118,7 +118,12 @@
   };
   document.getElementById("profilPeran").textContent = labelPeran[user.peranNavigasi] || labelPeran[user.role] || user.role;
 
+  const panelPengingatEmail = document.getElementById("panelPengingatEmail");
+  const toggleEmailHarian = document.getElementById("toggleEmailHarian");
+  const hintEmailHarian = document.getElementById("hintEmailHarian");
+
   function renderStatusVerifikasi(verified) {
+    user.email_verified = Boolean(verified);
     if (profilVerifBadge) {
       profilVerifBadge.hidden = false;
       profilVerifBadge.className = verified ? "badge badge-success" : "badge badge-warning";
@@ -128,8 +133,38 @@
       );
     }
     if (btnVerifEmail) btnVerifEmail.hidden = Boolean(verified);
+    if (hintEmailHarian) {
+      hintEmailHarian.classList.toggle("is-warn", !verified);
+      hintEmailHarian.textContent = verified
+        ? "Email terverifikasi. Ringkasan hanya dikirim jika ada tugas proyek atau tugas individu yang mendesak/terlambat."
+        : "Email akunmu belum terverifikasi — verifikasi dulu supaya pengingat harian otomatis bisa dikirim.";
+    }
   }
   renderStatusVerifikasi(Boolean(user.email_verified));
+
+  if (panelPengingatEmail && toggleEmailHarian && (user.role === "mahasiswa" || user.role === "dosen")) {
+    panelPengingatEmail.hidden = false;
+    toggleEmailHarian.checked = Boolean(user.email_reminder_enabled);
+    toggleEmailHarian.addEventListener("change", async () => {
+      const nextVal = toggleEmailHarian.checked;
+      toggleEmailHarian.disabled = true;
+      try {
+        const res = await api("/api/profile/preferences", {
+          method: "PATCH",
+          body: { email_reminder_enabled: nextVal },
+        });
+        user.email_reminder_enabled = Boolean(res.email_reminder_enabled);
+        toggleEmailHarian.checked = user.email_reminder_enabled;
+        if (typeof Topbar.hapusCacheSesi === "function") Topbar.hapusCacheSesi();
+        UI.toast(res.message || "Preferensi pengingat email diperbarui.", "success");
+      } catch (err) {
+        toggleEmailHarian.checked = !nextVal;
+        UI.toast(err.message || "Gagal menyimpan preferensi pengingat email.", "error");
+      } finally {
+        toggleEmailHarian.disabled = false;
+      }
+    });
+  }
 
   const verifyToken = new URLSearchParams(location.search).get("verify_token");
   if (verifyToken) {

@@ -50,6 +50,8 @@
     $("judul").textContent = `${sapaWaktu}, ${namaDepan}.`;
     $("sapaan").textContent = "Pantau pekerjaanmu, catat progres, dan lihat tugas yang perlu perhatian.";
     btnProyekBaru.hidden = false;
+    const btnGabungKodeDash = $("btnGabungKodeDash");
+    if (btnGabungKodeDash) btnGabungKodeDash.hidden = false;
   }
 
   // ---------- Komponen kecil ----------

@@ -140,3 +140,4 @@
 .mt-4 { margin-top: var(--s-4); }
 .my-3-2 { margin: var(--s-3) 0 var(--s-2); }
 .access-note { margin-top: var(--s-5); }
+.panel-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }

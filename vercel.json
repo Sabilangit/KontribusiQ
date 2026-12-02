@@ -5,6 +5,12 @@
       "includeFiles": "node_modules/pdfkit/js/standard-fonts/**"
     }
   },
+  "crons": [
+    {
+      "path": "/api/cron/daily-reminders",
+      "schedule": "0 23 * * *"
+    }
+  ],
   "rewrites": [
     { "source": "/namafile.txt", "destination": "/server.js" },
     { "source": "/masuk.htm", "destination": "/server.js" },

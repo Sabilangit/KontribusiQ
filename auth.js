@@ -273,6 +273,7 @@ function createRouter({
         peran_navigasi: peranNavigasi,
         avatar_url: buildAvatarUrl(user),
         email_verified: Boolean(user.email_verified),
+        email_reminder_enabled: Boolean(user.email_reminder_enabled),
         nim: user.nim || "",
         prodi: user.prodi || "",
         bio: user.bio || "",
@@ -321,11 +322,32 @@ function createRouter({
         email: req.user.email,
         role: req.user.role,
         avatar_url: buildAvatarUrl(updated),
+        email_verified: Boolean(updated && updated.email_verified),
+        email_reminder_enabled: Boolean(updated && updated.email_reminder_enabled),
         nim: (updated && updated.nim) || "",
         prodi: (updated && updated.prodi) || "",
         bio: (updated && updated.bio) || "",
         created_at: (updated && updated.created_at) || null,
       },
+    });
+  });
+
+  router.patch("/profile/preferences", requireLogin, async (req, res) => {
+    const body = req.body || {};
+    if (typeof body.email_reminder_enabled !== "boolean") {
+      return res.status(400).json({ error: "Format preferensi pengingat email tidak valid." });
+    }
+    const updated = await update("users", req.user.id, {
+      email_reminder_enabled: body.email_reminder_enabled,
+    });
+    invalidateUserCache(req.user.id);
+    res.json({
+      ok: true,
+      email_reminder_enabled: Boolean(updated && updated.email_reminder_enabled),
+      email_verified: Boolean(updated && updated.email_verified),
+      message: body.email_reminder_enabled
+        ? "Pengingat email harian diaktifkan."
+        : "Pengingat email harian dinonaktifkan.",
     });
   });
 

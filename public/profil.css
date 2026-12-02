@@ -320,3 +320,33 @@
   margin-top: 3px;
   accent-color: var(--primary);
 }
+.toggle-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+  cursor: pointer;
+}
+.toggle-row input {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-top: 2px;
+  flex-shrink: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+.toggle-copy {
+  display: grid;
+  gap: 4px;
+}
+.toggle-copy strong {
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+.toggle-copy small {
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  line-height: 1.45;
+}
+.toggle-copy small.is-warn {
+  color: var(--warning);
+}

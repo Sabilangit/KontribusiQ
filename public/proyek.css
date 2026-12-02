@@ -378,3 +378,49 @@ select.input { appearance: auto; }
 .comment-text { margin: 0; font-size: var(--fs-sm); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .comment-form { display: grid; gap: var(--s-2); margin-top: var(--s-3); }
 .comment-form-actions { display: flex; justify-content: flex-end; }
+
+/* Kartu kode undangan proyek */
+.invite-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-4);
+  padding: var(--s-4) var(--s-5);
+  margin-bottom: var(--s-4);
+}
+.invite-card-copy strong {
+  display: block;
+  font-size: var(--fs-md);
+  color: var(--text);
+}
+.invite-card-copy p {
+  margin: 4px 0 0;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  max-width: 48ch;
+}
+.invite-card-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+}
+.invite-code-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--r-control);
+  border: 1px dashed var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+}
+.invite-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}

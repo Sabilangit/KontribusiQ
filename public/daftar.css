@@ -117,3 +117,20 @@ button.pill { font-family: inherit; cursor: pointer; }
 .cal-task-info { min-width: 0; }
 .cal-task-info strong { display: block; font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cal-task-info small { display: block; font-size: var(--fs-xs); color: var(--text-2); }
+
+.head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+.invite-join-dialog {
+  width: min(26rem, calc(100vw - 2rem));
+}
+.invite-code-input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}

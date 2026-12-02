@@ -804,6 +804,88 @@ window.Proyek = (() => {
   };
 
   // ---------- Tab Anggota ----------
+  async function salinTeks(teks, pesanSukses) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(teks);
+      } else {
+        const tmp = document.createElement("textarea");
+        tmp.value = teks;
+        tmp.setAttribute("readonly", "");
+        tmp.className = "sr-only";
+        document.body.append(tmp);
+        tmp.select();
+        document.execCommand("copy");
+        tmp.remove();
+      }
+      UI.toast(pesanSukses, "success");
+    } catch {
+      UI.toast("Gagal menyalin ke clipboard.", "error");
+    }
+  }
+
+  function kartuUndanganKetua(panel) {
+    const kode = ctx.project.invite_code || null;
+    const buatAtauReset = async (btn, ulang) => {
+      UI.sibuk(btn, true);
+      try {
+        const res = await api(`/api/projects/${id}/invite-code`, { method: "POST" });
+        ctx.project.invite_code = res.invite_code;
+        ctx.project.invite_code_updated_at = res.invite_code_updated_at || null;
+        UI.toast(ulang ? "Kode undangan berhasil diperbarui." : "Kode undangan aktif.", "success");
+        tabAnggota.render(panel);
+      } catch (err) {
+        UI.toast(err.message, "error");
+      } finally {
+        UI.sibuk(btn, false);
+      }
+    };
+
+    if (!kode) {
+      const btnBuat = el("button", { type: "button", class: "btn btn-secondary btn-sm" }, "Buat kode undangan");
+      btnBuat.addEventListener("click", () => buatAtauReset(btnBuat, false));
+      return el("section", { class: "panel invite-card", "aria-label": "Kode undangan proyek" },
+        el("div", { class: "invite-card-copy" },
+          el("strong", {}, "Kode undangan proyek"),
+          el("p", {}, "Buat kode 6 karakter agar anggota kelompok bisa gabung sendiri tanpa perlu ditambah satu per satu.")),
+        el("div", { class: "invite-card-actions" }, btnBuat));
+    }
+
+    const tautan = `${location.origin}/proyek-saya.html?kode=${encodeURIComponent(kode)}`;
+    const btnSalinKode = el("button", { type: "button", class: "btn btn-primary btn-sm" }, "Salin kode");
+    btnSalinKode.addEventListener("click", () => salinTeks(kode, `Kode ${kode} disalin.`));
+
+    const btnSalinLink = el("button", { type: "button", class: "btn btn-secondary btn-sm" }, "Salin tautan");
+    btnSalinLink.addEventListener("click", () => salinTeks(tautan, "Tautan undangan disalin."));
+
+    const btnReset = el("button", { type: "button", class: "btn btn-quiet btn-sm" }, "Reset kode");
+    btnReset.addEventListener("click", () => buatAtauReset(btnReset, true));
+
+    const btnNonaktif = el("button", { type: "button", class: "btn btn-quiet btn-danger btn-sm" }, "Nonaktifkan");
+    btnNonaktif.addEventListener("click", async () => {
+      UI.sibuk(btnNonaktif, true);
+      try {
+        await api(`/api/projects/${id}/invite-code`, { method: "DELETE" });
+        ctx.project.invite_code = null;
+        ctx.project.invite_code_updated_at = null;
+        UI.toast("Kode undangan dinonaktifkan.", "info");
+        tabAnggota.render(panel);
+      } catch (err) {
+        UI.toast(err.message, "error");
+      } finally {
+        UI.sibuk(btnNonaktif, false);
+      }
+    });
+
+    return el("section", { class: "panel invite-card", "aria-label": "Kode undangan proyek" },
+      el("div", { class: "invite-card-copy" },
+        el("strong", {}, "Kode undangan aktif"),
+        el("p", {}, "Bagikan kode atau tautan ini ke teman kelompok. Hanya ketua yang bisa melihat dan mengatur kode.")),
+      el("div", { class: "invite-card-body" },
+        el("code", { class: "invite-code-pill", id: "kodeUndanganAktif" }, kode),
+        el("div", { class: "invite-card-actions" }, btnSalinKode, btnSalinLink, btnReset, btnNonaktif)));
+  }
+
   const tabAnggota = {
     boleh: () => true,
     render(panel) {
@@ -830,9 +912,12 @@ window.Proyek = (() => {
           el("div", { class: "member-info" }, el("strong", {}, a.nama), el("small", {}, a.email)),
           badge(LABEL_PERAN[a.peran_proyek] || a.peran_proyek, a.peran_proyek === "ketua" ? "badge-primary" : ""));
       });
-      panel.replaceChildren(
+      const anak = [
         el("div", { class: "panel-toolbar" }, el("h2", {}, `Anggota (${ctx.anggota.length})`), tombolTambah),
-        el("div", { class: "member-list" }, ...baris));
+      ];
+      if (ketua) anak.push(kartuUndanganKetua(panel));
+      anak.push(el("div", { class: "member-list" }, ...baris));
+      panel.replaceChildren(...anak);
     },
   };
 
