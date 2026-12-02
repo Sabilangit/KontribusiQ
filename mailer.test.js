@@ -83,3 +83,57 @@ test("mailer falls back to HTTP email API when EMAIL_API_URL and EMAIL_API_KEY a
   assert.equal(parsed.from, "KontribusiQ <noreply@kontribusiq.id>");
   assert.equal(parsed.to, "dosen@kampus.ac.id");
 });
+
+test("mailer forwards replyTo and attachments for SMTP and HTTP providers", async () => {
+  const pngBuf = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  let smtpPayload = null;
+  const smtpMailer = createMailer({
+    env: { SMTP_USER: "kontribusiq@gmail.com", SMTP_PASS: "abcd efgh" },
+    createTransportImpl() {
+      return {
+        async sendMail(payload) {
+          smtpPayload = payload;
+        },
+      };
+    },
+  });
+
+  await smtpMailer.sendEmail({
+    to: "kontribusiq@gmail.com",
+    subject: "[KontribusiQ][BUG] Tes",
+    text: "Detail",
+    html: "<p>Detail</p>",
+    replyTo: "mhs@kampus.ac.id\r\nBcc:evil@x.com",
+    attachments: [{ filename: "bug.png", content: pngBuf, contentType: "image/png" }],
+  });
+
+  assert.equal(smtpPayload.replyTo, "mhs@kampus.ac.idBcc:evil@x.com");
+  assert.equal(smtpPayload.attachments.length, 1);
+  assert.equal(smtpPayload.attachments[0].filename, "bug.png");
+  assert.equal(smtpPayload.attachments[0].contentType, "image/png");
+  assert.deepEqual(smtpPayload.attachments[0].content, pngBuf);
+
+  let httpBody = null;
+  const httpMailer = createMailer({
+    env: { EMAIL_API_URL: "https://api.resend.com/emails", EMAIL_API_KEY: "re_123" },
+    async fetchImpl(_url, init) {
+      httpBody = JSON.parse(init.body);
+      return { ok: true, status: 200 };
+    },
+  });
+
+  await httpMailer.sendEmail({
+    to: "kontribusiq@gmail.com",
+    subject: "[KontribusiQ][SARAN] Ide",
+    text: "Detail",
+    html: "<p>Detail</p>",
+    replyTo: "dosen@kampus.ac.id",
+    attachments: [{ filename: "bug.png", content: pngBuf, contentType: "image/png" }],
+  });
+
+  assert.equal(httpBody.reply_to, "dosen@kampus.ac.id");
+  assert.equal(httpBody.attachments.length, 1);
+  assert.equal(httpBody.attachments[0].filename, "bug.png");
+  assert.equal(httpBody.attachments[0].content, pngBuf.toString("base64"));
+  assert.equal(httpBody.attachments[0].content_type, "image/png");
+});

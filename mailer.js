@@ -18,7 +18,12 @@ function createMailer({
   timeoutMs = 10000,
   env = process.env,
 } = {}) {
-  async function sendEmail({ to, subject, text, html }) {
+  async function sendEmail({ to, subject, text, html, replyTo, attachments }) {
+    const cleanReplyTo = typeof replyTo === "string" ? replyTo.replace(/[\r\n]+/g, "").trim() : "";
+    const validAttachments = Array.isArray(attachments)
+      ? attachments.filter((item) => item && typeof item.filename === "string" && item.content)
+      : [];
+
     if (isSmtpConfigured(env)) {
       const user = String(env.SMTP_USER).trim();
       const pass = String(env.SMTP_PASS).replace(/\s+/g, "");
@@ -40,7 +45,17 @@ function createMailer({
         socketTimeout: timeoutMs,
       });
 
-      await transporter.sendMail({ from, to, subject, text, html });
+      const mailOptions = { from, to, subject, text, html };
+      if (cleanReplyTo) mailOptions.replyTo = cleanReplyTo;
+      if (validAttachments.length) {
+        mailOptions.attachments = validAttachments.map((item) => ({
+          filename: item.filename,
+          content: item.content,
+          ...(item.contentType ? { contentType: item.contentType } : {}),
+        }));
+      }
+
+      await transporter.sendMail(mailOptions);
       return { sent: true, provider: "smtp" };
     }
 
@@ -54,13 +69,23 @@ function createMailer({
           ? AbortSignal.timeout(timeoutMs)
           : undefined;
 
+      const payload = { from, to, subject, text, html };
+      if (cleanReplyTo) payload.reply_to = cleanReplyTo;
+      if (validAttachments.length) {
+        payload.attachments = validAttachments.map((item) => ({
+          filename: item.filename,
+          content: Buffer.isBuffer(item.content) ? item.content.toString("base64") : String(item.content),
+          ...(item.contentType ? { content_type: item.contentType } : {}),
+        }));
+      }
+
       const response = await fetchImpl(apiUrl, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${apiKey}`,
         },
-        body: JSON.stringify({ from, to, subject, text, html }),
+        body: JSON.stringify(payload),
         ...(signal ? { signal } : {}),
       });
 

@@ -794,3 +794,149 @@ body.sidebar-collapsed .bp-wipe { left: 4.5rem; }
     width: auto;
   }
 }
+
+/* ---------- Dialog Lapor Bug & Masukan ---------- */
+.side-feedback {
+  width: 100%;
+  grid-column: 1 / -1;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+}
+.feedback-dialog {
+  width: min(34rem, calc(100vw - 2rem));
+}
+.fb-lead {
+  margin: 0 0 var(--s-4);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.fb-alert:not(:empty) {
+  margin-bottom: var(--s-4);
+}
+.fb-cats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-2);
+}
+@media (min-width: 520px) {
+  .fb-cats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.fb-cat {
+  min-height: 2.5rem;
+  padding: var(--s-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-control);
+  background: var(--bg);
+  color: var(--text-2);
+  font: 600 var(--fs-xs) / 1.2 var(--font);
+  cursor: pointer;
+  transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.fb-cat:hover {
+  border-color: var(--primary);
+  color: var(--text);
+}
+.fb-cat[aria-pressed="true"] {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.fb-pesan-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+.fb-count {
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.fb-file-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+.fb-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.fb-file-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  cursor: pointer;
+}
+.fb-preview {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  margin-top: var(--s-2);
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-control);
+  background: var(--bg);
+}
+.fb-preview-img {
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 6px;
+  object-fit: cover;
+  border: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+.fb-preview-meta {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.fb-preview-meta strong {
+  font-size: var(--fs-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fb-preview-meta small {
+  font-size: 0.72rem;
+  color: var(--text-2);
+}
+.fb-context-box {
+  padding: var(--s-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-control);
+  background: var(--bg);
+}
+.fb-context-label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+}
+.fb-context-label input[type="checkbox"] {
+  width: 1rem;
+  height: 1rem;
+  margin-top: 2px;
+  accent-color: var(--primary);
+  flex-shrink: 0;
+}
+.fb-context-meta {
+  margin: var(--s-1) 0 0 1.5rem;
+  font-size: 0.72rem;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}

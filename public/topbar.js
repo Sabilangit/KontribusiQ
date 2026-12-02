@@ -126,6 +126,8 @@
   let belEl = null;
   let cacheDash = null;
   let activeUserId = null;
+  let activeUserObj = null;
+  let feedbackDlgCtrl = null;
 
   const SHELL_KEY = "kontribusiq-shell-v1";
   const DASH_KEY = "kontribusiq-dash-v1";
@@ -294,6 +296,315 @@
     if (subEl) subEl.textContent = b;
   }
 
+  function buatAlertFeedback(pesan) {
+    return h("div", { class: "alert alert-error" },
+      UI.ikon("alert-circle", "icon-status"),
+      h("p", {}, pesan));
+  }
+
+  function siapkanDialogFeedback() {
+    if (feedbackDlgCtrl && feedbackDlgCtrl.dlg.isConnected) return feedbackDlgCtrl;
+
+    const KATEGORI = [
+      {
+        kunci: "bug",
+        label: "Bug / Error",
+        placeholder: "Jelaskan masalah yang terjadi, di halaman mana, dan langkah untuk mengulangnya...",
+      },
+      {
+        kunci: "saran",
+        label: "Saran Fitur",
+        placeholder: "Fitur apa yang ingin kamu tambahkan dan bagaimana fitur itu membantumu?",
+      },
+      {
+        kunci: "kritik",
+        label: "Kritik & UX",
+        placeholder: "Bagian tampilan atau alur mana yang terasa kurang nyaman atau membingungkan?",
+      },
+      {
+        kunci: "lainnya",
+        label: "Lainnya",
+        placeholder: "Tulis masukan atau catatan lain untuk pengembang KontribusiQ...",
+      },
+    ];
+    const ALLOWED_MIME = new Set(["image/png", "image/jpeg", "image/webp"]);
+    const MAX_FILE_BYTES = 2 * 1024 * 1024;
+
+    let kategoriAktif = "bug";
+    let selectedFile = null;
+
+    const judulDlg = h("h2", { id: "judulDlgFeedback" }, "Lapor Bug & Masukan");
+    const btnTutup = h("button", { class: "icon-btn", type: "button", "aria-label": "Tutup" }, UI.ikon("x"));
+    const leadEl = h("p", { class: "fb-lead" });
+    const alertBox = h("div", { class: "fb-alert", role: "alert" });
+
+    const inputSubjek = h("input", {
+      class: "input",
+      id: "fbSubjek",
+      name: "subjek",
+      type: "text",
+      maxlength: "120",
+      autocomplete: "off",
+      placeholder: "Contoh: Kalender terpotong saat layar HP",
+      required: "",
+    });
+    const countEl = h("span", { class: "fb-count", "aria-live": "polite" }, "0 / 2000");
+    const inputPesan = h("textarea", {
+      class: "input",
+      id: "fbPesan",
+      name: "pesan",
+      rows: "4",
+      maxlength: "2000",
+      placeholder: KATEGORI[0].placeholder,
+      required: "",
+    });
+
+    const catBtns = KATEGORI.map((item) => {
+      const btn = h("button", {
+        type: "button",
+        class: "fb-cat",
+        "aria-pressed": String(item.kunci === kategoriAktif),
+      }, item.label);
+      btn.addEventListener("click", () => {
+        kategoriAktif = item.kunci;
+        catBtns.forEach(([k, b]) => b.setAttribute("aria-pressed", String(k === kategoriAktif)));
+        inputPesan.placeholder = item.placeholder;
+      });
+      return [item.kunci, btn];
+    });
+
+    const inputFile = h("input", {
+      class: "fb-file-input",
+      id: "fbScreenshot",
+      type: "file",
+      accept: "image/png,image/jpeg,image/webp",
+    });
+    const btnPilihFile = h("label", { class: "btn btn-secondary btn-sm fb-file-btn", for: "fbScreenshot" },
+      UI.ikon("camera"), "Pilih screenshot");
+    const previewImg = h("img", { class: "fb-preview-img", alt: "Pratinjau screenshot laporan" });
+    const previewNama = h("strong", {});
+    const previewUkuran = h("small", {});
+    const btnHapusFile = h("button", { type: "button", class: "icon-btn", "aria-label": "Hapus screenshot" }, UI.ikon("x"));
+    const previewBox = h("div", { class: "fb-preview", hidden: "" },
+      previewImg,
+      h("div", { class: "fb-preview-meta" }, previewNama, previewUkuran),
+      btnHapusFile);
+
+    const cbKonteks = h("input", { type: "checkbox", checked: "" });
+    const konteksMeta = h("p", { class: "fb-context-meta" });
+
+    const btnBatal = h("button", { class: "btn btn-secondary", type: "button" }, "Batal");
+    const btnKirim = h("button", { class: "btn btn-primary", type: "submit" }, "Kirim laporan");
+
+    const form = h("form", { novalidate: "" },
+      h("div", { class: "dialog-body" },
+        leadEl,
+        alertBox,
+        h("div", { class: "field" },
+          h("span", { class: "field-label" }, "Kategori"),
+          h("div", { class: "fb-cats", role: "group", "aria-label": "Pilih kategori laporan" }, ...catBtns.map(([, b]) => b))),
+        h("div", { class: "field" },
+          h("label", { class: "field-label", for: "fbSubjek" }, "Ringkasan"),
+          inputSubjek),
+        h("div", { class: "field" },
+          h("div", { class: "fb-pesan-head" },
+            h("label", { class: "field-label", for: "fbPesan" }, "Detail pesan"),
+            countEl),
+          inputPesan),
+        h("div", { class: "field" },
+          h("span", { class: "field-label" }, "Screenshot ", h("span", { class: "opsional" }, "(opsional, maks. 2 MB)")),
+          h("div", { class: "fb-file-row" },
+            inputFile,
+            btnPilihFile,
+            h("span", { class: "field-hint" }, "PNG, JPG, atau WEBP — bisa juga langsung tempel (Ctrl+V).")),
+          previewBox),
+        h("div", { class: "fb-context-box" },
+          h("label", { class: "fb-context-label" },
+            cbKonteks,
+            h("span", {}, "Sertakan info halaman & ukuran layar otomatis")),
+          konteksMeta)),
+      h("div", { class: "dialog-foot" }, btnBatal, btnKirim));
+
+    const dlg = h("dialog", {
+      class: "dialog feedback-dialog",
+      "aria-labelledby": "judulDlgFeedback",
+      "aria-modal": "true",
+    },
+      h("div", { class: "dialog-head" }, judulDlg, btnTutup),
+      form);
+
+    function hapusLampiran() {
+      selectedFile = null;
+      inputFile.value = "";
+      previewImg.removeAttribute("src");
+      previewBox.hidden = true;
+    }
+
+    function pilihLampiran(file) {
+      alertBox.replaceChildren();
+      if (!file) {
+        hapusLampiran();
+        return;
+      }
+      if (!ALLOWED_MIME.has(file.type)) {
+        hapusLampiran();
+        alertBox.replaceChildren(buatAlertFeedback("Format screenshot harus PNG, JPG, atau WEBP."));
+        return;
+      }
+      if (file.size > MAX_FILE_BYTES) {
+        hapusLampiran();
+        alertBox.replaceChildren(buatAlertFeedback("Ukuran screenshot maksimal 2 MB."));
+        return;
+      }
+      selectedFile = file;
+      previewNama.textContent = file.name || "screenshot.png";
+      previewUkuran.textContent = `${Math.max(1, Math.round(file.size / 1024))} KB`;
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (selectedFile !== file) return;
+        if (typeof reader.result === "string" && reader.result.startsWith("data:image/")) {
+          previewImg.src = reader.result;
+          previewBox.hidden = false;
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function resetForm() {
+      form.reset();
+      kategoriAktif = "bug";
+      catBtns.forEach(([k, b]) => b.setAttribute("aria-pressed", String(k === kategoriAktif)));
+      inputPesan.placeholder = KATEGORI[0].placeholder;
+      countEl.textContent = "0 / 2000";
+      cbKonteks.checked = true;
+      alertBox.replaceChildren();
+      hapusLampiran();
+    }
+
+    function perbaruiKonteks() {
+      const emailInfo = activeUserObj && activeUserObj.email ? ` (${activeUserObj.email})` : "";
+      leadEl.textContent = `Pesanmu akan langsung dikirim ke pengembang KontribusiQ. Jika perlu tindak lanjut, balasan akan dikirim ke email akunmu${emailInfo}.`;
+      const pathStr = `${location.pathname}${location.search || ""}`;
+      const layarStr = `${window.innerWidth}×${window.innerHeight}`;
+      konteksMeta.textContent = `Halaman: ${pathStr} · Layar: ${layarStr}`;
+    }
+
+    inputPesan.addEventListener("input", () => {
+      countEl.textContent = `${inputPesan.value.length} / 2000`;
+    });
+    inputFile.addEventListener("change", () => {
+      pilihLampiran(inputFile.files && inputFile.files[0] ? inputFile.files[0] : null);
+    });
+    btnHapusFile.addEventListener("click", hapusLampiran);
+    dlg.addEventListener("paste", (event) => {
+      const items = event.clipboardData && event.clipboardData.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.kind === "file" && ALLOWED_MIME.has(item.type)) {
+          const file = item.getAsFile();
+          if (file) {
+            event.preventDefault();
+            pilihLampiran(file);
+            break;
+          }
+        }
+      }
+    });
+
+    function tutupDanReset() {
+      resetForm();
+      if (dlg.open) dlg.close();
+    }
+    btnTutup.addEventListener("click", tutupDanReset);
+    btnBatal.addEventListener("click", tutupDanReset);
+    dlg.addEventListener("cancel", () => resetForm());
+    dlg.addEventListener("click", (event) => {
+      if (event.target === dlg) tutupDanReset();
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      alertBox.replaceChildren();
+
+      const subjek = inputSubjek.value.trim();
+      const pesan = inputPesan.value.trim();
+      if (subjek.length < 3) {
+        alertBox.replaceChildren(buatAlertFeedback("Ringkasan laporan minimal 3 karakter."));
+        inputSubjek.focus();
+        return;
+      }
+      if (pesan.length < 10) {
+        alertBox.replaceChildren(buatAlertFeedback("Detail pesan minimal 10 karakter agar mudah ditindaklanjuti."));
+        inputPesan.focus();
+        return;
+      }
+
+      const fd = new FormData();
+      fd.append("kategori", kategoriAktif);
+      fd.append("subjek", subjek);
+      fd.append("pesan", pesan);
+      if (cbKonteks.checked) {
+        fd.append("halaman", `${location.pathname}${location.search || ""}`.slice(0, 200));
+        fd.append("viewport", `${window.innerWidth}x${window.innerHeight}`);
+        fd.append("perangkat", String(navigator.userAgent || "").slice(0, 250));
+      }
+      if (selectedFile) {
+        fd.append("screenshot", selectedFile, selectedFile.name || "screenshot.png");
+      }
+
+      const labelAsli = btnKirim.textContent;
+      UI.sibuk(btnKirim, true);
+      btnKirim.textContent = "Mengirim...";
+      try {
+        const res = await fetch("/api/feedback", {
+          method: "POST",
+          headers: { "X-Requested-With": "fetch" },
+          body: fd,
+        });
+        if (res.status === 401) {
+          hapusCacheSesi();
+          location.href = "/masuk.html?lanjut=1";
+          return;
+        }
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 403 && data.error === "Akun ini tidak aktif.") {
+          hapusCacheSesi();
+          location.href = "/masuk.html?nonaktif=1";
+          return;
+        }
+        if (!res.ok) {
+          throw new Error(data.error || "Gagal mengirim laporan.");
+        }
+        resetForm();
+        if (dlg.open) dlg.close();
+        UI.toast(data.message || "Terima kasih! Laporanmu sudah terkirim.", "success");
+      } catch (error) {
+        alertBox.replaceChildren(buatAlertFeedback(error.message || "Gagal mengirim laporan."));
+      } finally {
+        UI.sibuk(btnKirim, false);
+        btnKirim.textContent = labelAsli;
+      }
+    });
+
+    document.body.append(dlg);
+    feedbackDlgCtrl = {
+      dlg,
+      buka() {
+        alertBox.replaceChildren();
+        perbaruiKonteks();
+        if (typeof dlg.showModal === "function" && !dlg.open) {
+          dlg.showModal();
+        }
+        inputSubjek.focus();
+      },
+    };
+    return feedbackDlgCtrl;
+  }
+
+  function bukaDialogFeedback() {
+    siapkanDialogFeedback().buka();
+  }
+
   function buat(user, aktif, konteks, peranNavigasi) {
     const brand = h("a", { class: "brand", href: "/dashboard.html", "aria-label": "KontribusiQ, ke dashboard" },
       h("span", { class: "brand-mark", "aria-hidden": "true" }, "Q"),
@@ -421,6 +732,8 @@
     const childAktif = tautanAktif && (tautanAktif.submenu || []).find(cocokRoute);
     const namaKonteks = childAktif ? childAktif.teks : tautanAktif ? tautanAktif.teks : "";
     const tutup = h("button", { class: "icon-btn side-close", type: "button", "aria-label": "Tutup menu" }, UI.ikon("x"));
+    const feedbackSide = h("button", { class: "side-link side-feedback", type: "button", title: "Lapor Bug / Masukan" },
+      UI.ikon("message-square"), h("span", { class: "side-link-text" }, "Lapor Bug / Masukan"));
     const keluarSide = h("button", { class: "side-link side-logout", type: "button", title: "Keluar" },
       UI.ikon("log-out"), h("span", { class: "side-link-text" }, "Keluar"));
 
@@ -432,6 +745,7 @@
       h("p", { class: "sidebar-label" }, LABEL_RUANG[peranNavigasi] || LABEL_RUANG[user.role] || ""),
       h("nav", { class: "side-nav", "aria-label": "Navigasi utama" }, ...navItems),
       h("div", { class: "sidebar-bottom" },
+        feedbackSide,
         keluarSide,
         h("a", { class: "side-user", href: "/profil.html", title: user.nama },
           sideAvatar,
@@ -703,6 +1017,13 @@
       },
       {
         grup: "Aksi cepat",
+        label: "Lapor bug / kirim masukan",
+        detail: "Kirim laporan bug, saran fitur, atau kritik ke pengembang",
+        ikon: "message-square",
+        aksi: () => bukaDialogFeedback(),
+      },
+      {
+        grup: "Aksi cepat",
         label: "Perkecil / perlebar sidebar",
         detail: "Ubah lebar panel navigasi kiri",
         ikon: "menu",
@@ -865,6 +1186,7 @@
     const passwordMenu = h("a", { class: "menu-item", href: "/profil.html#password" }, UI.ikon("settings"), "Pengaturan Akun");
     const panduanLengkapMenu = h("a", { class: "menu-item", href: "/panduan.html" }, UI.ikon("book-open"), "Panduan Lengkap");
     const panduanMenu = h("button", { class: "menu-item", type: "button" }, UI.ikon("info"), "Tur Singkat");
+    const feedbackMenu = h("button", { class: "menu-item", type: "button" }, UI.ikon("message-square"), "Lapor Bug / Masukan");
     const instalMenu = h("button", { class: "menu-item", type: "button", hidden: "" }, UI.ikon("download"), "Instal Aplikasi");
     function sinkronInstal() {
       instalMenu.hidden = !(typeof UI.canInstall === "function" && UI.canInstall());
@@ -882,6 +1204,10 @@
       } else {
         navigasiDenganWipe("/dashboard.html?tour=1", "Tur Singkat");
       }
+    });
+    feedbackMenu.addEventListener("click", () => {
+      aturAkun(false);
+      bukaDialogFeedback();
     });
 
     // Pemilih Tampilan (Nuansa + Aksen) di dalam menu akun
@@ -931,6 +1257,7 @@
       passwordMenu,
       panduanLengkapMenu,
       panduanMenu,
+      feedbackMenu,
       instalMenu,
       keluarMenu);
     aksi.append(h("div", { class: "user-menu" }, tombolAkun, panelAkun));
@@ -1001,6 +1328,10 @@
         location.href = "/";
       }
     }
+    feedbackSide.addEventListener("click", () => {
+      if (!mq.matches && buka) atur(false, false);
+      bukaDialogFeedback();
+    });
     keluarSide.addEventListener("click", () => keluar(keluarSide));
     keluarMenu.addEventListener("click", () => keluar(keluarMenu));
 
@@ -1194,6 +1525,7 @@
 
   function pasangShellDom(wadah, user, aktif, konteks, peranNavigasi, notifCount) {
     activeUserId = user.id;
+    activeUserObj = user;
     document.body.classList.add("app-shell");
     const { sidebar, appbar, scrim, searchScrim, mobBottomNav } = buat(user, aktif, konteks, peranNavigasi);
     wadah.replaceWith(sidebar, appbar, scrim, searchScrim, mobBottomNav);
@@ -1223,6 +1555,7 @@
         .then((fresh) => {
           if (!fresh) return;
           const freshPeran = fresh.peran_navigasi || fresh.role;
+          activeUserObj = fresh;
           simpanShellCache(fresh, freshPeran);
           if (fresh.id !== user.id || fresh.role !== user.role || freshPeran !== peranNavigasi) {
             location.reload();
@@ -1252,5 +1585,5 @@
     return { ...user, peranNavigasi };
   }
 
-  window.Topbar = { pasang, setKonteks, setPengingat, setAvatar, notifKey, hitungBelumDibaca, dashboard, dashboardCache, hapusCacheSesi };
+  window.Topbar = { pasang, setKonteks, setPengingat, setAvatar, notifKey, hitungBelumDibaca, dashboard, dashboardCache, hapusCacheSesi, bukaFeedback: bukaDialogFeedback };
 })();

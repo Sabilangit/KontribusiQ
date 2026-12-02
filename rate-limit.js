@@ -306,6 +306,13 @@ function createAppLimiters({ store, failClosed = true } = {}) {
       keyGenerator: userOrIpKey,
       ...opts,
     }),
+    feedbackUser: createRateLimiter({
+      name: "feedback_user",
+      windowMs: 60 * 60 * 1000,
+      max: 5,
+      keyGenerator: userOrIpKey,
+      ...opts,
+    }),
   };
 }
 
