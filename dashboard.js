@@ -304,7 +304,7 @@ function createRouter({
       email_configured: typeof mailer.isEmailConfigured === "function" ? mailer.isEmailConfigured() : Boolean(mailRes.sent),
       message: mailRes.sent
         ? `Ringkasan ${baris.length} pengingat telah dikirim ke ${user.email}.`
-        : "Layanan email belum dikonfigurasi di server (EMAIL_API_URL / EMAIL_API_KEY).",
+        : "Layanan email belum dikonfigurasi di server (SMTP_USER / SMTP_PASS atau EMAIL_API_URL / EMAIL_API_KEY).",
     });
   });
 

@@ -734,7 +734,7 @@ function createRouter({
       email_configured: typeof mailer.isEmailConfigured === "function" ? mailer.isEmailConfigured() : Boolean(mailRes.sent),
       message: mailRes.sent
         ? "Tautan verifikasi telah dikirim ke email Anda."
-        : "Layanan email belum dikonfigurasi di server (EMAIL_API_URL / EMAIL_API_KEY).",
+        : "Layanan email belum dikonfigurasi di server (SMTP_USER / SMTP_PASS atau EMAIL_API_URL / EMAIL_API_KEY).",
     });
   });
 
