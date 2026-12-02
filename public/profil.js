@@ -261,6 +261,94 @@
     "Password baru minimal 8 karakter.": "password_baru",
     "Password minimal 8 karakter.": "password_baru",
   };
+  const PETA_GALAT_EMAIL = {
+    "Email baru wajib diisi.": "email_baru",
+    "Format email baru tidak valid.": "email_baru",
+    "Email baru sama dengan email saat ini.": "email_baru",
+    "Email sudah digunakan akun lain.": "email_baru",
+    "Password saat ini wajib diisi untuk mengganti email.": "password",
+    "Password saat ini salah.": "password",
+  };
+
+  const btnGantiEmail = document.getElementById("btnGantiEmail");
+  const dlgGantiEmail = document.getElementById("dlgGantiEmail");
+  const formGantiEmail = document.getElementById("formGantiEmail");
+  const pesanGantiEmail = document.getElementById("pesanGantiEmail");
+  const emailSaatIniTeks = document.getElementById("emailSaatIniTeks");
+  const inputEmailBaru = document.getElementById("emailBaru");
+  const inputPassEmail = document.getElementById("passwordKonfirmEmail");
+  const inputKirimVerif = document.getElementById("kirimVerifBaru");
+  const btnTutupEmail = document.getElementById("tutupGantiEmail");
+  const btnBatalEmail = document.getElementById("batalGantiEmail");
+
+  if (dlgGantiEmail && formGantiEmail && btnGantiEmail) {
+    UI.pasangDialog(dlgGantiEmail);
+
+    function tutupDialogEmail() {
+      UI.bersihkanGalat(formGantiEmail);
+      pesanGantiEmail.replaceChildren();
+      formGantiEmail.reset();
+      if (inputKirimVerif) inputKirimVerif.checked = true;
+      if (dlgGantiEmail.open) dlgGantiEmail.close();
+    }
+
+    btnGantiEmail.addEventListener("click", () => {
+      UI.bersihkanGalat(formGantiEmail);
+      pesanGantiEmail.replaceChildren();
+      formGantiEmail.reset();
+      if (inputKirimVerif) inputKirimVerif.checked = true;
+      if (emailSaatIniTeks) emailSaatIniTeks.textContent = user.email || "";
+      dlgGantiEmail.showModal();
+      if (inputEmailBaru) inputEmailBaru.focus();
+    });
+    if (btnTutupEmail) btnTutupEmail.addEventListener("click", tutupDialogEmail);
+    if (btnBatalEmail) btnBatalEmail.addEventListener("click", tutupDialogEmail);
+
+    formGantiEmail.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      UI.bersihkanGalat(formGantiEmail);
+      pesanGantiEmail.replaceChildren();
+
+      const email_baru = (inputEmailBaru ? inputEmailBaru.value : "").trim().toLowerCase();
+      const password = inputPassEmail ? inputPassEmail.value : "";
+      const kirim_verifikasi = inputKirimVerif ? inputKirimVerif.checked : true;
+
+      const galat = {};
+      if (!email_baru) galat.email_baru = "Email baru wajib diisi.";
+      else if (email_baru.length > 254 || !/^\S+@\S+\.\S+$/.test(email_baru)) galat.email_baru = "Format email baru tidak valid.";
+      else if (email_baru === String(user.email || "").trim().toLowerCase()) galat.email_baru = "Email baru sama dengan email saat ini.";
+      if (!password) galat.password = "Password saat ini wajib diisi untuk mengganti email.";
+      if (Object.keys(galat).length) {
+        UI.tampilGalat(formGantiEmail, galat);
+        return;
+      }
+
+      const tombol = formGantiEmail.querySelector("button[type=submit]");
+      UI.sibuk(tombol, true);
+      try {
+        const res = await api("/api/profile/email", {
+          method: "PATCH",
+          body: { email_baru, password, kirim_verifikasi },
+        });
+        if (res && res.user) {
+          user.email = res.user.email;
+          user.email_verified = false;
+          document.getElementById("email").value = res.user.email;
+          sinkronRingkasanIdentitas({ ...user, ...res.user });
+          renderStatusVerifikasi(false);
+        }
+        if (typeof Topbar.hapusCacheSesi === "function") Topbar.hapusCacheSesi();
+        tutupDialogEmail();
+        UI.toast(res.message || "Email berhasil diganti.", "success");
+      } catch (error) {
+        const kolom = PETA_GALAT_EMAIL[error.message];
+        if (kolom) UI.tampilGalat(formGantiEmail, { [kolom]: error.message });
+        else tampilAlert(pesanGantiEmail, error.message);
+      } finally {
+        UI.sibuk(tombol, false);
+      }
+    });
+  }
 
   function tampilAlert(wadah, teks) {
     wadah.replaceChildren(

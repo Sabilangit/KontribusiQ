@@ -84,7 +84,11 @@
             </div>
             <div class="field">
               <label class="field-label" for="email">Email</label>
-              <input class="input" id="email" type="email" disabled>
+              <div class="email-field-row">
+                <input class="input" id="email" type="email" disabled>
+                <button class="btn btn-secondary btn-sm" id="btnGantiEmail" type="button">Ganti email</button>
+              </div>
+              <p class="field-hint">Mengganti email memerlukan konfirmasi password dan perlu verifikasi ulang.</p>
             </div>
             <div class="field-row-2">
               <div class="field">
@@ -194,6 +198,38 @@
       <button class="btn btn-secondary" id="batalCropAvatar" type="button">Batal</button>
       <button class="btn btn-primary" id="simpanCropAvatar" type="button">Simpan foto</button>
     </div>
+  </dialog>
+
+  <dialog class="dialog email-dialog" id="dlgGantiEmail" aria-labelledby="judulGantiEmail" aria-modal="true">
+    <div class="dialog-head">
+      <h2 id="judulGantiEmail">Ganti alamat email</h2>
+      <button class="icon-btn" id="tutupGantiEmail" type="button" aria-label="Tutup">
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg>
+      </button>
+    </div>
+    <form id="formGantiEmail" novalidate>
+      <div class="dialog-body">
+        <div id="pesanGantiEmail" role="alert"></div>
+        <p class="email-current-note">Email saat ini: <strong id="emailSaatIniTeks"></strong></p>
+        <div class="field">
+          <label class="field-label" for="emailBaru">Email baru</label>
+          <input class="input" id="emailBaru" name="email_baru" type="email" maxlength="254" autocomplete="email" placeholder="nama@gmail.com" required>
+        </div>
+        <div class="field">
+          <label class="field-label" for="passwordKonfirmEmail">Password saat ini</label>
+          <input class="input" id="passwordKonfirmEmail" name="password" type="password" autocomplete="current-password" required>
+          <p class="field-hint">Konfirmasi password diperlukan untuk menjaga keamanan akunmu.</p>
+        </div>
+        <label class="check-row" for="kirimVerifBaru">
+          <input id="kirimVerifBaru" name="kirim_verifikasi" type="checkbox" checked>
+          <span>Langsung kirim tautan verifikasi ke email baru</span>
+        </label>
+      </div>
+      <div class="dialog-foot">
+        <button class="btn btn-secondary" id="batalGantiEmail" type="button">Batal</button>
+        <button class="btn btn-primary" type="submit">Simpan email baru</button>
+      </div>
+    </form>
   </dialog>
 
   <script src="ui.js"></script>

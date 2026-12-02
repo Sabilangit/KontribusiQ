@@ -4,7 +4,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const { Readable } = require("node:stream");
+const { Readable } = require("stream");
+const bcrypt = require("bcryptjs");
 const authRouter = require("./auth");
 const projectsRouter = require("./projects");
 const { createAppLimiters, createMemoryRateLimitStore } = require("./rate-limit");
@@ -230,6 +231,147 @@ test("profil page exposes interactive avatar cropper dialog and controls", () =>
   assert.match(html, /id="profilStats"/);
   assert.match(html, /id="pwMeter"/);
   assert.match(html, /id="prefTema"/);
+  assert.match(html, /id="btnGantiEmail"/);
+  assert.match(html, /id="dlgGantiEmail"/);
   assert.match(js, /eksporCropBlob/);
   assert.match(js, /pointerdown/);
+  assert.match(js, /\/api\/profile\/email/);
+});
+
+test("PATCH /api/profile/email atomically swaps unique email, resets verification, blocks old token, and auto-sends verification", async (t) => {
+  const hash = await bcrypt.hash("rahasia123", 4);
+  const oldKey = Buffer.from("asal@invalid.local").toString("base64url");
+  const otherKey = Buffer.from("oranglain@kampus.ac.id").toString("base64url");
+  const sentEmails = [];
+  const memMailer = {
+    isEmailConfigured: () => true,
+    async sendEmail(payload) {
+      sentEmails.push(payload);
+      return { sent: true, provider: "smtp" };
+    },
+  };
+
+  const store = createMockStore({
+    users: {
+      1: {
+        id: 1,
+        nama: "Budi Santoso",
+        email: "asal@invalid.local",
+        password_hash: hash,
+        role: "mahasiswa",
+        status: "aktif",
+        email_verified: true,
+        session_version: 1,
+      },
+      2: {
+        id: 2,
+        nama: "Siti Aminah",
+        email: "oranglain@kampus.ac.id",
+        password_hash: hash,
+        role: "mahasiswa",
+        status: "aktif",
+        email_verified: true,
+        session_version: 1,
+      },
+    },
+    _unique_users: {
+      [oldKey]: { id: 1 },
+      [otherKey]: { id: 2 },
+    },
+    _email_verifications: {},
+  });
+
+  const limiters = createAppLimiters({ store: createMemoryRateLimitStore() });
+  const requireLogin = async (req, res, next) => {
+    const uid = Number(req.header("x-user-id"));
+    if (!uid) return res.status(401).json({ error: "Belum login." });
+    const u = await store.get("users", uid);
+    if (!u || u.status === "nonaktif") return res.status(403).json({ error: "Akun ini tidak aktif." });
+    req.user = { id: u.id, nama: u.nama, email: u.email, role: u.role };
+    next();
+  };
+
+  const app = createMemoryApp((a) => {
+    a.use("/api", authRouter.createRouter({ ...store, mailer: memMailer, requireLogin, limiters }));
+  });
+  const baseUrl = await listen(t, app);
+
+  // 1. Password salah ditolak 400
+  let res = await fetch(`${baseUrl}/api/profile/email`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", "x-user-id": "1" },
+    body: JSON.stringify({ email_baru: "budi.asli@gmail.com", password: "salahpassword" }),
+  });
+  assert.equal(res.status, 400);
+
+  // 2. Email sudah dipakai user lain ditolak 409
+  res = await fetch(`${baseUrl}/api/profile/email`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", "x-user-id": "1" },
+    body: JSON.stringify({ email_baru: "oranglain@kampus.ac.id", password: "rahasia123" }),
+  });
+  assert.equal(res.status, 409);
+
+  // 3. Email sama dengan saat ini ditolak 400
+  res = await fetch(`${baseUrl}/api/profile/email`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", "x-user-id": "1" },
+    body: JSON.stringify({ email_baru: "asal@invalid.local", password: "rahasia123" }),
+  });
+  assert.equal(res.status, 400);
+
+  // Simpan token verifikasi palsu milik email lama untuk uji proteksi stale token
+  const staleRaw = "a".repeat(64);
+  const crypto = require("crypto");
+  const staleHash = crypto.createHash("sha256").update(staleRaw).digest("hex");
+  await store.put("_email_verifications", staleHash, {
+    token_hash: staleHash,
+    user_id: 1,
+    email: "asal@invalid.local",
+    used: false,
+    expires_at_ms: Date.now() + 60_000,
+  });
+
+  // 4. Ganti email valid -> sukses, _unique_users ditukar atomik, status verifikasi reset, email verifikasi terkirim
+  res = await fetch(`${baseUrl}/api/profile/email`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", "x-user-id": "1" },
+    body: JSON.stringify({ email_baru: "Budi.Asli@gmail.com", password: "rahasia123", kirim_verifikasi: true }),
+  });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.ok, true);
+  assert.equal(body.verification_sent, true);
+  assert.equal(body.user.email, "budi.asli@gmail.com");
+  assert.equal(body.user.email_verified, false);
+
+  const saved = await store.get("users", 1);
+  assert.equal(saved.email, "budi.asli@gmail.com");
+  assert.equal(saved.email_verified, false);
+
+  const newKey = Buffer.from("budi.asli@gmail.com").toString("base64url");
+  assert.equal(await store.get("_unique_users", oldKey), null);
+  assert.deepEqual(await store.get("_unique_users", newKey), { id: 1 });
+
+  // 5. Token verifikasi untuk email lama ditolak 400
+  res = await fetch(`${baseUrl}/api/verify-email/confirm`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token: staleRaw }),
+  });
+  assert.equal(res.status, 400);
+
+  // 6. Token verifikasi baru yang dikirim ke email baru berhasil memverifikasi akun
+  assert.equal(sentEmails.length, 1);
+  assert.equal(sentEmails[0].to, "budi.asli@gmail.com");
+  const match = sentEmails[0].text.match(/verify_token=([a-f0-9]{64})/i);
+  assert.ok(match, "Verification email should include a 64-hex verify_token");
+  res = await fetch(`${baseUrl}/api/verify-email/confirm`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token: match[1] }),
+  });
+  assert.equal(res.status, 200);
+  const afterVerify = await store.get("users", 1);
+  assert.equal(afterVerify.email_verified, true);
 });

@@ -276,3 +276,47 @@
 .swatch-teal { background: #0d9488; }
 .swatch-indigo { background: #4f46e5; }
 .swatch-amber { background: #d97706; }
+
+/* Baris ganti email & dialog */
+.email-field-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.email-field-row .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.email-field-row .btn {
+  flex-shrink: 0;
+}
+@media (max-width: 479px) {
+  .email-field-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+.email-dialog {
+  width: min(28rem, calc(100vw - 2rem));
+}
+.email-current-note {
+  margin: 0 0 var(--s-4);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  word-break: break-word;
+}
+.email-current-note strong {
+  color: var(--text);
+}
+.check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  font-size: var(--fs-sm);
+  color: var(--text);
+  cursor: pointer;
+}
+.check-row input {
+  margin-top: 3px;
+  accent-color: var(--primary);
+}

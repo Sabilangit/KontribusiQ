@@ -25,6 +25,10 @@ function hashToken(raw) {
   return crypto.createHash("sha256").update(String(raw)).digest("hex");
 }
 
+function uniqueEmailKey(email) {
+  return Buffer.from(String(email)).toString("base64url");
+}
+
 function getCachedAvatar(publicId) {
   const hit = avatarCache.get(publicId);
   if (!hit) return null;
@@ -321,6 +325,151 @@ function createRouter({
         prodi: (updated && updated.prodi) || "",
         bio: (updated && updated.bio) || "",
         created_at: (updated && updated.created_at) || null,
+      },
+    });
+  });
+
+  router.patch("/profile/email", requireLogin, limiters.passwordResetIp, async (req, res) => {
+    const body = req.body || {};
+    const emailRes = readString(body.email_baru);
+    const passRes = readString(body.password);
+    if (!emailRes.ok || !passRes.ok) {
+      return res.status(400).json({ error: "Format email baru dan password tidak valid." });
+    }
+    const emailBaru = emailRes.value.trim().toLowerCase();
+    const password = passRes.value;
+    const kirimVerifikasi = body.kirim_verifikasi !== false;
+
+    if (!emailBaru) {
+      return res.status(400).json({ error: "Email baru wajib diisi." });
+    }
+    if (emailBaru.length > 254 || !/^\S+@\S+\.\S+$/.test(emailBaru)) {
+      return res.status(400).json({ error: "Format email baru tidak valid." });
+    }
+    if (!password) {
+      return res.status(400).json({ error: "Password saat ini wajib diisi untuk mengganti email." });
+    }
+    if (Buffer.byteLength(password, "utf8") > 72) {
+      return res.status(400).json({ error: "Password saat ini salah." });
+    }
+
+    const currentUser = await get("users", req.user.id);
+    if (!currentUser || currentUser.status === "nonaktif") {
+      return res.status(403).json({ error: "Akun tidak ditemukan atau tidak aktif." });
+    }
+    const passwordMatch = await bcrypt.compare(password, currentUser.password_hash);
+    if (!passwordMatch) {
+      return res.status(400).json({ error: "Password saat ini salah." });
+    }
+    const currentEmail = String(currentUser.email || "").trim().toLowerCase();
+    if (emailBaru === currentEmail) {
+      return res.status(400).json({ error: "Email baru sama dengan email saat ini." });
+    }
+
+    const existingOwner = await find("users", [["email", "==", emailBaru]]);
+    if (existingOwner && existingOwner.id !== req.user.id) {
+      return res.status(409).json({ error: "Email sudah digunakan akun lain." });
+    }
+
+    let updatedUser = null;
+    try {
+      updatedUser = await transaction(async (tx) => {
+        const userRef = ref("users", req.user.id);
+        const newUniqueRef = ref("_unique_users", uniqueEmailKey(emailBaru));
+        const userSnap = await tx.get(userRef);
+        const freshUser = userSnap.exists ? userSnap.data() : null;
+        if (!freshUser || freshUser.status === "nonaktif") {
+          const err = new Error("Akun tidak ditemukan atau tidak aktif.");
+          err.status = 403;
+          throw err;
+        }
+        const freshOldEmail = String(freshUser.email || "").trim().toLowerCase();
+        if (freshOldEmail === emailBaru) {
+          const err = new Error("Email baru sama dengan email saat ini.");
+          err.status = 400;
+          throw err;
+        }
+
+        const oldUniqueRef =
+          freshOldEmail && freshOldEmail !== emailBaru
+            ? ref("_unique_users", uniqueEmailKey(freshOldEmail))
+            : null;
+        const reads = [tx.get(newUniqueRef)];
+        if (oldUniqueRef) reads.push(tx.get(oldUniqueRef));
+        const [newUniqueSnap, oldUniqueSnap] = await Promise.all(reads);
+
+        if (newUniqueSnap.exists && newUniqueSnap.data().id !== req.user.id) {
+          const err = new Error("Email sudah digunakan akun lain.");
+          err.status = 409;
+          throw err;
+        }
+
+        const patch = {
+          email: emailBaru,
+          email_verified: false,
+          email_verified_at: null,
+        };
+        tx.update(userRef, patch);
+        tx.set(newUniqueRef, { id: req.user.id });
+        if (oldUniqueRef && oldUniqueSnap && oldUniqueSnap.exists && oldUniqueSnap.data().id === req.user.id) {
+          tx.delete(oldUniqueRef);
+        }
+        return { ...freshUser, ...patch };
+      });
+    } catch (error) {
+      if (error.status) return res.status(error.status).json({ error: error.message });
+      throw error;
+    }
+
+    invalidateUserCache(req.user.id);
+
+    let verificationSent = false;
+    const emailConfigured = typeof mailer.isEmailConfigured === "function" ? mailer.isEmailConfigured() : false;
+    if (kirimVerifikasi && emailConfigured) {
+      try {
+        const rawToken = crypto.randomBytes(32).toString("hex");
+        const tokenHash = hashToken(rawToken);
+        const expMs = Date.now() + VERIFY_TOKEN_TTL_MS;
+        await put("_email_verifications", tokenHash, {
+          token_hash: tokenHash,
+          user_id: req.user.id,
+          email: emailBaru,
+          used: false,
+          created_at: now(),
+          expires_at_ms: expMs,
+          expiresAt: Timestamp.fromMillis(expMs),
+        });
+        const verifyLink = `${resolveAppOrigin(req)}/profil.html?verify_token=${rawToken}`;
+        const mailRes = await mailer.sendEmail({
+          to: emailBaru,
+          subject: "Verifikasi Email Baru Akun KontribusiQ",
+          text: `Halo ${updatedUser.nama},\n\nEmail akun KontribusiQ Anda telah diperbarui. Klik tautan berikut untuk memverifikasi email baru Anda (berlaku 24 jam):\n${verifyLink}`,
+          html: `<p>Halo <strong>${String(updatedUser.nama || "").replace(/[<>&"]/g, "")}</strong>,</p><p>Email akun KontribusiQ Anda telah diperbarui. Klik tautan berikut untuk memverifikasi email baru Anda (berlaku 24 jam):</p><p><a href="${verifyLink}">${verifyLink}</a></p>`,
+        });
+        verificationSent = Boolean(mailRes && mailRes.sent);
+      } catch (error) {
+        console.error("Gagal mengirim email verifikasi setelah ganti email:", error.message);
+      }
+    }
+
+    res.json({
+      ok: true,
+      verification_sent: verificationSent,
+      email_configured: emailConfigured,
+      message: verificationSent
+        ? "Email berhasil diganti dan tautan verifikasi telah dikirim ke email baru Anda."
+        : "Email berhasil diganti. Silakan klik Verifikasi email untuk memverifikasi alamat baru Anda.",
+      user: {
+        id: updatedUser.id,
+        nama: updatedUser.nama,
+        email: emailBaru,
+        role: updatedUser.role,
+        email_verified: false,
+        avatar_url: buildAvatarUrl(updatedUser),
+        nim: updatedUser.nim || "",
+        prodi: updatedUser.prodi || "",
+        bio: updatedUser.bio || "",
+        created_at: updatedUser.created_at || null,
       },
     });
   });
@@ -762,6 +911,11 @@ function createRouter({
         if (!user || user.status === "nonaktif") {
           const err = new Error("Akun tidak ditemukan atau tidak aktif.");
           err.status = 403;
+          throw err;
+        }
+        if (tokenDoc.email && String(tokenDoc.email).toLowerCase() !== String(user.email || "").toLowerCase()) {
+          const err = new Error("Tautan verifikasi tidak cocok dengan email akun saat ini. Minta tautan baru.");
+          err.status = 400;
           throw err;
         }
         tx.update(userRef, { email_verified: true, email_verified_at: now() });
