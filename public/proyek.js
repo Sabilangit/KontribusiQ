@@ -1813,6 +1813,104 @@ window.Proyek = (() => {
     });
   }
 
+  // ---------- Dialog hapus proyek ----------
+  const dlgHapusProyek = $("dlgHapusProyek");
+  const formHapusProyek = $("formHapusProyek");
+  const pesanHapusProyek = $("pesanHapusProyek");
+  const infoHapusProyek = $("infoHapusProyek");
+  const grupKonfirmasiNama = $("grupKonfirmasiNamaProyek");
+  const labelNamaKonfirmasi = $("labelNamaKonfirmasiProyek");
+  const inputKonfirmasiNama = $("inputKonfirmasiNamaProyek");
+  const btnKonfirmasiHapus = $("konfirmasiHapusProyek");
+  const btnBukaHapusProyek = $("btnBukaHapusProyek");
+
+  let perluKetikNamaHapus = false;
+
+  function sinkronTombolHapusProyek() {
+    if (!btnKonfirmasiHapus) return;
+    if (!perluKetikNamaHapus) {
+      btnKonfirmasiHapus.disabled = false;
+      return;
+    }
+    const target = String((ctx.project && ctx.project.nama) || "").trim();
+    const typed = String((inputKonfirmasiNama && inputKonfirmasiNama.value) || "").trim();
+    btnKonfirmasiHapus.disabled = !target || typed !== target;
+  }
+
+  function bukaDialogHapusProyek() {
+    if (!dlgHapusProyek || !formHapusProyek || !ctx.project) return;
+    if (dlgEditProyek && dlgEditProyek.open) dlgEditProyek.close();
+    formHapusProyek.reset();
+    pesanHapusProyek.replaceChildren();
+
+    const p = ctx.project;
+    const jmlAnggota = ctx.anggota.length;
+    const jmlTugas = ctx.tugas.length;
+    perluKetikNamaHapus = jmlAnggota > 1 || jmlTugas > 0;
+
+    if (perluKetikNamaHapus) {
+      infoHapusProyek.textContent =
+        `Proyek "${p.nama}" saat ini memiliki ${jmlAnggota} anggota dan ${jmlTugas} tugas. ` +
+        `Seluruh tugas, log progres, diskusi, penilaian, dan kode undangan akan dihapus permanen dan tidak bisa dikembalikan.`;
+      labelNamaKonfirmasi.textContent = `"${p.nama}"`;
+      inputKonfirmasiNama.placeholder = p.nama;
+      grupKonfirmasiNama.hidden = false;
+    } else {
+      infoHapusProyek.textContent =
+        `Proyek "${p.nama}" belum memiliki tugas atau anggota lain. Proyek ini akan dihapus permanen dan tidak bisa dikembalikan.`;
+      grupKonfirmasiNama.hidden = true;
+    }
+
+    sinkronTombolHapusProyek();
+    dlgHapusProyek.showModal();
+    if (perluKetikNamaHapus) inputKonfirmasiNama.focus();
+    else $("batalHapusProyek").focus();
+  }
+
+  if (dlgHapusProyek && formHapusProyek) {
+    UI.pasangDialog(dlgHapusProyek);
+    $("batalHapusProyek").addEventListener("click", () => dlgHapusProyek.close());
+    $("tutupHapusProyek").addEventListener("click", () => dlgHapusProyek.close());
+    if (btnBukaHapusProyek) {
+      btnBukaHapusProyek.addEventListener("click", bukaDialogHapusProyek);
+    }
+    if (inputKonfirmasiNama) {
+      inputKonfirmasiNama.addEventListener("input", sinkronTombolHapusProyek);
+    }
+
+    formHapusProyek.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      pesanHapusProyek.replaceChildren();
+      if (perluKetikNamaHapus) {
+        const target = String((ctx.project && ctx.project.nama) || "").trim();
+        const typed = String(inputKonfirmasiNama.value || "").trim();
+        if (typed !== target) {
+          alertDi(pesanHapusProyek, "Nama proyek belum sesuai. Ketik persis seperti judul proyek untuk menghapus.");
+          inputKonfirmasiNama.focus();
+          return;
+        }
+      }
+
+      UI.sibuk(btnKonfirmasiHapus, true);
+      try {
+        await api(`/api/projects/${id}`, { method: "DELETE" });
+        formHapusProyek.reset();
+        dlgHapusProyek.close();
+        try {
+          sessionStorage.removeItem("kontribusiq-dashboard-cache");
+        } catch {
+          // Abaikan jika sessionStorage tidak tersedia.
+        }
+        UI.toast("Proyek berhasil dihapus.", "success");
+        location.replace("/proyek-saya.html");
+      } catch (err) {
+        alertDi(pesanHapusProyek, err.message);
+        UI.sibuk(btnKonfirmasiHapus, false);
+        sinkronTombolHapusProyek();
+      }
+    });
+  }
+
   // ---------- Dialog anggota ----------
   const dlgAnggota = $("dlgAnggota");
   const formAnggota = $("formAnggota");

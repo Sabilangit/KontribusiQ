@@ -5,6 +5,7 @@ const { createRequireLogin, requireRole: defaultRequireRole } = require("./auth-
 const { getProjectAccess, getAccessibleProjects, isStudentRole } = require("./access");
 const { readString } = require("./security");
 const { createAppLimiters } = require("./rate-limit");
+const cloudinaryStorage = require("./cloudinary-storage");
 
 const MAX_PROJECT_MEMBERS = 20;
 const MAX_PAGE_LIMIT = 200;
@@ -66,6 +67,7 @@ function createRouter({
   nextId = store.nextId,
   createMany = store.createMany,
   createIfMissing = store.createIfMissing,
+  remove = store.remove,
   transaction = store.transaction,
   ref = store.ref,
   now = store.now,
@@ -73,6 +75,7 @@ function createRouter({
   validId = store.validId,
   memberKey = store.memberKey,
   getMember = store.getMember,
+  storage = cloudinaryStorage,
   requireLogin = createRequireLogin({ get }),
   requireRole = defaultRequireRole,
   limiters = createAppLimiters(),
@@ -456,6 +459,112 @@ function createRouter({
       });
 
       res.json({ project: updated });
+    } catch (error) {
+      if (error.status) return res.status(error.status).json({ error: error.message });
+      throw error;
+    }
+  });
+
+  async function deleteKeysInChunks(colName, keys, chunkSize = 25) {
+    const uniqueKeys = [...new Set(keys.map((k) => String(k || "").trim()).filter(Boolean))];
+    for (let i = 0; i < uniqueKeys.length; i += chunkSize) {
+      await Promise.all(uniqueKeys.slice(i, i + chunkSize).map((key) => remove(colName, key)));
+    }
+  }
+
+  router.delete("/:id", projectEditLimiter, async (req, res) => {
+    const akses = await getProjectAccess(req.params.id, req.user, deps);
+    if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
+    if (!isStudentRole(req.user) || akses.peranProyek !== "ketua") {
+      return res.status(403).json({ error: "Hanya ketua kelompok yang bisa menghapus proyek." });
+    }
+
+    const projectId = akses.project.id;
+    try {
+      const deletedProject = await transaction(async (tx) => {
+        const projectRef = ref("projects", projectId);
+        const actorRef = ref("users", req.user.id);
+        const memberRef = ref("project_members", memberKey(projectId, req.user.id));
+        const projLockRef = ref("_meta", `leader_proj_${projectId}`);
+        const userLockRef = ref("_meta", `leader_user_${req.user.id}`);
+
+        const [projectSnap, actorSnap, memberSnap, projLockSnap, userLockSnap] = await Promise.all([
+          tx.get(projectRef),
+          tx.get(actorRef),
+          tx.get(memberRef),
+          tx.get(projLockRef),
+          tx.get(userLockRef),
+        ]);
+
+        if (!projectSnap.exists) throw httpError(404, "Proyek tidak ditemukan.");
+        const actor = actorSnap.exists ? actorSnap.data() : null;
+        const member = memberSnap.exists ? memberSnap.data() : null;
+        if (!actor || !isStudentRole(actor) || actor.status === "nonaktif" || !member || member.peran_proyek !== "ketua") {
+          throw httpError(403, "Hanya ketua kelompok yang bisa menghapus proyek.");
+        }
+
+        const currentProject = projectSnap.data();
+        const inviteCode = currentProject.invite_code ? String(currentProject.invite_code) : null;
+        const inviteRef = inviteCode ? ref("_project_invites", inviteCode) : null;
+        const inviteSnap = inviteRef ? await tx.get(inviteRef) : null;
+
+        tx.delete(projectRef);
+        if (projLockSnap.exists) tx.delete(projLockRef);
+        tx.set(userLockRef, { v: (userLockSnap.exists ? userLockSnap.data().v : 0) + 1 });
+        if (inviteRef && inviteSnap && inviteSnap.exists && inviteSnap.data().project_id === projectId) {
+          tx.delete(inviteRef);
+        }
+
+        return { id: projectId, nama: currentProject.nama || "" };
+      });
+
+      // Pembersihan cascade data anak setelah proyek resmi terhapus secara atomik.
+      const [members, tasks, ratings, projectComments] = await Promise.all([
+        list("project_members", [["project_id", "==", projectId]]),
+        list("tasks", [["project_id", "==", projectId]]),
+        list("peer_ratings", [["project_id", "==", projectId]]),
+        list("task_comments", [["project_id", "==", projectId]]),
+      ]);
+      const taskIds = tasks.map((t) => t.id).filter(Boolean);
+      const [logs, histories, taskComments] = taskIds.length
+        ? await Promise.all([
+            listIn("progress_logs", "task_id", taskIds),
+            listIn("task_history", "task_id", taskIds),
+            listIn("task_comments", "task_id", taskIds),
+          ])
+        : [[], [], []];
+
+      const commentIds = [...projectComments, ...taskComments].map((c) => c && c.id).filter(Boolean);
+      const screenshotIds = [
+        ...new Set(
+          logs
+            .map((l) => (l && typeof l.bukti_cloudinary_id === "string" ? l.bukti_cloudinary_id.trim() : ""))
+            .filter(Boolean)
+        ),
+      ];
+
+      await Promise.all([
+        deleteKeysInChunks("project_members", members.map((m) => memberKey(projectId, m.user_id))),
+        deleteKeysInChunks("tasks", taskIds),
+        deleteKeysInChunks("progress_logs", logs.map((l) => l && l.id)),
+        deleteKeysInChunks("task_history", histories.map((h) => h && h.id)),
+        deleteKeysInChunks("task_comments", commentIds),
+        deleteKeysInChunks("peer_ratings", ratings.map((r) => `${projectId}_${r.rater_id}_${r.ratee_id}`)),
+      ]);
+
+      if (screenshotIds.length && storage && typeof storage.destroy === "function") {
+        await Promise.all(
+          screenshotIds.map(async (publicId) => {
+            try {
+              await storage.destroy(publicId);
+            } catch {
+              // Abaikan galat sementara penyimpanan eksternal agar penghapusan proyek tetap selesai bersih.
+            }
+          })
+        );
+      }
+
+      res.json({ ok: true, id: deletedProject.id, nama: deletedProject.nama });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ error: error.message });
       throw error;

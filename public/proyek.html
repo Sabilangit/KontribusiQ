@@ -77,10 +77,38 @@
             </select>
           </div>
         </div>
+        <div class="proj-danger-zone">
+          <div class="proj-danger-copy">
+            <strong>Hapus proyek</strong>
+            <p>Salah membuat proyek? Hapus proyek ini beserta seluruh tugas, progres, diskusi, dan kode undangan secara permanen.</p>
+          </div>
+          <button class="btn btn-quiet btn-danger btn-sm" id="btnBukaHapusProyek" type="button">Hapus proyek</button>
+        </div>
       </div>
       <div class="dialog-foot">
         <button class="btn btn-secondary" id="batalEditProyek" type="button">Batal</button>
         <button class="btn btn-primary" id="simpanEditProyek" type="submit">Simpan perubahan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="dialog" id="dlgHapusProyek" aria-labelledby="judulDlgHapusProyek">
+    <div class="dialog-head">
+      <h2 id="judulDlgHapusProyek">Hapus proyek permanen?</h2>
+      <button class="icon-btn" id="tutupHapusProyek" type="button" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
+    </div>
+    <form id="formHapusProyek" novalidate>
+      <div class="dialog-body">
+        <div id="pesanHapusProyek" role="alert"></div>
+        <p class="proj-delete-warn" id="infoHapusProyek"></p>
+        <div class="field" id="grupKonfirmasiNamaProyek" hidden>
+          <label class="field-label" for="inputKonfirmasiNamaProyek">Ketik nama proyek <strong id="labelNamaKonfirmasiProyek"></strong> untuk melanjutkan</label>
+          <input class="input" id="inputKonfirmasiNamaProyek" name="konfirmasi_nama" type="text" autocomplete="off">
+        </div>
+      </div>
+      <div class="dialog-foot">
+        <button class="btn btn-secondary" id="batalHapusProyek" type="button">Batal</button>
+        <button class="btn btn-danger" id="konfirmasiHapusProyek" type="submit">Ya, hapus proyek</button>
       </div>
     </form>
   </dialog>

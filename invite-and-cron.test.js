@@ -415,5 +415,119 @@ test("PATCH /api/projects/:id allows only active Ketua to edit project details a
   const proyekHtml = fs.readFileSync(path.join(__dirname, "public", "proyek.html"), "utf8");
   assert.match(proyekHtml, /id="btnEditProyek"/);
   assert.match(proyekHtml, /id="dlgEditProyek"/);
+  assert.match(proyekHtml, /id="btnBukaHapusProyek"/);
+  assert.match(proyekHtml, /id="dlgHapusProyek"/);
   assert.doesNotMatch(proyekHtml, /\bstyle\s*=/i);
+});
+
+test("DELETE /api/projects/:id enforces Ketua authz, cascades all project child data & screenshots, and keeps other projects intact", async (t) => {
+  const destroyedScreenshots = [];
+  const fakeStorage = {
+    async destroy(publicId) {
+      destroyedScreenshots.push(publicId);
+    },
+  };
+
+  const store = createMockStore({
+    users: {
+      1: { id: 1, nama: "Ketua A", email: "ketua@kampus.ac.id", role: "mahasiswa", status: "aktif" },
+      2: { id: 2, nama: "Anggota B", email: "anggota@kampus.ac.id", role: "mahasiswa", status: "aktif" },
+      3: { id: 3, nama: "Dosen C", email: "dosen@kampus.ac.id", role: "dosen", status: "aktif" },
+      4: { id: 4, nama: "Admin D", email: "admin@kampus.ac.id", role: "admin", status: "aktif" },
+      5: { id: 5, nama: "Mahasiswa Luar", email: "luar@kampus.ac.id", role: "mahasiswa", status: "aktif" },
+    },
+    courses: {
+      10: { id: 10, kode: "IF201", nama: "Basis Data", dosen_id: 3, aktif: true },
+    },
+    projects: {
+      100: { id: 100, nama: "Salah Bikin Proyek", deskripsi: "Test", deadline: "2026-12-15", course_id: 10, invite_code: "ABC234", created_by: 1, created_at: "2026-11-10 08:00:00" },
+      200: { id: 200, nama: "Proyek Lain Aman", deskripsi: "Aman", deadline: "2026-12-20", course_id: 10, invite_code: "XYZ789", created_by: 1, created_at: "2026-11-11 08:00:00" },
+    },
+    _project_invites: {
+      ABC234: { project_id: 100, code: "ABC234", updated_at: "2026-11-10 08:00:00" },
+      XYZ789: { project_id: 200, code: "XYZ789", updated_at: "2026-11-11 08:00:00" },
+    },
+    _meta: {
+      leader_proj_100: { v: 1 },
+      leader_proj_200: { v: 1 },
+      leader_user_1: { v: 2 },
+    },
+    project_members: {
+      "100_1": { project_id: 100, user_id: 1, peran_proyek: "ketua", joined_at: "2026-11-10 08:00:00" },
+      "100_2": { project_id: 100, user_id: 2, peran_proyek: "anggota", joined_at: "2026-11-10 08:05:00" },
+      "200_1": { project_id: 200, user_id: 1, peran_proyek: "ketua", joined_at: "2026-11-11 08:00:00" },
+    },
+    tasks: {
+      50: { id: 50, project_id: 100, judul: "Tugas Proyek 100", pic_id: 1, bobot: 5, status: "sedang_dikerjakan" },
+      60: { id: 60, project_id: 200, judul: "Tugas Proyek 200", pic_id: 1, bobot: 5, status: "belum_dimulai" },
+    },
+    progress_logs: {
+      70: { id: 70, task_id: 50, user_id: 1, persen: 50, catatan: "Setengah", bukti_cloudinary_id: "kontribusiq/p100_t50_shot1" },
+      71: { id: 71, task_id: 60, user_id: 1, persen: 20, catatan: "Mulai", bukti_cloudinary_id: "kontribusiq/p200_t60_shot1" },
+    },
+    task_history: {
+      80: { id: 80, task_id: 50, field: "dibuat", nilai_baru: "Tugas Proyek 100" },
+      81: { id: 81, task_id: 60, field: "dibuat", nilai_baru: "Tugas Proyek 200" },
+    },
+    task_comments: {
+      90: { id: 90, project_id: 100, task_id: 50, author_id: 1, isi: "Komen 100" },
+      91: { id: 91, project_id: 200, task_id: 60, author_id: 1, isi: "Komen 200" },
+    },
+    peer_ratings: {
+      "100_1_2": { project_id: 100, rater_id: 1, ratee_id: 2, skor: 5 },
+      "200_1_2": { project_id: 200, rater_id: 1, ratee_id: 2, skor: 4 },
+    },
+  });
+
+  const limiters = createAppLimiters({ store: createMemoryRateLimitStore() });
+  const app = createMemoryApp((a) => {
+    a.use(
+      "/api/projects",
+      projectsRouter.createRouter({ ...store, storage: fakeStorage, requireLogin: makeRequireLogin(store), limiters })
+    );
+  });
+  const baseUrl = await listen(t, app);
+
+  // Anggota, Dosen, Admin ditolak 403; Mahasiswa luar ditolak 404
+  for (const [uid, expected] of [
+    ["2", 403],
+    ["3", 403],
+    ["4", 403],
+    ["5", 404],
+  ]) {
+    const r = await fetch(`${baseUrl}/api/projects/100`, { method: "DELETE", headers: { "x-user-id": uid } });
+    assert.equal(r.status, expected);
+  }
+  assert.ok(await store.get("projects", 100));
+
+  // Ketua menghapus proyek 100 -> 200 + semua data anak & kode undangan & screenshot terhapus
+  const delRes = await fetch(`${baseUrl}/api/projects/100`, { method: "DELETE", headers: { "x-user-id": "1" } });
+  assert.equal(delRes.status, 200);
+  const delBody = await delRes.json();
+  assert.equal(delBody.ok, true);
+  assert.equal(delBody.id, 100);
+
+  assert.equal(await store.get("projects", 100), null);
+  assert.equal(await store.get("_project_invites", "ABC234"), null);
+  assert.equal(await store.get("_meta", "leader_proj_100"), null);
+  assert.equal((await store.list("project_members", [["project_id", "==", 100]])).length, 0);
+  assert.equal((await store.list("tasks", [["project_id", "==", 100]])).length, 0);
+  assert.equal(await store.get("progress_logs", 70), null);
+  assert.equal(await store.get("task_history", 80), null);
+  assert.equal(await store.get("task_comments", 90), null);
+  assert.equal(await store.get("peer_ratings", "100_1_2"), null);
+  assert.deepEqual(destroyedScreenshots, ["kontribusiq/p100_t50_shot1"]);
+
+  // GET proyek 100 sekarang 404
+  assert.equal((await fetch(`${baseUrl}/api/projects/100`, { headers: { "x-user-id": "1" } })).status, 404);
+
+  // Proyek 200 & seluruh data anaknya tetap utuh 100%
+  assert.ok(await store.get("projects", 200));
+  assert.ok(await store.get("_project_invites", "XYZ789"));
+  assert.ok(await store.get("project_members", "200_1"));
+  assert.ok(await store.get("tasks", 60));
+  assert.ok(await store.get("progress_logs", 71));
+  assert.ok(await store.get("task_history", 81));
+  assert.ok(await store.get("task_comments", 91));
+  assert.ok(await store.get("peer_ratings", "200_1_2"));
 });

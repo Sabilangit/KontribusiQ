@@ -20,6 +20,40 @@
   justify-content: space-between;
   gap: var(--s-3);
 }
+.proj-danger-zone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin-top: var(--s-4);
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--error-border, var(--border));
+  border-radius: var(--r-control);
+  background: var(--error-bg, var(--surface-sunken));
+}
+.proj-danger-copy {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.proj-danger-copy strong {
+  display: block;
+  font-size: var(--fs-sm);
+  color: var(--error);
+}
+.proj-danger-copy p {
+  margin: 2px 0 0;
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.proj-delete-warn {
+  margin: 0 0 var(--s-4);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
 .proj-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); flex: 1 1 auto; min-width: 0; }
 .proj-title h1 { font-family: var(--font-display); font-size: var(--fs-xl); font-weight: 800; letter-spacing: -0.03em; overflow-wrap: anywhere; }
 .proj-badges { display: flex; flex-wrap: wrap; gap: var(--s-2); }
