@@ -28,8 +28,20 @@ test("computeDeadlineFromRatio keeps dates inside [today, projectDeadline] and l
   assert.equal(tpls.length, 3);
   const appTpl = tpls.find((t) => t.id === "aplikasi");
   assert.ok(appTpl);
+  assert.ok(appTpl.ringkasan_alur);
   assert.equal(appTpl.tasks.some((t) => t.judul === "Desain wireframe & alur layar utama"), false);
-  assert.ok(appTpl.tasks.every((t) => /^\d{4}-\d{2}-\d{2}$/.test(t.deadline) && Boolean(t.tahap)));
+  assert.ok(
+    appTpl.tasks.every(
+      (t) =>
+        /^\d{4}-\d{2}-\d{2}$/.test(t.deadline) &&
+        Boolean(t.tahap) &&
+        Array.isArray(t.langkah) &&
+        t.langkah.length >= 2 &&
+        Boolean(t.target_selesai) &&
+        Boolean(t.saran_bukti) &&
+        /Langkah kerja:/.test(t.deskripsi)
+    )
+  );
 });
 
 test("createAiPlanner enforces schema, sanitization, misuse rejection, quota 429, and timeout 504", async () => {
@@ -43,10 +55,35 @@ test("createAiPlanner enforces schema, sanitization, misuse rejection, quota 429
   let capturedRequest = null;
   let mockOutput = JSON.stringify({
     valid: true,
+    ringkasan_alur: "Mulai dari skema data lalu kerjakan fitur login dan jadwal secara paralel.",
     tasks: [
-      { judul: "Sudah Ada", deskripsi: "Duplikat", bobot: 5, posisi_timeline: 0.3 },
-      { judul: "Rancang skema ```js alert(1)```", deskripsi: "Buat ERD bersih", bobot: 99, posisi_timeline: 0.5 },
-      { judul: "Implementasi modul login", deskripsi: "Bangun autentikasi", bobot: -3, posisi_timeline: 1.0 },
+      {
+        tahap: "Riset",
+        judul: "Sudah Ada",
+        langkah: ["Langkah A", "Langkah B"],
+        target_selesai: "Selesai",
+        saran_bukti: "Docs",
+        bobot: 5,
+        posisi_timeline: 0.3,
+      },
+      {
+        tahap: "Arsitektur",
+        judul: "Rancang skema ```js alert(1)```",
+        langkah: ["Identifikasi entitas", "Buat relasi tabel"],
+        target_selesai: "ERD disetujui tim",
+        saran_bukti: "Screenshot ERD",
+        bobot: 99,
+        posisi_timeline: 0.5,
+      },
+      {
+        tahap: "Fitur",
+        judul: "Implementasi modul login",
+        langkah: ["Buat form masuk", "Validasi sesi"],
+        target_selesai: "User bisa login dan logout",
+        saran_bukti: "Commit GitHub",
+        bobot: -3,
+        posisi_timeline: 1.0,
+      },
     ],
   });
 
@@ -71,6 +108,8 @@ test("createAiPlanner enforces schema, sanitization, misuse rejection, quota 429
     today: "2026-12-01",
     existingTitles: ["Sudah Ada"],
     memberCount: 4,
+    kedalaman: "detail",
+    gaya: "modul",
   });
 
   assert.equal(capturedRequest.model, "gemini-3.5-flash-lite");
@@ -78,14 +117,57 @@ test("createAiPlanner enforces schema, sanitization, misuse rejection, quota 429
   assert.equal(capturedRequest.generation_config.thinking_level, "minimal");
   assert.equal(capturedRequest.response_format.mime_type, "application/json");
   assert.match(capturedRequest.input, /<data_proyek>/);
+  assert.match(capturedRequest.input, /12 sampai 15 tugas/);
+  assert.match(capturedRequest.input, /FITUR \/ MODUL/);
 
   assert.equal(okRes.valid, true);
+  assert.match(okRes.ringkasan_alur, /skema data/i);
   assert.equal(okRes.tasks.length, 2);
   assert.equal(okRes.tasks[0].judul, "Rancang skema");
   assert.equal(okRes.tasks[0].bobot, 10);
   assert.equal(okRes.tasks[0].deadline, "2026-12-11");
+  assert.equal(okRes.tasks[0].langkah.length, 2);
+  assert.match(okRes.tasks[0].deskripsi, /1\. Identifikasi entitas/);
+  assert.match(okRes.tasks[0].deskripsi, /Target selesai: ERD disetujui tim/);
+  assert.match(okRes.tasks[0].deskripsi, /Bukti disarankan: Screenshot ERD/);
   assert.equal(okRes.tasks[1].bobot, 1);
   assert.equal(okRes.tasks[1].deadline, "2026-12-21");
+
+  // Uji splitSingleTask (pecah 1 tugas besar jadi subtugas spesifik)
+  mockOutput = JSON.stringify({
+    valid: true,
+    tasks: [
+      {
+        tahap: "Fitur",
+        judul: "Buat UI form login",
+        langkah: ["Rancang input email/password", "Tambah pesan validasi"],
+        target_selesai: "Form responsif tampil rapi",
+        saran_bukti: "Screenshot halaman login",
+        bobot: 4,
+        posisi_timeline: 0.5,
+      },
+      {
+        tahap: "Fitur",
+        judul: "Hubungkan API autentikasi",
+        langkah: ["Kirim kredensial ke /api/login", "Tangani redirect & error"],
+        target_selesai: "Login berhasil menyimpan sesi",
+        saran_bukti: "Commit GitHub",
+        bobot: 5,
+        posisi_timeline: 1.0,
+      },
+    ],
+  });
+  const splitRes = await planner.splitSingleTask({
+    projectName: "Sistem Lab",
+    taskTitle: "Implementasi modul login",
+    taskBobot: 8,
+    taskDeadline: "2026-12-15",
+    today: "2026-12-01",
+  });
+  assert.equal(splitRes.valid, true);
+  assert.equal(splitRes.tasks.length, 2);
+  assert.equal(splitRes.tasks[0].deadline, "2026-12-08");
+  assert.equal(splitRes.tasks[1].deadline, "2026-12-15");
 
   // Off-topic / misuse rejected
   mockOutput = JSON.stringify({
@@ -167,14 +249,25 @@ test("tasks AI endpoints enforce Ketua authz, rate limit, rejection 422, and ato
     getLocalTemplates,
     async planProjectTasks({ promptText }) {
       if (/komersial/i.test(promptText)) {
-        return { valid: false, reason: "Di luar topik pembagian tugas akademik.", tasks: [] };
+        return { valid: false, reason: "Di luar topik pembagian tugas akademik.", ringkasan_alur: "", tasks: [] };
       }
       return {
         valid: true,
         reason: "",
+        ringkasan_alur: "Selesaikan riset dulu baru implementasi jadwal.",
         tasks: [
-          { judul: "Riset kebutuhan lab", deskripsi: "Wawancara admin lab", bobot: 5, deadline: "2026-12-08" },
-          { judul: "Implementasi jadwal", deskripsi: "Buat kalender ruang", bobot: 8, deadline: "2026-12-16" },
+          { tahap: "Riset", judul: "Riset kebutuhan lab", deskripsi: "Wawancara admin lab", langkah: ["Siapkan pertanyaan", "Catat hasil"], target_selesai: "Daftar kebutuhan siap", saran_bukti: "Docs", bobot: 5, deadline: "2026-12-08" },
+          { tahap: "Fitur", judul: "Implementasi jadwal", deskripsi: "Buat kalender ruang", langkah: ["Buat tabel jadwal", "Tambah filter ruang"], target_selesai: "Jadwal tampil akurat", saran_bukti: "Screenshot", bobot: 8, deadline: "2026-12-16" },
+        ],
+      };
+    },
+    async splitSingleTask({ taskTitle }) {
+      return {
+        valid: true,
+        reason: "",
+        tasks: [
+          { tahap: "Fitur", judul: `${taskTitle} — Bagian UI`, deskripsi: "Langkah 1", langkah: ["Buat UI"], target_selesai: "UI siap", saran_bukti: "Screenshot", bobot: 4, deadline: "2026-12-12" },
+          { tahap: "Fitur", judul: `${taskTitle} — Bagian API`, deskripsi: "Langkah 2", langkah: ["Buat API"], target_selesai: "API siap", saran_bukti: "Commit", bobot: 4, deadline: "2026-12-16" },
         ],
       };
     },
@@ -253,8 +346,28 @@ test("tasks AI endpoints enforce Ketua authz, rate limit, rejection 422, and ato
   assert.equal((await store.list("tasks", [["project_id", "==", 100]])).length, 10);
   assert.equal((await store.list("task_history")).length, 10);
 
-  // Rate limit aiPlanUser: total sudah 2 kali, 3 kali lagi masih boleh, ke-6 ditolak 429
-  for (let i = 0; i < 3; i++) {
+  // Endpoint /ai-split hanya boleh Ketua -> 403 bagi anggota, 200 bagi ketua
+  assert.equal(
+    (
+      await fetch(`${baseUrl}/api/projects/100/tasks/ai-split`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-user-id": "2" },
+        body: JSON.stringify({ judul: "Implementasi jadwal" }),
+      })
+    ).status,
+    403
+  );
+  res = await fetch(`${baseUrl}/api/projects/100/tasks/ai-split`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-user-id": "1" },
+    body: JSON.stringify({ judul: "Implementasi jadwal", bobot: 8, deadline: "2026-12-16" }),
+  });
+  assert.equal(res.status, 200);
+  const splitHttpBody = await res.json();
+  assert.equal(splitHttpBody.tasks.length, 2);
+
+  // Rate limit aiPlanUser (12/jam): sudah terpakai 3 kali (2 ai-plan + 1 ai-split), 9 kali lagi masih boleh, ke-13 ditolak 429
+  for (let i = 0; i < 9; i++) {
     const r = await fetch(`${baseUrl}/api/projects/100/tasks/ai-plan`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-user-id": "1" },
@@ -265,7 +378,7 @@ test("tasks AI endpoints enforce Ketua authz, rate limit, rejection 422, and ato
   const limited = await fetch(`${baseUrl}/api/projects/100/tasks/ai-plan`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-user-id": "1" },
-    body: JSON.stringify({ deskripsi: "Request ke-6 harus kena limit" }),
+    body: JSON.stringify({ deskripsi: "Request ke-13 harus kena limit" }),
   });
   assert.equal(limited.status, 429);
 });

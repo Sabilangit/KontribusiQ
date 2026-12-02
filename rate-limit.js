@@ -302,7 +302,7 @@ function createAppLimiters({ store, failClosed = true } = {}) {
     aiPlanUser: createRateLimiter({
       name: "ai_plan_user",
       windowMs: 60 * 60 * 1000,
-      max: 5,
+      max: 12,
       keyGenerator: userOrIpKey,
       ...opts,
     }),

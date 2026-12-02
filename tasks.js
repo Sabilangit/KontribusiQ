@@ -201,10 +201,18 @@ function createRouter({
       return res.status(403).json({ error: "Hanya ketua kelompok yang dapat menggunakan fitur bantu bagi tugas." });
     }
 
-    const deskRes = readString((req.body || {}).deskripsi, { optional: true });
+    const deskRes = readString((req.body || {}).deskripsi);
     if (!deskRes.ok) {
       return res.status(400).json({ error: "Format deskripsi proyek tidak valid." });
     }
+    const kedalamanRes = readString((req.body || {}).kedalaman);
+    const gayaRes = readString((req.body || {}).gaya);
+    if (!kedalamanRes.ok || !gayaRes.ok) {
+      return res.status(400).json({ error: "Format opsi pembagian tugas tidak valid." });
+    }
+    const kedalaman = kedalamanRes.value.trim().toLowerCase() || "standar";
+    const gaya = gayaRes.value.trim().toLowerCase() || "tahap";
+
     const promptText = deskRes.value.trim();
     if (promptText.length > defaultAiPlanner.MAX_PROMPT_CHARS) {
       return res.status(400).json({ error: `Deskripsi maksimal ${defaultAiPlanner.MAX_PROMPT_CHARS} karakter.` });
@@ -227,12 +235,62 @@ function createRouter({
         today: todayDate(),
         existingTitles: existingTasks.map((t) => t.judul),
         memberCount: memberships.length || 1,
+        kedalaman,
+        gaya,
       });
 
       if (!plan.valid) {
         return res.status(422).json({ error: plan.reason, code: "AI_REJECTED" });
       }
-      res.json({ ok: true, tasks: plan.tasks });
+      res.json({ ok: true, ringkasan_alur: plan.ringkasan_alur || "", tasks: plan.tasks });
+    } catch (error) {
+      if (error.status) {
+        return res.status(error.status).json({ error: error.message, code: error.code || "AI_ERROR" });
+      }
+      throw error;
+    }
+  });
+
+  router.post("/ai-split", aiPlanLimiter, async (req, res) => {
+    const akses = await getProjectAccess(req.params.projectId, req.user, deps);
+    if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
+    if (!isStudentRole(req.user) || akses.peranProyek !== "ketua") {
+      return res.status(403).json({ error: "Hanya ketua kelompok yang dapat memecah tugas dengan AI." });
+    }
+
+    const body = req.body || {};
+    const judulRes = readString(body.judul);
+    const deskRes = readString(body.deskripsi);
+    const tahapRes = readString(body.tahap);
+    const dlRes = readString(body.deadline);
+    if (!judulRes.ok || !deskRes.ok || !tahapRes.ok || !dlRes.ok) {
+      return res.status(400).json({ error: "Format data tugas yang akan dipecah tidak valid." });
+    }
+    const taskTitle = judulRes.value.trim();
+    if (!taskTitle) return res.status(400).json({ error: "Judul tugas wajib diisi." });
+
+    const existingTasks = await list("tasks", [["project_id", "==", akses.project.id]]);
+    const extraTitles = Array.isArray(body.existing_titles)
+      ? body.existing_titles.filter((t) => typeof t === "string").slice(0, 15)
+      : [];
+
+    try {
+      const splitRes = await aiPlanner.splitSingleTask({
+        projectName: akses.project.nama,
+        taskTitle,
+        taskDescription: deskRes.value.trim(),
+        taskTahap: tahapRes.value.trim(),
+        taskBobot: Number(body.bobot) || 6,
+        taskDeadline: dlRes.value.trim() || null,
+        projectDeadline: akses.project.deadline || null,
+        today: todayDate(),
+        existingTitles: [...existingTasks.map((t) => t.judul), ...extraTitles],
+      });
+
+      if (!splitRes.valid) {
+        return res.status(422).json({ error: splitRes.reason, code: "AI_REJECTED" });
+      }
+      res.json({ ok: true, tasks: splitRes.tasks });
     } catch (error) {
       if (error.status) {
         return res.status(error.status).json({ error: error.message, code: error.code || "AI_ERROR" });

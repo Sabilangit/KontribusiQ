@@ -123,8 +123,27 @@
             <span class="ai-char-count tnum" id="aiPromptCount">0/600</span>
           </div>
           <textarea class="input" id="aiPromptInput" rows="3" maxlength="600" placeholder="Contoh: Membuat sistem reservasi ruang lab kampus dengan login mahasiswa, jadwal ruangan, form peminjaman, persetujuan admin, dan laporan PDF."></textarea>
-          <p class="field-hint">Jangan masukkan data pribadi/rahasia. AI hanya membuat draf tugas yang bisa kamu edit sebelum disimpan.</p>
+          <p class="field-hint">Jangan masukkan data pribadi/rahasia. AI menyusun langkah 1-2-3, target selesai, dan saran bukti yang bisa kamu edit sebelum disimpan.</p>
         </div>
+
+        <div class="ai-options-grid">
+          <div class="ai-opt-group">
+            <span class="ai-opt-label">Kedalaman tugas</span>
+            <div class="ai-chip-row" id="aiDepthChips" role="group" aria-label="Pilih kedalaman pembagian tugas">
+              <button class="ai-chip-btn" type="button" data-depth="ringkas" aria-pressed="false">Ringkas (5–7)</button>
+              <button class="ai-chip-btn" type="button" data-depth="standar" aria-pressed="true">Standar (8–11)</button>
+              <button class="ai-chip-btn" type="button" data-depth="detail" aria-pressed="false">Detail (12–15)</button>
+            </div>
+          </div>
+          <div class="ai-opt-group">
+            <span class="ai-opt-label">Gaya pemecahan</span>
+            <div class="ai-chip-row" id="aiStyleChips" role="group" aria-label="Pilih gaya pemecahan tugas">
+              <button class="ai-chip-btn" type="button" data-gaya="tahap" aria-pressed="true">Per Tahap Waktu</button>
+              <button class="ai-chip-btn" type="button" data-gaya="modul" aria-pressed="false">Per Fitur / Modul</button>
+            </div>
+          </div>
+        </div>
+
         <div class="ai-gen-row">
           <button class="btn btn-primary btn-sm" id="btnGenerateAi" type="button">Buat saran tugas (AI)</button>
           <span class="ai-status-note" id="aiStatusNote"></span>
@@ -138,9 +157,19 @@
 
       <div class="ai-draft-section" id="aiDraftSection" hidden>
         <div class="ai-draft-head">
-          <strong id="aiDraftTitle">Pratinjau tugas (bisa diedit)</strong>
-          <small>Satu anggota boleh memegang beberapa tugas spesifik. Atur PIC, bobot, dan tenggat sesuai kebutuhan.</small>
+          <div>
+            <strong id="aiDraftTitle">Pratinjau tugas</strong>
+            <small>Satu anggota boleh memegang beberapa tugas spesifik. Ubah ke Mode Edit bila ingin menyesuaikan judul, PIC, atau bobot.</small>
+          </div>
+          <div class="ai-draft-toolbar">
+            <div class="view-seg" role="group" aria-label="Mode pratinjau tugas">
+              <button class="view-seg-btn" id="btnAiViewPeta" type="button" aria-pressed="true">Peta kerja</button>
+              <button class="view-seg-btn" id="btnAiViewEdit" type="button" aria-pressed="false">Edit detail</button>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="btnSalinWaAi" type="button">Salin untuk WA</button>
+          </div>
         </div>
+        <p class="ai-strategy-note" id="aiStrategyNote" hidden></p>
         <div class="ai-load-summary" id="aiLoadSummary" aria-live="polite"></div>
         <div class="ai-draft-list" id="aiDraftList"></div>
       </div>
