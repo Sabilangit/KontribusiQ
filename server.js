@@ -59,6 +59,9 @@ const staticFiles = express.static(PUBLIC_DIR, {
     } else if (path.basename(filePath).toLowerCase() === "manifest.webmanifest") {
       res.setHeader("Content-Type", "application/manifest+json; charset=utf-8");
       res.setHeader("Cache-Control", "public, max-age=3600");
+    } else if (path.basename(filePath).toLowerCase() === "sitemap.xml") {
+      res.setHeader("Content-Type", "application/xml; charset=utf-8");
+      res.setHeader("Cache-Control", "public, max-age=3600");
     } else if (path.basename(filePath).toLowerCase() === "sw.js") {
       res.setHeader("Cache-Control", "no-cache");
     } else if (CACHEABLE_ASSET_EXTS.has(ext)) {

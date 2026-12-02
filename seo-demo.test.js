@@ -1,0 +1,106 @@
+process.env.FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || "test-project";
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const test = require("node:test");
+const express = require("express");
+const { listen } = require("./mock-store.helper");
+
+const PUB = path.join(__dirname, "public");
+
+test("SEO metadata, absolute Open Graph URLs, sitemap.xml, robots.txt, and CSP-safe JSON-LD", () => {
+  const indexHtml = fs.readFileSync(path.join(PUB, "index.html"), "utf8");
+  const demoHtml = fs.readFileSync(path.join(PUB, "demo.html"), "utf8");
+  const sitemapXml = fs.readFileSync(path.join(PUB, "sitemap.xml"), "utf8");
+  const robotsTxt = fs.readFileSync(path.join(PUB, "robots.txt"), "utf8");
+  const seoSchemaJs = fs.readFileSync(path.join(PUB, "seo-schema.js"), "utf8");
+
+  // Absolute canonical, og:url, og:image, twitter:image on index.html and demo.html
+  for (const [name, html] of [
+    ["index.html", indexHtml],
+    ["demo.html", demoHtml],
+  ]) {
+    assert.match(html, /<link rel="canonical" href="https:\/\/[^"]+">/, `${name} needs absolute canonical`);
+    assert.match(html, /<meta property="og:url" content="https:\/\/[^"]+">/, `${name} needs absolute og:url`);
+    assert.match(
+      html,
+      /<meta property="og:image" content="https:\/\/[^"]+\/og-image\.png">/,
+      `${name} needs absolute og:image`
+    );
+    assert.match(
+      html,
+      /<meta name="twitter:image" content="https:\/\/[^"]+\/og-image\.png">/,
+      `${name} needs absolute twitter:image`
+    );
+    assert.doesNotMatch(html, /<script(?![^>]*src=)[^>]*>/i, `${name} must not have inline script`);
+    assert.doesNotMatch(html, /\bstyle\s*=/i, `${name} must not have inline style`);
+  }
+
+  // Landing page links to demo.html and loads CSP-safe seo-schema.js
+  assert.match(indexHtml, /href="demo\.html"/);
+  assert.match(indexHtml, /<script src="seo-schema\.js" defer><\/script>/);
+  assert.match(seoSchemaJs, /application\/ld\+json/);
+  assert.match(seoSchemaJs, /SoftwareApplication/);
+  assert.match(seoSchemaJs, /FAQPage/);
+
+  // Sitemap & robots.txt
+  assert.match(sitemapXml, /<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">/);
+  assert.match(sitemapXml, /<loc>https:\/\/[^<]+\/<\/loc>/);
+  assert.match(sitemapXml, /<loc>https:\/\/[^<]+\/demo\.html<\/loc>/);
+  assert.match(robotsTxt, /Allow: \/demo\.html/);
+  assert.match(robotsTxt, /Sitemap: https:\/\/[^\s]+\/sitemap\.xml/);
+});
+
+test("Interactive Demo page is self-contained, accessible, CSP-safe, and uses valid icons", () => {
+  const demoHtml = fs.readFileSync(path.join(PUB, "demo.html"), "utf8");
+  const demoJs = fs.readFileSync(path.join(PUB, "demo.js"), "utf8");
+  const demoCss = fs.readFileSync(path.join(PUB, "demo.css"), "utf8");
+  const iconsSvg = fs.readFileSync(path.join(PUB, "icons.svg"), "utf8");
+
+  // Accessibility structure
+  assert.match(demoHtml, /<html lang="id">/);
+  assert.match(demoHtml, /class="skip-link"\s+href="#konten"/);
+  assert.match(demoHtml, /<main id="konten"/);
+  assert.equal((demoHtml.match(/<h1[\s>]/g) || []).length, 1);
+  assert.match(demoHtml, /role="tablist"/);
+  assert.match(demoHtml, /role="tabpanel"/);
+
+  // Zero backend API calls or innerHTML in demo.js
+  assert.doesNotMatch(demoJs, /\/api\//, "demo.js must stay 100% client-side without /api/ calls");
+  assert.doesNotMatch(demoJs, /innerHTML|outerHTML|insertAdjacentHTML/, "demo.js must not use innerHTML");
+  assert.doesNotMatch(demoJs, /\bstyle\s*:/, "demo.js must not set inline style attribute via el()");
+  assert.doesNotMatch(demoCss, /gradient/i, "demo.css follows clean flat token aesthetic");
+
+  // Every icon used by demo.js exists in icons.svg
+  const validIcons = new Set([...iconsSvg.matchAll(/<symbol id="([\w-]+)"/g)].map((m) => m[1]));
+  for (const match of demoJs.matchAll(/ikon\(\s*"([\w-]+)"/g)) {
+    assert.ok(validIcons.has(match[1]), `demo.js references unknown icon: ${match[1]}`);
+  }
+});
+
+test("Public static server serves /demo.html, /sitemap.xml, and /robots.txt without auth", async (t) => {
+  const app = express();
+  app.use(
+    express.static(PUB, {
+      setHeaders(res, filePath) {
+        if (path.basename(filePath).toLowerCase() === "sitemap.xml") {
+          res.setHeader("Content-Type", "application/xml; charset=utf-8");
+        }
+      },
+    })
+  );
+  const baseUrl = await listen(t, app);
+
+  const demoRes = await fetch(`${baseUrl}/demo.html`);
+  assert.equal(demoRes.status, 200);
+  assert.match(await demoRes.text(), /Mode Demo Interaktif/);
+
+  const sitemapRes = await fetch(`${baseUrl}/sitemap.xml`);
+  assert.equal(sitemapRes.status, 200);
+  assert.match(sitemapRes.headers.get("content-type") || "", /application\/xml/);
+
+  const robotsRes = await fetch(`${baseUrl}/robots.txt`);
+  assert.equal(robotsRes.status, 200);
+  assert.match(await robotsRes.text(), /Sitemap:/);
+});
