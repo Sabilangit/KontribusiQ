@@ -158,7 +158,11 @@
         </div>
 
         <div class="field">
-          <label class="field-label" for="inputSubtugasBaru">Checklist sub-tugas <span class="opsional">(opsional, maks. 20)</span></label>
+          <div class="subtask-field-head">
+            <label class="field-label" for="inputSubtugasBaru">Checklist sub-tugas <span class="opsional">(opsional, maks. 20)</span></label>
+            <button class="btn btn-quiet btn-sm btn-ai-subtask" id="btnAiSubtugas" type="button">Buat sub-tugas (AI)</button>
+          </div>
+          <p class="field-hint">Isi judul tugas dulu, lalu klik <strong>Buat sub-tugas (AI)</strong> untuk memecahnya otomatis jadi 4–6 langkah.</p>
           <div class="subtask-add-row">
             <input class="input" id="inputSubtugasBaru" type="text" maxlength="150" autocomplete="off" placeholder="Tambah langkah (mis. Cari referensi, Buat draf)...">
             <button class="btn btn-secondary btn-sm" id="btnTambahSubtugas" type="button">Tambah</button>

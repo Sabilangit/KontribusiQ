@@ -4,6 +4,7 @@ const { createRequireLogin, requireRole } = require("./auth-middleware");
 const { isStudentRole } = require("./access");
 const { readString, isSafeHttpUrl } = require("./security");
 const { createAppLimiters } = require("./rate-limit");
+const defaultAiPlanner = require("./ai-planner");
 
 const MAX_INDIVIDUAL_TASKS = 200;
 const MAX_SUBTASKS = 20;
@@ -162,6 +163,7 @@ function createRouter({
   nowParts = () => getNowParts(),
   requireLogin = createRequireLogin({ get }),
   limiters = createAppLimiters(),
+  aiPlanner = defaultAiPlanner,
 } = {}) {
   const router = express.Router();
   router.use(requireLogin);
@@ -326,6 +328,74 @@ function createRouter({
       ringkasan: buildSummary(tugas),
       tugas,
     });
+  });
+
+  const aiSubtaskLimiter = limiters.aiPlanUser || limiters.taskMutateUser;
+  router.post("/ai-subtasks", aiSubtaskLimiter, async (req, res) => {
+    const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+    const judulRes = readString(body.judul);
+    if (!judulRes.ok) return res.status(400).json({ error: "Format judul tugas tidak valid." });
+    const judul = judulRes.value.trim();
+    if (judul.length < 3) {
+      return res.status(400).json({ error: "Judul tugas minimal 3 karakter agar AI bisa membuat checklist." });
+    }
+    if (judul.length > 150) {
+      return res.status(400).json({ error: "Judul tugas maksimal 150 karakter." });
+    }
+
+    const mkRes = readString(body.mata_kuliah);
+    if (!mkRes.ok) return res.status(400).json({ error: "Format nama mata kuliah tidak valid." });
+    const mataKuliah = mkRes.value.trim().slice(0, 100);
+
+    const deskRes = readString(body.deskripsi);
+    if (!deskRes.ok) return res.status(400).json({ error: "Format deskripsi tugas tidak valid." });
+    const deskripsi = deskRes.value.trim().slice(0, 600);
+
+    let existingSubtasks = [];
+    if (body.existing_subtugas !== undefined && body.existing_subtugas !== null) {
+      if (!Array.isArray(body.existing_subtugas)) {
+        return res.status(400).json({ error: "Format daftar sub-tugas yang sudah ada tidak valid." });
+      }
+      existingSubtasks = body.existing_subtugas
+        .slice(0, MAX_SUBTASKS)
+        .map((item) => {
+          if (typeof item === "string") return item.trim().slice(0, 150);
+          if (item && typeof item === "object" && typeof item.teks === "string") return item.teks.trim().slice(0, 150);
+          return "";
+        })
+        .filter(Boolean);
+    }
+
+    const sisaSlot = MAX_SUBTASKS - existingSubtasks.length;
+    if (sisaSlot <= 0) {
+      return res.status(400).json({ error: `Checklist sub-tugas sudah mencapai batas maksimal (${MAX_SUBTASKS} langkah).` });
+    }
+
+    try {
+      const result = await aiPlanner.generateIndividualSubtasks({
+        judul,
+        mataKuliah,
+        deskripsi,
+        existingSubtasks,
+        maxItems: Math.min(6, sisaSlot),
+      });
+      if (!result.valid) {
+        return res.status(422).json({
+          error: result.reason || "Tugas tersebut kurang sesuai untuk dipecah menjadi checklist akademik.",
+          code: "AI_REJECTED",
+        });
+      }
+      return res.json({
+        ok: true,
+        subtugas: result.subtugas,
+      });
+    } catch (error) {
+      const status = error && Number.isInteger(error.status) ? error.status : 502;
+      return res.status(status).json({
+        error: (error && error.message) || "Asisten AI sedang tidak tersedia. Kamu tetap bisa menambah sub-tugas manual.",
+        code: (error && error.code) || "AI_ERROR",
+      });
+    }
   });
 
   router.post("/", limiters.taskMutateUser, async (req, res) => {

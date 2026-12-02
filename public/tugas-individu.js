@@ -36,6 +36,7 @@
   const pesanForm = $("pesanForm");
   const inputSubtugasBaru = $("inputSubtugasBaru");
   const btnTambahSubtugas = $("btnTambahSubtugas");
+  const btnAiSubtugas = $("btnAiSubtugas");
   const daftarSubtugasForm = $("daftarSubtugasForm");
 
   UI.pasangDialog(dlg);
@@ -760,6 +761,70 @@
       }
     });
   }
+
+  async function buatSubtugasAi() {
+    if (!btnAiSubtugas) return;
+    pesanForm.replaceChildren();
+    const judul = formTugas.elements.judul.value.trim();
+    const mataKuliah = formTugas.elements.mata_kuliah.value.trim();
+    const deskripsi = formTugas.elements.deskripsi.value.trim();
+
+    if (judul.length < 3) {
+      pesanForm.replaceChildren(
+        alertGalat("Isi judul tugas minimal 3 karakter terlebih dahulu agar AI bisa membuat checklist.")
+      );
+      formTugas.elements.judul.focus();
+      return;
+    }
+    if (formSubtugas.length >= 20) {
+      UI.toast("Checklist sub-tugas sudah mencapai batas maksimal 20 langkah.", "warning");
+      return;
+    }
+
+    const labelAsli = btnAiSubtugas.textContent;
+    UI.sibuk(btnAiSubtugas, true);
+    btnAiSubtugas.textContent = "Membuat langkah...";
+    try {
+      const data = await api("/api/individual-tasks/ai-subtasks", {
+        method: "POST",
+        body: {
+          judul,
+          mata_kuliah: mataKuliah,
+          deskripsi: deskripsi.slice(0, 600),
+          existing_subtugas: formSubtugas.map((s) => s.teks),
+        },
+      });
+      const hasil = Array.isArray(data && data.subtugas) ? data.subtugas : [];
+      const existingLower = new Set(formSubtugas.map((s) => s.teks.trim().toLowerCase()));
+      let ditambahkan = 0;
+      const nowStamp = Date.now();
+      for (const teksRaw of hasil) {
+        if (formSubtugas.length >= 20) break;
+        const teks = String(teksRaw || "").trim().slice(0, 150);
+        if (!teks || existingLower.has(teks.toLowerCase())) continue;
+        existingLower.add(teks.toLowerCase());
+        formSubtugas.push({
+          id: `s_ai_${nowStamp}_${formSubtugas.length + 1}`,
+          teks,
+          selesai: false,
+        });
+        ditambahkan++;
+      }
+      renderSubtugasForm();
+      if (ditambahkan > 0) {
+        UI.toast(`${ditambahkan} langkah sub-tugas ditambahkan.`, "success");
+      } else {
+        UI.toast("Seluruh saran langkah sudah ada di daftar.", "info");
+      }
+    } catch (err) {
+      pesanForm.replaceChildren(alertGalat(err.message));
+    } finally {
+      UI.sibuk(btnAiSubtugas, false);
+      btnAiSubtugas.textContent = labelAsli;
+    }
+  }
+
+  if (btnAiSubtugas) btnAiSubtugas.addEventListener("click", buatSubtugasAi);
 
   function tutupDialog() {
     formTugas.reset();

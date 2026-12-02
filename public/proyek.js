@@ -447,6 +447,110 @@ window.Proyek = (() => {
     return el("p", { class: "riwayat-baris" }, teks, el("small", {}, formatWaktu(r.waktu)));
   }
 
+  function parsePanduanTugas(raw) {
+    const teks = String(raw || "").trim();
+    if (!teks) return { structured: false, intro: [], langkah: [], targetSelesai: "", saranBukti: "" };
+    const baris = teks.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    const intro = [];
+    const langkah = [];
+    let targetSelesai = "";
+    let saranBukti = "";
+    let dalamLangkah = false;
+
+    for (const line of baris) {
+      if (/^langkah\s+kerja\s*:?$/i.test(line)) {
+        dalamLangkah = true;
+        continue;
+      }
+      const mTarget = line.match(/^target\s+selesai\s*:\s*(.+)$/i);
+      if (mTarget) {
+        targetSelesai = mTarget[1].trim();
+        dalamLangkah = false;
+        continue;
+      }
+      const mBukti = line.match(/^(?:bukti\s+disarankan|saran\s+bukti)\s*:\s*(.+)$/i);
+      if (mBukti) {
+        saranBukti = mBukti[1].trim();
+        dalamLangkah = false;
+        continue;
+      }
+      const mNomor = line.match(/^\d+[.)]\s+(.+)$/);
+      if (mNomor) {
+        langkah.push(mNomor[1].trim());
+        dalamLangkah = true;
+        continue;
+      }
+      const mBullet = line.match(/^[-•*]\s+(.+)$/);
+      if (mBullet && dalamLangkah) {
+        langkah.push(mBullet[1].trim());
+        continue;
+      }
+      if (!langkah.length && !targetSelesai && !saranBukti) {
+        intro.push(line);
+      } else if (dalamLangkah) {
+        langkah.push(line);
+      } else {
+        intro.push(line);
+      }
+    }
+
+    const structured = langkah.length > 0 || Boolean(targetSelesai) || Boolean(saranBukti);
+    return { structured, intro, langkah, targetSelesai, saranBukti };
+  }
+
+  function ringkasDeskripsiTugas(raw) {
+    const parsed = parsePanduanTugas(raw);
+    if (!parsed.structured) return String(raw || "");
+    if (parsed.langkah.length && parsed.targetSelesai) {
+      return `${parsed.langkah.length} langkah · Target: ${parsed.targetSelesai}`;
+    }
+    if (parsed.langkah.length) {
+      return `${parsed.langkah.length} langkah · ${parsed.langkah[0]}`;
+    }
+    if (parsed.targetSelesai) return `Target: ${parsed.targetSelesai}`;
+    if (parsed.saranBukti) return `Bukti: ${parsed.saranBukti}`;
+    return String(raw || "");
+  }
+
+  function kartuPanduanTugas(raw) {
+    const parsed = parsePanduanTugas(raw);
+    if (!parsed.structured) return null;
+
+    const head = el("div", { class: "task-guide-head" },
+      el("span", { class: "task-guide-title" }, UI.ikon("clipboard-list"), el("strong", {}, "Panduan kerja")),
+      parsed.langkah.length
+        ? el("span", { class: "task-guide-count" }, `${parsed.langkah.length} langkah`)
+        : null);
+
+    const introEl = parsed.intro.length
+      ? el("p", { class: "task-guide-intro" }, parsed.intro.join(" "))
+      : null;
+
+    const stepsEl = parsed.langkah.length
+      ? el("ol", { class: "task-guide-steps" }, ...parsed.langkah.map((step) => el("li", {}, step)))
+      : null;
+
+    const metaItems = [];
+    if (parsed.targetSelesai) {
+      metaItems.push(el("div", { class: "task-guide-chip is-target" },
+        UI.ikon("check-circle"),
+        el("div", { class: "task-guide-chip-body" },
+          el("strong", {}, "Target selesai"),
+          el("span", {}, parsed.targetSelesai))));
+    }
+    if (parsed.saranBukti) {
+      metaItems.push(el("div", { class: "task-guide-chip is-bukti" },
+        UI.ikon("file-text"),
+        el("div", { class: "task-guide-chip-body" },
+          el("strong", {}, "Bukti disarankan"),
+          el("span", {}, parsed.saranBukti))));
+    }
+    const metaEl = metaItems.length ? el("div", { class: "task-guide-meta" }, ...metaItems) : null;
+
+    return el("div", { class: "task-guide-card", role: "region", "aria-label": "Panduan kerja tugas" },
+      head, introEl, stepsEl, metaEl);
+  }
+
   function barisTugas(t) {
     const ketua = ctx.project.peran_proyek === "ketua";
     const s = STATUS_TUGAS[t.status] || STATUS_TUGAS.belum_dimulai;
@@ -456,11 +560,12 @@ window.Proyek = (() => {
     const isiProgres = el("div", {});
     const isiRiwayat = el("div", {});
     const isiDiskusi = el("div", {});
+    const panduanCard = kartuPanduanTugas(t.deskripsi);
     const secProgres = el("section", { id: "dp-" + t.id, hidden: "" }, el("h3", {}, "Log progres"), isiProgres);
     const secDiskusi = el("section", { id: "dd-" + t.id, hidden: "" }, el("h3", {}, "Diskusi tugas"), isiDiskusi);
     const secRiwayat = el("section", { id: "dr-" + t.id, hidden: "" }, el("h3", {}, "Riwayat perubahan tugas"), isiRiwayat);
     const detail = el("tr", { class: "detail-row", hidden: "" },
-      el("td", { colspan: "7" }, el("div", { class: "detail" }, secProgres, secDiskusi, secRiwayat)));
+      el("td", { colspan: "7" }, el("div", { class: "detail" }, panduanCard, secProgres, secDiskusi, secRiwayat)));
 
     async function muatProgres() {
       isiProgres.replaceChildren(skeleton(3));
@@ -660,10 +765,11 @@ window.Proyek = (() => {
       muatRiwayat();
     }
 
+    const deskRingkas = ringkasDeskripsiTugas(t.deskripsi);
     const ringkas = el("tr", {},
       el("th", { scope: "row", class: "cell-nama" },
         el("strong", {}, t.judul),
-        t.deskripsi ? el("small", { class: "desk" }, t.deskripsi) : null),
+        deskRingkas ? el("small", { class: "desk" }, deskRingkas) : null),
       el("td", { "data-label": "PIC" }, t.pic_nama),
       el("td", { "data-label": "Bobot" }, String(t.bobot)),
       el("td", { "data-label": "Deadline" },
@@ -722,7 +828,7 @@ window.Proyek = (() => {
               el("div", { class: "kanban-card-top" },
                 el("strong", {}, t.judul),
                 badge("Bobot " + t.bobot)),
-              t.deskripsi ? el("p", { class: "kanban-desc" }, t.deskripsi) : null,
+              t.deskripsi ? el("p", { class: "kanban-desc" }, ringkasDeskripsiTugas(t.deskripsi)) : null,
               progres(t.persen, t.judul),
               el("div", { class: "kanban-meta" },
                 el("span", { class: "kanban-pic" },

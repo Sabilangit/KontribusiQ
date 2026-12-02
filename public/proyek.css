@@ -82,6 +82,133 @@ select.input { appearance: auto; }
 .detail { display: grid; gap: var(--s-5); padding: var(--s-4) var(--s-4) var(--s-5); }
 .detail h3 { margin-bottom: var(--s-3); font-size: var(--fs-md); }
 @media (min-width: 960px) { .detail:has(section:not([hidden]) ~ section:not([hidden])) { grid-template-columns: 1fr 1fr; } }
+
+/* Kartu Panduan Kerja terstruktur di detail tugas */
+.task-guide-card {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--primary);
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-card);
+}
+.task-guide-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+.task-guide-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+.task-guide-title .icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--primary);
+}
+.task-guide-count {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.55rem;
+  border-radius: var(--r-pill);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.task-guide-intro {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.task-guide-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: guide-step;
+  display: grid;
+  gap: var(--s-2);
+}
+.task-guide-steps li {
+  counter-increment: guide-step;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.task-guide-steps li::before {
+  content: counter(guide-step);
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.task-guide-meta {
+  display: grid;
+  gap: var(--s-2);
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--border-subtle);
+}
+@media (min-width: 640px) {
+  .task-guide-meta {
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  }
+}
+.task-guide-chip {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-control);
+  border: 1px solid var(--border);
+  background: var(--surface-sunken);
+}
+.task-guide-chip .icon {
+  width: 1rem;
+  height: 1rem;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+.task-guide-chip.is-target .icon { color: var(--success); }
+.task-guide-chip.is-bukti .icon { color: var(--primary); }
+.task-guide-chip-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.task-guide-chip-body strong {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text);
+}
+.task-guide-chip-body span {
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
 @media (max-width: 767px) {
   .table tr.detail-row { padding: 0; }
   .table .detail-row > td { display: block; }

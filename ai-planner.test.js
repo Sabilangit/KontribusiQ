@@ -382,3 +382,178 @@ test("tasks AI endpoints enforce Ketua authz, rate limit, rejection 422, and ato
   });
   assert.equal(limited.status, 429);
 });
+
+test("generateIndividualSubtasks sanitizes, deduplicates, rejects misuse, and handles unconfigured state", async () => {
+  const unconfigured = createAiPlanner({ env: {} });
+  await assert.rejects(
+    () => unconfigured.generateIndividualSubtasks({ judul: "Resume Bab 4 Sistem Operasi" }),
+    (err) => err.status === 503 && err.code === "AI_UNCONFIGURED"
+  );
+
+  let capturedPayload = null;
+  const planner = createAiPlanner({
+    env: { GEMINI_API_KEY: "test-key" },
+    createClientImpl: async () => ({
+      interactions: {
+        create: async (payload) => {
+          capturedPayload = payload;
+          return {
+            output_text: JSON.stringify({
+              valid: true,
+              subtugas: [
+                "1. Baca materi Bab 4",
+                "Baca materi Bab 4",
+                "- Catat poin penting penjadwalan CPU",
+                "2) Buat diagram perbandingan algoritma",
+                "Tulis ringkasan 2 halaman dalam PDF",
+                "Periksa ejaan lalu unggah ke LMS",
+              ],
+            }),
+          };
+        },
+      },
+    }),
+  });
+
+  const res = await planner.generateIndividualSubtasks({
+    judul: "Resume Bab 4 Sistem Operasi",
+    mataKuliah: "Sistem Operasi",
+    deskripsi: "Bahas algoritma penjadwalan CPU",
+    existingSubtasks: ["Baca materi Bab 4"],
+    maxItems: 5,
+  });
+  assert.equal(res.valid, true);
+  assert.equal(capturedPayload.store, false);
+  assert.equal(capturedPayload.response_format.mime_type, "application/json");
+  assert.deepEqual(res.subtugas, [
+    "Catat poin penting penjadwalan CPU",
+    "Buat diagram perbandingan algoritma",
+    "Tulis ringkasan 2 halaman dalam PDF",
+    "Periksa ejaan lalu unggah ke LMS",
+  ]);
+
+  const rejectPlanner = createAiPlanner({
+    env: { GEMINI_API_KEY: "test-key" },
+    createClientImpl: async () => ({
+      interactions: {
+        create: async () => ({
+          output_text: JSON.stringify({
+            valid: false,
+            alasan_penolakan: "Permintaan ini bukan pemecahan langkah tugas akademik.",
+            subtugas: [],
+          }),
+        }),
+      },
+    }),
+  });
+  const rejected = await rejectPlanner.generateIndividualSubtasks({
+    judul: "Kerjakan soal ujian saya sekarang",
+  });
+  assert.equal(rejected.valid, false);
+  assert.match(rejected.reason, /akademik/i);
+  assert.deepEqual(rejected.subtugas, []);
+});
+
+test("HTTP /api/individual-tasks/ai-subtasks enforces student role, validates inputs, rejects misuse 422, and returns subtasks", async (t) => {
+  const individualTasksRouter = require("./individual-tasks");
+  const fs = require("fs");
+  const path = require("path");
+
+  const store = createMockStore({
+    users: {
+      1: { id: 1, nama: "Mahasiswa A", email: "mhs@kampus.ac.id", role: "mahasiswa", status: "aktif" },
+      2: { id: 2, nama: "Dosen B", email: "dosen@kampus.ac.id", role: "dosen", status: "aktif" },
+    },
+  });
+
+  const fakePlanner = {
+    generateIndividualSubtasks: async ({ judul }) => {
+      if (/komersial|curang/i.test(judul)) {
+        return { valid: false, reason: "Permintaan di luar cakupan checklist tugas akademik.", subtugas: [] };
+      }
+      return {
+        valid: true,
+        reason: "",
+        subtugas: [
+          "Kumpulkan minimal 3 referensi jurnal terkait",
+          "Susun kerangka laporan praktikum",
+          "Lengkapi analisis data dan grafik",
+          "Periksa format sitasi lalu unggah PDF",
+        ],
+      };
+    },
+  };
+
+  const limiters = createAppLimiters({ store: createMemoryRateLimitStore() });
+  const app = createMemoryApp((routerApp) => {
+    routerApp.use(
+      "/api/individual-tasks",
+      individualTasksRouter.createRouter({
+        ...store,
+        requireLogin: makeRequireLogin(store),
+        limiters,
+        aiPlanner: fakePlanner,
+      })
+    );
+  });
+  const baseUrl = await listen(t, app);
+
+  // Dosen ditolak 403
+  let res = await fetch(`${baseUrl}/api/individual-tasks/ai-subtasks`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-user-id": "2" },
+    body: JSON.stringify({ judul: "Laporan Praktikum Jaringan" }),
+  });
+  assert.equal(res.status, 403);
+
+  // Judul terlalu pendek -> 400
+  res = await fetch(`${baseUrl}/api/individual-tasks/ai-subtasks`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-user-id": "1" },
+    body: JSON.stringify({ judul: "AB" }),
+  });
+  assert.equal(res.status, 400);
+
+  // Sudah 20 sub-tugas -> 400
+  res = await fetch(`${baseUrl}/api/individual-tasks/ai-subtasks`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-user-id": "1" },
+    body: JSON.stringify({
+      judul: "Makalah Basis Data",
+      existing_subtugas: Array.from({ length: 20 }, (_, i) => `Langkah ${i + 1}`),
+    }),
+  });
+  assert.equal(res.status, 400);
+
+  // Prompt menyimpang -> 422
+  res = await fetch(`${baseUrl}/api/individual-tasks/ai-subtasks`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-user-id": "1" },
+    body: JSON.stringify({ judul: "Buatkan website komersial toko online" }),
+  });
+  assert.equal(res.status, 422);
+
+  // Valid -> 200
+  res = await fetch(`${baseUrl}/api/individual-tasks/ai-subtasks`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-user-id": "1" },
+    body: JSON.stringify({
+      judul: "Laporan Praktikum Jaringan Komputer",
+      mata_kuliah: "Jaringan Komputer",
+      deskripsi: "Analisis paket TCP dan UDP di Wireshark",
+      existing_subtugas: ["Install Wireshark"],
+    }),
+  });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.ok, true);
+  assert.equal(body.subtugas.length, 4);
+
+  // Verifikasi statis Panduan Kerja visual & tombol AI sub-tugas individu
+  const proyekJs = fs.readFileSync(path.join(__dirname, "public", "proyek.js"), "utf8");
+  assert.match(proyekJs, /function parsePanduanTugas/);
+  assert.match(proyekJs, /task-guide-card/);
+  const indHtml = fs.readFileSync(path.join(__dirname, "public", "tugas-individu.html"), "utf8");
+  assert.match(indHtml, /id="btnAiSubtugas"/);
+  assert.doesNotMatch(indHtml, /\bstyle\s*=/i);
+});

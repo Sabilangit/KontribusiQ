@@ -392,6 +392,27 @@ button.cal-task {
   color: var(--text-2);
 }
 
+.subtask-field-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  margin-bottom: var(--s-1);
+}
+.subtask-field-head .field-label {
+  margin-bottom: 0;
+}
+.btn-ai-subtask {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border: 1px solid var(--border);
+  font-weight: 600;
+}
+.btn-ai-subtask:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+
 @media (max-width: 767px) {
   .status-stack {
     align-items: flex-end;
