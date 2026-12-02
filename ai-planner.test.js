@@ -24,12 +24,12 @@ test("computeDeadlineFromRatio keeps dates inside [today, projectDeadline] and l
   assert.equal(computeDeadlineFromRatio("2026-12-01", "2026-12-11", -2), "2026-12-03");
   assert.equal(computeDeadlineFromRatio("2026-12-15", "2026-12-10", 0.5), "2026-12-10");
 
-  const tpls = getLocalTemplates("2026-12-01", "2026-12-21", ["Desain UI/UX & wireframe"]);
+  const tpls = getLocalTemplates("2026-12-01", "2026-12-21", ["Desain wireframe & alur layar utama"]);
   assert.equal(tpls.length, 3);
   const appTpl = tpls.find((t) => t.id === "aplikasi");
   assert.ok(appTpl);
-  assert.equal(appTpl.tasks.some((t) => t.judul === "Desain UI/UX & wireframe"), false);
-  assert.ok(appTpl.tasks.every((t) => /^\d{4}-\d{2}-\d{2}$/.test(t.deadline)));
+  assert.equal(appTpl.tasks.some((t) => t.judul === "Desain wireframe & alur layar utama"), false);
+  assert.ok(appTpl.tasks.every((t) => /^\d{4}-\d{2}-\d{2}$/.test(t.deadline) && Boolean(t.tahap)));
 });
 
 test("createAiPlanner enforces schema, sanitization, misuse rejection, quota 429, and timeout 504", async () => {
@@ -234,22 +234,24 @@ test("tasks AI endpoints enforce Ketua authz, rate limit, rejection 422, and ato
   });
   assert.equal(res.status, 400);
 
-  // Batch save valid -> 201 atomik + task_history tercatat
+  // Batch save valid (>8 tugas spesifik, 1 orang boleh pegang lebih dari 1 tugas) -> 201 atomik + task_history tercatat
+  const tenTasks = Array.from({ length: 10 }, (_, idx) => ({
+    judul: `Subtugas spesifik #${idx + 1}`,
+    deskripsi: `Deliverable tahap ${idx + 1}`,
+    pic_id: idx % 2 === 0 ? 1 : 2,
+    bobot: (idx % 5) + 4,
+    deadline: "2026-12-16",
+  }));
   res = await fetch(`${baseUrl}/api/projects/100/tasks/batch`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-user-id": "1" },
-    body: JSON.stringify({
-      tasks: [
-        { judul: "Riset kebutuhan lab", deskripsi: "Wawancara admin lab", pic_id: 1, bobot: 5, deadline: "2026-12-08" },
-        { judul: "Implementasi jadwal", deskripsi: "Buat kalender ruang", pic_id: 2, bobot: 8, deadline: "2026-12-16" },
-      ],
-    }),
+    body: JSON.stringify({ tasks: tenTasks }),
   });
   assert.equal(res.status, 201);
   const batchBody = await res.json();
-  assert.equal(batchBody.count, 2);
-  assert.equal((await store.list("tasks", [["project_id", "==", 100]])).length, 2);
-  assert.equal((await store.list("task_history")).length, 2);
+  assert.equal(batchBody.count, 10);
+  assert.equal((await store.list("tasks", [["project_id", "==", 100]])).length, 10);
+  assert.equal((await store.list("task_history")).length, 10);
 
   // Rate limit aiPlanUser: total sudah 2 kali, 3 kali lagi masih boleh, ke-6 ditolak 429
   for (let i = 0; i < 3; i++) {

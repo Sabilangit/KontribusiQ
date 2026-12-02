@@ -1089,15 +1089,36 @@ window.Proyek = (() => {
   const aiTemplateBtns = $("aiTemplateBtns");
   const aiDraftSection = $("aiDraftSection");
   const aiDraftTitle = $("aiDraftTitle");
+  const aiLoadSummary = $("aiLoadSummary");
   const aiDraftList = $("aiDraftList");
   const simpanAiTugas = $("simpanAiTugas");
   let aiDrafts = [];
+
+  function renderRingkasanBebanAi() {
+    if (!aiLoadSummary) return;
+    const anggotaList = ctx.anggota.length ? ctx.anggota : [{ id: user.id, nama: user.nama }];
+    const mapBeban = new Map(anggotaList.map((a) => [a.id, { nama: a.nama, tugas: 0, bobot: 0 }]));
+    for (const d of aiDrafts) {
+      if (!d.checked) continue;
+      const hit = mapBeban.get(d.pic_id);
+      if (hit) {
+        hit.tugas += 1;
+        hit.bobot += Number.isFinite(Number(d.bobot)) ? Math.max(0, Number(d.bobot)) : 0;
+      }
+    }
+    aiLoadSummary.replaceChildren(
+      ...[...mapBeban.values()].map((b) =>
+        el("span", { class: "ai-load-chip" }, el("strong", {}, b.nama), `${b.tugas} tugas · bobot ${b.bobot}`)
+      )
+    );
+  }
 
   function sinkronTombolSimpanAi() {
     if (!simpanAiTugas) return;
     const terpilih = aiDrafts.filter((d) => d.checked).length;
     simpanAiTugas.disabled = terpilih === 0;
     simpanAiTugas.textContent = terpilih > 0 ? `Simpan ${terpilih} tugas terpilih` : "Simpan tugas terpilih";
+    renderRingkasanBebanAi();
   }
 
   function renderDraftAi(sumberLabel) {
@@ -1134,6 +1155,7 @@ window.Proyek = (() => {
         selPic.value = String(d.pic_id);
         selPic.addEventListener("change", () => {
           d.pic_id = Number(selPic.value);
+          renderRingkasanBebanAi();
         });
 
         const inpBobot = el("input", {
@@ -1148,6 +1170,7 @@ window.Proyek = (() => {
         inpBobot.value = String(d.bobot);
         inpBobot.addEventListener("input", () => {
           d.bobot = Number(inpBobot.value);
+          renderRingkasanBebanAi();
         });
 
         const inpDeadline = el("input", {
@@ -1172,10 +1195,11 @@ window.Proyek = (() => {
           d.deskripsi = inpDesk.value;
         });
 
+        const tahapBadge = d.tahap ? el("span", { class: "ai-tahap-badge" }, d.tahap) : null;
         const row = el(
           "div",
           { class: "ai-draft-item" + (d.checked ? "" : " is-unchecked") },
-          el("div", { class: "ai-draft-top" }, cb, inpJudul),
+          el("div", { class: "ai-draft-top" }, cb, tahapBadge, inpJudul),
           inpDesk,
           el("div", { class: "ai-draft-meta" }, selPic, inpBobot, inpDeadline)
         );
@@ -1192,14 +1216,28 @@ window.Proyek = (() => {
 
   function isiDraftDariDaftar(listTugas, labelSumber) {
     const anggotaList = ctx.anggota.length ? ctx.anggota : [{ id: user.id, nama: user.nama }];
-    aiDrafts = (listTugas || []).map((t, idx) => ({
+    const beban = anggotaList.map((a) => ({ id: a.id, bobot: 0, tugas: 0 }));
+
+    // Bagi PIC secara seimbang berdasarkan total bobot (urutan terbesar dulu agar adil)
+    const normalized = (listTugas || []).map((t, idx) => ({
+      idx,
       checked: true,
+      tahap: t.tahap || "",
       judul: t.judul || "",
       deskripsi: t.deskripsi || "",
       bobot: Math.min(10, Math.max(1, Math.round(Number(t.bobot) || 5))),
       deadline: t.deadline || "",
-      pic_id: anggotaList[idx % anggotaList.length].id,
+      pic_id: anggotaList[0].id,
     }));
+    const orderByWeight = [...normalized].sort((a, b) => b.bobot - a.bobot || a.idx - b.idx);
+    for (const item of orderByWeight) {
+      beban.sort((a, b) => a.bobot - b.bobot || a.tugas - b.tugas);
+      item.pic_id = beban[0].id;
+      beban[0].bobot += item.bobot;
+      beban[0].tugas += 1;
+    }
+
+    aiDrafts = normalized;
     renderDraftAi(labelSumber);
   }
 
@@ -1210,10 +1248,10 @@ window.Proyek = (() => {
     if (aiDraftSection) aiDraftSection.hidden = true;
     sinkronTombolSimpanAi();
 
-    const defaultPrompt = String(ctx.project.deskripsi || ctx.project.nama || "").trim().slice(0, 500);
+    const defaultPrompt = String(ctx.project.deskripsi || ctx.project.nama || "").trim().slice(0, 600);
     if (aiPromptInput) {
       aiPromptInput.value = defaultPrompt;
-      if (aiPromptCount) aiPromptCount.textContent = `${defaultPrompt.length}/500`;
+      if (aiPromptCount) aiPromptCount.textContent = `${defaultPrompt.length}/600`;
     }
     if (aiStatusNote) aiStatusNote.textContent = "Memuat opsi...";
     if (aiTemplateBtns) aiTemplateBtns.replaceChildren();
@@ -1256,7 +1294,7 @@ window.Proyek = (() => {
     $("tutupAiTugas").addEventListener("click", () => dlgAiTugas.close());
     if (aiPromptInput && aiPromptCount) {
       aiPromptInput.addEventListener("input", () => {
-        aiPromptCount.textContent = `${aiPromptInput.value.length}/500`;
+        aiPromptCount.textContent = `${aiPromptInput.value.length}/600`;
       });
     }
     if (btnGenerateAi) {

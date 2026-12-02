@@ -8,7 +8,7 @@ const defaultAiPlanner = require("./ai-planner");
 
 const MAX_PROJECT_TASKS = 200;
 const MAX_TASK_COMMENTS = 200;
-const MAX_BATCH_TASKS = 8;
+const MAX_BATCH_TASKS = 15;
 const LABEL = { judul: "judul", deskripsi: "deskripsi", pic_id: "PIC", bobot: "bobot", deadline: "deadline" };
 
 function buildUserAvatarUrl(user) {
