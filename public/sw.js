@@ -1,6 +1,6 @@
 /* Service Worker KontribusiQ — cache aset statis ringan & fallback offline aman.
    Aturan keamanan: JANGAN pernah menyimpan respons /api/* atau halaman HTML admin ke cache. */
-const CACHE_NAME = "kontribusiq-static-v1";
+const CACHE_NAME = "kontribusiq-static-v2";
 const PRECACHE_ASSETS = [
   "/offline.html",
   "/design.css",

@@ -49,18 +49,18 @@ button.pill { font-family: inherit; cursor: pointer; }
   opacity: 0.68;
 }
 
-/* ---------- Mini-Kalender Deadline (Tugas Saya) ---------- */
+/* ---------- Mini-Kalender Deadline (Tugas Saya & Tugas Individu) ---------- */
 .cal-panel { margin-bottom: var(--s-5); overflow: hidden; }
-.cal-grid-wrap { display: grid; gap: 0; }
+.cal-grid-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
 @media (min-width: 960px) {
   .cal-grid-wrap { grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); }
 }
-.cal-box { padding: var(--s-4) var(--s-5); border-bottom: 1px solid var(--border-subtle); }
+.cal-box { min-width: 0; padding: var(--s-4) var(--s-5); border-bottom: 1px solid var(--border-subtle); }
 @media (min-width: 960px) {
   .cal-box { border-bottom: 0; border-right: 1px solid var(--border-subtle); }
 }
 .cal-head {
-  display: flex; align-items: center; justify-content: space-between; gap: var(--s-2);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2);
   margin-bottom: var(--s-3);
 }
 .cal-head strong { font-family: var(--font-display); font-size: var(--fs-md); color: var(--text); }
@@ -75,7 +75,7 @@ button.pill { font-family: inherit; cursor: pointer; }
 .cal-weekdays { margin-bottom: 6px; font-size: 0.7rem; font-weight: 700; color: var(--text-2); text-transform: uppercase; }
 .cal-day {
   position: relative; display: grid; place-items: center; align-content: center; gap: 2px;
-  min-height: 2.35rem; padding: 3px 2px; border: 1px solid transparent; border-radius: var(--r-control);
+  min-width: 0; min-height: 2.35rem; padding: 3px 2px; border: 1px solid transparent; border-radius: var(--r-control);
   background: transparent; color: var(--text); font: 600 var(--fs-xs) / 1 var(--font);
   font-variant-numeric: tabular-nums; cursor: pointer;
   transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
@@ -99,12 +99,13 @@ button.pill { font-family: inherit; cursor: pointer; }
 }
 .cal-leg-item { display: inline-flex; align-items: center; gap: 5px; }
 
-.cal-agenda { padding: var(--s-4) var(--s-5); display: flex; flex-direction: column; gap: var(--s-3); }
+.cal-agenda { min-width: 0; padding: var(--s-4) var(--s-5); display: flex; flex-direction: column; gap: var(--s-3); }
 .cal-agenda-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s-2); }
 .cal-agenda-head h2 { margin: 0; font-family: var(--font-display); font-size: var(--fs-md); }
-.cal-agenda-list { display: grid; gap: var(--s-2); }
+.cal-agenda-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); min-width: 0; }
 .cal-task {
   display: flex; align-items: center; justify-content: space-between; gap: var(--s-3);
+  min-width: 0; max-width: 100%;
   padding: var(--s-3); border-radius: var(--r-control);
   background: var(--bg); border: 1px solid var(--border-subtle); border-left: 3px solid var(--primary);
   color: var(--text); text-decoration: none;
@@ -114,9 +115,10 @@ button.pill { font-family: inherit; cursor: pointer; }
 .cal-task-late { border-left-color: var(--error); }
 .cal-task-soon { border-left-color: var(--warning); }
 .cal-task-done { border-left-color: var(--success); }
-.cal-task-info { min-width: 0; }
+.cal-task-info { flex: 1; min-width: 0; }
 .cal-task-info strong { display: block; font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cal-task-info small { display: block; font-size: var(--fs-xs); color: var(--text-2); }
+.cal-task-info small { display: block; font-size: var(--fs-xs); color: var(--text-2); overflow-wrap: anywhere; }
+.cal-task .badge { flex-shrink: 0; }
 
 .head-actions {
   display: flex;
