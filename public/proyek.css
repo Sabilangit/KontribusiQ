@@ -424,3 +424,115 @@ select.input { appearance: auto; }
   flex-wrap: wrap;
   gap: var(--s-2);
 }
+
+/* Dialog Bantu Bagi Tugas (AI & Template Lokal) */
+.ai-plan-dialog {
+  width: min(46rem, calc(100vw - 1.5rem));
+}
+.ai-plan-dialog .dialog-body {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+.ai-plan-box {
+  padding: var(--s-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  background: var(--bg);
+}
+.ai-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+.ai-char-count {
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+.ai-gen-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+  margin-top: var(--s-2);
+}
+.ai-status-note {
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+.ai-tpl-section {
+  margin-top: var(--s-4);
+}
+.ai-tpl-label {
+  margin: 0 0 var(--s-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-2);
+}
+.ai-tpl-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.ai-draft-section {
+  margin-top: var(--s-4);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--border-subtle);
+}
+.ai-draft-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-2);
+  margin-bottom: var(--s-3);
+}
+.ai-draft-head strong {
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+.ai-draft-head small {
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+.ai-draft-list {
+  display: grid;
+  gap: var(--s-3);
+}
+.ai-draft-item {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-control);
+  background: var(--surface);
+}
+.ai-draft-item.is-unchecked {
+  opacity: 0.55;
+}
+.ai-draft-top {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.ai-draft-check {
+  width: 1.05rem;
+  height: 1.05rem;
+  flex-shrink: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+.ai-draft-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ai-draft-meta {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(5rem, 0.55fr) minmax(8.5rem, 0.9fr);
+  gap: var(--s-2);
+}
+@media (max-width: 559px) {
+  .ai-draft-meta {
+    grid-template-columns: 1fr;
+  }
+}

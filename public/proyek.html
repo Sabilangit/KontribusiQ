@@ -106,6 +106,50 @@
     </form>
   </dialog>
 
+  <dialog class="dialog ai-plan-dialog" id="dlgAiTugas" aria-labelledby="judulDlgAiTugas" aria-modal="true">
+    <div class="dialog-head">
+      <h2 id="judulDlgAiTugas">Bantu bagi tugas</h2>
+      <button class="icon-btn" id="tutupAiTugas" type="button" aria-label="Tutup">
+        <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <div id="pesanAiTugas" role="alert"></div>
+
+      <div class="ai-plan-box">
+        <div class="field">
+          <div class="ai-label-row">
+            <label class="field-label" for="aiPromptInput">Rencana proyek (untuk Asisten AI)</label>
+            <span class="ai-char-count tnum" id="aiPromptCount">0/500</span>
+          </div>
+          <textarea class="input" id="aiPromptInput" rows="3" maxlength="500" placeholder="Contoh: Membuat sistem reservasi ruang lab kampus dengan login mahasiswa, jadwal ruangan, dan laporan admin."></textarea>
+          <p class="field-hint">Jangan masukkan data pribadi/rahasia. AI hanya membuat draf tugas yang bisa kamu edit sebelum disimpan.</p>
+        </div>
+        <div class="ai-gen-row">
+          <button class="btn btn-primary btn-sm" id="btnGenerateAi" type="button">Buat saran tugas (AI)</button>
+          <span class="ai-status-note" id="aiStatusNote"></span>
+        </div>
+      </div>
+
+      <div class="ai-tpl-section">
+        <p class="ai-tpl-label">Atau pakai template lokal instan (tanpa kuota AI):</p>
+        <div class="ai-tpl-btns" id="aiTemplateBtns"></div>
+      </div>
+
+      <div class="ai-draft-section" id="aiDraftSection" hidden>
+        <div class="ai-draft-head">
+          <strong id="aiDraftTitle">Pratinjau tugas (bisa diedit)</strong>
+          <small>Pilih tugas yang ingin disimpan lalu atur PIC, bobot, dan tenggatnya.</small>
+        </div>
+        <div class="ai-draft-list" id="aiDraftList"></div>
+      </div>
+    </div>
+    <div class="dialog-foot">
+      <button class="btn btn-secondary" id="batalAiTugas" type="button">Batal</button>
+      <button class="btn btn-primary" id="simpanAiTugas" type="button" disabled>Simpan tugas terpilih</button>
+    </div>
+  </dialog>
+
   <script src="ui.js"></script>
   <script src="app.js"></script>
   <script src="topbar.js"></script>

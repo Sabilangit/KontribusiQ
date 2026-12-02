@@ -4,9 +4,11 @@ const { createRequireLogin } = require("./auth-middleware");
 const { getProjectAccess, isStudentRole } = require("./access");
 const { readString, readIntInRange } = require("./security");
 const { createAppLimiters } = require("./rate-limit");
+const defaultAiPlanner = require("./ai-planner");
 
 const MAX_PROJECT_TASKS = 200;
 const MAX_TASK_COMMENTS = 200;
+const MAX_BATCH_TASKS = 8;
 const LABEL = { judul: "judul", deskripsi: "deskripsi", pic_id: "PIC", bobot: "bobot", deadline: "deadline" };
 
 function buildUserAvatarUrl(user) {
@@ -30,12 +32,14 @@ function createRouter({
   transaction = store.transaction,
   ref = store.ref,
   now = store.now,
+  todayDate = store.todayDate,
   validId = store.validId,
   memberKey = store.memberKey,
   getMember = store.getMember,
   collection = store.collection,
   requireLogin = createRequireLogin({ get }),
   limiters = createAppLimiters(),
+  aiPlanner = defaultAiPlanner,
 } = {}) {
   const deps = { get, list, validId, getMember };
   const router = express.Router({ mergeParams: true });
@@ -168,6 +172,173 @@ function createRouter({
         return { ...taskData, pic_nama: picUser.nama || "?", persen: 0 };
       });
       res.status(201).json({ tugas: task });
+    } catch (error) {
+      if (error.status) return res.status(error.status).json({ error: error.message });
+      throw error;
+    }
+  });
+
+  router.get("/ai-templates", async (req, res) => {
+    const akses = await getProjectAccess(req.params.projectId, req.user, deps);
+    if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
+    if (!isStudentRole(req.user) || akses.peranProyek !== "ketua") {
+      return res.status(403).json({ error: "Hanya ketua kelompok yang dapat menggunakan fitur bantu bagi tugas." });
+    }
+    const existing = await list("tasks", [["project_id", "==", akses.project.id]]);
+    const existingTitles = existing.map((t) => t.judul);
+    const templates = aiPlanner.getLocalTemplates(todayDate(), akses.project.deadline, existingTitles);
+    res.json({
+      ai_configured: typeof aiPlanner.isAiConfigured === "function" ? aiPlanner.isAiConfigured() : false,
+      templates,
+    });
+  });
+
+  const aiPlanLimiter = limiters.aiPlanUser || limiters.taskMutateUser;
+  router.post("/ai-plan", aiPlanLimiter, async (req, res) => {
+    const akses = await getProjectAccess(req.params.projectId, req.user, deps);
+    if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
+    if (!isStudentRole(req.user) || akses.peranProyek !== "ketua") {
+      return res.status(403).json({ error: "Hanya ketua kelompok yang dapat menggunakan fitur bantu bagi tugas." });
+    }
+
+    const deskRes = readString((req.body || {}).deskripsi, { optional: true });
+    if (!deskRes.ok) {
+      return res.status(400).json({ error: "Format deskripsi proyek tidak valid." });
+    }
+    const promptText = deskRes.value.trim();
+    if (promptText.length > defaultAiPlanner.MAX_PROMPT_CHARS) {
+      return res.status(400).json({ error: `Deskripsi maksimal ${defaultAiPlanner.MAX_PROMPT_CHARS} karakter.` });
+    }
+    if (!promptText && !String(akses.project.deskripsi || "").trim() && !String(akses.project.nama || "").trim()) {
+      return res.status(400).json({ error: "Tuliskan rencana atau deskripsi proyek terlebih dahulu." });
+    }
+
+    const [existingTasks, memberships] = await Promise.all([
+      list("tasks", [["project_id", "==", akses.project.id]]),
+      list("project_members", [["project_id", "==", akses.project.id]]),
+    ]);
+
+    try {
+      const plan = await aiPlanner.planProjectTasks({
+        projectName: akses.project.nama,
+        projectDescription: akses.project.deskripsi || "",
+        promptText,
+        projectDeadline: akses.project.deadline || null,
+        today: todayDate(),
+        existingTitles: existingTasks.map((t) => t.judul),
+        memberCount: memberships.length || 1,
+      });
+
+      if (!plan.valid) {
+        return res.status(422).json({ error: plan.reason, code: "AI_REJECTED" });
+      }
+      res.json({ ok: true, tasks: plan.tasks });
+    } catch (error) {
+      if (error.status) {
+        return res.status(error.status).json({ error: error.message, code: error.code || "AI_ERROR" });
+      }
+      throw error;
+    }
+  });
+
+  router.post("/batch", limiters.taskMutateUser, async (req, res) => {
+    const akses = await getProjectAccess(req.params.projectId, req.user, deps);
+    if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
+    if (!isStudentRole(req.user) || akses.peranProyek !== "ketua") {
+      return res.status(403).json({ error: "Hanya ketua kelompok yang bisa membuat tugas." });
+    }
+
+    const rawItems = (req.body || {}).tasks;
+    if (!Array.isArray(rawItems) || rawItems.length === 0) {
+      return res.status(400).json({ error: "Pilih minimal 1 tugas untuk disimpan." });
+    }
+    if (rawItems.length > MAX_BATCH_TASKS) {
+      return res.status(400).json({ error: `Maksimal ${MAX_BATCH_TASKS} tugas sekaligus.` });
+    }
+
+    const validated = [];
+    for (let i = 0; i < rawItems.length; i++) {
+      const v = validasi(rawItems[i], false);
+      if (v.error) {
+        return res.status(400).json({ error: `Tugas #${i + 1}: ${v.error}` });
+      }
+      validated.push(v.hasil);
+    }
+
+    try {
+      const created = await transaction(async (tx) => {
+        const projectId = akses.project.id;
+        const uniquePicIds = [...new Set(validated.map((v) => v.pic_id))];
+        const [actorSnap, actorMemberSnap, projTasksSnap, taskCounterSnap, histCounterSnap, ...picSnaps] = await Promise.all([
+          tx.get(ref("users", req.user.id)),
+          tx.get(ref("project_members", memberKey(projectId, req.user.id))),
+          tx.get(collection("tasks").where("project_id", "==", projectId)),
+          tx.get(ref("_meta", "counter_tasks")),
+          tx.get(ref("_meta", "counter_task_history")),
+          ...uniquePicIds.flatMap((pid) => [
+            tx.get(ref("project_members", memberKey(projectId, pid))),
+            tx.get(ref("users", pid)),
+          ]),
+        ]);
+
+        const actor = actorSnap.exists ? actorSnap.data() : null;
+        const actorMember = actorMemberSnap.exists ? actorMemberSnap.data() : null;
+        if (!actor || !isStudentRole(actor) || actor.status === "nonaktif" || !actorMember || actorMember.peran_proyek !== "ketua") {
+          throw httpError(403, "Hanya ketua kelompok yang bisa membuat tugas.");
+        }
+        if (projTasksSnap.docs.length + validated.length > MAX_PROJECT_TASKS) {
+          throw httpError(400, `Jumlah tugas proyek akan melebihi batas maksimal (${MAX_PROJECT_TASKS} tugas).`);
+        }
+
+        const picMap = new Map();
+        for (let i = 0; i < uniquePicIds.length; i++) {
+          const pid = uniquePicIds[i];
+          const mSnap = picSnaps[i * 2];
+          const uSnap = picSnaps[i * 2 + 1];
+          if (!mSnap.exists) throw httpError(400, "PIC harus anggota proyek ini.");
+          const u = uSnap.exists ? uSnap.data() : null;
+          if (!u || u.role !== "mahasiswa" || u.status === "nonaktif") {
+            throw httpError(400, "PIC harus akun mahasiswa aktif.");
+          }
+          picMap.set(pid, u);
+        }
+
+        let nextTaskId = (taskCounterSnap.exists ? taskCounterSnap.data().value : 0) + 1;
+        let nextHistId = (histCounterSnap.exists ? histCounterSnap.data().value : 0) + 1;
+        const created_at = now();
+        const out = [];
+
+        for (const values of validated) {
+          const id = nextTaskId++;
+          const histId = nextHistId++;
+          const picUser = picMap.get(values.pic_id);
+          const taskData = {
+            id,
+            project_id: projectId,
+            ...values,
+            status: "belum_dimulai",
+            created_by: req.user.id,
+            created_at,
+          };
+          tx.create(ref("tasks", id), taskData);
+          tx.create(ref("task_history", histId), {
+            id: histId,
+            task_id: id,
+            diubah_oleh: req.user.id,
+            field: "dibuat",
+            nilai_lama: null,
+            nilai_baru: `${values.judul} (PIC: ${picUser.nama || "?"}, bobot ${values.bobot})`,
+            waktu: created_at,
+          });
+          out.push({ ...taskData, pic_nama: picUser.nama || "?", persen: 0 });
+        }
+
+        tx.set(ref("_meta", "counter_tasks"), { value: nextTaskId - 1 });
+        tx.set(ref("_meta", "counter_task_history"), { value: nextHistId - 1 });
+        return out;
+      });
+
+      res.status(201).json({ ok: true, count: created.length, tugas: created });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ error: error.message });
       throw error;

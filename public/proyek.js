@@ -776,7 +776,10 @@ window.Proyek = (() => {
         tabTugas.render(panel);
       });
       let tombolTambah = null;
+      let tombolBantuAi = null;
       if (ketua) {
+        tombolBantuAi = el("button", { type: "button", class: "btn btn-secondary btn-sm", id: "btnBantuBagiTugas" }, "Bantu bagi tugas");
+        tombolBantuAi.addEventListener("click", bukaDialogAiTugas);
         tombolTambah = el("button", { type: "button", class: "btn btn-primary btn-sm" }, UI.ikon("plus"), "Tambah tugas");
         tombolTambah.addEventListener("click", () => bukaDialogTugas(null));
       }
@@ -798,7 +801,7 @@ window.Proyek = (() => {
       panel.replaceChildren(
         el("div", { class: "panel-toolbar" },
           el("h2", {}, `Tugas (${tugasTampil.length} dari ${ctx.tugas.length})`),
-          el("div", { class: "aksi" }, switcher, filter, tombolTambah)),
+          el("div", { class: "aksi" }, switcher, filter, tombolBantuAi, tombolTambah)),
         isi);
     },
   };
@@ -1075,6 +1078,249 @@ window.Proyek = (() => {
       UI.sibuk(simpanTugas, false);
     }
   });
+
+  // ---------- Dialog Bantu Bagi Tugas (AI & Template Lokal) ----------
+  const dlgAiTugas = $("dlgAiTugas");
+  const pesanAiTugas = $("pesanAiTugas");
+  const aiPromptInput = $("aiPromptInput");
+  const aiPromptCount = $("aiPromptCount");
+  const btnGenerateAi = $("btnGenerateAi");
+  const aiStatusNote = $("aiStatusNote");
+  const aiTemplateBtns = $("aiTemplateBtns");
+  const aiDraftSection = $("aiDraftSection");
+  const aiDraftTitle = $("aiDraftTitle");
+  const aiDraftList = $("aiDraftList");
+  const simpanAiTugas = $("simpanAiTugas");
+  let aiDrafts = [];
+
+  function sinkronTombolSimpanAi() {
+    if (!simpanAiTugas) return;
+    const terpilih = aiDrafts.filter((d) => d.checked).length;
+    simpanAiTugas.disabled = terpilih === 0;
+    simpanAiTugas.textContent = terpilih > 0 ? `Simpan ${terpilih} tugas terpilih` : "Simpan tugas terpilih";
+  }
+
+  function renderDraftAi(sumberLabel) {
+    if (!aiDraftList || !aiDraftSection) return;
+    aiDraftSection.hidden = aiDrafts.length === 0;
+    if (aiDraftTitle) aiDraftTitle.textContent = `Pratinjau tugas — ${sumberLabel} (${aiDrafts.length})`;
+    const anggotaList = ctx.anggota.length ? ctx.anggota : [{ id: user.id, nama: user.nama }];
+
+    aiDraftList.replaceChildren(
+      ...aiDrafts.map((d, idx) => {
+        const cb = el("input", {
+          type: "checkbox",
+          class: "ai-draft-check",
+          "aria-label": `Pilih tugas ${idx + 1}`,
+        });
+        cb.checked = d.checked;
+
+        const inpJudul = el("input", {
+          type: "text",
+          class: "input ai-draft-title",
+          maxlength: "150",
+          "aria-label": `Judul tugas ${idx + 1}`,
+        });
+        inpJudul.value = d.judul;
+        inpJudul.addEventListener("input", () => {
+          d.judul = inpJudul.value;
+        });
+
+        const selPic = el(
+          "select",
+          { class: "input", "aria-label": `PIC tugas ${idx + 1}` },
+          ...anggotaList.map((a) => el("option", { value: String(a.id) }, a.nama))
+        );
+        selPic.value = String(d.pic_id);
+        selPic.addEventListener("change", () => {
+          d.pic_id = Number(selPic.value);
+        });
+
+        const inpBobot = el("input", {
+          type: "number",
+          class: "input",
+          min: "1",
+          max: "10",
+          inputmode: "numeric",
+          "aria-label": `Bobot tugas ${idx + 1}`,
+          title: "Bobot 1–10",
+        });
+        inpBobot.value = String(d.bobot);
+        inpBobot.addEventListener("input", () => {
+          d.bobot = Number(inpBobot.value);
+        });
+
+        const inpDeadline = el("input", {
+          type: "date",
+          class: "input",
+          "aria-label": `Deadline tugas ${idx + 1}`,
+        });
+        inpDeadline.value = d.deadline || "";
+        inpDeadline.addEventListener("change", () => {
+          d.deadline = inpDeadline.value || "";
+        });
+
+        const inpDesk = el("input", {
+          type: "text",
+          class: "input",
+          maxlength: "300",
+          placeholder: "Deskripsi singkat (opsional)",
+          "aria-label": `Deskripsi tugas ${idx + 1}`,
+        });
+        inpDesk.value = d.deskripsi || "";
+        inpDesk.addEventListener("input", () => {
+          d.deskripsi = inpDesk.value;
+        });
+
+        const row = el(
+          "div",
+          { class: "ai-draft-item" + (d.checked ? "" : " is-unchecked") },
+          el("div", { class: "ai-draft-top" }, cb, inpJudul),
+          inpDesk,
+          el("div", { class: "ai-draft-meta" }, selPic, inpBobot, inpDeadline)
+        );
+        cb.addEventListener("change", () => {
+          d.checked = cb.checked;
+          row.classList.toggle("is-unchecked", !d.checked);
+          sinkronTombolSimpanAi();
+        });
+        return row;
+      })
+    );
+    sinkronTombolSimpanAi();
+  }
+
+  function isiDraftDariDaftar(listTugas, labelSumber) {
+    const anggotaList = ctx.anggota.length ? ctx.anggota : [{ id: user.id, nama: user.nama }];
+    aiDrafts = (listTugas || []).map((t, idx) => ({
+      checked: true,
+      judul: t.judul || "",
+      deskripsi: t.deskripsi || "",
+      bobot: Math.min(10, Math.max(1, Math.round(Number(t.bobot) || 5))),
+      deadline: t.deadline || "",
+      pic_id: anggotaList[idx % anggotaList.length].id,
+    }));
+    renderDraftAi(labelSumber);
+  }
+
+  async function bukaDialogAiTugas() {
+    if (!dlgAiTugas) return;
+    pesanAiTugas.replaceChildren();
+    aiDrafts = [];
+    if (aiDraftSection) aiDraftSection.hidden = true;
+    sinkronTombolSimpanAi();
+
+    const defaultPrompt = String(ctx.project.deskripsi || ctx.project.nama || "").trim().slice(0, 500);
+    if (aiPromptInput) {
+      aiPromptInput.value = defaultPrompt;
+      if (aiPromptCount) aiPromptCount.textContent = `${defaultPrompt.length}/500`;
+    }
+    if (aiStatusNote) aiStatusNote.textContent = "Memuat opsi...";
+    if (aiTemplateBtns) aiTemplateBtns.replaceChildren();
+    dlgAiTugas.showModal();
+
+    try {
+      const res = await api(`/api/projects/${id}/tasks/ai-templates`);
+      if (aiStatusNote) {
+        aiStatusNote.textContent = res.ai_configured
+          ? "Asisten AI aktif (batas 5×/jam per akun)."
+          : "Asisten AI belum dikonfigurasi di server — gunakan template lokal di bawah.";
+      }
+      if (btnGenerateAi) btnGenerateAi.disabled = !res.ai_configured;
+      if (aiTemplateBtns && Array.isArray(res.templates)) {
+        aiTemplateBtns.replaceChildren(
+          ...res.templates.map((tpl) => {
+            const btn = el("button", { type: "button", class: "btn btn-secondary btn-sm" }, tpl.nama);
+            btn.title = tpl.ringkas || "";
+            btn.addEventListener("click", () => {
+              pesanAiTugas.replaceChildren();
+              if (!tpl.tasks || !tpl.tasks.length) {
+                pesanAiTugas.replaceChildren(alertGalat("Semua tugas dari template ini sudah ada di proyek."));
+                return;
+              }
+              isiDraftDariDaftar(tpl.tasks, `Template ${tpl.nama}`);
+            });
+            return btn;
+          })
+        );
+      }
+    } catch (err) {
+      if (aiStatusNote) aiStatusNote.textContent = "";
+      pesanAiTugas.replaceChildren(alertGalat(err.message));
+    }
+  }
+
+  if (dlgAiTugas) {
+    UI.pasangDialog(dlgAiTugas);
+    $("batalAiTugas").addEventListener("click", () => dlgAiTugas.close());
+    $("tutupAiTugas").addEventListener("click", () => dlgAiTugas.close());
+    if (aiPromptInput && aiPromptCount) {
+      aiPromptInput.addEventListener("input", () => {
+        aiPromptCount.textContent = `${aiPromptInput.value.length}/500`;
+      });
+    }
+    if (btnGenerateAi) {
+      btnGenerateAi.addEventListener("click", async () => {
+        pesanAiTugas.replaceChildren();
+        const deskripsi = (aiPromptInput ? aiPromptInput.value : "").trim();
+        UI.sibuk(btnGenerateAi, true);
+        try {
+          const res = await api(`/api/projects/${id}/tasks/ai-plan`, {
+            method: "POST",
+            body: { deskripsi },
+          });
+          isiDraftDariDaftar(res.tasks || [], "Saran AI");
+        } catch (err) {
+          pesanAiTugas.replaceChildren(alertGalat(err.message));
+        } finally {
+          UI.sibuk(btnGenerateAi, false);
+        }
+      });
+    }
+    if (simpanAiTugas) {
+      simpanAiTugas.addEventListener("click", async () => {
+        pesanAiTugas.replaceChildren();
+        const terpilih = aiDrafts.filter((d) => d.checked);
+        if (!terpilih.length) return;
+        const payload = [];
+        for (let i = 0; i < terpilih.length; i++) {
+          const item = terpilih[i];
+          const judul = String(item.judul || "").trim();
+          const bobot = Number(item.bobot);
+          if (!judul) {
+            pesanAiTugas.replaceChildren(alertGalat(`Tugas #${i + 1}: Judul wajib diisi.`));
+            return;
+          }
+          if (!Number.isInteger(bobot) || bobot < 1 || bobot > 10) {
+            pesanAiTugas.replaceChildren(alertGalat(`Tugas #${i + 1}: Bobot harus bilangan bulat 1–10.`));
+            return;
+          }
+          payload.push({
+            judul,
+            deskripsi: String(item.deskripsi || "").trim(),
+            pic_id: Number(item.pic_id),
+            bobot,
+            deadline: item.deadline || "",
+          });
+        }
+
+        UI.sibuk(simpanAiTugas, true);
+        try {
+          const res = await api(`/api/projects/${id}/tasks/batch`, {
+            method: "POST",
+            body: { tasks: payload },
+          });
+          dlgAiTugas.close();
+          UI.toast(`${res.count || payload.length} tugas berhasil ditambahkan.`, "success");
+          await muatUtama();
+        } catch (err) {
+          pesanAiTugas.replaceChildren(alertGalat(err.message));
+        } finally {
+          UI.sibuk(simpanAiTugas, false);
+        }
+      });
+    }
+  }
 
   // ---------- Dialog anggota ----------
   const dlgAnggota = $("dlgAnggota");
