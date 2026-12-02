@@ -31,9 +31,12 @@
     <div id="statusMuat" role="status"></div>
 
     <header class="proj-head" id="projHead" hidden>
-      <div class="proj-title">
-        <h1 id="projNama"></h1>
-        <div class="proj-badges" id="projBadges"></div>
+      <div class="proj-head-top">
+        <div class="proj-title">
+          <h1 id="projNama"></h1>
+          <div class="proj-badges" id="projBadges"></div>
+        </div>
+        <button class="btn btn-secondary btn-sm" id="btnEditProyek" type="button" hidden>Edit proyek</button>
       </div>
       <p class="proj-desc" id="projDeskripsi" hidden></p>
       <ul class="proj-meta" id="projMeta"></ul>
@@ -45,6 +48,42 @@
       <div id="tabpanels"></div>
     </div>
   </main>
+
+  <dialog class="dialog" id="dlgEditProyek" aria-labelledby="judulDlgEditProyek">
+    <div class="dialog-head">
+      <h2 id="judulDlgEditProyek">Edit proyek</h2>
+      <button class="icon-btn" id="tutupEditProyek" type="button" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
+    </div>
+    <form id="formEditProyek" novalidate>
+      <div class="dialog-body">
+        <div id="pesanEditProyek" role="alert"></div>
+        <div class="field">
+          <label class="field-label" for="editProyekNama">Nama proyek</label>
+          <input class="input" id="editProyekNama" name="nama" type="text" maxlength="100" autocomplete="off" required>
+        </div>
+        <div class="field">
+          <label class="field-label" for="editProyekDeskripsi">Deskripsi <span class="opsional">(opsional)</span></label>
+          <textarea class="input" id="editProyekDeskripsi" name="deskripsi" rows="3" maxlength="2000"></textarea>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label class="field-label" for="editProyekDeadline">Deadline <span class="opsional">(opsional)</span></label>
+            <input class="input" id="editProyekDeadline" name="deadline" type="date">
+          </div>
+          <div class="field">
+            <label class="field-label" for="editProyekCourse">Mata kuliah <span class="opsional">(opsional)</span></label>
+            <select class="input" id="editProyekCourse" name="course_id">
+              <option value="">Belum dipilih</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="dialog-foot">
+        <button class="btn btn-secondary" id="batalEditProyek" type="button">Batal</button>
+        <button class="btn btn-primary" id="simpanEditProyek" type="submit">Simpan perubahan</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog class="dialog" id="dlgTugas" aria-labelledby="judulDlgTugas">
     <div class="dialog-head">

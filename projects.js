@@ -49,6 +49,13 @@ function httpError(status, message) {
   return err;
 }
 
+function isValidCalendarDate(raw) {
+  if (typeof raw !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return false;
+  const [y, m, d] = raw.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
 function createRouter({
   get = store.get,
   getMany = store.getMany,
@@ -306,7 +313,10 @@ function createRouter({
     const akses = await getProjectAccess(req.params.id, req.user, deps);
     if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
 
-    const memberships = await list("project_members", [["project_id", "==", akses.project.id]]);
+    const [memberships, course] = await Promise.all([
+      list("project_members", [["project_id", "==", akses.project.id]]),
+      akses.project.course_id ? get("courses", akses.project.course_id) : Promise.resolve(null),
+    ]);
     const userMap = await getMany("users", memberships.map((m) => m.user_id));
     const anggota = memberships
       .map((membership) => {
@@ -328,11 +338,128 @@ function createRouter({
     res.json({
       project: {
         ...sanitizeProjectPublic(akses.project, isKetua),
+        course_kode: course ? course.kode || null : null,
+        course_nama: course ? course.nama || null : null,
         peran_proyek: akses.peranProyek,
         hari_ini: todayDate(),
       },
       anggota,
     });
+  });
+
+  const projectEditLimiter = limiters.taskMutateUser || limiters.projectCreateUser;
+  router.patch("/:id", projectEditLimiter, async (req, res) => {
+    const akses = await getProjectAccess(req.params.id, req.user, deps);
+    if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
+    if (!isStudentRole(req.user) || akses.peranProyek !== "ketua") {
+      return res.status(403).json({ error: "Hanya ketua kelompok yang bisa mengubah informasi proyek." });
+    }
+
+    const body = req.body;
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return res.status(400).json({ error: "Format data proyek tidak valid." });
+    }
+
+    const hasNama = Object.prototype.hasOwnProperty.call(body, "nama");
+    const hasDeskripsi = Object.prototype.hasOwnProperty.call(body, "deskripsi");
+    const hasDeadline = Object.prototype.hasOwnProperty.call(body, "deadline");
+    const hasCourseField = Object.prototype.hasOwnProperty.call(body, "course_id");
+    if (!hasNama && !hasDeskripsi && !hasDeadline && !hasCourseField) {
+      return res.status(400).json({ error: "Tidak ada perubahan proyek yang dikirim." });
+    }
+
+    const updates = {};
+
+    if (hasNama) {
+      const namaRes = readString(body.nama);
+      if (!namaRes.ok) return res.status(400).json({ error: "Format data proyek tidak valid." });
+      const nama = namaRes.value.trim();
+      if (!nama) return res.status(400).json({ error: "Nama proyek wajib diisi." });
+      if (nama.length > 100) return res.status(400).json({ error: "Nama proyek maksimal 100 karakter." });
+      updates.nama = nama;
+    }
+
+    if (hasDeskripsi) {
+      const deskRes = readString(body.deskripsi);
+      if (!deskRes.ok) return res.status(400).json({ error: "Format data proyek tidak valid." });
+      const deskripsi = deskRes.value.trim();
+      if (deskripsi.length > 2000) return res.status(400).json({ error: "Deskripsi proyek maksimal 2000 karakter." });
+      updates.deskripsi = deskripsi;
+    }
+
+    if (hasDeadline) {
+      const dlRes = readString(body.deadline);
+      if (!dlRes.ok) return res.status(400).json({ error: "Format data proyek tidak valid." });
+      const deadline = dlRes.value.trim() ? dlRes.value.trim() : null;
+      if (deadline && !isValidCalendarDate(deadline)) {
+        return res.status(400).json({ error: "Deadline harus berformat YYYY-MM-DD." });
+      }
+      updates.deadline = deadline;
+    }
+
+    let nextCourseId = undefined;
+    if (hasCourseField) {
+      const nonEmptyCourse =
+        body.course_id !== undefined &&
+        body.course_id !== null &&
+        (typeof body.course_id !== "string" || body.course_id.trim() !== "");
+      nextCourseId = nonEmptyCourse ? validId(body.course_id) : null;
+      if (nonEmptyCourse && !nextCourseId) {
+        return res.status(400).json({ error: "Mata kuliah tidak valid." });
+      }
+      updates.course_id = nextCourseId;
+    }
+
+    const projectId = akses.project.id;
+    try {
+      const updated = await transaction(async (tx) => {
+        const projectRef = ref("projects", projectId);
+        const actorRef = ref("users", req.user.id);
+        const memberRef = ref("project_members", memberKey(projectId, req.user.id));
+        const reads = [tx.get(projectRef), tx.get(actorRef), tx.get(memberRef)];
+        if (hasCourseField && nextCourseId) {
+          reads.push(tx.get(ref("courses", nextCourseId)));
+        }
+        const [projectSnap, actorSnap, memberSnap, courseSnap] = await Promise.all(reads);
+
+        if (!projectSnap.exists) throw httpError(404, "Proyek tidak ditemukan.");
+        const actor = actorSnap.exists ? actorSnap.data() : null;
+        const member = memberSnap.exists ? memberSnap.data() : null;
+        if (!actor || !isStudentRole(actor) || actor.status === "nonaktif" || !member || member.peran_proyek !== "ketua") {
+          throw httpError(403, "Hanya ketua kelompok yang bisa mengubah informasi proyek.");
+        }
+
+        const currentProject = projectSnap.data();
+        const courseChanged = hasCourseField && nextCourseId !== (currentProject.course_id ?? null);
+        if (courseChanged && nextCourseId && (!courseSnap || !courseSnap.exists || courseSnap.data().aktif === false)) {
+          throw httpError(400, "Mata kuliah tidak ditemukan atau tidak aktif.");
+        }
+
+        const finalCourseId = hasCourseField ? nextCourseId : (currentProject.course_id ?? null);
+        let finalCourse = null;
+        if (hasCourseField && nextCourseId && courseSnap && courseSnap.exists) {
+          finalCourse = courseSnap.data();
+        } else if (!hasCourseField && finalCourseId) {
+          const existingCourseSnap = await tx.get(ref("courses", finalCourseId));
+          if (existingCourseSnap.exists) finalCourse = existingCourseSnap.data();
+        }
+
+        const payload = { ...updates, updated_at: now() };
+        tx.update(projectRef, payload);
+        return {
+          ...sanitizeProjectPublic({ ...currentProject, ...payload }, true),
+          course_kode: finalCourse ? finalCourse.kode || null : null,
+          course_nama: finalCourse ? finalCourse.nama || null : null,
+          peran_proyek: "ketua",
+          hari_ini: todayDate(),
+        };
+      });
+
+      res.json({ project: updated });
+    } catch (error) {
+      if (error.status) return res.status(error.status).json({ error: error.message });
+      throw error;
+    }
   });
 
   router.post("/:id/invite-code", limiters.memberAddUser, async (req, res) => {

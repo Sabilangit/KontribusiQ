@@ -13,7 +13,14 @@
   border-radius: var(--r-panel); box-shadow: var(--shadow-card);
 }
 @media (max-width: 639px) { .proj-head { padding: var(--s-4); } }
-.proj-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
+.proj-head-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+.proj-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); flex: 1 1 auto; min-width: 0; }
 .proj-title h1 { font-family: var(--font-display); font-size: var(--fs-xl); font-weight: 800; letter-spacing: -0.03em; overflow-wrap: anywhere; }
 .proj-badges { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .proj-desc { max-width: 62ch; margin: var(--s-2) 0 0; color: var(--text-2); }

@@ -265,3 +265,155 @@ test("cron fails closed 503 when CRON_SECRET is missing and vercel.json configur
   const vercel = JSON.parse(fs.readFileSync(path.join(__dirname, "vercel.json"), "utf8"));
   assert.ok(Array.isArray(vercel.crons) && vercel.crons.some((c) => c.path === "/api/cron/daily-reminders"));
 });
+
+test("PATCH /api/projects/:id allows only active Ketua to edit project details and preserves archived course when unchanged", async (t) => {
+  const store = createMockStore({
+    users: {
+      1: { id: 1, nama: "Ketua A", email: "ketua@kampus.ac.id", role: "mahasiswa", status: "aktif" },
+      2: { id: 2, nama: "Anggota B", email: "anggota@kampus.ac.id", role: "mahasiswa", status: "aktif" },
+      3: { id: 3, nama: "Dosen C", email: "dosen@kampus.ac.id", role: "dosen", status: "aktif" },
+      4: { id: 4, nama: "Admin D", email: "admin@kampus.ac.id", role: "admin", status: "aktif" },
+      5: { id: 5, nama: "Mahasiswa Luar", email: "luar@kampus.ac.id", role: "mahasiswa", status: "aktif" },
+    },
+    courses: {
+      10: { id: 10, kode: "IF201", nama: "Basis Data", dosen_id: 3, aktif: true },
+      11: { id: 11, kode: "IF305", nama: "Rekayasa Perangkat Lunak", dosen_id: 3, aktif: true },
+      12: { id: 12, kode: "IF100", nama: "Arsip Lama", dosen_id: 3, aktif: false },
+    },
+    projects: {
+      100: {
+        id: 100,
+        nama: "Proyek Awal",
+        deskripsi: "Deskripsi awal",
+        deadline: "2026-12-15",
+        course_id: 10,
+        created_by: 1,
+        created_at: "2026-11-10 08:00:00",
+      },
+    },
+    project_members: {
+      "100_1": { project_id: 100, user_id: 1, peran_proyek: "ketua", joined_at: "2026-11-10 08:00:00" },
+      "100_2": { project_id: 100, user_id: 2, peran_proyek: "anggota", joined_at: "2026-11-11 08:00:00" },
+    },
+  });
+
+  const limiters = createAppLimiters({ store: createMemoryRateLimitStore() });
+  const app = createMemoryApp((a) => {
+    a.use("/api/projects", projectsRouter.createRouter({ ...store, requireLogin: makeRequireLogin(store), limiters }));
+  });
+  const baseUrl = await listen(t, app);
+
+  // Anggota, Dosen, Admin -> 403; Mahasiswa luar -> 404
+  for (const [uid, expected] of [
+    ["2", 403],
+    ["3", 403],
+    ["4", 403],
+    ["5", 404],
+  ]) {
+    const r = await fetch(`${baseUrl}/api/projects/100`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-user-id": uid },
+      body: JSON.stringify({ nama: "Tidak boleh" }),
+    });
+    assert.equal(r.status, expected);
+  }
+
+  // Validasi input buruk -> 400
+  assert.equal(
+    (
+      await fetch(`${baseUrl}/api/projects/100`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", "x-user-id": "1" },
+        body: JSON.stringify({}),
+      })
+    ).status,
+    400
+  );
+  assert.equal(
+    (
+      await fetch(`${baseUrl}/api/projects/100`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", "x-user-id": "1" },
+        body: JSON.stringify({ nama: "   " }),
+      })
+    ).status,
+    400
+  );
+  assert.equal(
+    (
+      await fetch(`${baseUrl}/api/projects/100`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", "x-user-id": "1" },
+        body: JSON.stringify({ deadline: "2026-02-31" }),
+      })
+    ).status,
+    400
+  );
+  assert.equal(
+    (
+      await fetch(`${baseUrl}/api/projects/100`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", "x-user-id": "1" },
+        body: JSON.stringify({ course_id: 12 }),
+      })
+    ).status,
+    400
+  );
+
+  // Ketua mengubah nama, deskripsi, deadline, dan mata kuliah aktif -> 200
+  let res = await fetch(`${baseUrl}/api/projects/100`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", "x-user-id": "1" },
+    body: JSON.stringify({
+      nama: "Sistem Akademik v2",
+      deskripsi: "Revisi ruang lingkup sprint akhir",
+      deadline: "2026-12-28",
+      course_id: 11,
+    }),
+  });
+  assert.equal(res.status, 200);
+  let body = await res.json();
+  assert.equal(body.project.nama, "Sistem Akademik v2");
+  assert.equal(body.project.deskripsi, "Revisi ruang lingkup sprint akhir");
+  assert.equal(body.project.deadline, "2026-12-28");
+  assert.equal(body.project.course_id, 11);
+  assert.equal(body.project.course_kode, "IF305");
+  assert.equal(body.project.course_nama, "Rekayasa Perangkat Lunak");
+
+  // GET detail proyek memuat info mata kuliah terbaru
+  res = await fetch(`${baseUrl}/api/projects/100`, { headers: { "x-user-id": "1" } });
+  assert.equal(res.status, 200);
+  body = await res.json();
+  assert.equal(body.project.nama, "Sistem Akademik v2");
+  assert.equal(body.project.course_kode, "IF305");
+  assert.equal(body.project.course_nama, "Rekayasa Perangkat Lunak");
+
+  // Bila mata kuliah saat ini dinonaktifkan admin, Ketua tetap bisa edit nama tanpa menolak course_id yang tidak berubah
+  await store.update("courses", 11, { aktif: false });
+  res = await fetch(`${baseUrl}/api/projects/100`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", "x-user-id": "1" },
+    body: JSON.stringify({ nama: "Sistem Akademik Final", course_id: 11 }),
+  });
+  assert.equal(res.status, 200);
+  body = await res.json();
+  assert.equal(body.project.nama, "Sistem Akademik Final");
+  assert.equal(body.project.course_id, 11);
+
+  // Ketua bisa mengosongkan deadline & mata kuliah -> null
+  res = await fetch(`${baseUrl}/api/projects/100`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", "x-user-id": "1" },
+    body: JSON.stringify({ deadline: "", course_id: null }),
+  });
+  assert.equal(res.status, 200);
+  body = await res.json();
+  assert.equal(body.project.deadline, null);
+  assert.equal(body.project.course_id, null);
+
+  // Verifikasi statis UI tombol & dialog Edit Proyek serta kepatuhan CSP
+  const proyekHtml = fs.readFileSync(path.join(__dirname, "public", "proyek.html"), "utf8");
+  assert.match(proyekHtml, /id="btnEditProyek"/);
+  assert.match(proyekHtml, /id="dlgEditProyek"/);
+  assert.doesNotMatch(proyekHtml, /\bstyle\s*=/i);
+});

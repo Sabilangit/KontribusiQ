@@ -75,6 +75,14 @@ window.Proyek = (() => {
     sedang_dikerjakan: { label: "Sedang dikerjakan", kelas: "badge-info", ikon: null },
     selesai: { label: "Selesai", kelas: "badge-success", ikon: "check" },
   };
+  const PETA_GALAT_PROYEK = {
+    "Nama proyek wajib diisi.": "nama",
+    "Nama proyek maksimal 100 karakter.": "nama",
+    "Deskripsi proyek maksimal 2000 karakter.": "deskripsi",
+    "Deadline harus berformat YYYY-MM-DD.": "deadline",
+    "Mata kuliah tidak valid.": "course_id",
+    "Mata kuliah tidak ditemukan atau tidak aktif.": "course_id",
+  };
   const PETA_GALAT_TUGAS = {
     "Judul tugas wajib diisi.": "judul",
     "Judul maksimal 150 karakter.": "judul",
@@ -151,16 +159,26 @@ window.Proyek = (() => {
     if (p.peran_proyek) lencana.push(badge(LABEL_PERAN[p.peran_proyek], p.peran_proyek === "ketua" ? "badge-primary" : ""));
     $("projBadges").replaceChildren(...lencana);
 
+    const btnEditProyek = $("btnEditProyek");
+    if (btnEditProyek) {
+      btnEditProyek.hidden = !(user.role === "mahasiswa" && p.peran_proyek === "ketua");
+    }
+
     const desk = $("projDeskripsi");
     desk.textContent = p.deskripsi || "";
     desk.hidden = !p.deskripsi;
 
     const selesai = ctx.tugas.filter((t) => t.persen >= 100).length;
     const meta = (namaIkon, teks) => el("li", {}, UI.ikon(namaIkon), teks);
-    $("projMeta").replaceChildren(
+    const labelMatkul = [p.course_kode, p.course_nama].filter(Boolean).join(" · ");
+    const metaItems = [];
+    if (labelMatkul) metaItems.push(meta("book-open", labelMatkul));
+    metaItems.push(
       meta("clock", "Deadline: " + formatTanggal(p.deadline)),
       meta("users", ctx.anggota.length + " anggota"),
-      meta("file-text", `${ctx.tugas.length} tugas, ${selesai} selesai`));
+      meta("file-text", `${ctx.tugas.length} tugas, ${selesai} selesai`)
+    );
+    $("projMeta").replaceChildren(...metaItems);
 
     const pp = progresProyek();
     $("projProgres").replaceChildren(
@@ -1690,6 +1708,109 @@ window.Proyek = (() => {
         }
       });
     }
+  }
+
+  // ---------- Dialog edit proyek ----------
+  const dlgEditProyek = $("dlgEditProyek");
+  const formEditProyek = $("formEditProyek");
+  const pesanEditProyek = $("pesanEditProyek");
+  const simpanEditProyek = $("simpanEditProyek");
+  const btnEditProyekEl = $("btnEditProyek");
+
+  async function muatOpsiMatkulEdit(currentCourseId, currentKode, currentNama) {
+    const sel = formEditProyek && formEditProyek.elements.course_id;
+    if (!sel) return;
+    let courses = [];
+    try {
+      const res = await api("/api/projects/courses");
+      courses = Array.isArray(res && res.courses) ? res.courses : [];
+    } catch {
+      courses = [];
+    }
+    const opts = [el("option", { value: "" }, "Belum dipilih")];
+    const hasActiveMatch = currentCourseId && courses.some((c) => Number(c.id) === Number(currentCourseId));
+    for (const c of courses) {
+      const label = [c.kode, c.nama].filter(Boolean).join(" — ") || `Mata kuliah #${c.id}`;
+      opts.push(el("option", { value: String(c.id) }, label));
+    }
+    if (currentCourseId && !hasActiveMatch) {
+      const fallbackLabel = [currentKode, currentNama].filter(Boolean).join(" — ") || "Mata kuliah tersimpan";
+      opts.push(el("option", { value: String(currentCourseId) }, `${fallbackLabel} (nonaktif)`));
+    }
+    sel.replaceChildren(...opts);
+    sel.value = currentCourseId ? String(currentCourseId) : "";
+  }
+
+  async function bukaDialogEditProyek() {
+    if (!dlgEditProyek || !formEditProyek || !ctx.project) return;
+    formEditProyek.reset();
+    UI.bersihkanGalat(formEditProyek);
+    pesanEditProyek.replaceChildren();
+    formEditProyek.elements.nama.value = ctx.project.nama || "";
+    formEditProyek.elements.deskripsi.value = ctx.project.deskripsi || "";
+    formEditProyek.elements.deadline.value = ctx.project.deadline || "";
+    dlgEditProyek.showModal();
+    formEditProyek.elements.nama.focus();
+    await muatOpsiMatkulEdit(ctx.project.course_id, ctx.project.course_kode, ctx.project.course_nama);
+  }
+
+  if (dlgEditProyek && formEditProyek) {
+    UI.pasangDialog(dlgEditProyek);
+    $("batalEditProyek").addEventListener("click", () => dlgEditProyek.close());
+    $("tutupEditProyek").addEventListener("click", () => dlgEditProyek.close());
+    if (btnEditProyekEl) {
+      btnEditProyekEl.addEventListener("click", () => {
+        bukaDialogEditProyek();
+      });
+    }
+
+    formEditProyek.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      UI.bersihkanGalat(formEditProyek);
+      pesanEditProyek.replaceChildren();
+
+      const nama = formEditProyek.elements.nama.value.trim();
+      const deskripsi = formEditProyek.elements.deskripsi.value.trim();
+      const deadline = formEditProyek.elements.deadline.value.trim();
+      const courseRaw = formEditProyek.elements.course_id.value;
+
+      const galat = {};
+      if (!nama) galat.nama = "Nama proyek wajib diisi.";
+      else if (nama.length > 100) galat.nama = "Nama proyek maksimal 100 karakter.";
+      if (deskripsi.length > 2000) galat.deskripsi = "Deskripsi proyek maksimal 2000 karakter.";
+      if (deadline && !/^\d{4}-\d{2}-\d{2}$/.test(deadline)) {
+        galat.deadline = "Deadline harus berformat YYYY-MM-DD.";
+      }
+      if (Object.keys(galat).length) {
+        UI.tampilGalat(formEditProyek, galat);
+        return;
+      }
+
+      UI.sibuk(simpanEditProyek, true);
+      try {
+        await api(`/api/projects/${id}`, {
+          method: "PATCH",
+          body: {
+            nama,
+            deskripsi,
+            deadline,
+            course_id: courseRaw ? Number(courseRaw) : null,
+          },
+        });
+        dlgEditProyek.close();
+        UI.toast("Perubahan proyek disimpan.", "success");
+        await muatUtama();
+        if (typeof Topbar.dashboard === "function") {
+          Topbar.dashboard(true).catch(() => {});
+        }
+      } catch (err) {
+        const kolom = PETA_GALAT_PROYEK[err.message];
+        if (kolom) UI.tampilGalat(formEditProyek, { [kolom]: err.message });
+        else alertDi(pesanEditProyek, err.message);
+      } finally {
+        UI.sibuk(simpanEditProyek, false);
+      }
+    });
   }
 
   // ---------- Dialog anggota ----------
