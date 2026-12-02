@@ -42,7 +42,7 @@
   async function patchAdminUser(url, body) {
     const res = await fetch(url, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-Requested-With": "fetch" },
       body: JSON.stringify(body),
     });
     if (res.status === 401) {
@@ -60,6 +60,7 @@
       err.data = data;
       throw err;
     }
+    if (typeof invalidasiCacheData === "function") invalidasiCacheData(url);
     return data;
   }
 

@@ -8,7 +8,13 @@ const defaultMailer = require("./mailer");
 const store = require("./store");
 const { createRequireLogin, clearSession, getCachedUser, invalidateUserCache } = require("./auth-middleware");
 const { getAccessibleProjects } = require("./access");
-const { getSessionCookieOptions, readString } = require("./security");
+const {
+  getSessionCookieOptions,
+  readString,
+  detectImageFormat,
+  escapeHtml,
+  resolveAppOrigin,
+} = require("./security");
 const { createAppLimiters } = require("./rate-limit");
 
 // Hash dummy bcrypt valid (cost 10) untuk menyamakan waktu komputasi saat email tidak ditemukan.
@@ -52,13 +58,6 @@ function evictCachedAvatar(publicId) {
   if (publicId) avatarCache.delete(publicId);
 }
 
-function resolveAppOrigin(req) {
-  if (process.env.APP_BASE_URL) return process.env.APP_BASE_URL.replace(/\/+$/, "");
-  const host = req.get("host") || "localhost:3000";
-  const proto = req.protocol || "http";
-  return `${proto}://${host}`;
-}
-
 function isTokenExpired(expiresAt, expiresAtMs) {
   if (typeof expiresAtMs === "number" && Number.isFinite(expiresAtMs)) {
     return expiresAtMs <= Date.now();
@@ -83,22 +82,6 @@ const avatarUpload = multer({
     headerPairs: 50,
   },
 });
-
-function detectImageFormat(buf) {
-  if (!buf || !Buffer.isBuffer(buf)) return null;
-  if (buf.length >= 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
-    return "png";
-  }
-  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "jpg";
-  if (
-    buf.length >= 12 &&
-    buf.subarray(0, 4).toString("ascii") === "RIFF" &&
-    buf.subarray(8, 12).toString("ascii") === "WEBP"
-  ) {
-    return "webp";
-  }
-  return null;
-}
 
 function buildAvatarUrl(user) {
   if (!user || !user.avatar_cloudinary_id) return null;
@@ -257,7 +240,7 @@ function createRouter({
     if (user.role === "mahasiswa" && typeof list === "function") {
       try {
         const memberships = await list("project_members", [["user_id", "==", user.id]]);
-        if (Array.isArray(memberships) && memberships.some((m) => m && m.peran === "ketua")) {
+        if (Array.isArray(memberships) && memberships.some((m) => m && m.peran_proyek === "ketua")) {
           peranNavigasi = "ketua";
         }
       } catch {
@@ -462,11 +445,12 @@ function createRouter({
           expiresAt: Timestamp.fromMillis(expMs),
         });
         const verifyLink = `${resolveAppOrigin(req)}/profil.html?verify_token=${rawToken}`;
+        const safeVerifyLink = escapeHtml(verifyLink);
         const mailRes = await mailer.sendEmail({
           to: emailBaru,
           subject: "Verifikasi Email Baru Akun KontribusiQ",
           text: `Halo ${updatedUser.nama},\n\nEmail akun KontribusiQ Anda telah diperbarui. Klik tautan berikut untuk memverifikasi email baru Anda (berlaku 24 jam):\n${verifyLink}`,
-          html: `<p>Halo <strong>${String(updatedUser.nama || "").replace(/[<>&"]/g, "")}</strong>,</p><p>Email akun KontribusiQ Anda telah diperbarui. Klik tautan berikut untuk memverifikasi email baru Anda (berlaku 24 jam):</p><p><a href="${verifyLink}">${verifyLink}</a></p>`,
+          html: `<p>Halo <strong>${escapeHtml(updatedUser.nama)}</strong>,</p><p>Email akun KontribusiQ Anda telah diperbarui. Klik tautan berikut untuk memverifikasi email baru Anda (berlaku 24 jam):</p><p><a href="${safeVerifyLink}">${safeVerifyLink}</a></p>`,
         });
         verificationSent = Boolean(mailRes && mailRes.sent);
       } catch (error) {
@@ -585,6 +569,16 @@ function createRouter({
       ]);
       const myProjectIds = new Set(myMemberships.map((m) => m.project_id));
       boleh = targetMemberships.some((m) => myProjectIds.has(m.project_id));
+      if (!boleh && myProjectIds.size > 0) {
+        const myProjects = await getMany("projects", [...myProjectIds]);
+        const courseIds = [...myProjects.values()]
+          .map((p) => p && p.course_id)
+          .filter((cid) => cid !== null && cid !== undefined);
+        if (courseIds.length > 0) {
+          const courseMap = await getMany("courses", courseIds);
+          boleh = [...courseMap.values()].some((c) => c && c.dosen_id === targetId);
+        }
+      }
     }
 
     if (!boleh) return res.status(404).json({ error: "Foto profil tidak ditemukan." });
@@ -791,12 +785,13 @@ function createRouter({
         expiresAt: Timestamp.fromMillis(expMs),
       });
       const resetLink = `${resolveAppOrigin(req)}/reset-password.html?token=${rawToken}`;
+      const safeResetLink = escapeHtml(resetLink);
       try {
         await mailer.sendEmail({
           to: user.email,
           subject: "Reset Password Akun KontribusiQ",
           text: `Halo ${user.nama},\n\nKlik tautan berikut untuk mengatur ulang password akun KontribusiQ Anda (berlaku 30 menit):\n${resetLink}\n\nJika Anda tidak meminta reset password, abaikan email ini.`,
-          html: `<p>Halo <strong>${user.nama.replace(/[<>&"]/g, "")}</strong>,</p><p>Klik tautan berikut untuk mengatur ulang password akun KontribusiQ Anda (berlaku 30 menit):</p><p><a href="${resetLink}">${resetLink}</a></p><p>Jika Anda tidak meminta reset password, abaikan email ini.</p>`,
+          html: `<p>Halo <strong>${escapeHtml(user.nama)}</strong>,</p><p>Klik tautan berikut untuk mengatur ulang password akun KontribusiQ Anda (berlaku 30 menit):</p><p><a href="${safeResetLink}">${safeResetLink}</a></p><p>Jika Anda tidak meminta reset password, abaikan email ini.</p>`,
         });
       } catch (error) {
         console.error("Gagal mengirim email reset password:", error.message);
@@ -886,13 +881,14 @@ function createRouter({
     });
 
     const verifyLink = `${resolveAppOrigin(req)}/profil.html?verify_token=${rawToken}`;
+    const safeVerifyLink = escapeHtml(verifyLink);
     let mailRes = { sent: false, reason: "unconfigured" };
     try {
       mailRes = await mailer.sendEmail({
         to: user.email,
         subject: "Verifikasi Email Akun KontribusiQ",
         text: `Halo ${user.nama},\n\nKlik tautan berikut untuk memverifikasi email akun KontribusiQ Anda (berlaku 24 jam):\n${verifyLink}`,
-        html: `<p>Halo <strong>${user.nama.replace(/[<>&"]/g, "")}</strong>,</p><p>Klik tautan berikut untuk memverifikasi email akun KontribusiQ Anda (berlaku 24 jam):</p><p><a href="${verifyLink}">${verifyLink}</a></p>`,
+        html: `<p>Halo <strong>${escapeHtml(user.nama)}</strong>,</p><p>Klik tautan berikut untuk memverifikasi email akun KontribusiQ Anda (berlaku 24 jam):</p><p><a href="${safeVerifyLink}">${safeVerifyLink}</a></p>`,
       });
     } catch (error) {
       console.error("Gagal mengirim email verifikasi:", error.message);

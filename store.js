@@ -219,25 +219,39 @@ function now() {
 }
 
 let warnedInvalidTz = false;
-function todayDate(tz = process.env.APP_TIMEZONE || "UTC") {
+function formatDateInTz(dateObj, tz = process.env.APP_TIMEZONE || "UTC") {
   try {
     return new Intl.DateTimeFormat("en-CA", {
       timeZone: tz,
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
-    }).format(new Date());
+    }).format(dateObj);
   } catch {
     if (!warnedInvalidTz) {
       warnedInvalidTz = true;
       console.warn(`APP_TIMEZONE tidak valid ("${tz}"); menggunakan UTC.`);
     }
-    return new Date().toISOString().slice(0, 10);
+    return dateObj.toISOString().slice(0, 10);
   }
+}
+
+function todayDate(tz = process.env.APP_TIMEZONE || "UTC") {
+  return formatDateInTz(new Date(), tz);
+}
+
+function dateInTimezone(utcTimestamp, tz = process.env.APP_TIMEZONE || "UTC") {
+  if (!utcTimestamp) return null;
+  const raw = String(utcTimestamp).trim();
+  if (!raw) return null;
+  const iso = raw.includes("T") ? raw : raw.replace(" ", "T") + (/(?:Z|[+-]\d{2}:?\d{2})$/.test(raw) ? "" : "Z");
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return raw.slice(0, 10);
+  return formatDateInTz(new Date(ms), tz);
 }
 
 module.exports = {
   db, collection, get, getMany, list, listIn, find, nextId, create, createUnique, createMany, set, put, createIfMissing, update, remove,
-  transaction, ref, now, todayDate, validId,
+  transaction, ref, now, todayDate, dateInTimezone, validId,
   memberKey, getMember,
 };

@@ -16,7 +16,7 @@ Create a Cloudinary account and set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY
 
 The `_sessions` collection stores login sessions and the `_rate_limits` collection stores rate-limit windows. For automatic cleanup, enable Firestore time-to-live (TTL) on the `expiresAt` field of both `_sessions` and `_rate_limits`; expired sessions and rate-limit windows are also rejected when accessed.
 
-On Google Cloud Run, use Application Default Credentials by assigning the runtime service account Firestore access. Set `FIREBASE_PROJECT_ID`, the Cloudinary variables, and `SESSION_SECRET` as service environment variables. Do not use the development fallback session secret in production.
+On Google Cloud Run, use Application Default Credentials by assigning the runtime service account Firestore access. Set `FIREBASE_PROJECT_ID`, the Cloudinary variables, `SESSION_SECRET`, `APP_BASE_URL` (the public `https://...` origin used for password-reset and email-verification links), and `APP_TIMEZONE` (for example `Asia/Jakarta`) as service environment variables. Do not use the development fallback session secret in production.
 
 The Firestore rules in this repository deny direct client access. The Express backend uses Firebase Admin credentials, so it must continue to enforce authentication and authorization on every API route.
 

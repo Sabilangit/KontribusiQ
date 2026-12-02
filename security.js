@@ -208,6 +208,67 @@ function sanitizeExcelCell(value) {
   return cleaned;
 }
 
+function isValidCalendarDate(raw) {
+  if (typeof raw !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return false;
+  const [y, m, d] = raw.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+function detectImageFormat(buf) {
+  if (!buf || !Buffer.isBuffer(buf)) return null;
+  if (buf.length >= 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+    return "png";
+  }
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return "jpg";
+  }
+  if (
+    buf.length >= 12 &&
+    buf.subarray(0, 4).toString("ascii") === "RIFF" &&
+    buf.subarray(8, 12).toString("ascii") === "WEBP"
+  ) {
+    return "webp";
+  }
+  return null;
+}
+
+function escapeHtml(value) {
+  return String(value || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function resolveAppOrigin(req, env = process.env) {
+  const configured = String(env.APP_BASE_URL || "").trim();
+  if (configured) {
+    let parsed;
+    try {
+      parsed = new URL(configured);
+    } catch {
+      throw new Error("APP_BASE_URL tidak valid. Gunakan URL http:// atau https:// yang lengkap.");
+    }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      throw new Error("APP_BASE_URL harus menggunakan protokol http:// atau https://.");
+    }
+    const cleanPath = parsed.pathname.replace(/\/+$/, "");
+    return cleanPath && cleanPath !== "/" ? `${parsed.origin}${cleanPath}` : parsed.origin;
+  }
+
+  if (env.NODE_ENV === "production") {
+    throw new Error("APP_BASE_URL wajib diatur di lingkungan produksi untuk mencegah penyalahgunaan header Host.");
+  }
+
+  const rawHost = req && typeof req.get === "function" ? String(req.get("host") || "").trim() : "";
+  const safeHost = /^[a-z0-9.-]+(?::\d{1,5})?$/i.test(rawHost) ? rawHost : "localhost:3000";
+  const rawProto = req && typeof req.protocol === "string" ? req.protocol.toLowerCase() : "http";
+  const safeProto = rawProto === "https" ? "https" : "http";
+  return `${safeProto}://${safeHost}`;
+}
+
 module.exports = {
   getSessionCookieOptions,
   resolveSessionSecret,
@@ -217,6 +278,10 @@ module.exports = {
   readIntInRange,
   isSafeHttpUrl,
   sanitizeExcelCell,
+  isValidCalendarDate,
+  detectImageFormat,
+  escapeHtml,
+  resolveAppOrigin,
   normalizeStaticPath,
   isBlockedStaticPath,
   CSP_DIRECTIVES,

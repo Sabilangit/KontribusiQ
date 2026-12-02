@@ -2,7 +2,7 @@ const express = require("express");
 const store = require("./store");
 const { createRequireLogin } = require("./auth-middleware");
 const { getProjectAccess, isStudentRole } = require("./access");
-const { readString, readIntInRange } = require("./security");
+const { readString, readIntInRange, isValidCalendarDate } = require("./security");
 const { createAppLimiters } = require("./rate-limit");
 const defaultAiPlanner = require("./ai-planner");
 
@@ -79,7 +79,7 @@ function createRouter({
       const dlRes = readString(src.deadline);
       if (!dlRes.ok) return { error: "Format deadline tidak valid." };
       const deadline = dlRes.value.trim() ? dlRes.value.trim() : null;
-      if (deadline && (!/^\d{4}-\d{2}-\d{2}$/.test(deadline) || isNaN(Date.parse(deadline)))) {
+      if (deadline && !isValidCalendarDate(deadline)) {
         return { error: "Deadline harus berformat YYYY-MM-DD." };
       }
       hasil.deadline = deadline;
@@ -111,6 +111,7 @@ function createRouter({
       const task = await transaction(async (tx) => {
         const projectId = akses.project.id;
         const [
+          projectSnap,
           actorSnap,
           actorMemberSnap,
           picMemberSnap,
@@ -119,6 +120,7 @@ function createRouter({
           taskCounterSnap,
           histCounterSnap,
         ] = await Promise.all([
+          tx.get(ref("projects", projectId)),
           tx.get(ref("users", req.user.id)),
           tx.get(ref("project_members", memberKey(projectId, req.user.id))),
           tx.get(ref("project_members", memberKey(projectId, values.pic_id))),
@@ -127,6 +129,10 @@ function createRouter({
           tx.get(ref("_meta", "counter_tasks")),
           tx.get(ref("_meta", "counter_task_history")),
         ]);
+
+        if (!projectSnap.exists) {
+          throw httpError(404, "Proyek tidak ditemukan.");
+        }
 
         const actor = actorSnap.exists ? actorSnap.data() : null;
         const actorMember = actorMemberSnap.exists ? actorMemberSnap.data() : null;
@@ -327,7 +333,8 @@ function createRouter({
       const created = await transaction(async (tx) => {
         const projectId = akses.project.id;
         const uniquePicIds = [...new Set(validated.map((v) => v.pic_id))];
-        const [actorSnap, actorMemberSnap, projTasksSnap, taskCounterSnap, histCounterSnap, ...picSnaps] = await Promise.all([
+        const [projectSnap, actorSnap, actorMemberSnap, projTasksSnap, taskCounterSnap, histCounterSnap, ...picSnaps] = await Promise.all([
+          tx.get(ref("projects", projectId)),
           tx.get(ref("users", req.user.id)),
           tx.get(ref("project_members", memberKey(projectId, req.user.id))),
           tx.get(collection("tasks").where("project_id", "==", projectId)),
@@ -338,6 +345,10 @@ function createRouter({
             tx.get(ref("users", pid)),
           ]),
         ]);
+
+        if (!projectSnap.exists) {
+          throw httpError(404, "Proyek tidak ditemukan.");
+        }
 
         const actor = actorSnap.exists ? actorSnap.data() : null;
         const actorMember = actorMemberSnap.exists ? actorMemberSnap.data() : null;

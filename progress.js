@@ -6,7 +6,7 @@ const cloudinaryStorage = require("./cloudinary-storage");
 const store = require("./store");
 const { createRequireLogin } = require("./auth-middleware");
 const { getProjectAccess, isStudentRole } = require("./access");
-const { isSafeHttpUrl, readString, readIntInRange } = require("./security");
+const { isSafeHttpUrl, readString, readIntInRange, detectImageFormat } = require("./security");
 const { createAppLimiters } = require("./rate-limit");
 
 const upload = multer({
@@ -50,21 +50,6 @@ function createRouter({
     if (persen >= 100) return "selesai";
     if (persen > 0) return "sedang_dikerjakan";
     return "belum_dimulai";
-  }
-
-  function jenisGambar(buf) {
-    if (buf.length >= 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
-      return "png";
-    }
-    if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "jpg";
-    if (
-      buf.length >= 12 &&
-      buf.subarray(0, 4).toString("ascii") === "RIFF" &&
-      buf.subarray(8, 12).toString("ascii") === "WEBP"
-    ) {
-      return "webp";
-    }
-    return null;
   }
 
   async function cekPic(req, res, next) {
@@ -123,7 +108,7 @@ function createRouter({
     let cloudinaryId = null;
     let screenshotFormat = null;
     if (req.file) {
-      const extension = jenisGambar(req.file.buffer);
+      const extension = detectImageFormat(req.file.buffer);
       if (!extension) {
         return res.status(400).json({ error: "Screenshot harus berupa gambar PNG, JPG, atau WEBP." });
       }

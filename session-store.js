@@ -3,7 +3,7 @@ const { firestore: defaultDatabase } = require("./firebase");
 const { Timestamp } = require("firebase-admin/firestore");
 
 const DEFAULT_SESSION_TTL_MS = 1000 * 60 * 60 * 8;
-const DEFAULT_CACHE_TTL_MS = 30 * 1000;
+const DEFAULT_CACHE_TTL_MS = 0;
 const MAX_CACHE_ENTRIES = 500;
 
 function isExpired(data, nowMs = Date.now()) {

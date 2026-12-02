@@ -462,8 +462,8 @@ test("DELETE /api/projects/:id enforces Ketua authz, cascades all project child 
       60: { id: 60, project_id: 200, judul: "Tugas Proyek 200", pic_id: 1, bobot: 5, status: "belum_dimulai" },
     },
     progress_logs: {
-      70: { id: 70, task_id: 50, user_id: 1, persen: 50, catatan: "Setengah", bukti_cloudinary_id: "kontribusiq/p100_t50_shot1" },
-      71: { id: 71, task_id: 60, user_id: 1, persen: 20, catatan: "Mulai", bukti_cloudinary_id: "kontribusiq/p200_t60_shot1" },
+      70: { id: 70, task_id: 50, user_id: 1, persen: 50, catatan: "Setengah", bukti_file: "kontribusiq/p100_t50_shot1", bukti_format: "png" },
+      71: { id: 71, task_id: 60, user_id: 1, persen: 20, catatan: "Mulai", bukti_file: "kontribusiq/p200_t60_shot1", bukti_format: "png" },
     },
     task_history: {
       80: { id: 80, task_id: 50, field: "dibuat", nilai_baru: "Tugas Proyek 100" },

@@ -1,4 +1,31 @@
 (async () => {
+  const verifyToken = new URLSearchParams(location.search).get("verify_token");
+  let verifyOutcome = null;
+  if (verifyToken) {
+    try {
+      const res = await fetch("/api/verify-email/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Requested-With": "fetch" },
+        body: JSON.stringify({ token: verifyToken }),
+      });
+      const data = await res.json().catch(() => ({}));
+      verifyOutcome = res.ok
+        ? { ok: true, message: data.message || "Email berhasil diverifikasi." }
+        : { ok: false, message: data.error || "Tautan verifikasi email tidak valid atau sudah kedaluwarsa." };
+    } catch {
+      verifyOutcome = { ok: false, message: "Gagal memverifikasi email. Periksa koneksimu lalu coba lagi." };
+    }
+    history.replaceState({}, "", "/profil.html");
+    if (verifyOutcome.ok && typeof Topbar !== "undefined" && typeof Topbar.hapusCacheSesi === "function") {
+      Topbar.hapusCacheSesi();
+    }
+    const meCheck = await fetch("/api/me").catch(() => null);
+    if (meCheck && meCheck.status === 401) {
+      location.href = verifyOutcome.ok ? "/masuk.html?verified=1" : "/masuk.html?lanjut=1";
+      return;
+    }
+  }
+
   const user = await Topbar.pasang({ aktif: "profil", konteks: ["Akunku", "Profil Saya"] });
   const formProfil = document.getElementById("formProfil");
   const formPassword = document.getElementById("formPassword");
@@ -166,18 +193,13 @@
     });
   }
 
-  const verifyToken = new URLSearchParams(location.search).get("verify_token");
-  if (verifyToken) {
-    api("/api/verify-email/confirm", { method: "POST", body: { token: verifyToken } })
-      .then((res) => {
-        renderStatusVerifikasi(true);
-        if (typeof Topbar.hapusCacheSesi === "function") Topbar.hapusCacheSesi();
-        UI.toast(res.message || "Email berhasil diverifikasi.", "success");
-        history.replaceState({}, "", "/profil.html");
-      })
-      .catch((err) => {
-        tampilAlert(pesanFoto, err.message);
-      });
+  if (verifyOutcome) {
+    if (verifyOutcome.ok) {
+      renderStatusVerifikasi(true);
+      UI.toast(verifyOutcome.message, "success");
+    } else {
+      tampilAlert(pesanFoto, verifyOutcome.message);
+    }
   }
 
   if (btnVerifEmail) {
@@ -292,7 +314,7 @@
   }
 
   const PETA_GALAT_PASS = {
-    "Password lama salah.": "password_lama",
+    "Password lama tidak benar.": "password_lama",
     "Password baru minimal 8 karakter.": "password_baru",
     "Password minimal 8 karakter.": "password_baru",
   };

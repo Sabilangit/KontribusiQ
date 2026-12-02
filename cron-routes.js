@@ -2,8 +2,9 @@ const crypto = require("crypto");
 const express = require("express");
 const store = require("./store");
 const defaultMailer = require("./mailer");
+const { escapeHtml } = require("./security");
 const { collectUrgentReminders } = require("./dashboard");
-const { nowParts: defaultNowParts } = require("./individual-tasks");
+const { getNowParts } = require("./individual-tasks");
 
 const MAX_CRON_USERS = 100;
 
@@ -18,10 +19,6 @@ function timingSafeBearerMatch(authHeader, expectedSecret) {
   return crypto.timingSafeEqual(a, b);
 }
 
-function escapeHtml(text) {
-  return String(text || "").replace(/[<>&"]/g, "");
-}
-
 function createRouter({
   get = store.get,
   getMany = store.getMany,
@@ -33,9 +30,10 @@ function createRouter({
   todayDate = store.todayDate,
   validId = store.validId,
   getMember = store.getMember,
-  nowParts = defaultNowParts,
+  nowParts = () => getNowParts(),
   mailer = defaultMailer,
   env = process.env,
+  maxUsers = MAX_CRON_USERS,
 } = {}) {
   const router = express.Router();
   const deps = { get, getMany, list, listIn, validId, getMember, todayDate, nowParts };
@@ -58,7 +56,11 @@ function createRouter({
     }
 
     const today = todayDate();
-    const rawUsers = await list("users", [["email_reminder_enabled", "==", true]]);
+    const [rawUsers, existingReminders] = await Promise.all([
+      list("users", [["email_reminder_enabled", "==", true]]),
+      list("_daily_reminders", [["date", "==", today]]),
+    ]);
+    const alreadySentUserIds = new Set(existingReminders.map((r) => r && r.user_id).filter(Boolean));
     const eligible = rawUsers
       .filter(
         (u) =>
@@ -69,7 +71,7 @@ function createRouter({
           typeof u.email === "string" &&
           u.email.includes("@")
       )
-      .slice(0, MAX_CRON_USERS);
+      .sort((a, b) => (Number(a.id) || 0) - (Number(b.id) || 0));
 
     const appBaseUrl = String(env.APP_BASE_URL || "").trim().replace(/\/+$/, "");
     const notifUrl = appBaseUrl ? `${appBaseUrl}/notifikasi.html` : null;
@@ -79,8 +81,18 @@ function createRouter({
     let skipped_empty = 0;
     let skipped_already_sent = 0;
     let failed = 0;
+    let has_more = false;
+    const batchLimit = Math.max(1, Number(maxUsers) || MAX_CRON_USERS);
 
     for (const user of eligible) {
+      if (alreadySentUserIds.has(user.id)) {
+        skipped_already_sent++;
+        continue;
+      }
+      if (checked >= batchLimit) {
+        has_more = true;
+        break;
+      }
       checked++;
       const baris = await collectUrgentReminders(user, deps);
       if (!baris.length) {
@@ -138,6 +150,7 @@ function createRouter({
       skipped_empty,
       skipped_already_sent,
       failed,
+      has_more,
     });
   });
 

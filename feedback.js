@@ -3,7 +3,7 @@ const multer = require("multer");
 const store = require("./store");
 const defaultMailer = require("./mailer");
 const { createRequireLogin } = require("./auth-middleware");
-const { readString } = require("./security");
+const { readString, detectImageFormat, escapeHtml } = require("./security");
 const { createAppLimiters } = require("./rate-limit");
 
 const DEFAULT_FEEDBACK_EMAIL = "kontribusiq@gmail.com";
@@ -34,33 +34,6 @@ const upload = multer({
     headerPairs: 50,
   },
 });
-
-function detectImageType(buf) {
-  if (!Buffer.isBuffer(buf)) return null;
-  if (buf.length >= 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
-    return "png";
-  }
-  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
-    return "jpg";
-  }
-  if (
-    buf.length >= 12 &&
-    buf.subarray(0, 4).toString("ascii") === "RIFF" &&
-    buf.subarray(8, 12).toString("ascii") === "WEBP"
-  ) {
-    return "webp";
-  }
-  return null;
-}
-
-function escapeHtml(value) {
-  return String(value || "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
 
 function cleanSingleLine(value, maxLen) {
   return String(value || "")
@@ -161,7 +134,7 @@ function createRouter({
         if (!req.file.buffer || !req.file.buffer.length) {
           return res.status(400).json({ error: "File screenshot kosong." });
         }
-        const ext = detectImageType(req.file.buffer);
+        const ext = detectImageFormat(req.file.buffer);
         if (!ext) {
           return res.status(400).json({ error: "Format screenshot harus PNG, JPG, atau WEBP." });
         }

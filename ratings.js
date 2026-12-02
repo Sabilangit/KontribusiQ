@@ -39,20 +39,24 @@ function createRouter({
       return res.status(403).json({ error: "Hanya anggota proyek yang bisa menilai." });
     }
 
-    const memberships = await list("project_members", [["project_id", "==", akses.project.id]]);
+    const [memberships, myRatings] = await Promise.all([
+      list("project_members", [["project_id", "==", akses.project.id]]),
+      list("peer_ratings", [
+        ["project_id", "==", akses.project.id],
+        ["rater_id", "==", req.user.id],
+      ]),
+    ]);
     const others = memberships.filter((m) => m.user_id !== req.user.id);
     const userMap = await getMany("users", others.map((m) => m.user_id));
+    const ratingByRatee = new Map(myRatings.map((r) => [r.ratee_id, r]));
 
-    const rekan = (
-      await Promise.all(
-        others.map(async (member) => {
-          const user = userMap.get(member.user_id);
-          if (!user || user.role !== "mahasiswa") return null;
-          const rating = await get("peer_ratings", ratingKey(akses.project.id, req.user.id, member.user_id));
-          return { id: user.id, nama: user.nama, skor: rating ? rating.skor : null };
-        })
-      )
-    )
+    const rekan = others
+      .map((member) => {
+        const user = userMap.get(member.user_id);
+        if (!user || user.role !== "mahasiswa") return null;
+        const rating = ratingByRatee.get(member.user_id);
+        return { id: user.id, nama: user.nama, skor: rating ? rating.skor : null };
+      })
       .filter(Boolean)
       .sort((a, b) => a.nama.localeCompare(b.nama));
     res.json({ rekan });

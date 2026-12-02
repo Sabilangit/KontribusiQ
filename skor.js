@@ -76,7 +76,8 @@ async function hitungKontribusi(projectId, { viewer = null, preloaded = null, de
         const completion = task.logs.find(
           (log, index) => log.persen === 100 && index > lastIncomplete
         );
-        const completedDate = completion && completion.created_at ? completion.created_at.slice(0, 10) : null;
+        const toLocalDate = deps.dateInTimezone || store.dateInTimezone;
+        const completedDate = completion && completion.created_at ? toLocalDate(completion.created_at) : null;
         if (completedDate && completedDate <= task.deadline) tepat++;
         else terlambat++;
       } else if (hariIni > task.deadline) {

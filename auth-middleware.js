@@ -2,40 +2,18 @@ const { get } = require("./store");
 const { getSessionCookieOptions, normalizeStaticPath } = require("./security");
 
 const ADMIN_HTML_PATHS = new Set(["/admin.html", "/mata-kuliah.html", "/hak-akses.html"]);
-const USER_CACHE_TTL_MS = 15 * 1000;
-const USER_CACHE_MAX = 500;
-const userCache = new Map();
 
 function isAdminHtmlPath(reqPath) {
   const canonical = normalizeStaticPath(reqPath);
   return Boolean(canonical && ADMIN_HTML_PATHS.has(canonical));
 }
 
-function invalidateUserCache(userId) {
-  if (userId === undefined || userId === null) {
-    userCache.clear();
-    return;
-  }
-  userCache.delete(String(userId));
+function invalidateUserCache() {
+  // Tidak menggunakan cache lokal agar pencabutan sesi & perubahan peran langsung berlaku lintas-instance.
 }
 
 async function getCachedUser(userId) {
-  const key = String(userId);
-  const hit = userCache.get(key);
-  if (hit && Date.now() < hit.until) {
-    return hit.record;
-  }
-  const record = await get("users", userId);
-  if (record) {
-    if (userCache.size >= USER_CACHE_MAX && !userCache.has(key)) {
-      const oldest = userCache.keys().next().value;
-      if (oldest !== undefined) userCache.delete(oldest);
-    }
-    userCache.set(key, { record, until: Date.now() + USER_CACHE_TTL_MS });
-  } else {
-    userCache.delete(key);
-  }
-  return record;
+  return get("users", userId);
 }
 
 async function clearSession(req, res) {
@@ -65,7 +43,13 @@ function createRequireLogin(deps = {}) {
       await clearSession(req, res);
       return res.status(403).json({ error: "Akun ini tidak aktif." });
     }
-    req.user = { id: record.id, nama: record.nama, email: record.email, role: record.role };
+    req.user = {
+      id: record.id,
+      nama: record.nama,
+      email: record.email,
+      role: record.role,
+      email_verified: Boolean(record.email_verified),
+    };
     next();
   };
 }

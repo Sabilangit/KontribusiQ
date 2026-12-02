@@ -3,7 +3,7 @@ const express = require("express");
 const store = require("./store");
 const { createRequireLogin, requireRole: defaultRequireRole } = require("./auth-middleware");
 const { getProjectAccess, getAccessibleProjects, isStudentRole } = require("./access");
-const { readString } = require("./security");
+const { readString, isValidCalendarDate } = require("./security");
 const { createAppLimiters } = require("./rate-limit");
 const cloudinaryStorage = require("./cloudinary-storage");
 
@@ -48,13 +48,6 @@ function httpError(status, message) {
   const err = new Error(message);
   err.status = status;
   return err;
-}
-
-function isValidCalendarDate(raw) {
-  if (typeof raw !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return false;
-  const [y, m, d] = raw.split("-").map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
 }
 
 function createRouter({
@@ -164,7 +157,7 @@ function createRouter({
     if (!nama) return res.status(400).json({ error: "Nama proyek wajib diisi." });
     if (nama.length > 100) return res.status(400).json({ error: "Nama proyek maksimal 100 karakter." });
     if (deskripsi.length > 2000) return res.status(400).json({ error: "Deskripsi proyek maksimal 2000 karakter." });
-    if (deadline && (!/^\d{4}-\d{2}-\d{2}$/.test(deadline) || isNaN(Date.parse(deadline)))) {
+    if (deadline && !isValidCalendarDate(deadline)) {
       return res.status(400).json({ error: "Deadline harus berformat YYYY-MM-DD." });
     }
     if (hasCourse && !course_id) {
@@ -538,7 +531,7 @@ function createRouter({
       const screenshotIds = [
         ...new Set(
           logs
-            .map((l) => (l && typeof l.bukti_cloudinary_id === "string" ? l.bukti_cloudinary_id.trim() : ""))
+            .map((l) => (l && typeof l.bukti_file === "string" ? l.bukti_file.trim() : ""))
             .filter(Boolean)
         ),
       ];

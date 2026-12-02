@@ -3,6 +3,7 @@ const store = require("./store");
 const { createRequireLogin } = require("./auth-middleware");
 const { getAccessibleProjects } = require("./access");
 const { createAppLimiters } = require("./rate-limit");
+const { escapeHtml } = require("./security");
 const defaultMailer = require("./mailer");
 const {
   getNowParts,
@@ -29,7 +30,7 @@ async function collectUrgentReminders(
     validId = store.validId,
     getMember = store.getMember,
     todayDate = store.todayDate,
-    nowParts = defaultNowParts,
+    nowParts = () => getNowParts(),
   } = {}
 ) {
   const deps = { get, getMany, list, listIn, validId, getMember };
@@ -290,6 +291,12 @@ function createRouter({
     if (user.role !== "mahasiswa" && user.role !== "dosen") {
       return res.status(403).json({ error: "Fitur pengingat email hanya untuk mahasiswa dan dosen." });
     }
+    const freshUser = await get("users", user.id);
+    if (!freshUser || freshUser.email_verified !== true) {
+      return res.status(403).json({
+        error: "Verifikasi email akunmu terlebih dahulu sebelum mengirim pengingat email.",
+      });
+    }
     const baris = await collectUrgentReminders(user, { ...deps, todayDate, nowParts });
 
     if (!baris.length) {
@@ -308,7 +315,7 @@ function createRouter({
         to: user.email,
         subject: `Pengingat Deadline KontribusiQ (${baris.length} tugas perlu perhatian)`,
         text: `Halo ${user.nama},\n\nBerikut ringkasan tugas yang perlu segera diperhatikan:\n\n${baris.join("\n")}\n\nBuka KontribusiQ untuk memperbarui progresmu.`,
-        html: `<p>Halo <strong>${user.nama.replace(/[<>&"]/g, "")}</strong>,</p><p>Berikut ringkasan tugas yang perlu segera diperhatikan:</p><ul>${baris.map((b) => `<li>${b.replace(/^- /, "").replace(/[<>&"]/g, "")}</li>`).join("")}</ul>`,
+        html: `<p>Halo <strong>${escapeHtml(user.nama)}</strong>,</p><p>Berikut ringkasan tugas yang perlu segera diperhatikan:</p><ul>${baris.map((b) => `<li>${escapeHtml(b.replace(/^- /, ""))}</li>`).join("")}</ul>`,
       });
     } catch (error) {
       console.error("Gagal mengirim ringkasan email:", error.message);

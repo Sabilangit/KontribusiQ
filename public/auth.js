@@ -31,6 +31,13 @@
     p.textContent = "Akun ini tidak aktif. Hubungi admin.";
     kotak.append(UI.ikon("alert-circle"), p);
     wadahPesan.replaceChildren(kotak);
+  } else if (mode === "login" && qs.has("verified")) {
+    const kotak = document.createElement("div");
+    kotak.className = "alert alert-success";
+    const p = document.createElement("p");
+    p.textContent = "Email berhasil diverifikasi. Silakan masuk ke akunmu.";
+    kotak.append(UI.ikon("check-circle"), p);
+    wadahPesan.replaceChildren(kotak);
   } else if (mode === "login" && qs.has("lanjut")) {
     const kotak = document.createElement("div");
     kotak.className = "alert alert-info";

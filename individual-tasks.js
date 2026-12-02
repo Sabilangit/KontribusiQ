@@ -2,7 +2,7 @@ const express = require("express");
 const store = require("./store");
 const { createRequireLogin, requireRole } = require("./auth-middleware");
 const { isStudentRole } = require("./access");
-const { readString, isSafeHttpUrl } = require("./security");
+const { readString, isSafeHttpUrl, isValidCalendarDate } = require("./security");
 const { createAppLimiters } = require("./rate-limit");
 const defaultAiPlanner = require("./ai-planner");
 
@@ -38,13 +38,6 @@ function httpError(status, message) {
   const err = new Error(message);
   err.status = status;
   return err;
-}
-
-function isValidCalendarDate(raw) {
-  if (typeof raw !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return false;
-  const [y, m, d] = raw.split("-").map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() + 1 === m && dt.getUTCDate() === d;
 }
 
 function isValidTime(raw) {
