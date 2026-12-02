@@ -18,7 +18,7 @@ $$(".tb").forEach((b,i)=>b.addEventListener("click",()=>{$$(".tb").forEach(x=>{c
 // reveal
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}}),{threshold:.01,rootMargin:"0px 0px -24px 0px"});
 $$(".rv").forEach((e,i)=>{e.style.transitionDelay=(i%3)*90+"ms";io.observe(e)});
-addEventListener("kq-intro-done",()=>setTimeout(()=>$$(".ln").forEach((l,i)=>setTimeout(()=>l.classList.add("in"),i*140)),80),{once:true});
+setTimeout(()=>$$(".ln").forEach((l,i)=>setTimeout(()=>l.classList.add("in"),i*140)),80);
 // satu loop scroll (rAF) dengan fase READ -> WRITE
 const cnt=$("#cnt"),bar=$("#bar"),skE=$$(".cm"),skEl=$("#skor"),ctaEl=$(".cta"),peranEl=$("#peran"),pin=$("#alur"),stp=$$(".stp"),rail=$("#rail");const st3=$("#st3"),cube=$("#cube");let tk=false,cur2=-1;const pms=$$(".pa"),pm=$("#pm"),tbs=$$(".tb"),bxs=$$(".bx"),world=$("#world");
 let cpos=0,ctgt=0,cix=-1,tbi=null,hx=0,pos=0,tgt=0,wy=-30,twy=-30,bh=[.001,.001,.001],tbh=[.001,.001,.001],run=false;
@@ -123,8 +123,8 @@ if(s%2===0){const b=c.createBufferSource(),g=c.createGain(),h=c.createBiquadFilt
 function init(){c=new(window.AudioContext||window.webkitAudioContext)();m=c.createGain();m.gain.value=0;f=c.createBiquadFilter();f.type="lowpass";f.frequency.value=900;f.Q.value=.6;dl=c.createDelay(1);dl.delayTime.value=E*3;const fb=c.createGain(),wet=c.createGain();fb.gain.value=.38;wet.gain.value=.4;f.connect(m);f.connect(dl);dl.connect(fb);fb.connect(dl);dl.connect(wet);wet.connect(m);const comp=c.createDynamicsCompressor();comp.threshold.value=-8;comp.knee.value=6;comp.ratio.value=12;comp.attack.value=.003;comp.release.value=.2;m.connect(comp);comp.connect(c.destination);sg=c.createGain();sg.gain.value=0;sg.connect(comp);an=c.createAnalyser();an.fftSize=256;an.smoothingTimeConstant=.75;an.minDecibels=-80;an.maxDecibels=-10;abuf=new Uint8Array(an.frequencyBinCount);f.connect(an);nz=c.createBuffer(1,c.sampleRate,c.sampleRate);const d=nz.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
 document.addEventListener("visibilitychange",()=>{if(!c)return;if(document.hidden)c.suspend();else if(on)c.resume()});
 /* ===== LAGU SENDIRI: isi path file di bawah (harus di dalam folder public/). Kosongkan "" untuk memakai musik sintesis saja. ===== */
-/* VOL_INTRO = volume saat intro, VOL_MAIN = volume setelah Enter (1 = 100%, 1.5 = 150%, dibatasi limiter agar tidak pecah). */
-const LAGU="audio/windburn.mp3",VOL_INTRO=.2,VOL_MAIN=1.5;let au=null,failed=false,cb=null,lvl=VOL_INTRO,muted=false;try{muted=localStorage.getItem("kq-muted")==="1"}catch(e){}
+/* VOL_MAIN = volume musik latar (1 = 100%, 1.5 = 150%, dibatasi limiter agar tidak pecah). */
+const LAGU="audio/windburn.mp3",VOL_MAIN=1.5;let au=null,failed=false,cb=null,lvl=VOL_MAIN,muted=false;try{muted=localStorage.getItem("kq-muted")==="1"}catch(e){}
 const emit=()=>{if(cb)cb()};
 const useSong=()=>!!LAGU&&!failed;
 function tg(){if(!c)return;const t=c.currentTime;if(au&&useSong()){sg.gain.cancelScheduledValues(t);sg.gain.setTargetAtTime(on?lvl:0,t,.7)}else{m.gain.cancelScheduledValues(t);m.gain.setTargetAtTime(on?.9*lvl:0,t,.7)}}
@@ -147,57 +147,8 @@ document.addEventListener("visibilitychange",()=>{if(au){if(document.hidden)au.p
 return api})();
 window.KQMusic=Music;
 const mus=$("#mus"),syncMus=()=>{mus.classList.toggle("on",Music.on);mus.setAttribute("aria-pressed",String(Music.on));mus.setAttribute("aria-label",Music.on?"Matikan musik":"Putar musik")};
-Music.onchange(()=>{syncMus();const n=$("#intro");if(n)n.classList.toggle("nosound",!Music.on&&!Music.muted)});mus.addEventListener("click",()=>{if(Music.on){Music.setMuted(true);Music.stop()}else{Music.setMuted(false);Music.start()}syncMus()});
+Music.onchange(()=>syncMus());mus.addEventListener("click",()=>{if(Music.on){Music.setMuted(true);Music.stop()}else{Music.setMuted(false);Music.start()}syncMus()});
 addEventListener("scroll",()=>Music.bright(cl(scrollY/Math.max(1,H.scrollHeight-innerHeight))),{passive:true});
-// ===== INTRO 3D (Theatre.js menggerakkan kamera, pilar, dan ekstrusi huruf) =====
-const intro=$("#intro");let seen=false;try{seen=sessionStorage.getItem("kq-intro")==="1"}catch(e){}
-const leave=()=>{intro.remove();H.classList.remove("lock");dispatchEvent(new Event("kq-intro-done"))};
-if(rm.matches||seen||!window.Theatre){leave();Music.setLevel(1.5);Music.auto()}
-else{H.classList.add("lock");Music.auto();
-const u=Math.min(1,innerWidth/1100),W=$("#inW"),mkE=(cls,css)=>{const e=document.createElement("div");e.className=cls;Object.assign(e.style,css);return e};
-const floorE=mkE("in-floor",{width:1900*u+"px",height:1900*u+"px",left:-950*u+"px",top:-950*u+"px"});W.append(floorE);
-const PD=[["Riset kebutuhan",100,175,"#2f6bff"],["Rancangan sistem",100,175,"#2f6bff"],["Dokumentasi",55,98,"#6b97ff"],["Presentasi",30,53,"#9fb4d9"]];const PZ=170*u;
-const pil=PD.map((d,i)=>{const w=120*u,h=d[2]*u,x=(i-1.5)*190*u,wr=mkE("in-p",{left:x-w/2+"px",top:-h+"px",width:w+"px",height:h+"px",transform:"translateZ("+PZ+"px) scaleY(.001)"});wr.append(bx(w,h,w,d[3]));W.append(wr);
-let lb=null,val=null;if(innerWidth>=700){lb=mkE("in-lb",{left:x-90*u+"px",top:"-14px",width:180*u+"px",fontSize:Math.max(12,12*u)+"px",transform:"translate3d(0,0,"+(105*u+PZ)+"px) rotateX(90deg)"});lb.textContent=d[0];val=document.createElement("b");lb.append(val);W.append(lb)}
-return{wr,lb,val,to:d[1]}});
-const fs=Math.max(54,Math.min(240,innerWidth*.165)),N=20,DP=4.2*u,wm=mkE("in-wm",{fontSize:fs+"px",top:-fs*.92+"px",transform:"translate3d(-50%,0,"+(-560*u)+"px)",opacity:0}),layers=[];
-const gh=document.createElement("span");gh.className="ghost";gh.textContent="Kontribusiq";wm.append(gh);
-for(let i=0;i<N;i++){const l=document.createElement("span");l.className="wl"+(i===N-1?" fr":"");l.innerHTML="Kontribusi<b>Q</b>";if(i<N-1)l.style.color=sh("#1f5eff",.38+.5*i/N);wm.append(l);layers.push(l)}
-W.append(wm);
-const CHD=[[0,-1100,-520,90,24,170],[1,1100,470,-90,-18,170],[2,1300,640,-90,-28,40]],chs=CHD.map(d=>{const g=fig(d[0]);Object.assign(g.style,{right:"auto",bottom:"auto",left:"0",top:"-150px",transformOrigin:"50% 100%",opacity:0});W.append(g);return{g,d}}),cs=Math.max(.55,1.2*u);
-const ICONS={star:'<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15 9 22 9.5 16.5 14 18 21 12 17.5 6 21 7.5 14 2 9.5 9 9"/></svg>',edit:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',clip:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>',dl:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>'};
-const CHP=[[ICONS.star,"Peer rating",-690,-420,-100],[ICONS.edit,"Log progres 55%",-640,-240,-60],[ICONS.clip,"screenshot-ui.png",560,-410,-100],[ICONS.dl,"Laporan .xlsx",630,-230,-100]],
-chips=CHP.map(d=>{const e=mkE("in-chip",{fontSize:Math.max(12,12*u)+"px"});e.innerHTML=d[0]+d[1];W.append(e);return{e,d}});
-const STEP=["Tugas dibagikan","Progres dicatat","Bukti dilampirkan","Kontribusi terlihat"],stEl=$("#inS");let stI=-1;
-const KF={cx:[[0,-80],[3.4,-24],[4,-24],[5.4,-3]],cy:[[0,-82],[3.4,-8],[4,-8],[5.4,0]],cz:[[0,-1150],[3.4,-300],[4,-300],[5.4,780]],sc:[[0,0],[.7,1]],
-p1:[[.5,0],[1.7,1]],p2:[[.8,0],[2,1]],p3:[[1.1,0],[2.3,1]],p4:[[1.4,0],[2.6,1]],wm:[[1.5,0],[2.3,1]],ex:[[1.9,0],[3.4,1]],fl:[[1.8,0],[2.6,1],[4,1],[4.5,0]],
-ui:[[3.4,0],[4,1],[4.1,1],[4.6,0]],chp:[[2.3,0],[3.5,1]],w1:[[1.3,0],[3,1]],w2:[[1.6,0],[3.2,1]],w3:[[1.4,0],[3.1,1]],cap:[[.4,0],[3.4,3]],fade:[[4,0],[4.8,1]],open:[[4.8,0],[5.6,1]]},
-IO={cx:1,cy:1,cz:1,open:1},SO={chp:1,p1:1,p2:1,p3:1,p4:1,ui:1,wm:1,w1:1,w2:1,w3:1},hand=k=>k==="cap"?[.33,.33,.67,.67]:IO[k]?[.24,1,.76,0]:SO[k]?[.2,1,.5,0]:[.3,1,.16,1],tr={},ti={};
-Object.keys(KF).forEach(k=>{tr[k]={type:"BasicKeyframedTrack",__debugName:"intro:"+k,keyframes:KF[k].map((p,i)=>({id:k+i,position:p[0],connectedRight:true,handles:hand(k),type:"bezier",value:p[1]}))};ti['["'+k+'"]']=k});
-const state={sheetsById:{Intro:{staticOverrides:{byObject:{}},sequence:{subUnitsPerUnit:30,length:5.6,type:"PositionalSequence",tracksByObject:{intro:{trackData:tr,trackIdByPropPath:ti}}}}},definitionVersion:"0.4.0",revisionHistory:[]};
-let V=null,mx=0,my=0,sx=0,sy=0,en=0;const T0=performance.now();addEventListener("pointermove",e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5},{passive:true});
-const project=Theatre.getProject("KontribusiQ intro",{state}),sheet=project.sheet("Intro"),seq=sheet.sequence,inT=$("#inT");let done=false;
-const obj=sheet.object("intro",Object.fromEntries(Object.keys(KF).map(k=>[k,Theatre.types.number(KF[k][0][1])])));
-obj.onValuesChange(v=>{V=v;W.parentElement.style.opacity=v.sc;let t=0;
-pil.forEach((p,i)=>{const g=v["p"+(i+1)];p.wr.style.transform="translateZ("+PZ+"px) scaleY("+Math.max(.001,g)+")";t+=g*p.to;if(p.lb){p.lb.style.opacity=v.fl;p.val.textContent=Math.round(g*p.to)+"%"}});
-wm.style.opacity=v.wm;
-chs.forEach((o,k)=>{const w=v["w"+(k+1)],d=o.d;o.g.style.opacity=w>.003?1:0;o.g.style.transform="translate3d("+u*(d[1]+(d[2]-d[1])*w)+"px,0,"+d[5]*u+"px) rotateY("+(d[3]+(d[4]-d[3])*w)+"deg) scale("+cs+")"});
-const si=Math.max(0,Math.min(3,Math.round(v.cap)));if(si!==stI){stI=si;stEl.classList.remove("chg");void stEl.offsetWidth;stEl.innerHTML="<b>0"+(si+1)+" / 04</b><span>"+STEP[si]+"</span>";stEl.classList.add("chg")}inT.textContent=Math.round(t/pil.length);
-["ui","fade","open"].forEach(k=>intro.style.setProperty("--"+k,v[k]))});
-(function draw(t){if(!intro.isConnected)return;if(V){const s=paused?0:(t-T0)/1000,hold=paused?0:Math.max(0,Math.min(1,(V.cz+1150)/850)),e=Music.energy();en+=(e-en)*.12;if(!paused){sx+=(mx-sx)*.05;sy+=(my-sy)*.05}
-W.style.transform="translateZ("+V.cz*u+"px) rotateX("+(V.cx+(-sy*4+Math.sin(s*.45)*.8)*hold)+"deg) rotateY("+(V.cy+(sx*7+Math.sin(s*.6)*1.2)*hold)+"deg)";
-const dp=V.ex*DP*(1+.3*en);layers.forEach((l,i)=>l.style.transform="translateZ("+i*dp+"px)");floorE.style.opacity=.7+.3*en;
-chips.forEach((o,i)=>{const k=Math.max(0,Math.min(1,V.chp*1.7-i*.22)),d=o.d;o.e.style.opacity=innerWidth<900?0:k*(1-V.fade*.7);o.e.style.transform="translate3d("+d[2]*u+"px,"+(d[3]*Math.min(u,innerHeight/880)+(1-k)*90*u+Math.sin(s*1.1+i*1.7)*9*u)+"px,"+d[4]*u+"px) translate(-50%,-50%) rotateY("+Math.sin(s*.7+i)*6+"deg)"})}requestAnimationFrame(draw)})(T0);
-const wait=ms=>new Promise(r=>setTimeout(r,ms));
-Promise.race([Promise.all([project.ready,document.fonts?document.fonts.ready:0,new Promise(r=>document.readyState==="complete"?r():addEventListener("load",r))]),wait(3500)])
-.then(()=>done?0:seq.play({range:[0,4],iterationCount:1})).then(()=>{if(!done)intro.classList.add("ready")});
-const go=$("#inGo"),skip=$("#inSkip");
-const trapIntro=e=>{if(done||!intro.isConnected||e.key!=="Tab")return;const list=[skip].concat(intro.classList.contains("ready")?[go]:[]);const idx=list.indexOf(document.activeElement);e.preventDefault();const next=e.shiftKey?list[(idx<=0?list.length:idx)-1]:list[(idx+1)%list.length];next.focus()};
-addEventListener("keydown",trapIntro);
-function end(){if(done)return;done=true;removeEventListener("keydown",trapIntro);const wasFocused=intro.contains(document.activeElement);Music.boost();syncMus();intro.classList.add("out");H.classList.remove("lock");try{sessionStorage.setItem("kq-intro","1")}catch(e){}
-seq.pause();if(seq.position<4)seq.position=4;setTimeout(()=>dispatchEvent(new Event("kq-intro-done")),950);seq.play({range:[4,5.6],iterationCount:1}).then(()=>{intro.remove();if(wasFocused&&$(".br"))$(".br").focus()})}
-go.addEventListener("click",()=>end());skip.addEventListener("click",()=>end());
-if(hov){go.addEventListener("mousemove",e=>{if(paused)return;const r=go.getBoundingClientRect();go.style.transform="translate("+(e.clientX-r.left-r.width/2)*.22+"px,"+(e.clientY-r.top-r.height/2)*.22+"px)"});go.addEventListener("mouseleave",()=>go.style.transform="")}
-addEventListener("keydown",e=>{if(e.key==="Escape"||(e.key==="Enter"&&intro.classList.contains("ready")))end()})}
+Music.setLevel(1.5);Music.auto();
 const req=()=>{if(!tk){tk=true;requestAnimationFrame(frame)}};addEventListener("scroll",req,{passive:true});addEventListener("resize",req);inited=true;frame();
 if("serviceWorker"in navigator){addEventListener("load",()=>{navigator.serviceWorker.register("/sw.js").catch(()=>{})})}})();
