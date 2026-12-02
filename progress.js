@@ -7,6 +7,7 @@ const store = require("./store");
 const { createRequireLogin } = require("./auth-middleware");
 const { getProjectAccess, isStudentRole } = require("./access");
 const { isSafeHttpUrl, readString, readIntInRange, detectImageFormat } = require("./security");
+const { deriveTaskProgress } = require("./skor");
 const { createAppLimiters } = require("./rate-limit");
 
 const upload = multer({
@@ -107,6 +108,7 @@ function createRouter({
 
     let cloudinaryId = null;
     let screenshotFormat = null;
+    let preloadedLogs = null;
     if (req.file) {
       const extension = detectImageFormat(req.file.buffer);
       if (!extension) {
@@ -116,6 +118,7 @@ function createRouter({
       cloudinaryId = `progress/${crypto.randomBytes(16).toString("hex")}`;
     } else {
       const existingLogs = await list("progress_logs", [["task_id", "==", task.id]]);
+      preloadedLogs = existingLogs;
       if (existingLogs.length) {
         existingLogs.sort((a, b) => b.id - a.id);
         const last = existingLogs[0];
@@ -132,6 +135,12 @@ function createRouter({
           return res.status(409).json({ error: "Progres yang sama baru saja dikirim." });
         }
       }
+    }
+
+    let legacyCompletedAt = null;
+    if (percent >= 100 && task.status === "selesai" && task.completed_at === undefined) {
+      const logsForLegacy = preloadedLogs || (await list("progress_logs", [["task_id", "==", task.id]]));
+      legacyCompletedAt = deriveTaskProgress(task, logsForLegacy).completed_at;
     }
 
     let uploadedId = null;
@@ -179,16 +188,32 @@ function createRouter({
           err.status = 403;
           throw err;
         }
-        if (currentTask.data().pic_id !== req.user.id) {
+        const taskData = currentTask.data();
+        if (taskData.pic_id !== req.user.id) {
           const err = new Error("PIC tugas telah berubah. Progres dibatalkan.");
           err.status = 403;
           throw err;
+        }
+        let nextCompletedAt = null;
+        if (percent >= 100) {
+          if (typeof taskData.persen === "number" && taskData.persen >= 100 && taskData.completed_at) {
+            nextCompletedAt = taskData.completed_at;
+          } else if (taskData.status === "selesai" && taskData.completed_at === undefined && legacyCompletedAt) {
+            nextCompletedAt = legacyCompletedAt;
+          } else {
+            nextCompletedAt = created_at;
+          }
         }
         const next = (counter.exists ? counter.data().value : 0) + 1;
         const progressRef = ref("progress_logs", next);
         tx.set(counterRef, { value: next });
         tx.create(progressRef, { ...record, id: next });
-        tx.update(taskRef, { status: statusDariPersen(percent) });
+        tx.update(taskRef, {
+          status: statusDariPersen(percent),
+          persen: percent,
+          aktivitas_terakhir: created_at,
+          completed_at: nextCompletedAt,
+        });
         return next;
       });
     } catch (error) {

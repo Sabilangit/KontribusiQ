@@ -31,17 +31,20 @@ async function getAccessibleProjects(user, deps = store) {
   }
 
   if (user.role === "dosen") {
-    const [courses, projects] = await Promise.all([
-      deps.list("courses", [["dosen_id", "==", user.id]]),
-      deps.list("projects"),
-    ]);
-    const courseIds = new Set(courses.map((c) => c.id));
-    return projects
-      .filter(
-        (project) =>
-          project.course_id !== null && project.course_id !== undefined && courseIds.has(project.course_id)
-      )
-      .map((project) => ({ ...project, peran_proyek: null }));
+    const courses = await deps.list("courses", [["dosen_id", "==", user.id]]);
+    if (!courses.length) return [];
+    const courseIds = courses.map((c) => c.id);
+    const courseIdSet = new Set(courseIds);
+    const projects =
+      typeof deps.listIn === "function"
+        ? await deps.listIn("projects", "course_id", courseIds)
+        : (await deps.list("projects")).filter(
+            (project) =>
+              project.course_id !== null &&
+              project.course_id !== undefined &&
+              courseIdSet.has(project.course_id)
+          );
+    return projects.map((project) => ({ ...project, peran_proyek: null }));
   }
 
   const memberships = await deps.list("project_members", [["user_id", "==", user.id]]);

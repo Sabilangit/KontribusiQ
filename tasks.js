@@ -88,12 +88,17 @@ function createRouter({
   }
 
   async function tampilkanTugas(task) {
+    const needsLogs = typeof task.persen !== "number";
     const [pic, logs] = await Promise.all([
       get("users", task.pic_id),
-      list("progress_logs", [["task_id", "==", task.id]]),
+      needsLogs ? list("progress_logs", [["task_id", "==", task.id]]) : Promise.resolve([]),
     ]);
-    logs.sort((a, b) => b.id - a.id);
-    return { ...task, pic_nama: pic ? pic.nama : "?", persen: logs.length ? logs[0].persen : 0 };
+    let persen = task.persen;
+    if (needsLogs) {
+      logs.sort((a, b) => b.id - a.id);
+      persen = logs.length ? logs[0].persen : 0;
+    }
+    return { ...task, pic_nama: pic ? pic.nama : "?", persen };
   }
 
   router.post("/", limiters.taskMutateUser, async (req, res) => {
@@ -158,6 +163,9 @@ function createRouter({
           project_id: projectId,
           ...values,
           status: "belum_dimulai",
+          persen: 0,
+          aktivitas_terakhir: created_at,
+          completed_at: null,
           created_by: req.user.id,
           created_at,
         };
@@ -386,6 +394,9 @@ function createRouter({
             project_id: projectId,
             ...values,
             status: "belum_dimulai",
+            persen: 0,
+            aktivitas_terakhir: created_at,
+            completed_at: null,
             created_by: req.user.id,
             created_at,
           };
@@ -418,13 +429,13 @@ function createRouter({
     const akses = await getProjectAccess(req.params.projectId, req.user, deps);
     if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
     const tasks = await list("tasks", [["project_id", "==", akses.project.id]]);
-    const taskIds = tasks.map((t) => t.id);
-    const [userMap, allLogs] = await Promise.all([
+    const legacyTaskIds = tasks.filter((t) => typeof t.persen !== "number").map((t) => t.id);
+    const [userMap, legacyLogs] = await Promise.all([
       getMany("users", tasks.map((t) => t.pic_id)),
-      taskIds.length ? listIn("progress_logs", "task_id", taskIds) : Promise.resolve([]),
+      legacyTaskIds.length ? listIn("progress_logs", "task_id", legacyTaskIds) : Promise.resolve([]),
     ]);
     const latestPersen = new Map();
-    for (const log of allLogs) {
+    for (const log of legacyLogs) {
       const prev = latestPersen.get(log.task_id);
       if (!prev || log.id > prev.id) latestPersen.set(log.task_id, log);
     }
@@ -432,7 +443,7 @@ function createRouter({
       .map((task) => ({
         ...task,
         pic_nama: userMap.get(task.pic_id)?.nama || "?",
-        persen: latestPersen.get(task.id)?.persen || 0,
+        persen: typeof task.persen === "number" ? task.persen : (latestPersen.get(task.id)?.persen || 0),
       }))
       .sort(
         (a, b) =>

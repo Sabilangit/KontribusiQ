@@ -41,6 +41,15 @@ The importer preserves numeric IDs, hashed passwords, and relationships. Existin
 
 The SQLite database is read-only during migration and is not deleted. Keep a separate backup before switching users to the deployed app.
 
+## Backfill task progress summaries (Firestore)
+
+New tasks and progress submissions store `persen`, `aktivitas_terakhir`, and `completed_at` directly on each `tasks` document so dashboards, task lists, reminders, and contribution scores avoid scanning `progress_logs`. Existing tasks without those fields fall back automatically (read-only), and you can backfill them once to eliminate fallback reads:
+
+```powershell
+npm run backfill:tasks -- --dry-run
+npm run backfill:tasks
+```
+
 ## Deployment
 
 Deploy the included `Dockerfile` as a persistent Node.js web service (for example, Cloud Run) with the environment variables above. On Cloud Run, grant its runtime service account `roles/datastore.user`. Netlify's current `netlify.toml` publishes only the static `public/` directory; it does not run this Express API.

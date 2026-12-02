@@ -42,8 +42,8 @@ async function collectUrgentReminders(
     projectIds.length ? listIn("tasks", "project_id", projectIds) : Promise.resolve([]),
     user.role === "mahasiswa" ? list("individual_tasks", [["user_id", "==", user.id]]) : Promise.resolve([]),
   ]);
-  const taskIds = projectTasks.map((t) => t.id);
-  const allLogs = taskIds.length ? await listIn("progress_logs", "task_id", taskIds) : [];
+  const legacyTaskIds = projectTasks.filter((t) => typeof t.persen !== "number").map((t) => t.id);
+  const allLogs = legacyTaskIds.length ? await listIn("progress_logs", "task_id", legacyTaskIds) : [];
   const latestPersen = new Map();
   for (const log of allLogs) {
     const prev = latestPersen.get(log.task_id);
@@ -54,7 +54,7 @@ async function collectUrgentReminders(
 
   const baris = [];
   for (const task of projectTasks) {
-    const persen = latestPersen.get(task.id)?.persen || 0;
+    const persen = typeof task.persen === "number" ? task.persen : (latestPersen.get(task.id)?.persen || 0);
     if (persen >= 100 || !task.deadline) continue;
     if (user.role !== "dosen" && task.pic_id !== user.id && !ketuaDi.has(task.project_id)) continue;
     const sisa = hariSelisih(task.deadline, hariIni);
@@ -109,9 +109,11 @@ function createRouter({
       jumlahAnggota.set(membership.project_id, (jumlahAnggota.get(membership.project_id) || 0) + 1);
     }
 
-    const taskIds = projectTasks.map((t) => t.id);
+    const legacyTaskIds = projectTasks
+      .filter((t) => typeof t.persen !== "number" || t.aktivitas_terakhir === undefined)
+      .map((t) => t.id);
     const [allLogs, userMap] = await Promise.all([
-      taskIds.length ? listIn("progress_logs", "task_id", taskIds) : Promise.resolve([]),
+      legacyTaskIds.length ? listIn("progress_logs", "task_id", legacyTaskIds) : Promise.resolve([]),
       getMany("users", projectTasks.map((t) => t.pic_id)),
     ]);
 
@@ -122,13 +124,15 @@ function createRouter({
     }
 
     const tasks = projectTasks.map((task) => {
-      const latest = latestLogByTask.get(task.id);
+      const hasSummary = typeof task.persen === "number" && task.aktivitas_terakhir !== undefined;
+      const latest = hasSummary ? null : latestLogByTask.get(task.id);
       const pic = userMap.get(task.pic_id);
       return {
         ...task,
         pic_nama: pic ? pic.nama : "?",
-        persen: latest ? latest.persen : 0,
-        aktivitas_terakhir: (latest ? latest.created_at : task.created_at) || hariIni,
+        persen: hasSummary ? task.persen : (latest ? latest.persen : 0),
+        aktivitas_terakhir:
+          (hasSummary ? task.aktivitas_terakhir : (latest ? latest.created_at : task.created_at)) || hariIni,
       };
     });
 

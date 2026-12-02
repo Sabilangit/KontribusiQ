@@ -8,6 +8,33 @@ const SELISIH_TANDAI = 3;
 const bulat1 = (x) => Math.round(x * 10) / 10;
 const bulat2 = (x) => Math.round(x * 100) / 100;
 
+function deriveTaskProgress(task, logs = []) {
+  const sorted = [...logs].sort((a, b) => a.id - b.id);
+  const latest = sorted.length ? sorted[sorted.length - 1] : null;
+  const persen = latest ? latest.persen : 0;
+  const aktivitas_terakhir = (latest ? latest.created_at : task.created_at) || null;
+  let completed_at = null;
+  if (persen >= 100) {
+    const lastIncomplete = sorted.reduce(
+      (last, log, index) => (log.persen < 100 ? index : last),
+      -1
+    );
+    const completion = sorted.find(
+      (log, index) => log.persen === 100 && index > lastIncomplete
+    );
+    completed_at = completion && completion.created_at ? completion.created_at : null;
+  }
+  return { persen, aktivitas_terakhir, completed_at };
+}
+
+function hasCompleteTaskProgress(task) {
+  return Boolean(
+    task &&
+      typeof task.persen === "number" &&
+      (task.persen < 100 || task.completed_at !== undefined)
+  );
+}
+
 async function hitungKontribusi(projectId, { viewer = null, preloaded = null, deps = store } = {}) {
   let memberships;
   let tasks;
@@ -15,6 +42,7 @@ async function hitungKontribusi(projectId, { viewer = null, preloaded = null, de
   let progressByTask;
   let userMap;
   let hariIni;
+  const usePreloadedLogs = Boolean(preloaded);
 
   if (preloaded) {
     ({ memberships, tasks, ratings, progressByTask, userMap, hariIni } = preloaded);
@@ -24,9 +52,9 @@ async function hitungKontribusi(projectId, { viewer = null, preloaded = null, de
       deps.list("tasks", [["project_id", "==", projectId]]),
       deps.list("peer_ratings", [["project_id", "==", projectId]]),
     ]);
-    const taskIds = tasks.map((t) => t.id);
+    const legacyTaskIds = tasks.filter((t) => !hasCompleteTaskProgress(t)).map((t) => t.id);
     const [allLogs, users] = await Promise.all([
-      taskIds.length ? deps.listIn("progress_logs", "task_id", taskIds) : Promise.resolve([]),
+      legacyTaskIds.length ? deps.listIn("progress_logs", "task_id", legacyTaskIds) : Promise.resolve([]),
       deps.getMany("users", memberships.map((m) => m.user_id)),
     ]);
     progressByTask = new Map();
@@ -47,8 +75,16 @@ async function hitungKontribusi(projectId, { viewer = null, preloaded = null, de
     .filter(Boolean);
 
   const semuaTugas = tasks.map((task) => {
+    if (!usePreloadedLogs && hasCompleteTaskProgress(task)) {
+      return {
+        ...task,
+        persen: task.persen,
+        completed_at: task.persen >= 100 ? task.completed_at : null,
+      };
+    }
     const logs = progressByTask.get(task.id) || [];
-    return { ...task, persen: logs.length ? logs[logs.length - 1].persen : 0, logs };
+    const derived = deriveTaskProgress(task, logs);
+    return { ...task, persen: derived.persen, completed_at: derived.completed_at };
   });
 
   const viewerId = viewer && viewer.id !== undefined && viewer.id !== null ? viewer.id : null;
@@ -66,18 +102,11 @@ async function hitungKontribusi(projectId, { viewer = null, preloaded = null, de
 
     let tepat = 0;
     let terlambat = 0;
+    const toLocalDate = deps.dateInTimezone || store.dateInTimezone;
     for (const task of milik) {
       if (!task.deadline) continue;
       if (task.persen >= 100) {
-        const lastIncomplete = task.logs.reduce(
-          (last, log, index) => (log.persen < 100 ? index : last),
-          -1
-        );
-        const completion = task.logs.find(
-          (log, index) => log.persen === 100 && index > lastIncomplete
-        );
-        const toLocalDate = deps.dateInTimezone || store.dateInTimezone;
-        const completedDate = completion && completion.created_at ? toLocalDate(completion.created_at) : null;
+        const completedDate = task.completed_at ? toLocalDate(task.completed_at) : null;
         if (completedDate && completedDate <= task.deadline) tepat++;
         else terlambat++;
       } else if (hariIni > task.deadline) {
@@ -143,4 +172,4 @@ async function hitungKontribusi(projectId, { viewer = null, preloaded = null, de
   };
 }
 
-module.exports = { hitungKontribusi };
+module.exports = { hitungKontribusi, deriveTaskProgress, hasCompleteTaskProgress };
