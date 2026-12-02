@@ -137,9 +137,10 @@ const api={start(){unlock();if(!useSong()){sStart();watch();return}
 if(!au){au=new Audio(LAGU);au.loop=true;au.preload="none";au.addEventListener("error",()=>{if(au)fallback()});try{au._s=c.createMediaElementSource(au);au._s.connect(sg);au._s.connect(an)}catch(e){}}
 on=true;emit();au.play().then(()=>{if(au)tg()}).catch(()=>{if(au)fallback()});tg();watch()},
 stop(){if(useSong()&&au){const a=au;on=false;tg();emit();setTimeout(()=>{if(!on)a.pause()},900);return}sStop()},
+stopNow(){on=false;if(c){const t=c.currentTime;if(sg){sg.gain.cancelScheduledValues(t);sg.gain.setValueAtTime(0,t)}if(m){m.gain.cancelScheduledValues(t);m.gain.setValueAtTime(0,t)}}if(au){try{au.pause()}catch(e){}}if(iv){clearInterval(iv);iv=null}emit()},
 setLevel(v){lvl=v;tg()},boost(){lvl=VOL_MAIN;if(!muted&&!on)api.start();else tg()},
-auto(){if(muted||on)return;try{if(!c)init();c.resume()}catch(e){}const go=()=>{if(!muted&&!on)api.start()};
-setTimeout(()=>{if(c&&c.state==="running")go();else{const ev=["pointerdown","keydown","touchstart"],h=()=>{ev.forEach(x=>removeEventListener(x,h,true));go()};ev.forEach(x=>addEventListener(x,h,true));emit()}},250)},
+auto(){if(muted||on||H.classList.contains("vid-lock"))return;try{if(!c)init();c.resume()}catch(e){}const go=()=>{if(!muted&&!on&&!H.classList.contains("vid-lock"))api.start()};
+setTimeout(()=>{if(c&&c.state==="running")go();else{const ev=["pointerdown","keydown","touchstart"],h=e=>{if(H.classList.contains("vid-lock")||(e&&e.target&&e.target.closest&&e.target.closest("#playVidBtn,#playVidMob,#vidModal")))return;ev.forEach(x=>removeEventListener(x,h,true));go()};ev.forEach(x=>addEventListener(x,h,true));emit()}},250)},
 setMuted(b){muted=b;try{localStorage.setItem("kq-muted",b?"1":"0")}catch(e){}},
 bright(p){if(!useSong()&&c)f.frequency.setTargetAtTime(700+p*2300,c.currentTime,.5)},
 onchange(fn){cb=fn},energy(){if(!on||!an)return 0;an.getByteFrequencyData(abuf);let s=0;for(let i=1;i<7;i++)s+=abuf[i];const r=s/6/255;if(!eb)eb=r;eb+=(r-eb)*.015;return Math.max(0,Math.min(1,(r-eb)*7+.3))},get on(){return on},get muted(){return muted},get level(){return lvl},get state(){return au?"lagu":(c?c.state:"none")}};
@@ -150,5 +151,79 @@ const mus=$("#mus"),syncMus=()=>{mus.classList.toggle("on",Music.on);mus.setAttr
 Music.onchange(()=>syncMus());mus.addEventListener("click",()=>{if(Music.on){Music.setMuted(true);Music.stop()}else{Music.setMuted(false);Music.start()}syncMus()});
 addEventListener("scroll",()=>Music.bright(cl(scrollY/Math.max(1,H.scrollHeight-innerHeight))),{passive:true});
 Music.setLevel(1.5);Music.auto();
+
+// ===== PEMUTAR VIDEO INTRO FULLSCREEN (OPSIONAL) =====
+const vidModal=$("#vidModal"),vidEl=$("#vidEl"),vidSkip=$("#vidSkip"),vidErr=$("#vidErr"),vidErrClose=$("#vidErrClose"),playVidBtn=$("#playVidBtn"),playVidMob=$("#playVidMob");
+if(vidModal&&vidEl&&vidSkip){
+  let vidState="closed",vidScrollY=0,vidTrigger=null,vidWasMusic=false,vidCloseTimer=null,vidRaf1=0,vidRaf2=0;
+  const isVidActive=()=>vidState!=="closed";
+  const showVidErr=()=>{if(vidState==="closed"||vidState==="closing")return;vidEl.hidden=true;if(vidErr){vidErr.hidden=false;if(vidErrClose)vidErrClose.focus({preventScroll:true})}};
+  const openVideo=trigger=>{
+    if(vidState!=="closed")return;
+    vidState="opening";
+    if(mobNav&&!mobNav.hidden)setNav(false);
+    vidScrollY=scrollY;
+    vidTrigger=trigger||document.activeElement;
+    vidWasMusic=Music.on;
+    if(Music.on){Music.stopNow();syncMus()}
+    if(vidErr)vidErr.hidden=true;
+    vidEl.hidden=false;
+    H.classList.add("vid-lock");
+    vidModal.classList.remove("is-open","is-closing");
+    vidModal.hidden=false;
+    if(rm.matches){vidModal.classList.add("is-open");vidState="open"}
+    else{vidRaf1=requestAnimationFrame(()=>{vidRaf2=requestAnimationFrame(()=>{if(vidState==="opening"){vidModal.classList.add("is-open");vidState="open"}})})}
+    vidEl.muted=false;
+    vidEl.volume=1;
+    try{vidEl.currentTime=0}catch(e){}
+    const p=vidEl.play();
+    if(p&&typeof p.catch==="function")p.catch(()=>showVidErr());
+    vidSkip.focus({preventScroll:true});
+  };
+  const closeVideo=()=>{
+    if(vidState!=="open"&&vidState!=="opening")return;
+    vidState="closing";
+    cancelAnimationFrame(vidRaf1);cancelAnimationFrame(vidRaf2);
+    vidEl.pause();
+    vidEl.muted=true;
+    try{vidEl.currentTime=0}catch(e){}
+    vidModal.classList.remove("is-open");
+    vidModal.classList.add("is-closing");
+    const finish=()=>{
+      if(vidCloseTimer){clearTimeout(vidCloseTimer);vidCloseTimer=null}
+      vidModal.hidden=true;
+      vidModal.classList.remove("is-closing");
+      if(vidErr)vidErr.hidden=true;
+      vidEl.hidden=false;
+      H.classList.remove("vid-lock");
+      scrollTo({top:vidScrollY,behavior:"instant"});
+      vidState="closed";
+      const target=vidTrigger&&vidTrigger.isConnected&&!vidTrigger.closest("[hidden]")?vidTrigger:playVidBtn;
+      if(target&&typeof target.focus==="function")target.focus({preventScroll:true});
+      if(vidWasMusic&&!Music.muted){Music.start();syncMus()}
+    };
+    if(rm.matches)finish();
+    else vidCloseTimer=setTimeout(finish,340);
+  };
+  [playVidBtn,playVidMob].forEach(btn=>btn&&btn.addEventListener("click",()=>openVideo(btn)));
+  vidSkip.addEventListener("click",closeVideo);
+  if(vidErrClose)vidErrClose.addEventListener("click",closeVideo);
+  vidEl.addEventListener("ended",closeVideo);
+  vidEl.addEventListener("error",showVidErr);
+  const vidSrc=vidEl.querySelector("source");
+  if(vidSrc)vidSrc.addEventListener("error",showVidErr);
+  addEventListener("keydown",e=>{
+    if(!isVidActive())return;
+    if(e.key==="Escape"){e.preventDefault();closeVideo();return}
+    if(e.key==="Tab"){
+      const focusables=[vidSkip,vidErr&&!vidErr.hidden?vidErrClose:null].filter(Boolean);
+      if(!focusables.length)return;
+      const idx=focusables.indexOf(document.activeElement);
+      e.preventDefault();
+      focusables[(idx+(e.shiftKey?-1:1)+focusables.length)%focusables.length].focus();
+    }
+  });
+}
+
 const req=()=>{if(!tk){tk=true;requestAnimationFrame(frame)}};addEventListener("scroll",req,{passive:true});addEventListener("resize",req);inited=true;frame();
 if("serviceWorker"in navigator){addEventListener("load",()=>{navigator.serviceWorker.register("/sw.js").catch(()=>{})})}})();
