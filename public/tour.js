@@ -63,8 +63,8 @@
         {
           badge: "Produktivitas",
           target: ".cmd-trigger",
-          judul: "Pencarian Cepat & Mode Gelap",
-          isi: "Tekan Ctrl+K (atau ⌘K) kapan saja untuk mencari mahasiswa atau proyek secara instan, dan gunakan ikon bulan di sampingnya untuk ganti tema.",
+          judul: "Pencarian Cepat, Pengingat Email & Tema",
+          isi: "Tekan Ctrl+K (atau ⌘K) untuk mencari mahasiswa atau proyek secara instan. Di halaman Profil Anda juga bisa memverifikasi email, mengaktifkan pengingat email harian otomatis, memilih 3 tema tampilan, serta memasang aplikasi (PWA).",
         },
       ];
     }
@@ -111,8 +111,8 @@
       {
         badge: "Navigasi",
         target: ".sidebar",
-        judul: "Menu Utama, Tugas Individu & Mini-Kalender",
-        isi: "Buka Proyek Saya untuk melihat kelompokmu, Tugas Saya untuk tugas kelompok, atau Tugas Individu untuk mencatat dan memantau deadline tugas pribadimu secara mandiri.",
+        judul: "Proyek, Tugas Individu, Kanban & .ics",
+        isi: "Buka Proyek Saya untuk kerja kelompok, Tugas Saya untuk tugas lintas proyek, atau Tugas Individu untuk mengelola tugas pribadi lengkap dengan sub-tugas, jadwal berulang, papan Kanban drag-and-drop, dan ekspor kalender .ics.",
       },
       {
         badge: "Ringkasan",
@@ -124,14 +124,14 @@
         badge: "Kolaborasi",
         target: "#btnProyekBaru",
         fallbackTarget: "#daftarProyek",
-        judul: "Buat Proyek atau Catat Progres",
-        isi: "Klik Proyek baru untuk membentuk kelompok (kamu otomatis jadi Ketua), atau pilih proyek di tabel untuk melapor progres + bukti dan menilai rekan secara anonim.",
+        judul: "Buat Proyek, Gabung Kode & Diskusi",
+        isi: "Klik Proyek baru untuk membentuk kelompok (atau Gabung kode untuk masuk pakai kode 6 karakter dari ketua). Di dalam proyek, kamu bisa melapor progres berbukti, berdiskusi langsung di tiap tugas, dan menilai rekan secara anonim.",
       },
       {
         badge: "Tips Cepat",
         target: ".cmd-trigger",
-        judul: "Ctrl+K & Mode Editorial Night",
-        isi: "Tekan Ctrl+K (atau ⌘K) untuk lompat cepat ke proyek/tugas mana saja, dan coba tombol bulan di sebelahnya untuk tema gelap!",
+        judul: "Ctrl+K, Pengingat Harian & PWA",
+        isi: "Tekan Ctrl+K (atau ⌘K) untuk lompat cepat ke mana saja. Di halaman Profil kamu bisa ganti/verifikasi email, aktifkan pengingat email harian (07.00 WITA), pilih 3 tema, dan pasang KontribusiQ sebagai aplikasi (PWA) di HP!",
       },
     ];
   }
@@ -304,6 +304,43 @@
         isi: "Klik tombol 'Buka tugas' di baris mana saja untuk langsung melompat ke halaman proyek dan mengirim catatan progres.",
       },
     ],
+    "mhs-individu": [
+      {
+        badge: "Simulasi · Tugas Individu",
+        target: "#btnTambahTugas",
+        judul: "1. Catat Tugas, Sub-Tugas & Jadwal Berulang",
+        isi: "Klik tombol ini untuk menambah tugas kuliah pribadi lengkap dengan mata kuliah, deadline, prioritas, tautan referensi, checklist sub-tugas, dan pengulangan otomatis (harian/mingguan/bulanan).",
+      },
+      {
+        badge: "Simulasi · Kanban",
+        target: ".view-seg",
+        fallbackTarget: "#daftar",
+        judul: "2. Pindah Mode Tabel ↔ Kanban",
+        isi: "Beralih ke tampilan Kanban untuk menyeret kartu tugas (drag-and-drop) antar kolom status Belum dimulai, Sedang dikerjakan, dan Selesai.",
+      },
+      {
+        badge: "Simulasi · Kalender & .ics",
+        target: "#btnEksporIcs",
+        fallbackTarget: "#kalenderDeadline",
+        judul: "3. Ekspor Tenggat ke Google / Apple Calendar",
+        isi: "Klik 'Ekspor .ics' untuk mengunduh jadwal tugas individumu ke kalender HP/laptop, atau klik tanggal pada Mini-Kalender untuk melihat tenggat hari tersebut.",
+      },
+    ],
+    "mhs-gabung": [
+      {
+        badge: "Simulasi · Kode Undangan",
+        target: "#btnGabungKode",
+        fallbackTarget: ".head-actions",
+        judul: "1. Klik Gabung via Kode",
+        isi: "Klik tombol ini lalu masukkan kode undangan 6 karakter dari ketua kelompok untuk langsung bergabung tanpa menunggu ditambah manual.",
+      },
+      {
+        badge: "Simulasi · Daftar Proyek",
+        target: "#daftar",
+        judul: "2. Proyek Langsung Muncul di Sini",
+        isi: "Setelah berhasil bergabung, proyek langsung terbuka dan muncul di daftar proyekmu sebagai Anggota. Tautan undangan (?kode=...) juga otomatis membuka kotak gabung ini.",
+      },
+    ],
     "mhs-progres": [
       {
         badge: "Simulasi · Kirim Progres",
@@ -312,10 +349,10 @@
         isi: "Klik nama proyek atau tombol 'Detail' pada proyek tempat kamu ditugaskan sebagai PIC untuk masuk ke ruang kerja proyek.",
       },
       {
-        badge: "Simulasi · Tab Tugas",
+        badge: "Simulasi · Bukti & Diskusi",
         target: "#daftar",
-        judul: "2. Buka Detail Tugas & Isi Progres",
-        isi: "Di dalam halaman proyek (tab Tugas), klik 'Detail' pada tugasmu lalu masukkan persentase 0–100%, catatan pekerjaan, tautan bukti (http/https), atau screenshot PNG/JPG/WEBP maks. 2 MB.",
+        judul: "2. Isi Progres, Bukti & Diskusi per Tugas",
+        isi: "Di dalam tab Tugas (tersedia mode Tabel & Kanban), klik 'Detail' pada tugasmu lalu masukkan persentase 0–100%, tautan bukti atau screenshot PNG/JPG/WEBP maks. 2 MB, dan gunakan kolom Diskusi Tugas untuk berkoordinasi.",
       },
       {
         badge: "Simulasi · Selesai 100%",
@@ -394,16 +431,16 @@
         isi: "Filter 'Sebagai ketua' menampilkan khusus proyek yang kamu pimpin agar cepat ditemukan.",
       },
       {
-        badge: "Simulasi · Tambah Anggota",
+        badge: "Simulasi · Anggota & Kode Undangan",
         target: "#daftar",
         judul: "2. Buka Proyek → Tab Anggota",
-        isi: "Klik detail proyek lalu buka tab 'Anggota' dan klik 'Tambah anggota'. Masukkan email akun mahasiswa yang sudah terdaftar di KontribusiQ.",
+        isi: "Klik detail proyek lalu buka tab 'Anggota'. Kamu bisa klik 'Buat kode undangan' untuk membagikan kode 6 karakter / tautan ke grup chat, atau klik 'Tambah anggota' secara manual lewat email.",
       },
       {
         badge: "Simulasi · Siap Bagi Tugas",
         target: "#daftar",
-        judul: "3. Anggota Muncul di Pilihan PIC",
-        isi: "Setelah bergabung, seluruh anggota langsung tersedia di daftar pilihan PIC saat kamu membuat tugas baru.",
+        judul: "3. Reset/Nonaktifkan Kode & Pilih PIC",
+        isi: "Kode undangan bisa di-reset atau dinonaktifkan kapan saja. Begitu anggota bergabung, mereka otomatis muncul di pilihan PIC saat kamu membagi tugas.",
       },
     ],
     "ketua-tugas": [
@@ -605,6 +642,29 @@
         target: ".cmd-trigger",
         judul: "2. Lompat Cepat dengan Ctrl+K",
         isi: "Gunakan Ctrl+K kapan saja untuk berpindah antar menu administrasi atau mencari pengguna dan proyek secara instan.",
+      },
+    ],
+    "akun-profil": [
+      {
+        badge: "Simulasi · Ganti Email",
+        target: "#btnGantiEmail",
+        fallbackTarget: "#formProfil",
+        judul: "1. Ganti & Verifikasi Email Aktif",
+        isi: "Jika email akun belum valid, klik 'Ganti email' (konfirmasi password) lalu klik 'Verifikasi email' di bagian atas agar fitur Lupa password dan notifikasi email berfungsi penuh.",
+      },
+      {
+        badge: "Simulasi · Pengingat Harian",
+        target: "#panelPengingatEmail",
+        fallbackTarget: "#prefTema",
+        judul: "2. Aktifkan Pengingat Email Harian",
+        isi: "Nyalakan toggle ini agar sistem otomatis mengirim ringkasan tenggat proyek & tugas individu tiap pagi pukul 07.00 WITA ke email terverifikasimu.",
+      },
+      {
+        badge: "Simulasi · Tema & Keamanan",
+        target: "#prefTema",
+        fallbackTarget: "#formPassword",
+        judul: "3. Pilih 3 Tema, Crop Foto & Pasang PWA",
+        isi: "Sesuaikan nuansa Terang, Warm Paper, atau Gelap + warna aksen di sini, ubah foto profil dengan crop melingkar, dan pasang KontribusiQ sebagai aplikasi (PWA) lewat menu akun / browser HP.",
       },
     ],
   };
