@@ -1,9 +1,47 @@
 const express = require("express");
 const store = require("./store");
 const { createRequireLogin } = require("./auth-middleware");
-const { getProjectAccess, isStudentRole, canViewReport } = require("./access");
-const { readIntInRange } = require("./security");
+const { getProjectAccess, isStudentRole, canViewReport, isProjectArchived, ARCHIVED_PROJECT_ERROR } = require("./access");
+const { readIntInRange, readString } = require("./security");
 const { createAppLimiters } = require("./rate-limit");
+
+const RUBRIK_KEYS = ["kualitas", "komunikasi", "tanggung_jawab"];
+const MAX_CATATAN_CHARS = 300;
+
+function parseRubrik(raw) {
+  if (raw === undefined || raw === null) return { ok: true, value: null };
+  if (typeof raw !== "object" || Array.isArray(raw)) {
+    return { ok: false, error: "Format rubrik penilaian tidak valid." };
+  }
+  const out = {};
+  for (const key of RUBRIK_KEYS) {
+    const val = readIntInRange(raw[key], 1, 5);
+    if (val === null) {
+      return { ok: false, error: "Setiap kriteria rubrik (kualitas, komunikasi, tanggung jawab) harus bilangan bulat 1 sampai 5." };
+    }
+    out[key] = val;
+  }
+  return { ok: true, value: out };
+}
+
+function summarizeRubrik(ratings) {
+  const valid = ratings.filter(
+    (r) => r && r.rubrik && RUBRIK_KEYS.every((k) => typeof r.rubrik[k] === "number" && r.rubrik[k] >= 1 && r.rubrik[k] <= 5)
+  );
+  if (valid.length < MIN_PENILAI) return null;
+  const out = {};
+  for (const k of RUBRIK_KEYS) {
+    out[k] = Math.round((valid.reduce((sum, r) => sum + r.rubrik[k], 0) / valid.length) * 100) / 100;
+  }
+  return out;
+}
+
+function collectAnonNotes(ratings) {
+  return ratings
+    .map((r) => (r && typeof r.catatan === "string" ? r.catatan.trim() : ""))
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b, "id"));
+}
 
 function httpError(status, message) {
   const err = new Error(message);
@@ -55,7 +93,13 @@ function createRouter({
         const user = userMap.get(member.user_id);
         if (!user || user.role !== "mahasiswa") return null;
         const rating = ratingByRatee.get(member.user_id);
-        return { id: user.id, nama: user.nama, skor: rating ? rating.skor : null };
+        return {
+          id: user.id,
+          nama: user.nama,
+          skor: rating ? rating.skor : null,
+          rubrik: rating && rating.rubrik ? rating.rubrik : null,
+          catatan: rating && rating.catatan ? rating.catatan : "",
+        };
       })
       .filter(Boolean)
       .sort((a, b) => a.nama.localeCompare(b.nama));
@@ -87,6 +131,7 @@ function createRouter({
         if (isKetuaViewer || memberRatings.some((rating) => rating.rater_id === req.user.id)) {
           const otherRatings = memberRatings.filter((rating) => rating.rater_id !== req.user.id);
           const amanAnonim = otherRatings.length >= MIN_PENILAI_ANONIM_REKAN;
+          const otherRubrikCount = otherRatings.filter((r) => r && r.rubrik).length;
           return {
             id: user.id,
             nama: user.nama,
@@ -95,22 +140,26 @@ function createRouter({
             rata_rata: amanAnonim
               ? Math.round((memberRatings.reduce((sum, r) => sum + r.skor, 0) / memberRatings.length) * 100) / 100
               : null,
+            rubrik_rata_rata: amanAnonim && otherRubrikCount >= MIN_PENILAI_ANONIM_REKAN ? summarizeRubrik(memberRatings) : null,
+            catatan_anonim: amanAnonim ? collectAnonNotes(memberRatings) : [],
             anonim_terbatas: !amanAnonim,
             ...(amanAnonim ? {} : { tersembunyi_anonim: true }),
           };
         }
 
+        const cukup = memberRatings.length >= MIN_PENILAI;
         return {
           id: user.id,
           nama: user.nama,
           peran_proyek: membership.peran_proyek,
           jumlah_penilai: memberRatings.length,
-          rata_rata:
-            memberRatings.length >= MIN_PENILAI
-              ? Math.round(
-                  (memberRatings.reduce((sum, rating) => sum + rating.skor, 0) / memberRatings.length) * 100
-                ) / 100
-              : null,
+          rata_rata: cukup
+            ? Math.round(
+                (memberRatings.reduce((sum, rating) => sum + rating.skor, 0) / memberRatings.length) * 100
+              ) / 100
+            : null,
+          rubrik_rata_rata: cukup ? summarizeRubrik(memberRatings) : null,
+          catatan_anonim: cukup ? collectAnonNotes(memberRatings) : [],
         };
       })
       .filter(Boolean)
@@ -124,6 +173,9 @@ function createRouter({
     if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
     if (!isStudentRole(req.user) || !akses.peranProyek) {
       return res.status(403).json({ error: "Hanya anggota proyek yang bisa menilai." });
+    }
+    if (isProjectArchived(akses.project)) {
+      return res.status(409).json({ error: ARCHIVED_PROJECT_ERROR });
     }
 
     const rateeId = validId(req.params.rateeId);
@@ -141,28 +193,55 @@ function createRouter({
       return res.status(400).json({ error: "Hanya anggota mahasiswa yang dapat dinilai." });
     }
 
-    const score = readIntInRange((req.body || {}).skor, 1, 5);
-    if (score === null) {
-      return res.status(400).json({ error: "Skor harus bilangan bulat 1 sampai 5." });
+    const body = req.body || {};
+    const rubrikRes = parseRubrik(body.rubrik);
+    if (!rubrikRes.ok) {
+      return res.status(400).json({ error: rubrikRes.error });
     }
+    const rubrik = rubrikRes.value;
+
+    let score;
+    if (rubrik) {
+      score = Math.round(((rubrik.kualitas + rubrik.komunikasi + rubrik.tanggung_jawab) / 3) * 100) / 100;
+    } else {
+      score = readIntInRange(body.skor, 1, 5);
+      if (score === null) {
+        return res.status(400).json({ error: "Skor harus bilangan bulat 1 sampai 5." });
+      }
+    }
+
+    const catatanRes = readString(body.catatan);
+    if (!catatanRes.ok) {
+      return res.status(400).json({ error: "Format catatan penilaian tidak valid." });
+    }
+    const catatan = catatanRes.value.trim();
+    if (catatan.length > MAX_CATATAN_CHARS) {
+      return res.status(400).json({ error: `Catatan penilaian maksimal ${MAX_CATATAN_CHARS} karakter.` });
+    }
+    const cleanCatatan = catatan || null;
 
     const key = ratingKey(akses.project.id, req.user.id, rateeId);
     try {
       await transaction(async (tx) => {
+        const projectRef = ref("projects", akses.project.id);
         const ratingRef = ref("peer_ratings", key);
         const counterRef = ref("_meta", "counter_peer_ratings");
         const actorRef = ref("users", req.user.id);
         const rateeRef = ref("users", rateeId);
         const actorMemberRef = ref("project_members", memberKey(akses.project.id, req.user.id));
         const rateeMemberRef = ref("project_members", memberKey(akses.project.id, rateeId));
-        const [existingSnap, counterSnap, actorSnap, rateeSnap, actorMemberSnap, rateeMemberSnap] = await Promise.all([
-          tx.get(ratingRef),
-          tx.get(counterRef),
-          tx.get(actorRef),
-          tx.get(rateeRef),
-          tx.get(actorMemberRef),
-          tx.get(rateeMemberRef),
-        ]);
+        const [projectSnap, existingSnap, counterSnap, actorSnap, rateeSnap, actorMemberSnap, rateeMemberSnap] =
+          await Promise.all([
+            tx.get(projectRef),
+            tx.get(ratingRef),
+            tx.get(counterRef),
+            tx.get(actorRef),
+            tx.get(rateeRef),
+            tx.get(actorMemberRef),
+            tx.get(rateeMemberRef),
+          ]);
+        if (!projectSnap.exists) throw httpError(404, "Proyek tidak ditemukan.");
+        if (isProjectArchived(projectSnap.data())) throw httpError(409, ARCHIVED_PROJECT_ERROR);
         const actor = actorSnap.exists ? actorSnap.data() : null;
         if (!actor || !isStudentRole(actor) || actor.status === "nonaktif" || !actorMemberSnap.exists) {
           throw httpError(403, "Hanya anggota proyek yang bisa menilai.");
@@ -176,7 +255,12 @@ function createRouter({
         }
         const ts = now();
         if (existingSnap.exists) {
-          tx.update(ratingRef, { skor: score, updated_at: ts });
+          tx.update(ratingRef, {
+            skor: score,
+            rubrik,
+            catatan: cleanCatatan,
+            updated_at: ts,
+          });
         } else {
           const id = (counterSnap.exists ? counterSnap.data().value : 0) + 1;
           tx.set(counterRef, { value: id });
@@ -186,6 +270,8 @@ function createRouter({
             rater_id: req.user.id,
             ratee_id: rateeId,
             skor: score,
+            rubrik,
+            catatan: cleanCatatan,
             created_at: ts,
             updated_at: ts,
           });
@@ -196,7 +282,7 @@ function createRouter({
       throw error;
     }
 
-    res.json({ ratee_id: rateeId, skor: score });
+    res.json({ ratee_id: rateeId, skor: score, rubrik, catatan: cleanCatatan });
   });
 
   return router;

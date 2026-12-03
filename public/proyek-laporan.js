@@ -4,7 +4,17 @@
   const { badge, progres, skeleton, kosong, alertGalat, formatWaktu, unduh } = P.komponen;
 
   const LABEL_SKOR = ["", "Sangat kurang", "Kurang", "Cukup", "Baik", "Sangat baik"];
-  const teksSkor = (s) => (s === null ? "Belum dinilai" : `Skor ${s} (${LABEL_SKOR[s]})`);
+  const KRITERIA_RUBRIK = [
+    { key: "kualitas", label: "Kualitas hasil", desc: "Ketelitian, kerapian, dan kualitas output tugas" },
+    { key: "komunikasi", label: "Komunikasi & kerja sama", desc: "Responsif berdiskusi dan membantu koordinasi tim" },
+    { key: "tanggung_jawab", label: "Tanggung jawab & inisiatif", desc: "Komitmen menuntaskan tugas sesuai kesepakatan" },
+  ];
+  const teksSkor = (s) => {
+    if (s === null || s === undefined) return "Belum dinilai";
+    const rounded = Math.max(1, Math.min(5, Math.round(Number(s))));
+    const angka = Number.isInteger(Number(s)) ? String(s) : Number(s).toFixed(2);
+    return `Rata-rata ${angka}/5 (${LABEL_SKOR[rounded]})`;
+  };
   const toolbar = (judul, aksi) => el("div", { class: "panel-toolbar" }, el("h2", {}, judul), aksi || null);
 
   function tombolUlang(label, fungsi) {
@@ -13,61 +23,145 @@
     return t;
   }
 
-  // ---------- Penilaian rekan ----------
+  // ---------- Penilaian rekan (Rubrik + Catatan Anonim) ----------
   function barisNilai(r, ctx) {
-    const info = el("span", { class: "nilai-status", "aria-live": "polite" }, teksSkor(r.skor));
-    const tombol = [];
-    const gambar = (skor) => {
-      tombol.forEach((b, i) => {
-        b.classList.toggle("aktif", skor !== null && i < skor);
-        b.setAttribute("aria-pressed", String(skor !== null && i + 1 === skor));
-      });
-      info.textContent = teksSkor(skor);
+    const arsip = Boolean(ctx.project && ctx.project.status === "arsip");
+    const defaultSkor = r.skor !== null && r.skor !== undefined ? Math.max(1, Math.min(5, Math.round(Number(r.skor)))) : null;
+    const nilaiRubrik = {
+      kualitas: r.rubrik && r.rubrik.kualitas ? Number(r.rubrik.kualitas) : defaultSkor,
+      komunikasi: r.rubrik && r.rubrik.komunikasi ? Number(r.rubrik.komunikasi) : defaultSkor,
+      tanggung_jawab: r.rubrik && r.rubrik.tanggung_jawab ? Number(r.rubrik.tanggung_jawab) : defaultSkor,
     };
 
-    const grup = el("div", { class: "bintang-baris", role: "group", "aria-label": "Skor untuk " + r.nama });
-    for (let n = 1; n <= 5; n++) {
-      const b = el("button", {
-        type: "button", class: "bintang", "aria-label": `Beri skor ${n} untuk ${r.nama}`,
-      }, UI.ikon("star"));
-      b.addEventListener("click", async () => {
-        tombol.forEach((x) => (x.disabled = true));
-        try {
-          await api(`/api/projects/${ctx.id}/ratings/${r.id}`, { method: "PUT", body: { skor: n } });
-          r.skor = n;
-          gambar(n);
-          ctx.tandaiKotor(["kontribusi"]);
-          UI.toast(`Skor ${n}/5 untuk ${r.nama} tersimpan.`, "success");
-        } catch (e) {
-          UI.toast(e.message, "error");
-        } finally {
-          tombol.forEach((x) => (x.disabled = false));
-        }
-      });
-      b.addEventListener("keydown", (e) => {
-        let targetIdx = -1;
-        if (e.key === "ArrowRight" || e.key === "ArrowUp") targetIdx = Math.min(4, n);
-        else if (e.key === "ArrowLeft" || e.key === "ArrowDown") targetIdx = Math.max(0, n - 2);
-        else if (e.key === "Home") targetIdx = 0;
-        else if (e.key === "End") targetIdx = 4;
-        if (targetIdx >= 0) {
-          e.preventDefault();
-          tombol[targetIdx].focus();
-        }
-      });
-      tombol.push(b);
-      grup.append(b);
-    }
-    gambar(r.skor);
+    const info = el("span", { class: "nilai-status tnum", "aria-live": "polite" }, teksSkor(r.skor));
+    const hitungRata = () => {
+      const vals = KRITERIA_RUBRIK.map((k) => nilaiRubrik[k.key]);
+      if (vals.some((v) => !v)) return null;
+      return Math.round(((vals[0] + vals[1] + vals[2]) / 3) * 100) / 100;
+    };
+    const segarkanRingkasan = () => {
+      const rata = hitungRata();
+      info.textContent = rata === null ? "Pilih skor untuk semua kriteria" : teksSkor(rata);
+    };
 
-    return el("div", { class: "nilai-baris" }, el("div", {}, el("strong", {}, r.nama), info), grup);
+    const barisKriteria = KRITERIA_RUBRIK.map((krit) => {
+      const tombol = [];
+      const nilaiLabel = el("span", { class: "rubrik-val tnum" }, nilaiRubrik[krit.key] ? `${nilaiRubrik[krit.key]}/5` : "—");
+      const gambar = (val) => {
+        tombol.forEach((b, i) => {
+          b.classList.toggle("aktif", val !== null && i < val);
+          b.setAttribute("aria-pressed", String(val !== null && i + 1 === val));
+        });
+        nilaiLabel.textContent = val ? `${val}/5` : "—";
+      };
+
+      const grup = el("div", { class: "bintang-baris", role: "group", "aria-label": `${krit.label} untuk ${r.nama}` });
+      for (let n = 1; n <= 5; n++) {
+        const b = el("button", {
+          type: "button",
+          class: "bintang",
+          "aria-label": `Beri skor ${n} untuk ${krit.label} ${r.nama}`,
+          ...(arsip ? { disabled: "" } : {}),
+        }, UI.ikon("star"));
+        b.addEventListener("click", () => {
+          if (arsip) return;
+          nilaiRubrik[krit.key] = n;
+          gambar(n);
+          segarkanRingkasan();
+        });
+        b.addEventListener("keydown", (e) => {
+          let targetIdx = -1;
+          if (e.key === "ArrowRight" || e.key === "ArrowUp") targetIdx = Math.min(4, n);
+          else if (e.key === "ArrowLeft" || e.key === "ArrowDown") targetIdx = Math.max(0, n - 2);
+          else if (e.key === "Home") targetIdx = 0;
+          else if (e.key === "End") targetIdx = 4;
+          if (targetIdx >= 0) {
+            e.preventDefault();
+            tombol[targetIdx].focus();
+          }
+        });
+        tombol.push(b);
+        grup.append(b);
+      }
+      gambar(nilaiRubrik[krit.key]);
+
+      return el("div", { class: "rubrik-row" },
+        el("div", { class: "rubrik-meta" },
+          el("span", { class: "rubrik-label" }, krit.label),
+          el("small", { class: "rubrik-desc" }, krit.desc)),
+        el("div", { class: "rubrik-ctrl" }, grup, nilaiLabel));
+    });
+
+    const noteId = `nilai-catatan-${r.id}`;
+    const noteCount = el("span", { class: "rubrik-char-count tnum" }, `${(r.catatan || "").length}/300`);
+    const textarea = el("textarea", {
+      class: "input rubrik-textarea",
+      id: noteId,
+      rows: "2",
+      maxlength: "300",
+      placeholder: "Catatan masukan anonim untuk rekan ini (opsional, maks. 300 karakter)...",
+      ...(arsip ? { disabled: "" } : {}),
+    });
+    textarea.value = r.catatan || "";
+    textarea.addEventListener("input", () => {
+      noteCount.textContent = `${textarea.value.length}/300`;
+    });
+
+    const btnSimpan = el("button", {
+      type: "button",
+      class: "btn btn-primary btn-sm",
+      ...(arsip ? { hidden: "" } : {}),
+    }, r.skor !== null ? "Perbarui penilaian" : "Simpan penilaian");
+
+    btnSimpan.addEventListener("click", async () => {
+      const rata = hitungRata();
+      if (rata === null) {
+        UI.toast(`Lengkapi skor 3 kriteria rubrik untuk ${r.nama} terlebih dahulu.`, "warning");
+        return;
+      }
+      UI.sibuk(btnSimpan, true);
+      try {
+        const res = await api(`/api/projects/${ctx.id}/ratings/${r.id}`, {
+          method: "PUT",
+          body: {
+            rubrik: { ...nilaiRubrik },
+            catatan: textarea.value.trim(),
+          },
+        });
+        r.skor = res.skor;
+        r.rubrik = res.rubrik;
+        r.catatan = res.catatan || "";
+        segarkanRingkasan();
+        btnSimpan.textContent = "Perbarui penilaian";
+        ctx.tandaiKotor(["kontribusi"]);
+        UI.toast(`Penilaian (${res.skor}/5) untuk ${r.nama} tersimpan.`, "success");
+      } catch (e) {
+        UI.toast(e.message, "error");
+      } finally {
+        UI.sibuk(btnSimpan, false);
+      }
+    });
+
+    return el("article", { class: "nilai-baris rubrik-card" },
+      el("div", { class: "rubrik-card-head" },
+        el("div", {}, el("strong", {}, r.nama), info),
+        btnSimpan),
+      el("div", { class: "rubrik-list" }, ...barisKriteria),
+      el("div", { class: "rubrik-note-box" },
+        el("div", { class: "rubrik-note-head" },
+          el("label", { class: "field-label", for: noteId }, "Catatan anonim ", el("span", { class: "opsional" }, "(opsional)")),
+          noteCount),
+        textarea));
   }
 
   async function renderPenilaian(panel, ctx) {
+    const arsip = Boolean(ctx.project && ctx.project.status === "arsip");
     const kepala = [
       toolbar("Nilai rekan kelompok"),
       el("p", { class: "panel-intro" },
-        "Penilaianmu anonim: rekanmu tidak akan tahu siapa yang memberi skor. Pilih bintang 1 sampai 5. Kamu bisa mengubahnya kapan saja."),
+        arsip
+          ? "Proyek ini sudah diarsipkan sehingga penilaian rekan bersifat hanya-baca."
+          : "Penilaianmu anonim: rekanmu tidak akan tahu siapa yang memberi skor atau menulis catatan. Nilai 3 aspek rubrik (1–5) dan tambahkan masukan konstruktif bila perlu."),
     ];
     panel.replaceChildren(...kepala, skeleton(3));
     try {
@@ -93,13 +187,31 @@
       if (a.tugas.jumlah === 0) catatan.push(el("p", { class: "note" }, "Belum punya tugas sebagai PIC."));
       if (!a.lengkap) catatan.push(el("p", { class: "note" }, "Data belum lengkap, skor dihitung dari komponen yang tersedia."));
 
-      const sel = (skor, ket) =>
-        el("div", { class: "skor-sel" }, el("strong", {}, skor === null ? "—" : String(skor)), el("small", {}, ket));
+      const sel = (skor, ket, ekstra) =>
+        el("div", { class: "skor-sel" }, el("strong", {}, skor === null ? "—" : String(skor)), el("small", {}, ket), ekstra || null);
       const ketNilai = a.penilaian.tersembunyi_anonim
         ? "disembunyikan (menjaga anonimitas)"
         : a.penilaian.rata_rata === null
           ? `${a.penilaian.jumlah_penilai} penilai (minimal ${data.min_penilai})`
           : `rata-rata ${a.penilaian.rata_rata.toFixed(2)} dari 5, ${a.penilaian.jumlah_penilai} penilai`;
+
+      let blokRubrik = null;
+      if (a.penilaian.rubrik_rata_rata) {
+        const rb = a.penilaian.rubrik_rata_rata;
+        blokRubrik = el("div", { class: "rubrik-pills" },
+          el("span", { class: "rubrik-pill tnum" }, `Kualitas ${rb.kualitas}`),
+          el("span", { class: "rubrik-pill tnum" }, `Komunikasi ${rb.komunikasi}`),
+          el("span", { class: "rubrik-pill tnum" }, `Tanggung jawab ${rb.tanggung_jawab}`));
+      }
+
+      if (Array.isArray(a.penilaian.catatan_anonim) && a.penilaian.catatan_anonim.length) {
+        catatan.push(
+          el("div", { class: "anon-notes-box" },
+            el("span", { class: "anon-notes-label" }, UI.ikon("message-square"), "Catatan anonim rekan:"),
+            el("ul", { class: "anon-notes-list" },
+              ...a.penilaian.catatan_anonim.map((teks) => el("li", {}, `"${teks}"`))))
+        );
+      }
 
       return el("tr", {},
         el("th", { scope: "row", class: "cell-nama" },
@@ -110,7 +222,7 @@
         el("td", { "data-label": `Tugas (${b.tugas}%)` }, sel(a.tugas.skor, `${a.tugas.jumlah} tugas`)),
         el("td", { "data-label": `Ketepatan waktu (${b.waktu}%)` },
           sel(a.waktu.skor, `${a.waktu.tepat} tepat, ${a.waktu.terlambat} terlambat`)),
-        el("td", { "data-label": `Penilaian rekan (${b.penilaian}%)` }, sel(a.penilaian.skor, ketNilai)),
+        el("td", { "data-label": `Penilaian rekan (${b.penilaian}%)` }, sel(a.penilaian.skor, ketNilai, blokRubrik)),
         el("td", { "data-label": "Skor total", class: "col-total" },
           a.skor_total === null
             ? el("span", { class: "muted" }, "—")

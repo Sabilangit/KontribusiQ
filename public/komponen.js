@@ -47,8 +47,9 @@ window.K = (() => {
     return k;
   }
 
-  // Status proyek diturunkan dari data yang ada (bukan field baru di server).
+  // Status proyek diturunkan dari data yang ada (arsip diutamakan bila proyek dikunci).
   function statusProyek(p) {
+    if (p && p.status === "arsip") return { kunci: "arsip", label: "Diarsipkan", kelas: "badge-warning", ikon: "folder" };
     if (p.jumlah_tugas === 0) return { kunci: "kosong", label: "Belum ada tugas", kelas: "", ikon: null };
     if (p.tugas_terlambat > 0) return { kunci: "telat", label: "Ada keterlambatan", kelas: "badge-warning", ikon: "alert-triangle" };
     if (p.tugas_selesai === p.jumlah_tugas) return { kunci: "selesai", label: "Selesai", kelas: "badge-success", ikon: "check" };

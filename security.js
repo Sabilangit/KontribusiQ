@@ -233,6 +233,124 @@ function detectImageFormat(buf) {
   return null;
 }
 
+function detectProofFileFormat(buf) {
+  const img = detectImageFormat(buf);
+  if (img) return img;
+  if (buf && Buffer.isBuffer(buf) && buf.length >= 5 && buf.subarray(0, 5).toString("ascii") === "%PDF-") {
+    return "pdf";
+  }
+  return null;
+}
+
+function sanitizeFilename(raw, fallbackExt = "pdf") {
+  const base = path.basename(String(raw || "")).replace(/[^\w.\- ]+/g, "_").replace(/\s+/g, "-").replace(/^\.+/, "").slice(0, 80);
+  if (!base) return `lampiran.${fallbackExt}`;
+  return base;
+}
+
+function decodeSlug(segment) {
+  try {
+    return decodeURIComponent(String(segment || ""))
+      .replace(/[-_]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  } catch {
+    return String(segment || "").replace(/[-_]+/g, " ").trim();
+  }
+}
+
+function analyzeProofUrl(rawUrl) {
+  if (!isSafeHttpUrl(rawUrl, 500)) return null;
+  let u;
+  try {
+    u = new URL(rawUrl.trim());
+  } catch {
+    return null;
+  }
+  const host = u.hostname.toLowerCase().replace(/^www\./, "");
+  const parts = u.pathname.split("/").filter(Boolean);
+
+  if (host === "github.com") {
+    if (parts.length >= 4 && parts[2] === "pull") {
+      return { provider: "github", label: "GitHub PR", title: `${parts[0]}/${parts[1]} #${parts[3]}`, host };
+    }
+    if (parts.length >= 4 && parts[2] === "issues") {
+      return { provider: "github", label: "GitHub Issue", title: `${parts[0]}/${parts[1]} #${parts[3]}`, host };
+    }
+    if (parts.length >= 4 && parts[2] === "commit") {
+      return { provider: "github", label: "GitHub Commit", title: `${parts[0]}/${parts[1]} @ ${parts[3].slice(0, 7)}`, host };
+    }
+    if (parts.length >= 2) {
+      return { provider: "github", label: "GitHub Repo", title: `${parts[0]}/${parts[1]}`, host };
+    }
+    return { provider: "github", label: "GitHub", title: host, host };
+  }
+
+  if (host === "gitlab.com") {
+    const mrIdx = parts.indexOf("merge_requests");
+    if (mrIdx >= 2 && parts[mrIdx + 1]) {
+      return { provider: "gitlab", label: "GitLab MR", title: `${parts[0]}/${parts[1]} !${parts[mrIdx + 1]}`, host };
+    }
+    if (parts.length >= 2) {
+      return { provider: "gitlab", label: "GitLab", title: `${parts[0]}/${parts[1]}`, host };
+    }
+    return { provider: "gitlab", label: "GitLab", title: host, host };
+  }
+
+  if (host === "figma.com") {
+    const kindMap = { design: "Figma Design", file: "Figma Design", proto: "Figma Prototype", board: "FigJam Board", slides: "Figma Slides" };
+    const label = kindMap[parts[0]] || "Figma";
+    const slug = parts[2] ? decodeSlug(parts[2]).slice(0, 70) : "";
+    return { provider: "figma", label, title: slug || "Berkas Desain Figma", host };
+  }
+
+  if (host === "docs.google.com") {
+    const map = {
+      document: { provider: "gdocs", label: "Google Docs", title: "Dokumen Google Docs" },
+      spreadsheets: { provider: "gsheets", label: "Google Sheets", title: "Spreadsheet Google Sheets" },
+      presentation: { provider: "gslides", label: "Google Slides", title: "Presentasi Google Slides" },
+      forms: { provider: "gforms", label: "Google Forms", title: "Formulir Google Forms" },
+    };
+    const hit = map[parts[0]];
+    if (hit) return { ...hit, host };
+    return { provider: "gdrive", label: "Google Docs", title: "Dokumen Google", host };
+  }
+
+  if (host === "drive.google.com") {
+    return { provider: "gdrive", label: "Google Drive", title: "Berkas / Folder Google Drive", host };
+  }
+
+  if (host === "notion.so" || host.endsWith(".notion.site")) {
+    const last = parts[parts.length - 1] || "";
+    const cleaned = decodeSlug(last.replace(/[a-f0-9]{32}$/i, "")).slice(0, 70);
+    return { provider: "notion", label: "Notion", title: cleaned || "Halaman Notion", host };
+  }
+
+  if (host === "canva.com") {
+    return { provider: "canva", label: "Canva", title: "Desain / Presentasi Canva", host };
+  }
+
+  if (host === "youtube.com" || host === "youtu.be" || host === "m.youtube.com") {
+    return { provider: "youtube", label: "YouTube", title: "Video Demo YouTube", host };
+  }
+
+  if (host === "loom.com") {
+    return { provider: "loom", label: "Loom", title: "Rekaman Video Loom", host };
+  }
+
+  if (host.endsWith(".vercel.app") || host.endsWith(".netlify.app") || host.endsWith(".run.app")) {
+    return { provider: "deploy", label: "Preview Web", title: host, host };
+  }
+
+  const shortPath = parts.length ? `/${parts.slice(0, 2).join("/")}` : "";
+  return {
+    provider: "web",
+    label: "Tautan Bukti",
+    title: `${host}${shortPath}`.slice(0, 80),
+    host,
+  };
+}
+
 function escapeHtml(value) {
   return String(value || "")
     .replace(/&/g, "&amp;")
@@ -280,6 +398,9 @@ module.exports = {
   sanitizeExcelCell,
   isValidCalendarDate,
   detectImageFormat,
+  detectProofFileFormat,
+  sanitizeFilename,
+  analyzeProofUrl,
   escapeHtml,
   resolveAppOrigin,
   normalizeStaticPath,

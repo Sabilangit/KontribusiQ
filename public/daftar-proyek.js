@@ -25,6 +25,7 @@
     ["telat", "Ada keterlambatan"],
     ["selesai", "Selesai"],
     ["kosong", "Belum ada tugas"],
+    ["arsip", "Diarsipkan"],
   ];
   const params = new URLSearchParams(location.search);
   const awal = params.get("status") || location.hash.replace("#", "");
@@ -192,10 +193,90 @@
     });
   }
 
+  const dlgAdminAlihKetua = $("dlgAdminAlihKetua");
+  const formAdminAlihKetua = $("formAdminAlihKetua");
+  const pesanAdminAlihKetua = $("pesanAdminAlihKetua");
+  const infoAdminAlihKetua = $("infoAdminAlihKetua");
+  const selectAdminKetuaBaru = $("selectAdminKetuaBaru");
+  const simpanAdminAlihKetua = $("simpanAdminAlihKetua");
+  let targetProyekAlihKetua = null;
+
+  async function bukaDialogAdminAlihKetua(p) {
+    if (!dlgAdminAlihKetua || !formAdminAlihKetua || !selectAdminKetuaBaru) return;
+    targetProyekAlihKetua = p;
+    pesanAdminAlihKetua.replaceChildren();
+    infoAdminAlihKetua.textContent = `Memuat daftar anggota proyek "${p.nama}"...`;
+    selectAdminKetuaBaru.replaceChildren(el("option", { value: "" }, "Memuat anggota..."));
+    selectAdminKetuaBaru.disabled = true;
+    simpanAdminAlihKetua.disabled = true;
+    if (typeof dlgAdminAlihKetua.showModal === "function") dlgAdminAlihKetua.showModal();
+    try {
+      const { anggota } = await api(`/api/projects/${p.id}`);
+      const ketuaSaatIni = (anggota || []).find((a) => a.peran_proyek === "ketua");
+      const kandidat = (anggota || []).filter((a) => a.peran_proyek !== "ketua");
+      if (!kandidat.length) {
+        infoAdminAlihKetua.textContent = `Proyek "${p.nama}" belum memiliki anggota lain selain ketua saat ini (${ketuaSaatIni ? ketuaSaatIni.nama : "-"}).`;
+        selectAdminKetuaBaru.replaceChildren(el("option", { value: "" }, "Tidak ada kandidat pengganti"));
+        return;
+      }
+      infoAdminAlihKetua.textContent = `Ketua saat ini pada "${p.nama}": ${ketuaSaatIni ? ketuaSaatIni.nama : "-"}. Pilih anggota aktif untuk menjadi ketua baru.`;
+      selectAdminKetuaBaru.replaceChildren(
+        el("option", { value: "" }, "Pilih ketua pengganti..."),
+        ...kandidat.map((a) => el("option", { value: String(a.id) }, `${a.nama} (${a.email})`))
+      );
+      selectAdminKetuaBaru.disabled = false;
+      simpanAdminAlihKetua.disabled = false;
+      selectAdminKetuaBaru.focus();
+    } catch (err) {
+      pesanAdminAlihKetua.replaceChildren(alertGalat(err.message || "Gagal memuat anggota proyek."));
+    }
+  }
+
+  if (dlgAdminAlihKetua && formAdminAlihKetua) {
+    if (typeof UI.pasangDialog === "function") UI.pasangDialog(dlgAdminAlihKetua);
+    const btnTutup = $("tutupAdminAlihKetua");
+    const btnBatal = $("batalAdminAlihKetua");
+    if (btnTutup) btnTutup.addEventListener("click", () => dlgAdminAlihKetua.close());
+    if (btnBatal) btnBatal.addEventListener("click", () => dlgAdminAlihKetua.close());
+    formAdminAlihKetua.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!targetProyekAlihKetua) return;
+      pesanAdminAlihKetua.replaceChildren();
+      const nextId = Number(selectAdminKetuaBaru.value);
+      if (!nextId) {
+        pesanAdminAlihKetua.replaceChildren(alertGalat("Pilih anggota yang akan menjadi ketua baru."));
+        return;
+      }
+      if (typeof UI.sibuk === "function") UI.sibuk(simpanAdminAlihKetua, true);
+      try {
+        const res = await api(`/api/admin/projects/${targetProyekAlihKetua.id}/leader`, {
+          method: "PATCH",
+          body: { new_leader_id: nextId },
+        });
+        dlgAdminAlihKetua.close();
+        UI.toast(`Ketua proyek "${targetProyekAlihKetua.nama}" dialihkan ke ${res.leader.nama}.`, "success");
+        await muat(true);
+      } catch (err) {
+        pesanAdminAlihKetua.replaceChildren(alertGalat(err.message || "Gagal mengalihkan ketua proyek."));
+      } finally {
+        if (typeof UI.sibuk === "function") UI.sibuk(simpanAdminAlihKetua, false);
+      }
+    });
+  }
+
   function tabel(items) {
     const tampilKolomCourse = isAdmin && coursesLoaded;
     const baris = items.map((p) => {
       const s = statusProyek(p);
+      let btnAlihKetua = null;
+      if (isAdmin && dlgAdminAlihKetua) {
+        btnAlihKetua = el("button", {
+          type: "button",
+          class: "btn btn-quiet btn-sm",
+          "aria-label": "Alihkan ketua proyek " + p.nama,
+        }, "Alih ketua");
+        btnAlihKetua.addEventListener("click", () => bukaDialogAdminAlihKetua(p));
+      }
       return el("tr", {},
         el("th", { scope: "row", class: "cell-nama" },
           el("a", { href: detailHref(p.id) }, p.nama),
@@ -208,7 +289,8 @@
         el("td", { "data-label": "Status" }, badge(s.label, s.kelas, s.ikon)),
         el("td", { "data-label": "Aksi" },
           el("a", { class: "btn btn-quiet btn-sm", href: detailHref(p.id), "aria-label": "Detail proyek " + p.nama },
-            "Detail", UI.ikon("arrow-right"))));
+            "Detail", UI.ikon("arrow-right")),
+          btnAlihKetua));
     });
     return el("table", { class: "table" },
       el("thead", {}, el("tr", {},

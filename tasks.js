@@ -1,7 +1,7 @@
 const express = require("express");
 const store = require("./store");
 const { createRequireLogin } = require("./auth-middleware");
-const { getProjectAccess, isStudentRole } = require("./access");
+const { getProjectAccess, isStudentRole, isProjectArchived, ARCHIVED_PROJECT_ERROR } = require("./access");
 const { readString, readIntInRange, isValidCalendarDate } = require("./security");
 const { createAppLimiters } = require("./rate-limit");
 const defaultAiPlanner = require("./ai-planner");
@@ -9,6 +9,8 @@ const defaultAiPlanner = require("./ai-planner");
 const MAX_PROJECT_TASKS = 200;
 const MAX_TASK_COMMENTS = 200;
 const MAX_BATCH_TASKS = 15;
+const MAX_TASK_SUBTASKS = 20;
+const MAX_SUBTASK_TEXT = 160;
 const LABEL = {
   judul: "judul",
   deskripsi: "deskripsi",
@@ -19,7 +21,54 @@ const LABEL = {
   urutan_tahap: "urutan tahap",
   tanggal_mulai: "tanggal mulai",
   prasyarat_tahap: "prasyarat tahap",
+  subtasks: "subtask",
 };
+
+function parseSubtasksInput(raw) {
+  if (raw === null || raw === undefined) return { ok: true, value: [] };
+  if (!Array.isArray(raw)) {
+    return { ok: false, error: "Format daftar subtask tidak valid." };
+  }
+  if (raw.length > MAX_TASK_SUBTASKS) {
+    return { ok: false, error: `Maksimal ${MAX_TASK_SUBTASKS} subtask per tugas.` };
+  }
+  const out = [];
+  const usedIds = new Set();
+  for (let i = 0; i < raw.length; i++) {
+    const item = raw[i];
+    let teksRaw;
+    let selesai = false;
+    let idRaw = "";
+    if (typeof item === "string") {
+      teksRaw = item;
+    } else if (item && typeof item === "object" && !Array.isArray(item)) {
+      const tRes = readString(item.teks);
+      if (!tRes.ok) return { ok: false, error: "Teks subtask tidak valid." };
+      teksRaw = tRes.value;
+      if (item.selesai !== undefined && typeof item.selesai !== "boolean") {
+        return { ok: false, error: "Status selesai subtask harus berupa boolean." };
+      }
+      selesai = Boolean(item.selesai);
+      if (item.id !== undefined && item.id !== null) {
+        idRaw = String(item.id).trim().replace(/[^\w-]/g, "").slice(0, 32);
+      }
+    } else {
+      return { ok: false, error: "Format item subtask tidak valid." };
+    }
+    const teks = String(teksRaw || "").replace(/\s+/g, " ").trim();
+    if (!teks) continue;
+    if (teks.length > MAX_SUBTASK_TEXT) {
+      return { ok: false, error: `Setiap subtask maksimal ${MAX_SUBTASK_TEXT} karakter.` };
+    }
+    let id = idRaw || `st-${i + 1}`;
+    while (usedIds.has(id)) {
+      id = `st-${i + 1}-${usedIds.size + 1}`;
+    }
+    usedIds.add(id);
+    out.push({ id, teks, selesai });
+  }
+  return { ok: true, value: out };
+}
 
 function parsePrasyaratInput(raw) {
   if (raw === null || raw === "") return { ok: true, value: [] };
@@ -53,6 +102,14 @@ function sameFieldValue(key, a, b) {
     const right = Array.isArray(b) ? b : [];
     return left.length === right.length && left.every((val, idx) => val === right[idx]);
   }
+  if (key === "subtasks") {
+    const left = Array.isArray(a) ? a : [];
+    const right = Array.isArray(b) ? b : [];
+    return (
+      left.length === right.length &&
+      left.every((item, idx) => item.id === right[idx].id && item.teks === right[idx].teks && Boolean(item.selesai) === Boolean(right[idx].selesai))
+    );
+  }
   return (a ?? null) === (b ?? null);
 }
 
@@ -74,6 +131,7 @@ function createRouter({
   listIn = store.listIn,
   nextId = store.nextId,
   createMany = store.createMany,
+  remove = store.remove,
   transaction = store.transaction,
   ref = store.ref,
   now = store.now,
@@ -161,6 +219,11 @@ function createRouter({
       if (!parsedDeps.ok) return { error: parsedDeps.error };
       hasil.prasyarat_tahap = parsedDeps.value;
     }
+    if (src.subtasks !== undefined) {
+      const parsedSub = parseSubtasksInput(src.subtasks);
+      if (!parsedSub.ok) return { error: parsedSub.error };
+      hasil.subtasks = parsedSub.value;
+    }
     if (hasil.tanggal_mulai && hasil.deadline && hasil.tanggal_mulai > hasil.deadline) {
       return { error: "Tanggal mulai tidak boleh melewati deadline." };
     }
@@ -181,7 +244,12 @@ function createRouter({
       logs.sort((a, b) => b.id - a.id);
       persen = logs.length ? logs[0].persen : 0;
     }
-    return { ...task, pic_nama: pic ? pic.nama : "?", persen };
+    return {
+      ...task,
+      subtasks: Array.isArray(task.subtasks) ? task.subtasks : [],
+      pic_nama: pic ? pic.nama : "?",
+      persen,
+    };
   }
 
   router.post("/", limiters.taskMutateUser, async (req, res) => {
@@ -189,6 +257,9 @@ function createRouter({
     if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
     if (!isStudentRole(req.user) || akses.peranProyek !== "ketua") {
       return res.status(403).json({ error: "Hanya ketua kelompok yang bisa membuat tugas." });
+    }
+    if (isProjectArchived(akses.project)) {
+      return res.status(409).json({ error: ARCHIVED_PROJECT_ERROR });
     }
 
     const v = validasi(req.body, false);
@@ -221,6 +292,9 @@ function createRouter({
         if (!projectSnap.exists) {
           throw httpError(404, "Proyek tidak ditemukan.");
         }
+        if (isProjectArchived(projectSnap.data())) {
+          throw httpError(409, ARCHIVED_PROJECT_ERROR);
+        }
 
         const actor = actorSnap.exists ? actorSnap.data() : null;
         const actorMember = actorMemberSnap.exists ? actorMemberSnap.data() : null;
@@ -248,6 +322,7 @@ function createRouter({
           urutan_tahap: null,
           tanggal_mulai: null,
           prasyarat_tahap: [],
+          subtasks: [],
           ...values,
           status: "belum_dimulai",
           persen: 0,
@@ -302,6 +377,9 @@ function createRouter({
     if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
     if (!isStudentRole(req.user) || akses.peranProyek !== "ketua") {
       return res.status(403).json({ error: "Hanya ketua kelompok yang dapat menggunakan fitur bantu bagi tugas." });
+    }
+    if (isProjectArchived(akses.project)) {
+      return res.status(409).json({ error: ARCHIVED_PROJECT_ERROR });
     }
 
     const deskRes = readString((req.body || {}).deskripsi);
@@ -366,6 +444,9 @@ function createRouter({
     if (!isStudentRole(req.user) || akses.peranProyek !== "ketua") {
       return res.status(403).json({ error: "Hanya ketua kelompok yang dapat memecah tugas dengan AI." });
     }
+    if (isProjectArchived(akses.project)) {
+      return res.status(409).json({ error: ARCHIVED_PROJECT_ERROR });
+    }
 
     const body = req.body || {};
     const judulRes = readString(body.judul);
@@ -420,6 +501,9 @@ function createRouter({
     if (!isStudentRole(req.user) || akses.peranProyek !== "ketua") {
       return res.status(403).json({ error: "Hanya ketua kelompok yang bisa membuat tugas." });
     }
+    if (isProjectArchived(akses.project)) {
+      return res.status(409).json({ error: ARCHIVED_PROJECT_ERROR });
+    }
 
     const rawItems = (req.body || {}).tasks;
     if (!Array.isArray(rawItems) || rawItems.length === 0) {
@@ -463,6 +547,9 @@ function createRouter({
         if (!projectSnap.exists) {
           throw httpError(404, "Proyek tidak ditemukan.");
         }
+        if (isProjectArchived(projectSnap.data())) {
+          throw httpError(409, ARCHIVED_PROJECT_ERROR);
+        }
 
         const actor = actorSnap.exists ? actorSnap.data() : null;
         const actorMember = actorMemberSnap.exists ? actorMemberSnap.data() : null;
@@ -502,6 +589,7 @@ function createRouter({
             urutan_tahap: null,
             tanggal_mulai: null,
             prasyarat_tahap: [],
+            subtasks: [],
             ...values,
             status: "belum_dimulai",
             persen: 0,
@@ -555,6 +643,7 @@ function createRouter({
     const tugas = tasks
       .map((task) => ({
         ...task,
+        subtasks: Array.isArray(task.subtasks) ? task.subtasks : [],
         pic_nama: userMap.get(task.pic_id)?.nama || "?",
         persen: typeof task.persen === "number" ? task.persen : (latestPersen.get(task.id)?.persen || 0),
       }))
@@ -573,6 +662,9 @@ function createRouter({
     if (!isStudentRole(req.user) || akses.peranProyek !== "ketua") {
       return res.status(403).json({ error: "Hanya ketua kelompok yang bisa mengubah tugas." });
     }
+    if (isProjectArchived(akses.project)) {
+      return res.status(409).json({ error: ARCHIVED_PROJECT_ERROR });
+    }
 
     const taskId = validId(req.params.taskId);
     if (!taskId) return res.status(404).json({ error: "Tugas tidak ditemukan." });
@@ -585,16 +677,21 @@ function createRouter({
 
     try {
       await transaction(async (tx) => {
+        const projectRef = ref("projects", akses.project.id);
         const taskRef = ref("tasks", taskId);
         const counterRef = ref("_meta", "counter_task_history");
         const actorRef = ref("users", req.user.id);
         const actorMemberRef = ref("project_members", memberKey(akses.project.id, req.user.id));
-        const [taskSnap, counterSnap, actorSnap, actorMemberSnap] = await Promise.all([
+        const [projectSnap, taskSnap, counterSnap, actorSnap, actorMemberSnap] = await Promise.all([
+          tx.get(projectRef),
           tx.get(taskRef),
           tx.get(counterRef),
           tx.get(actorRef),
           tx.get(actorMemberRef),
         ]);
+
+        if (!projectSnap.exists) throw httpError(404, "Proyek tidak ditemukan.");
+        if (isProjectArchived(projectSnap.data())) throw httpError(409, ARCHIVED_PROJECT_ERROR);
 
         const actor = actorSnap.exists ? actorSnap.data() : null;
         const actorMember = actorMemberSnap.exists ? actorMemberSnap.data() : null;
@@ -630,8 +727,11 @@ function createRouter({
           if (lama.status === "selesai") {
             throw httpError(409, "PIC tidak dapat diubah karena tugas sudah selesai.");
           }
-          const [oldUserSnap, newUserSnap, newMemberSnap, logsSnap] = await Promise.all([
+          const [oldUserSnap, oldMemberSnap, newUserSnap, newMemberSnap, logsSnap] = await Promise.all([
             lama.pic_id ? tx.get(ref("users", lama.pic_id)) : Promise.resolve({ exists: false, data: () => undefined }),
+            lama.pic_id
+              ? tx.get(ref("project_members", memberKey(akses.project.id, lama.pic_id)))
+              : Promise.resolve({ exists: false, data: () => undefined }),
             tx.get(ref("users", v.hasil.pic_id)),
             tx.get(ref("project_members", memberKey(akses.project.id, v.hasil.pic_id))),
             tx.get(collection("progress_logs").where("task_id", "==", taskId).limit(1)),
@@ -645,7 +745,10 @@ function createRouter({
           }
           const oldPicUser = oldUserSnap.exists ? oldUserSnap.data() : null;
           const oldPicActiveStudent = Boolean(
-            oldPicUser && oldPicUser.role === "mahasiswa" && oldPicUser.status !== "nonaktif"
+            oldPicUser &&
+              oldPicUser.role === "mahasiswa" &&
+              oldPicUser.status !== "nonaktif" &&
+              oldMemberSnap.exists
           );
           const hasProgress = !logsSnap.empty || lama.status !== "belum_dimulai";
           if (hasProgress && oldPicActiveStudent) {
@@ -659,6 +762,12 @@ function createRouter({
           if (val === null || val === undefined) return "";
           if (field === "prasyarat_tahap") {
             return Array.isArray(val) && val.length ? val.map((n) => `Tahap ${n}`).join(", ") : "";
+          }
+          if (field === "subtasks") {
+            const arr = Array.isArray(val) ? val : [];
+            if (!arr.length) return "0 langkah";
+            const done = arr.filter((s) => s && s.selesai).length;
+            return `${done}/${arr.length} selesai`;
           }
           return field === "pic_id" ? userNames.get(val) || "?" : String(val);
         };
@@ -682,6 +791,169 @@ function createRouter({
         }
         tx.set(counterRef, { value: nextCounter });
       });
+      res.json({ tugas: await tampilkanTugas(await get("tasks", taskId)) });
+    } catch (error) {
+      if (error.status) return res.status(error.status).json({ error: error.message });
+      throw error;
+    }
+  });
+
+  router.delete("/:taskId", limiters.taskMutateUser, async (req, res) => {
+    const akses = await getProjectAccess(req.params.projectId, req.user, deps);
+    if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
+    if (!isStudentRole(req.user) || akses.peranProyek !== "ketua") {
+      return res.status(403).json({ error: "Hanya ketua kelompok yang bisa menghapus tugas." });
+    }
+    if (isProjectArchived(akses.project)) {
+      return res.status(409).json({ error: ARCHIVED_PROJECT_ERROR });
+    }
+
+    const taskId = validId(req.params.taskId);
+    if (!taskId) return res.status(404).json({ error: "Tugas tidak ditemukan." });
+
+    try {
+      const deleted = await transaction(async (tx) => {
+        const projectRef = ref("projects", akses.project.id);
+        const taskRef = ref("tasks", taskId);
+        const actorRef = ref("users", req.user.id);
+        const actorMemberRef = ref("project_members", memberKey(akses.project.id, req.user.id));
+        const [projectSnap, taskSnap, actorSnap, actorMemberSnap, logsSnap] = await Promise.all([
+          tx.get(projectRef),
+          tx.get(taskRef),
+          tx.get(actorRef),
+          tx.get(actorMemberRef),
+          tx.get(collection("progress_logs").where("task_id", "==", taskId).limit(1)),
+        ]);
+
+        if (!projectSnap.exists) throw httpError(404, "Proyek tidak ditemukan.");
+        if (isProjectArchived(projectSnap.data())) throw httpError(409, ARCHIVED_PROJECT_ERROR);
+
+        const actor = actorSnap.exists ? actorSnap.data() : null;
+        const actorMember = actorMemberSnap.exists ? actorMemberSnap.data() : null;
+        if (!actor || !isStudentRole(actor) || actor.status === "nonaktif" || !actorMember || actorMember.peran_proyek !== "ketua") {
+          throw httpError(403, "Hanya ketua kelompok yang bisa menghapus tugas.");
+        }
+        if (!taskSnap.exists || taskSnap.data().project_id !== akses.project.id) {
+          throw httpError(404, "Tugas tidak ditemukan.");
+        }
+        const current = taskSnap.data();
+        const hasProgress =
+          !logsSnap.empty ||
+          current.status !== "belum_dimulai" ||
+          (typeof current.persen === "number" && current.persen > 0);
+        if (hasProgress) {
+          throw httpError(
+            409,
+            "Tugas yang sudah memiliki progres tidak dapat dihapus agar riwayat kontribusi tetap terjaga."
+          );
+        }
+
+        tx.delete(taskRef);
+        return { id: current.id, judul: current.judul || "" };
+      });
+
+      const [histories, comments] = await Promise.all([
+        list("task_history", [["task_id", "==", taskId]]),
+        list("task_comments", [["task_id", "==", taskId]]),
+      ]);
+      await Promise.all([
+        ...histories.map((h) => h && h.id && remove("task_history", h.id)),
+        ...comments.map((c) => c && c.id && remove("task_comments", c.id)),
+      ]);
+
+      res.json({ ok: true, id: deleted.id, judul: deleted.judul });
+    } catch (error) {
+      if (error.status) return res.status(error.status).json({ error: error.message });
+      throw error;
+    }
+  });
+
+  router.patch("/:taskId/subtasks", limiters.taskMutateUser, async (req, res) => {
+    const akses = await getProjectAccess(req.params.projectId, req.user, deps);
+    if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
+    if (!isStudentRole(req.user) || !akses.peranProyek) {
+      return res.status(403).json({ error: "Hanya PIC tugas atau ketua kelompok yang dapat mengubah checklist subtask." });
+    }
+    if (isProjectArchived(akses.project)) {
+      return res.status(409).json({ error: ARCHIVED_PROJECT_ERROR });
+    }
+
+    const taskId = validId(req.params.taskId);
+    if (!taskId) return res.status(404).json({ error: "Tugas tidak ditemukan." });
+
+    const body = req.body || {};
+    const hasReplace = body.subtasks !== undefined;
+    const hasToggle = body.subtask_id !== undefined;
+    if (!hasReplace && !hasToggle) {
+      return res.status(400).json({ error: "Kirim subtask_id beserta status selesai, atau daftar subtasks baru." });
+    }
+    if (hasReplace && akses.peranProyek !== "ketua") {
+      return res.status(403).json({ error: "Hanya ketua kelompok yang dapat menambah atau mengubah daftar subtask." });
+    }
+    let parsedReplace = null;
+    if (hasReplace) {
+      const parsed = parseSubtasksInput(body.subtasks);
+      if (!parsed.ok) return res.status(400).json({ error: parsed.error });
+      parsedReplace = parsed.value;
+    }
+    if (hasToggle && typeof body.selesai !== "boolean") {
+      return res.status(400).json({ error: "Status selesai subtask harus berupa boolean." });
+    }
+    const targetSubtaskId = hasToggle ? String(body.subtask_id || "").trim() : "";
+
+    try {
+      await transaction(async (tx) => {
+        const projectRef = ref("projects", akses.project.id);
+        const taskRef = ref("tasks", taskId);
+        const actorRef = ref("users", req.user.id);
+        const memberRef = ref("project_members", memberKey(akses.project.id, req.user.id));
+        const [projectSnap, taskSnap, actorSnap, memberSnap] = await Promise.all([
+          tx.get(projectRef),
+          tx.get(taskRef),
+          tx.get(actorRef),
+          tx.get(memberRef),
+        ]);
+        if (!projectSnap.exists) throw httpError(404, "Proyek tidak ditemukan.");
+        if (isProjectArchived(projectSnap.data())) throw httpError(409, ARCHIVED_PROJECT_ERROR);
+
+        const actor = actorSnap.exists ? actorSnap.data() : null;
+        const member = memberSnap.exists ? memberSnap.data() : null;
+        if (!actor || !isStudentRole(actor) || actor.status === "nonaktif" || !member) {
+          throw httpError(403, "Hanya PIC tugas atau ketua kelompok yang dapat mengubah checklist subtask.");
+        }
+        if (!taskSnap.exists || taskSnap.data().project_id !== akses.project.id) {
+          throw httpError(404, "Tugas tidak ditemukan.");
+        }
+        const task = taskSnap.data();
+        const isKetua = member.peran_proyek === "ketua";
+        const isPic = task.pic_id === req.user.id;
+        if (!isKetua && !isPic) {
+          throw httpError(403, "Hanya PIC tugas atau ketua kelompok yang dapat mengubah checklist subtask.");
+        }
+        if (hasReplace && !isKetua) {
+          throw httpError(403, "Hanya ketua kelompok yang dapat menambah atau mengubah daftar subtask.");
+        }
+
+        let nextSubtasks;
+        if (hasReplace) {
+          nextSubtasks = parsedReplace;
+        } else {
+          const current = Array.isArray(task.subtasks) ? task.subtasks : [];
+          let found = false;
+          nextSubtasks = current.map((item) => {
+            if (item && String(item.id) === targetSubtaskId) {
+              found = true;
+              return { ...item, selesai: body.selesai };
+            }
+            return item;
+          });
+          if (!found) {
+            throw httpError(404, "Subtask tidak ditemukan.");
+          }
+        }
+        tx.update(taskRef, { subtasks: nextSubtasks });
+      });
+
       res.json({ tugas: await tampilkanTugas(await get("tasks", taskId)) });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ error: error.message });
@@ -748,6 +1020,9 @@ function createRouter({
     if (!bolehKomentar) {
       return res.status(403).json({ error: "Hanya anggota proyek atau dosen pengampu yang dapat berkomentar." });
     }
+    if (isProjectArchived(akses.project)) {
+      return res.status(409).json({ error: ARCHIVED_PROJECT_ERROR });
+    }
 
     const taskId = validId(req.params.taskId);
     if (!taskId) return res.status(404).json({ error: "Tugas tidak ditemukan." });
@@ -760,12 +1035,16 @@ function createRouter({
 
     try {
       const created = await transaction(async (tx) => {
-        const [actorSnap, taskSnap, commentsSnap, counterSnap] = await Promise.all([
+        const [projectSnap, actorSnap, taskSnap, commentsSnap, counterSnap] = await Promise.all([
+          tx.get(ref("projects", akses.project.id)),
           tx.get(ref("users", req.user.id)),
           tx.get(ref("tasks", taskId)),
           tx.get(collection("task_comments").where("task_id", "==", taskId)),
           tx.get(ref("_meta", "counter_task_comments")),
         ]);
+
+        if (!projectSnap.exists) throw httpError(404, "Proyek tidak ditemukan.");
+        if (isProjectArchived(projectSnap.data())) throw httpError(409, ARCHIVED_PROJECT_ERROR);
 
         const actor = actorSnap.exists ? actorSnap.data() : null;
         if (!actor || actor.status === "nonaktif") {
@@ -807,16 +1086,22 @@ function createRouter({
   router.delete("/:taskId/comments/:commentId", limiters.taskMutateUser, async (req, res) => {
     const akses = await getProjectAccess(req.params.projectId, req.user, deps);
     if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
+    if (isProjectArchived(akses.project)) {
+      return res.status(409).json({ error: ARCHIVED_PROJECT_ERROR });
+    }
     const taskId = validId(req.params.taskId);
     const commentId = validId(req.params.commentId);
     if (!taskId || !commentId) return res.status(404).json({ error: "Komentar tidak ditemukan." });
 
     try {
       await transaction(async (tx) => {
-        const [taskSnap, commentSnap] = await Promise.all([
+        const [projectSnap, taskSnap, commentSnap] = await Promise.all([
+          tx.get(ref("projects", akses.project.id)),
           tx.get(ref("tasks", taskId)),
           tx.get(ref("task_comments", commentId)),
         ]);
+        if (!projectSnap.exists) throw httpError(404, "Proyek tidak ditemukan.");
+        if (isProjectArchived(projectSnap.data())) throw httpError(409, ARCHIVED_PROJECT_ERROR);
         if (!taskSnap.exists || taskSnap.data().project_id !== akses.project.id) {
           throw httpError(404, "Tugas tidak ditemukan.");
         }

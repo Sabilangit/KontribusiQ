@@ -18,32 +18,41 @@ function createCloudinaryStorage({
   fetchImpl = (...args) => fetch(...args),
   timeoutMs = 15000,
 } = {}) {
-  function upload(buffer, { publicId, format, overwrite = false }) {
+  function upload(buffer, { publicId, format, overwrite = false, resourceType = "image" }) {
     const cloudinary = getClient();
+    const resType = resourceType === "raw" ? "raw" : "image";
+    const opts = {
+      resource_type: resType,
+      type: "authenticated",
+      public_id: publicId,
+      overwrite,
+      unique_filename: false,
+    };
+    if (resType === "image" && format) {
+      opts.format = format;
+    }
     return new Promise((resolve, reject) => {
       const stream = cloudinary.uploader.upload_stream(
-        {
-          resource_type: "image",
-          type: "authenticated",
-          public_id: publicId,
-          format,
-          overwrite,
-          unique_filename: false,
-        },
+        opts,
         (error, result) => {
           if (error) return reject(error);
-          if (!result || !result.public_id) return reject(new Error("Cloudinary tidak mengembalikan ID gambar."));
-          resolve({ publicId: result.public_id, format: result.format || format });
+          if (!result || !result.public_id) return reject(new Error("Cloudinary tidak mengembalikan ID berkas."));
+          resolve({
+            publicId: result.public_id,
+            format: result.format || format,
+            resourceType: result.resource_type || resType,
+          });
         }
       );
       Readable.from([buffer]).pipe(stream);
     });
   }
 
-  async function download(publicId, format) {
+  async function download(publicId, format, { resourceType = "image" } = {}) {
     const cloudinary = getClient();
-    const url = cloudinary.utils.private_download_url(publicId, format, {
-      resource_type: "image",
+    const resType = resourceType === "raw" ? "raw" : "image";
+    const url = cloudinary.utils.private_download_url(publicId, resType === "raw" ? "" : format, {
+      resource_type: resType,
       type: "authenticated",
       expires_at: Math.floor(Date.now() / 1000) + 60,
     });
@@ -64,9 +73,10 @@ function createCloudinaryStorage({
     return { stream: Readable.fromWeb(response.body) };
   }
 
-  async function destroy(publicId) {
+  async function destroy(publicId, { resourceType = "image" } = {}) {
+    const resType = resourceType === "raw" ? "raw" : "image";
     const result = await getClient().uploader.destroy(publicId, {
-      resource_type: "image",
+      resource_type: resType,
       type: "authenticated",
       invalidate: true,
     });

@@ -70,9 +70,17 @@ function canViewReport(akses, user) {
   return (isStudentRole(user) && akses.peranProyek === "ketua") || user.role === "dosen" || user.role === "admin";
 }
 
+function isProjectArchived(project) {
+  return Boolean(project && project.status === "arsip");
+}
+
+const ARCHIVED_PROJECT_ERROR = "Proyek ini sudah diarsipkan dan bersifat hanya-baca.";
+
 module.exports = {
   getProjectAccess,
   getAccessibleProjects,
   isStudentRole,
   canViewReport,
+  isProjectArchived,
+  ARCHIVED_PROJECT_ERROR,
 };

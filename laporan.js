@@ -214,6 +214,17 @@ function tulisPdf(res, lap, { docFactory } = {}) {
     doc.text(
       `    Tugas: ${angka(a.tugas.skor)} (${a.tugas.jumlah} tugas)   |   Ketepatan waktu: ${angka(a.waktu.skor)} (${a.waktu.tepat} tepat, ${a.waktu.terlambat} terlambat)   |   Penilaian rekan: ${angka(a.penilaian.skor)} (${ketNilai})`
     );
+    if (a.penilaian.rubrik_rata_rata) {
+      const rb = a.penilaian.rubrik_rata_rata;
+      doc.fillColor("#334155").text(
+        `    Rubrik rekan: Kualitas ${angka(rb.kualitas)}/5  |  Komunikasi ${angka(rb.komunikasi)}/5  |  Tanggung jawab ${angka(rb.tanggung_jawab)}/5`
+      ).fillColor("#000000");
+    }
+    if (Array.isArray(a.penilaian.catatan_anonim) && a.penilaian.catatan_anonim.length) {
+      doc.fillColor("#334155").text(
+        `    Catatan rekan (anonim): ${a.penilaian.catatan_anonim.map((c) => `"${pdfTeks(c)}"`).join(" ; ")}`
+      ).fillColor("#000000");
+    }
     if (a.penilaian.perlu_diperiksa) {
       doc.fillColor("#b9770e").text("    PERLU DIPERIKSA: penilaian rekan sangat berbeda satu sama lain.").fillColor("#000000");
     }

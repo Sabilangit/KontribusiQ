@@ -4,9 +4,36 @@ const BOBOT = { tugas: 0.4, waktu: 0.2, penilaian: 0.4 };
 const MIN_PENILAI = 2;
 const MIN_PENILAI_LAIN_KETUA = 2;
 const SELISIH_TANDAI = 3;
+const RUBRIK_KEYS = ["kualitas", "komunikasi", "tanggung_jawab"];
 
 const bulat1 = (x) => Math.round(x * 10) / 10;
 const bulat2 = (x) => Math.round(x * 100) / 100;
+
+function hasValidRubrik(rating) {
+  return Boolean(
+    rating &&
+      rating.rubrik &&
+      typeof rating.rubrik === "object" &&
+      RUBRIK_KEYS.every((k) => typeof rating.rubrik[k] === "number" && rating.rubrik[k] >= 1 && rating.rubrik[k] <= 5)
+  );
+}
+
+function summarizeRubrik(ratings) {
+  const valid = ratings.filter(hasValidRubrik);
+  if (valid.length < MIN_PENILAI) return null;
+  const out = {};
+  for (const k of RUBRIK_KEYS) {
+    out[k] = bulat2(valid.reduce((sum, r) => sum + r.rubrik[k], 0) / valid.length);
+  }
+  return out;
+}
+
+function collectAnonNotes(ratings) {
+  return ratings
+    .map((r) => (r && typeof r.catatan === "string" ? r.catatan.trim() : ""))
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b, "id"));
+}
 
 function deriveTaskProgress(task, logs = []) {
   const sorted = [...logs].sort((a, b) => a.id - b.id);
@@ -130,6 +157,12 @@ async function hitungKontribusi(projectId, { viewer = null, preloaded = null, de
     const skorPenilaian = rata === null ? null : bulat1((rata / 5) * 100);
     const perluDiperiksa =
       cukup && !needsAnonymityGuard && Math.max(...skors) - Math.min(...skors) >= SELISIH_TANDAI;
+    const otherRubrikCount = otherRatings.filter(hasValidRubrik).length;
+    const rubrikRata =
+      cukup && (!needsAnonymityGuard || otherRubrikCount >= MIN_PENILAI_LAIN_KETUA)
+        ? summarizeRubrik(memberRatings)
+        : null;
+    const catatanAnonim = cukup ? collectAnonNotes(memberRatings) : [];
 
     const komponen = [
       ["tugas", skorTugas],
@@ -152,6 +185,8 @@ async function hitungKontribusi(projectId, { viewer = null, preloaded = null, de
         rata_rata: rata === null ? null : bulat2(rata),
         skor: skorPenilaian,
         perlu_diperiksa: perluDiperiksa,
+        ...(rubrikRata ? { rubrik_rata_rata: rubrikRata } : {}),
+        ...(catatanAnonim.length ? { catatan_anonim: catatanAnonim } : {}),
         ...(tersembunyiAnonim ? { tersembunyi_anonim: true } : {}),
       },
       skor_total: total,

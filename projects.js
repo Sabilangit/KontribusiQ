@@ -2,7 +2,7 @@ const crypto = require("crypto");
 const express = require("express");
 const store = require("./store");
 const { createRequireLogin, requireRole: defaultRequireRole } = require("./auth-middleware");
-const { getProjectAccess, getAccessibleProjects, isStudentRole } = require("./access");
+const { getProjectAccess, getAccessibleProjects, isStudentRole, isProjectArchived, ARCHIVED_PROJECT_ERROR } = require("./access");
 const { readString, isValidCalendarDate } = require("./security");
 const { createAppLimiters } = require("./rate-limit");
 const cloudinaryStorage = require("./cloudinary-storage");
@@ -31,7 +31,11 @@ function normalizeInviteCode(raw) {
 
 function sanitizeProjectPublic(project, includeInviteCode = false) {
   if (!project) return project;
-  const copy = { ...project };
+  const copy = {
+    ...project,
+    status: project.status === "arsip" ? "arsip" : "aktif",
+    archived_at: project.archived_at || null,
+  };
   if (!includeInviteCode) {
     delete copy.invite_code;
     delete copy.invite_code_updated_at;
@@ -44,9 +48,10 @@ function buildUserAvatarUrl(user) {
   return `/api/users/${user.id}/avatar?v=${user.avatar_version || 1}`;
 }
 
-function httpError(status, message) {
+function httpError(status, message, extra = null) {
   const err = new Error(message);
   err.status = status;
+  if (extra) err.extra = extra;
   return err;
 }
 
@@ -273,6 +278,9 @@ function createRouter({
         if (!project || project.invite_code !== kode) {
           throw httpError(404, "Kode undangan tidak ditemukan atau sudah dinonaktifkan.");
         }
+        if (isProjectArchived(project)) {
+          throw httpError(409, ARCHIVED_PROJECT_ERROR);
+        }
         if (existingMemberSnap.exists) {
           throw httpError(409, "Kamu sudah menjadi anggota proyek ini.");
         }
@@ -350,6 +358,9 @@ function createRouter({
     if (!isStudentRole(req.user) || akses.peranProyek !== "ketua") {
       return res.status(403).json({ error: "Hanya ketua kelompok yang bisa mengubah informasi proyek." });
     }
+    if (isProjectArchived(akses.project)) {
+      return res.status(409).json({ error: ARCHIVED_PROJECT_ERROR });
+    }
 
     const body = req.body;
     if (!body || typeof body !== "object" || Array.isArray(body)) {
@@ -426,6 +437,9 @@ function createRouter({
         }
 
         const currentProject = projectSnap.data();
+        if (isProjectArchived(currentProject)) {
+          throw httpError(409, ARCHIVED_PROJECT_ERROR);
+        }
         const courseChanged = hasCourseField && nextCourseId !== (currentProject.course_id ?? null);
         if (courseChanged && nextCourseId && (!courseSnap || !courseSnap.exists || courseSnap.data().aktif === false)) {
           throw httpError(400, "Mata kuliah tidak ditemukan atau tidak aktif.");
@@ -465,6 +479,154 @@ function createRouter({
     }
   }
 
+  router.patch("/:id/archive", projectEditLimiter, async (req, res) => {
+    const akses = await getProjectAccess(req.params.id, req.user, deps);
+    if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
+    const isAdmin = req.user.role === "admin";
+    const isKetua = isStudentRole(req.user) && akses.peranProyek === "ketua";
+    if (!isKetua && !isAdmin) {
+      return res.status(403).json({ error: "Hanya ketua kelompok atau admin yang bisa mengarsipkan proyek." });
+    }
+    const body = req.body || {};
+    if (typeof body.archived !== "boolean") {
+      return res.status(400).json({ error: "Parameter archived harus bernilai true atau false." });
+    }
+    const wantArchive = body.archived;
+    const projectId = akses.project.id;
+
+    try {
+      const updated = await transaction(async (tx) => {
+        const projectRef = ref("projects", projectId);
+        const actorRef = ref("users", req.user.id);
+        const reads = [tx.get(projectRef), tx.get(actorRef)];
+        if (!isAdmin) reads.push(tx.get(ref("project_members", memberKey(projectId, req.user.id))));
+        const [projectSnap, actorSnap, memberSnap] = await Promise.all(reads);
+
+        if (!projectSnap.exists) throw httpError(404, "Proyek tidak ditemukan.");
+        const actor = actorSnap.exists ? actorSnap.data() : null;
+        if (!actor || actor.status === "nonaktif") {
+          throw httpError(403, "Akun tidak memiliki akses.");
+        }
+        if (isAdmin) {
+          if (actor.role !== "admin") throw httpError(403, "Hanya ketua kelompok atau admin yang bisa mengarsipkan proyek.");
+        } else {
+          const member = memberSnap && memberSnap.exists ? memberSnap.data() : null;
+          if (!isStudentRole(actor) || !member || member.peran_proyek !== "ketua") {
+            throw httpError(403, "Hanya ketua kelompok atau admin yang bisa mengarsipkan proyek.");
+          }
+        }
+
+        const currentProject = projectSnap.data();
+        const oldCode = wantArchive && currentProject.invite_code ? String(currentProject.invite_code) : null;
+        const oldInviteRef = oldCode ? ref("_project_invites", oldCode) : null;
+        const oldInviteSnap = oldInviteRef ? await tx.get(oldInviteRef) : null;
+
+        const ts = now();
+        const patch = wantArchive
+          ? {
+              status: "arsip",
+              archived_at: ts,
+              archived_by: req.user.id,
+              invite_code: null,
+              invite_code_updated_at: null,
+              updated_at: ts,
+            }
+          : {
+              status: "aktif",
+              archived_at: null,
+              archived_by: null,
+              updated_at: ts,
+            };
+
+        tx.update(projectRef, patch);
+        if (oldInviteRef && oldInviteSnap && oldInviteSnap.exists && oldInviteSnap.data().project_id === projectId) {
+          tx.delete(oldInviteRef);
+        }
+        return sanitizeProjectPublic({ ...currentProject, ...patch }, isKetua);
+      });
+
+      res.json({
+        project: {
+          ...updated,
+          peran_proyek: akses.peranProyek,
+        },
+        message: wantArchive ? "Proyek berhasil diarsipkan (hanya-baca)." : "Proyek berhasil dibuka kembali.",
+      });
+    } catch (error) {
+      if (error.status) return res.status(error.status).json({ error: error.message });
+      throw error;
+    }
+  });
+
+  router.patch("/:id/leader", projectEditLimiter, async (req, res) => {
+    const akses = await getProjectAccess(req.params.id, req.user, deps);
+    if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
+    if (!isStudentRole(req.user) || akses.peranProyek !== "ketua") {
+      return res.status(403).json({ error: "Hanya ketua kelompok yang bisa mengalihkan kepemimpinan proyek." });
+    }
+    if (isProjectArchived(akses.project)) {
+      return res.status(409).json({ error: ARCHIVED_PROJECT_ERROR });
+    }
+
+    const newLeaderId = validId((req.body || {}).new_leader_id);
+    if (!newLeaderId) {
+      return res.status(400).json({ error: "Ketua pengganti wajib dipilih." });
+    }
+    if (newLeaderId === req.user.id) {
+      return res.status(400).json({ error: "Pilih anggota lain sebagai ketua pengganti." });
+    }
+
+    const projectId = akses.project.id;
+    try {
+      const leader = await transaction(async (tx) => {
+        const projectRef = ref("projects", projectId);
+        const projLockRef = ref("_meta", `leader_proj_${projectId}`);
+        const actorRef = ref("users", req.user.id);
+        const actorLockRef = ref("_meta", `leader_user_${req.user.id}`);
+        const newUserRef = ref("users", newLeaderId);
+        const newUserLockRef = ref("_meta", `leader_user_${newLeaderId}`);
+        const [projectSnap, projLockSnap, actorSnap, actorLockSnap, newUserSnap, newUserLockSnap, membersSnap] =
+          await Promise.all([
+            tx.get(projectRef),
+            tx.get(projLockRef),
+            tx.get(actorRef),
+            tx.get(actorLockRef),
+            tx.get(newUserRef),
+            tx.get(newUserLockRef),
+            tx.get(collection("project_members").where("project_id", "==", projectId)),
+          ]);
+
+        if (!projectSnap.exists) throw httpError(404, "Proyek tidak ditemukan.");
+        if (isProjectArchived(projectSnap.data())) throw httpError(409, ARCHIVED_PROJECT_ERROR);
+
+        const actor = actorSnap.exists ? actorSnap.data() : null;
+        const members = membersSnap.docs.map((d) => d.data());
+        const actorMember = members.find((m) => m.user_id === req.user.id);
+        if (!actor || !isStudentRole(actor) || actor.status === "nonaktif" || !actorMember || actorMember.peran_proyek !== "ketua") {
+          throw httpError(403, "Hanya ketua kelompok yang bisa mengalihkan kepemimpinan proyek.");
+        }
+
+        const newMember = members.find((m) => m.user_id === newLeaderId);
+        if (!newMember) throw httpError(400, "Ketua pengganti harus anggota proyek ini.");
+        const newUser = newUserSnap.exists ? newUserSnap.data() : null;
+        if (!newUser || !isStudentRole(newUser) || newUser.status === "nonaktif") {
+          throw httpError(400, "Ketua pengganti harus akun mahasiswa aktif.");
+        }
+
+        tx.set(projLockRef, { v: (projLockSnap.exists ? projLockSnap.data().v : 0) + 1 });
+        tx.set(actorLockRef, { v: (actorLockSnap.exists ? actorLockSnap.data().v : 0) + 1 });
+        tx.set(newUserLockRef, { v: (newUserLockSnap.exists ? newUserLockSnap.data().v : 0) + 1 });
+        tx.update(ref("project_members", memberKey(projectId, req.user.id)), { peran_proyek: "anggota" });
+        tx.update(ref("project_members", memberKey(projectId, newLeaderId)), { peran_proyek: "ketua" });
+        return { id: newUser.id, nama: newUser.nama, email: newUser.email, peran_proyek: "ketua" };
+      });
+      res.json({ project_id: projectId, leader });
+    } catch (error) {
+      if (error.status) return res.status(error.status).json({ error: error.message });
+      throw error;
+    }
+  });
+
   router.delete("/:id", projectEditLimiter, async (req, res) => {
     const akses = await getProjectAccess(req.params.id, req.user, deps);
     if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
@@ -497,6 +659,9 @@ function createRouter({
         }
 
         const currentProject = projectSnap.data();
+        if (isProjectArchived(currentProject)) {
+          throw httpError(409, "Buka kembali arsip proyek terlebih dahulu sebelum menghapus proyek.");
+        }
         const inviteCode = currentProject.invite_code ? String(currentProject.invite_code) : null;
         const inviteRef = inviteCode ? ref("_project_invites", inviteCode) : null;
         const inviteSnap = inviteRef ? await tx.get(inviteRef) : null;
@@ -528,13 +693,15 @@ function createRouter({
         : [[], [], []];
 
       const commentIds = [...projectComments, ...taskComments].map((c) => c && c.id).filter(Boolean);
-      const screenshotIds = [
-        ...new Set(
-          logs
-            .map((l) => (l && typeof l.bukti_file === "string" ? l.bukti_file.trim() : ""))
-            .filter(Boolean)
-        ),
-      ];
+      const proofAssets = [];
+      const seenProofIds = new Set();
+      for (const l of logs) {
+        const publicId = l && typeof l.bukti_file === "string" ? l.bukti_file.trim() : "";
+        if (!publicId || seenProofIds.has(publicId)) continue;
+        seenProofIds.add(publicId);
+        const resType = l.bukti_resource_type || (l.bukti_format === "pdf" ? "raw" : "image");
+        proofAssets.push({ publicId, resType });
+      }
 
       await Promise.all([
         deleteKeysInChunks("project_members", members.map((m) => memberKey(projectId, m.user_id))),
@@ -545,11 +712,15 @@ function createRouter({
         deleteKeysInChunks("peer_ratings", ratings.map((r) => `${projectId}_${r.rater_id}_${r.ratee_id}`)),
       ]);
 
-      if (screenshotIds.length && storage && typeof storage.destroy === "function") {
+      if (proofAssets.length && storage && typeof storage.destroy === "function") {
         await Promise.all(
-          screenshotIds.map(async (publicId) => {
+          proofAssets.map(async ({ publicId, resType }) => {
             try {
-              await storage.destroy(publicId);
+              if (resType === "raw") {
+                await storage.destroy(publicId, { resourceType: "raw" });
+              } else {
+                await storage.destroy(publicId);
+              }
             } catch {
               // Abaikan galat sementara penyimpanan eksternal agar penghapusan proyek tetap selesai bersih.
             }
@@ -602,6 +773,9 @@ function createRouter({
           }
 
           const currentProject = projectSnap.data();
+          if (isProjectArchived(currentProject)) {
+            throw httpError(409, ARCHIVED_PROJECT_ERROR);
+          }
           const oldCode = currentProject.invite_code ? String(currentProject.invite_code) : null;
           const oldInviteRef = oldCode && oldCode !== candidate ? ref("_project_invites", oldCode) : null;
           const oldInviteSnap = oldInviteRef ? await tx.get(oldInviteRef) : null;
@@ -657,6 +831,9 @@ function createRouter({
         }
 
         const currentProject = projectSnap.data();
+        if (isProjectArchived(currentProject)) {
+          throw httpError(409, ARCHIVED_PROJECT_ERROR);
+        }
         const oldCode = currentProject.invite_code ? String(currentProject.invite_code) : null;
         const oldInviteRef = oldCode ? ref("_project_invites", oldCode) : null;
         const oldInviteSnap = oldInviteRef ? await tx.get(oldInviteRef) : null;
@@ -698,6 +875,7 @@ function createRouter({
         ]);
 
         if (!projectSnap.exists) throw httpError(404, "Proyek tidak ditemukan.");
+        if (isProjectArchived(projectSnap.data())) throw httpError(409, ARCHIVED_PROJECT_ERROR);
         const actor = actorSnap.exists ? actorSnap.data() : null;
         const actorMember = actorMemberSnap.exists ? actorMemberSnap.data() : null;
         if (!actor || !isStudentRole(actor) || actor.status === "nonaktif" || !actorMember || actorMember.peran_proyek !== "ketua") {
@@ -745,27 +923,189 @@ function createRouter({
     if (!isStudentRole(req.user)) {
       return res.status(403).json({ error: "Hanya mahasiswa anggota proyek yang dapat keluar." });
     }
+    if (isProjectArchived(akses.project)) {
+      return res.status(409).json({ error: ARCHIVED_PROJECT_ERROR });
+    }
     try {
       await transaction(async (tx) => {
         const projectId = akses.project.id;
         const memberRef = ref("project_members", memberKey(projectId, req.user.id));
-        const [actorSnap, memberSnap] = await Promise.all([
+        const [projectSnap, actorSnap, memberSnap, tasksSnap] = await Promise.all([
+          tx.get(ref("projects", projectId)),
           tx.get(ref("users", req.user.id)),
           tx.get(memberRef),
+          tx.get(collection("tasks").where("project_id", "==", projectId)),
         ]);
+        if (!projectSnap.exists) throw httpError(404, "Proyek tidak ditemukan.");
+        if (isProjectArchived(projectSnap.data())) throw httpError(409, ARCHIVED_PROJECT_ERROR);
         const actor = actorSnap.exists ? actorSnap.data() : null;
         if (!actor || !isStudentRole(actor) || actor.status === "nonaktif") {
           throw httpError(403, "Akun tidak memiliki akses.");
         }
         if (!memberSnap.exists) throw httpError(404, "Kamu bukan anggota proyek ini.");
         if (memberSnap.data().peran_proyek === "ketua") {
-          throw httpError(400, "Ketua proyek tidak dapat keluar sendiri. Minta admin mengalihkan ketua terlebih dahulu.");
+          throw httpError(
+            400,
+            "Ketua proyek tidak dapat keluar sendiri. Serahkan jabatan ketua terlebih dahulu atau minta admin mengalihkan ketua."
+          );
+        }
+        const activeTasks = tasksSnap.docs
+          .map((d) => d.data())
+          .filter((t) => t && t.pic_id === req.user.id && t.status !== "selesai")
+          .map((t) => ({ id: t.id, judul: t.judul, status: t.status }));
+        if (activeTasks.length > 0) {
+          throw httpError(
+            409,
+            `Kamu masih menjadi PIC pada ${activeTasks.length} tugas aktif. Minta ketua mengalihkan PIC terlebih dahulu sebelum keluar.`,
+            { active_tasks: activeTasks }
+          );
         }
         tx.delete(memberRef);
       });
       res.json({ ok: true });
     } catch (error) {
-      if (error.status) return res.status(error.status).json({ error: error.message });
+      if (error.status) {
+        return res.status(error.status).json({ error: error.message, ...(error.extra || {}) });
+      }
+      throw error;
+    }
+  });
+
+  router.delete("/:id/members/:userId", limiters.memberAddUser, async (req, res) => {
+    const akses = await getProjectAccess(req.params.id, req.user, deps);
+    if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
+    if (!isStudentRole(req.user) || akses.peranProyek !== "ketua") {
+      return res.status(403).json({ error: "Hanya ketua kelompok yang bisa mengeluarkan anggota." });
+    }
+    if (isProjectArchived(akses.project)) {
+      return res.status(409).json({ error: ARCHIVED_PROJECT_ERROR });
+    }
+
+    const targetUserId = validId(req.params.userId);
+    if (!targetUserId) {
+      return res.status(404).json({ error: "Anggota tidak ditemukan di proyek ini." });
+    }
+    if (targetUserId === req.user.id) {
+      return res.status(400).json({ error: "Ketua tidak dapat mengeluarkan dirinya sendiri. Alihkan jabatan ketua terlebih dahulu." });
+    }
+
+    const rawReassign = (req.body && req.body.reassign_to !== undefined)
+      ? req.body.reassign_to
+      : (req.query && req.query.reassign_to !== undefined ? req.query.reassign_to : null);
+    const hasReassign = rawReassign !== null && rawReassign !== undefined && String(rawReassign).trim() !== "";
+    const reassignToId = hasReassign ? validId(rawReassign) : null;
+    if (hasReassign && !reassignToId) {
+      return res.status(400).json({ error: "PIC pengganti tidak valid." });
+    }
+    if (reassignToId && reassignToId === targetUserId) {
+      return res.status(400).json({ error: "PIC pengganti tidak boleh anggota yang sedang dikeluarkan." });
+    }
+
+    const projectId = akses.project.id;
+    try {
+      const result = await transaction(async (tx) => {
+        const projectRef = ref("projects", projectId);
+        const actorRef = ref("users", req.user.id);
+        const actorMemberRef = ref("project_members", memberKey(projectId, req.user.id));
+        const targetMemberRef = ref("project_members", memberKey(projectId, targetUserId));
+        const targetUserRef = ref("users", targetUserId);
+        const histCounterRef = ref("_meta", "counter_task_history");
+        const reads = [
+          tx.get(projectRef),
+          tx.get(actorRef),
+          tx.get(actorMemberRef),
+          tx.get(targetMemberRef),
+          tx.get(targetUserRef),
+          tx.get(histCounterRef),
+          tx.get(collection("tasks").where("project_id", "==", projectId)),
+        ];
+        if (reassignToId) {
+          reads.push(tx.get(ref("project_members", memberKey(projectId, reassignToId))));
+          reads.push(tx.get(ref("users", reassignToId)));
+        }
+        const [
+          projectSnap,
+          actorSnap,
+          actorMemberSnap,
+          targetMemberSnap,
+          targetUserSnap,
+          histCounterSnap,
+          tasksSnap,
+          reassignMemberSnap,
+          reassignUserSnap,
+        ] = await Promise.all(reads);
+
+        if (!projectSnap.exists) throw httpError(404, "Proyek tidak ditemukan.");
+        if (isProjectArchived(projectSnap.data())) throw httpError(409, ARCHIVED_PROJECT_ERROR);
+
+        const actor = actorSnap.exists ? actorSnap.data() : null;
+        const actorMember = actorMemberSnap.exists ? actorMemberSnap.data() : null;
+        if (!actor || !isStudentRole(actor) || actor.status === "nonaktif" || !actorMember || actorMember.peran_proyek !== "ketua") {
+          throw httpError(403, "Hanya ketua kelompok yang bisa mengeluarkan anggota.");
+        }
+        if (!targetMemberSnap.exists) {
+          throw httpError(404, "Anggota tidak ditemukan di proyek ini.");
+        }
+        if (targetMemberSnap.data().peran_proyek === "ketua") {
+          throw httpError(400, "Tidak dapat mengeluarkan anggota berstatus ketua.");
+        }
+
+        const activeTasks = tasksSnap.docs
+          .map((d) => d.data())
+          .filter((t) => t && t.pic_id === targetUserId && t.status !== "selesai");
+
+        let reassignUser = null;
+        if (activeTasks.length > 0) {
+          if (!reassignToId) {
+            throw httpError(
+              409,
+              `Anggota ini masih menjadi PIC untuk ${activeTasks.length} tugas aktif. Pilih anggota pengganti PIC terlebih dahulu.`,
+              {
+                active_tasks: activeTasks.map((t) => ({ id: t.id, judul: t.judul, status: t.status })),
+              }
+            );
+          }
+          if (!reassignMemberSnap || !reassignMemberSnap.exists) {
+            throw httpError(400, "PIC pengganti harus anggota proyek ini.");
+          }
+          reassignUser = reassignUserSnap && reassignUserSnap.exists ? reassignUserSnap.data() : null;
+          if (!reassignUser || !isStudentRole(reassignUser) || reassignUser.status === "nonaktif") {
+            throw httpError(400, "PIC pengganti harus akun mahasiswa aktif.");
+          }
+
+          const targetNama = targetUserSnap.exists ? targetUserSnap.data().nama : "?";
+          const reassignNama = reassignUser.nama || "?";
+          const ts = now();
+          let nextHist = histCounterSnap.exists ? histCounterSnap.data().value : 0;
+
+          for (const task of activeTasks) {
+            tx.update(ref("tasks", task.id), { pic_id: reassignToId });
+            nextHist += 1;
+            tx.create(ref("task_history", nextHist), {
+              id: nextHist,
+              task_id: task.id,
+              diubah_oleh: req.user.id,
+              field: "PIC",
+              nilai_lama: targetNama,
+              nilai_baru: reassignNama,
+              waktu: ts,
+            });
+          }
+          tx.set(histCounterRef, { value: nextHist });
+        }
+
+        tx.delete(targetMemberRef);
+        return {
+          removed_user_id: targetUserId,
+          reassigned_tasks: activeTasks.length,
+          reassign_to: activeTasks.length ? reassignToId : null,
+        };
+      });
+      res.json({ ok: true, ...result });
+    } catch (error) {
+      if (error.status) {
+        return res.status(error.status).json({ error: error.message, ...(error.extra || {}) });
+      }
       throw error;
     }
   });

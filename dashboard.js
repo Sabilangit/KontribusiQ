@@ -1,7 +1,7 @@
 const express = require("express");
 const store = require("./store");
 const { createRequireLogin } = require("./auth-middleware");
-const { getAccessibleProjects } = require("./access");
+const { getAccessibleProjects, isProjectArchived } = require("./access");
 const { createAppLimiters } = require("./rate-limit");
 const { escapeHtml } = require("./security");
 const defaultMailer = require("./mailer");
@@ -36,7 +36,7 @@ async function collectUrgentReminders(
   const deps = { get, getMany, list, listIn, validId, getMember };
   const hariIni = todayDate();
   const currentNow = nowParts();
-  const projects = await getAccessibleProjects(user, deps);
+  const projects = (await getAccessibleProjects(user, deps)).filter((p) => !isProjectArchived(p));
   const projectIds = projects.map((p) => p.id);
   const [projectTasks, rawIndividualTasks] = await Promise.all([
     projectIds.length ? listIn("tasks", "project_id", projectIds) : Promise.resolve([]),
@@ -137,6 +137,8 @@ function createRouter({
     });
 
     const namaProyek = new Map(projects.map((project) => [project.id, project.nama]));
+    const statusProyekMap = new Map(projects.map((project) => [project.id, isProjectArchived(project) ? "arsip" : "aktif"]));
+    const archivedProjectIds = new Set(projects.filter(isProjectArchived).map((project) => project.id));
     const ketuaDi = new Set(projects.filter((project) => project.peran_proyek === "ketua").map((project) => project.id));
     const terlambat = (task) => task.persen < 100 && task.deadline && task.deadline < hariIni;
 
@@ -148,6 +150,8 @@ function createRouter({
         nama: project.nama,
         deadline: project.deadline,
         course_id: project.course_id || null,
+        status: isProjectArchived(project) ? "arsip" : "aktif",
+        archived_at: project.archived_at || null,
         peran_proyek: project.peran_proyek || null,
         jumlah_anggota: jumlahAnggota.get(project.id) || 0,
         jumlah_tugas: projectItems.length,
@@ -177,6 +181,7 @@ function createRouter({
             id: task.id,
             project_id: task.project_id,
             project_nama: namaProyek.get(task.project_id),
+            project_status: statusProyekMap.get(task.project_id) || "aktif",
             judul: task.judul,
             bobot: task.bobot,
             deadline: task.deadline,
@@ -207,7 +212,7 @@ function createRouter({
     const notifikasi = [];
     if (!lihatSemua || user.role === "dosen") {
       for (const task of tasks) {
-        if (task.persen >= 100) continue;
+        if (task.persen >= 100 || archivedProjectIds.has(task.project_id)) continue;
         const milik = task.pic_id === user.id;
         if (user.role !== "dosen" && !milik && !ketuaDi.has(task.project_id)) continue;
 

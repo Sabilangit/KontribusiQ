@@ -17,7 +17,7 @@
   const PERAN = [["semua", "Semua"], ["ketua", "Sebagai ketua"], ["anggota", "Sebagai anggota"]];
   const params = new URLSearchParams(location.search);
   const filterPeran = PERAN.some(([key]) => key === params.get("peran")) ? params.get("peran") : "semua";
-  const filterStatus = ["semua", "berjalan", "telat", "selesai", "kosong"].includes(params.get("status"))
+  const filterStatus = ["semua", "berjalan", "telat", "selesai", "kosong", "arsip"].includes(params.get("status"))
     ? params.get("status")
     : "semua";
   const fokus = ["tugas", "anggota", "penilaian", "kontribusi", "aktivitas"].includes(params.get("focus"))

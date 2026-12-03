@@ -114,8 +114,37 @@ window.Proyek = (() => {
     "Tautan bukti harus diawali http:// atau https://.": "bukti_url",
     "Screenshot harus berupa gambar PNG, JPG, atau WEBP.": "screenshot",
     "Ukuran screenshot maksimal 2 MB.": "screenshot",
+    "Lampiran bukti harus berupa gambar PNG/JPG/WEBP atau dokumen PDF.": "screenshot",
+    "Ukuran screenshot gambar maksimal 2 MB.": "screenshot",
+    "Ukuran berkas bukti maksimal 5 MB (gambar maks. 2 MB, PDF maks. 5 MB).": "screenshot",
   };
   const MAKS_FILE = 2 * 1024 * 1024;
+  const MAKS_FILE_PDF = 5 * 1024 * 1024;
+  const isArchived = () => Boolean(ctx.project && ctx.project.status === "arsip");
+
+  function analisisTautanBukti(rawUrl, serverMeta) {
+    if (serverMeta && typeof serverMeta === "object" && serverMeta.label) return serverMeta;
+    if (typeof rawUrl !== "string" || !/^https?:\/\//i.test(rawUrl.trim())) return null;
+    try {
+      const u = new URL(rawUrl.trim());
+      const host = u.hostname.toLowerCase().replace(/^www\./, "");
+      const parts = u.pathname.split("/").filter(Boolean);
+      if (host === "github.com") {
+        if (parts[2] === "pull" && parts[3]) return { provider: "github", label: "GitHub PR", title: `${parts[0]}/${parts[1]} #${parts[3]}`, host };
+        if (parts[2] === "commit" && parts[3]) return { provider: "github", label: "GitHub Commit", title: `${parts[0]}/${parts[1]} @ ${parts[3].slice(0, 7)}`, host };
+        if (parts.length >= 2) return { provider: "github", label: "GitHub Repo", title: `${parts[0]}/${parts[1]}`, host };
+      }
+      if (host === "figma.com") return { provider: "figma", label: "Figma", title: "Berkas Desain Figma", host };
+      if (host === "docs.google.com") return { provider: "gdocs", label: "Google Docs", title: "Dokumen Google", host };
+      if (host === "drive.google.com") return { provider: "gdrive", label: "Google Drive", title: "Berkas Google Drive", host };
+      if (host === "notion.so" || host.endsWith(".notion.site")) return { provider: "notion", label: "Notion", title: "Halaman Notion", host };
+      if (host === "canva.com") return { provider: "canva", label: "Canva", title: "Desain Canva", host };
+      if (host === "youtube.com" || host === "youtu.be") return { provider: "youtube", label: "YouTube", title: "Video Demo YouTube", host };
+      return { provider: "web", label: "Tautan Bukti", title: host, host };
+    } catch {
+      return null;
+    }
+  }
 
   const ctx = {
     id, user,
@@ -163,13 +192,37 @@ window.Proyek = (() => {
     $("projNama").textContent = p.nama;
 
     const s = statusProyek();
-    const lencana = [badge(s.label, s.kelas, s.ikon)];
+    const arsip = isArchived();
+    const lencana = [
+      arsip ? badge("Diarsipkan", "badge-warning", "folder") : badge(s.label, s.kelas, s.ikon),
+    ];
     if (p.peran_proyek) lencana.push(badge(LABEL_PERAN[p.peran_proyek], p.peran_proyek === "ketua" ? "badge-primary" : ""));
     $("projBadges").replaceChildren(...lencana);
 
+    const bannerArsip = $("projArchiveBanner");
+    if (bannerArsip) bannerArsip.hidden = !arsip;
+
     const btnEditProyek = $("btnEditProyek");
     if (btnEditProyek) {
-      btnEditProyek.hidden = !(user.role === "mahasiswa" && p.peran_proyek === "ketua");
+      btnEditProyek.hidden = arsip || !(user.role === "mahasiswa" && p.peran_proyek === "ketua");
+    }
+
+    const btnArsipProyek = $("btnArsipProyek");
+    if (btnArsipProyek) {
+      const bolehArsip = (user.role === "mahasiswa" && p.peran_proyek === "ketua") || user.role === "admin";
+      btnArsipProyek.hidden = !bolehArsip;
+      btnArsipProyek.textContent = arsip ? "Buka kembali arsip" : "Arsipkan proyek";
+    }
+
+    const btnKeluarProyek = $("btnKeluarProyek");
+    if (btnKeluarProyek) {
+      btnKeluarProyek.hidden = arsip || !(user.role === "mahasiswa" && p.peran_proyek === "anggota");
+    }
+
+    const btnEksporIcsProyek = $("btnEksporIcsProyek");
+    if (btnEksporIcsProyek) {
+      const adaDeadline = Boolean(p.deadline) || ctx.tugas.some((t) => Boolean(t.deadline));
+      btnEksporIcsProyek.hidden = !adaDeadline;
     }
 
     const desk = $("projDeskripsi");
@@ -248,20 +301,22 @@ window.Proyek = (() => {
     const bukti = el("input", { class: "input", id: fid + "-bukti", name: "bukti_url", type: "url", placeholder: "https://..." });
     const gambar = el("input", {
       class: "input", id: fid + "-gambar", name: "screenshot", type: "file",
-      accept: "image/png,image/jpeg,image/webp", "aria-describedby": fid + "-hint",
+      accept: "image/png,image/jpeg,image/webp,application/pdf", "aria-describedby": fid + "-hint",
     });
     const dropzone = el("div", { class: "shot-dropzone" },
       gambar,
-      el("span", { class: "shot-drop-hint" }, "Tarik gambar ke sini atau tekan Ctrl+V untuk tempel screenshot langsung."));
+      el("span", { class: "shot-drop-hint" }, "Tarik gambar/PDF ke sini atau tekan Ctrl+V untuk tempel screenshot langsung."));
     const previewThumb = el("img", { class: "file-preview-thumb", alt: "Pratinjau screenshot" });
+    const previewPdfBadge = el("span", { class: "file-preview-pdf", hidden: "" }, UI.ikon("file-text"), "PDF");
     const previewNama = el("strong", {});
     const previewUkuran = el("span", {});
     const hapusGambar = el("button", { class: "btn btn-quiet btn-sm", type: "button" }, "Hapus");
     const previewBox = el("div", { class: "file-preview", hidden: "" },
       previewThumb,
+      previewPdfBadge,
       el("div", { class: "file-preview-meta" }, previewNama, previewUkuran),
       hapusGambar);
-    const hint = el("p", { class: "field-hint", id: fid + "-hint" }, "PNG, JPG, atau WEBP, maksimal 2 MB.");
+    const hint = el("p", { class: "field-hint", id: fid + "-hint" }, "PNG, JPG, WEBP (maks. 2 MB) atau dokumen PDF (maks. 5 MB).");
     const kirim = el("button", { class: "btn btn-primary btn-sm", type: "submit" }, "Kirim progres");
     const pesan = el("div", { role: "alert" });
 
@@ -270,7 +325,7 @@ window.Proyek = (() => {
       kolom("persen", "Persentase selesai (0 sampai 100)", persen, quickPersen),
       kolom("catatan", "Catatan progres", catatan),
       kolom("bukti", "Tautan bukti (opsional)", bukti),
-      kolom("gambar", "Screenshot bukti (opsional)", dropzone, previewBox, hint),
+      kolom("gambar", "Screenshot atau Dokumen PDF (opsional)", dropzone, previewBox, hint),
       kirim);
 
     function pasangBerkasKeInput(file) {
@@ -308,30 +363,52 @@ window.Proyek = (() => {
       }
     });
 
+    const isPdfFile = (f) => Boolean(f && (f.type === "application/pdf" || /\.pdf$/i.test(f.name || "")));
+    const isImgFile = (f) => Boolean(f && ["image/png", "image/jpeg", "image/webp"].includes(f.type));
+
     gambar.addEventListener("change", () => {
       UI.bersihkanGalat(form, "screenshot");
       const berkas = gambar.files[0];
       if (!berkas) {
         previewBox.hidden = true;
+        previewThumb.hidden = true;
+        previewPdfBadge.hidden = true;
         previewThumb.removeAttribute("src");
         return;
       }
       previewNama.textContent = berkas.name;
       previewUkuran.textContent = formatUkuran(berkas.size);
       previewBox.hidden = false;
-      const tipeValid = ["image/png", "image/jpeg", "image/webp"].includes(berkas.type);
-      if (!tipeValid) {
+      const pdf = isPdfFile(berkas);
+      const imgOk = isImgFile(berkas);
+      if (!pdf && !imgOk) {
         previewThumb.hidden = true;
+        previewPdfBadge.hidden = true;
         previewThumb.removeAttribute("src");
-        UI.tampilGalat(form, { screenshot: "Screenshot harus berupa gambar PNG, JPG, atau WEBP." }, { fokus: false });
+        UI.tampilGalat(form, { screenshot: "Lampiran bukti harus berupa gambar PNG/JPG/WEBP atau dokumen PDF." }, { fokus: false });
         return;
       }
-      if (berkas.size > MAKS_FILE) {
+      if (pdf && berkas.size > MAKS_FILE_PDF) {
         previewThumb.hidden = true;
+        previewPdfBadge.hidden = true;
         previewThumb.removeAttribute("src");
-        UI.tampilGalat(form, { screenshot: "Ukuran screenshot maksimal 2 MB." }, { fokus: false });
+        UI.tampilGalat(form, { screenshot: "Ukuran berkas bukti maksimal 5 MB (gambar maks. 2 MB, PDF maks. 5 MB)." }, { fokus: false });
         return;
       }
+      if (!pdf && berkas.size > MAKS_FILE) {
+        previewThumb.hidden = true;
+        previewPdfBadge.hidden = true;
+        previewThumb.removeAttribute("src");
+        UI.tampilGalat(form, { screenshot: "Ukuran screenshot gambar maksimal 2 MB." }, { fokus: false });
+        return;
+      }
+      if (pdf) {
+        previewThumb.hidden = true;
+        previewThumb.removeAttribute("src");
+        previewPdfBadge.hidden = false;
+        return;
+      }
+      previewPdfBadge.hidden = true;
       previewThumb.hidden = true;
       const reader = new FileReader();
       reader.onload = () => {
@@ -345,6 +422,8 @@ window.Proyek = (() => {
     hapusGambar.addEventListener("click", () => {
       gambar.value = "";
       previewBox.hidden = true;
+      previewThumb.hidden = true;
+      previewPdfBadge.hidden = true;
       previewThumb.removeAttribute("src");
       UI.bersihkanGalat(form, "screenshot");
     });
@@ -365,10 +444,16 @@ window.Proyek = (() => {
         galat.bukti_url = "Tautan bukti harus diawali http:// atau https://.";
       }
       const berkas = gambar.files[0];
-      if (berkas && !["image/png", "image/jpeg", "image/webp"].includes(berkas.type)) {
-        galat.screenshot = "Screenshot harus berupa gambar PNG, JPG, atau WEBP.";
-      } else if (berkas && berkas.size > MAKS_FILE) {
-        galat.screenshot = "Ukuran screenshot maksimal 2 MB.";
+      if (berkas) {
+        const pdf = isPdfFile(berkas);
+        const imgOk = isImgFile(berkas);
+        if (!pdf && !imgOk) {
+          galat.screenshot = "Lampiran bukti harus berupa gambar PNG/JPG/WEBP atau dokumen PDF.";
+        } else if (pdf && berkas.size > MAKS_FILE_PDF) {
+          galat.screenshot = "Ukuran berkas bukti maksimal 5 MB (gambar maks. 2 MB, PDF maks. 5 MB).";
+        } else if (!pdf && berkas.size > MAKS_FILE) {
+          galat.screenshot = "Ukuran screenshot gambar maksimal 2 MB.";
+        }
       }
       if (Object.keys(galat).length) {
         UI.tampilGalat(form, galat);
@@ -439,29 +524,68 @@ window.Proyek = (() => {
     }
   }
 
+  function kartuTautanBukti(rawUrl, serverMeta) {
+    if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) return null;
+    const meta = analisisTautanBukti(rawUrl, serverMeta);
+    const label = (meta && meta.label) || "Tautan Bukti";
+    const judul = (meta && meta.title) || rawUrl;
+    const provider = (meta && meta.provider) || "web";
+    const ikon = provider === "github" || provider === "gitlab"
+      ? "git-branch"
+      : provider === "figma" || provider === "canva"
+        ? "layers"
+        : "file-text";
+    return el("a", {
+      class: `proof-link-card is-${provider}`,
+      href: rawUrl,
+      target: "_blank",
+      rel: "noopener noreferrer",
+    },
+      el("span", { class: "proof-link-icon", "aria-hidden": "true" }, UI.ikon(ikon)),
+      el("span", { class: "proof-link-body" },
+        el("span", { class: "proof-link-meta" },
+          el("span", { class: "proof-link-provider" }, label),
+          meta && meta.host ? el("span", { class: "proof-link-host" }, meta.host) : null),
+        el("strong", { class: "proof-link-title" }, judul)),
+      UI.ikon("arrow-right"));
+  }
+
   function barisLog(l, taskId) {
     const urlGambar = `/api/projects/${id}/tasks/${taskId}/progress/${l.id}/file`;
     let blokShot = null;
-    if (Number(l.ada_screenshot) === 1) {
-      const img = el("img", { class: "shot shot-zoomable", src: urlGambar, alt: "Screenshot bukti progres", loading: "lazy", title: "Klik untuk perbesar" });
-      const link = el("a", { href: urlGambar, target: "_blank", rel: "noopener noreferrer" }, img);
-      link.addEventListener("click", (e) => {
-        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-        if (typeof HTMLDialogElement === "undefined") return;
-        e.preventDefault();
-        bukaLightbox(urlGambar, `${l.pengirim} · ${l.persen}%`);
-      });
-      img.addEventListener("error", () => {
-        link.replaceWith(el("p", { class: "shot-err" }, "Gambar bukti tidak dapat dimuat."));
-      });
-      blokShot = link;
+    const isPdf = l.bukti_jenis === "pdf" || l.bukti_format === "pdf";
+    if (Number(l.ada_screenshot) === 1 || l.ada_screenshot === true) {
+      if (isPdf) {
+        blokShot = el("a", {
+          class: "proof-doc-card",
+          href: urlGambar,
+          target: "_blank",
+          rel: "noopener noreferrer",
+        },
+          el("span", { class: "proof-doc-icon", "aria-hidden": "true" }, UI.ikon("file-text")),
+          el("span", { class: "proof-doc-body" },
+            el("strong", {}, l.bukti_nama || "Dokumen bukti.pdf"),
+            el("small", {}, "Lampiran PDF · Klik untuk membuka atau mengunduh")),
+          el("span", { class: "btn btn-secondary btn-sm" }, UI.ikon("download"), "Buka PDF"));
+      } else {
+        const img = el("img", { class: "shot shot-zoomable", src: urlGambar, alt: "Screenshot bukti progres", loading: "lazy", title: "Klik untuk perbesar" });
+        const link = el("a", { href: urlGambar, target: "_blank", rel: "noopener noreferrer" }, img);
+        link.addEventListener("click", (e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+          if (typeof HTMLDialogElement === "undefined") return;
+          e.preventDefault();
+          bukaLightbox(urlGambar, `${l.pengirim} · ${l.persen}%`);
+        });
+        img.addEventListener("error", () => {
+          link.replaceWith(el("p", { class: "shot-err" }, "Gambar bukti tidak dapat dimuat."));
+        });
+        blokShot = link;
+      }
     }
     return el("div", { class: "log-baris" },
       el("div", { class: "log-atas" }, el("strong", {}, l.pengirim), badge(l.persen + "%")),
       el("p", {}, l.catatan),
-      l.bukti_url && /^https?:\/\//i.test(l.bukti_url)
-        ? el("a", { href: l.bukti_url, target: "_blank", rel: "noopener noreferrer" }, "Lihat bukti (tautan)")
-        : null,
+      kartuTautanBukti(l.bukti_url, l.bukti_meta),
       blokShot,
       el("small", {}, formatWaktu(l.created_at)));
   }
@@ -577,8 +701,64 @@ window.Proyek = (() => {
       head, introEl, stepsEl, metaEl);
   }
 
+  function blokSubtasksTugas(t) {
+    const items = Array.isArray(t.subtasks) ? t.subtasks : [];
+    if (!items.length) return null;
+    const arsip = isArchived();
+    const bolehCentang =
+      !arsip &&
+      user.role === "mahasiswa" &&
+      (ctx.project.peran_proyek === "ketua" || user.id === t.pic_id);
+    const selesaiCount = items.filter((s) => s && s.selesai).length;
+    const countLabel = el("span", { class: "task-guide-count tnum" }, `${selesaiCount}/${items.length} selesai`);
+
+    const list = el("ul", { class: "task-subtask-list" },
+      ...items.map((st) => {
+        const cb = el("input", {
+          type: "checkbox",
+          class: "task-subtask-cb",
+          ...(st.selesai ? { checked: "" } : {}),
+          ...(!bolehCentang ? { disabled: "" } : {}),
+          "aria-label": `Subtask: ${st.teks}`,
+        });
+        const teksSpan = el("span", { class: "task-subtask-text" + (st.selesai ? " is-done" : "") }, st.teks);
+        if (bolehCentang) {
+          cb.addEventListener("change", async () => {
+            const nextVal = cb.checked;
+            cb.disabled = true;
+            try {
+              const res = await api(`/api/projects/${id}/tasks/${t.id}/subtasks`, {
+                method: "PATCH",
+                body: { subtask_id: st.id, selesai: nextVal },
+              });
+              t.subtasks = (res.tugas && res.tugas.subtasks) || t.subtasks;
+              st.selesai = nextVal;
+              teksSpan.classList.toggle("is-done", nextVal);
+              const doneNow = t.subtasks.filter((x) => x && x.selesai).length;
+              countLabel.textContent = `${doneNow}/${t.subtasks.length} selesai`;
+              const pillEl = document.getElementById("subtask-pill-" + t.id);
+              if (pillEl) pillEl.textContent = `Checklist ${doneNow}/${t.subtasks.length}`;
+            } catch (err) {
+              cb.checked = !nextVal;
+              UI.toast(err.message || "Gagal memperbarui subtask.", "error");
+            } finally {
+              cb.disabled = false;
+            }
+          });
+        }
+        return el("li", { class: "task-subtask-item" }, el("label", { class: "task-subtask-label" }, cb, teksSpan));
+      }));
+
+    return el("div", { class: "task-subtask-card", role: "region", "aria-label": "Checklist subtask tugas" },
+      el("div", { class: "task-guide-head" },
+        el("span", { class: "task-guide-title" }, UI.ikon("check-square"), el("strong", {}, "Checklist subtask")),
+        countLabel),
+      list);
+  }
+
   function barisTugas(t) {
-    const ketua = ctx.project.peran_proyek === "ketua";
+    const arsip = isArchived();
+    const ketua = ctx.project.peran_proyek === "ketua" && !arsip;
     const s = STATUS_TUGAS[t.status] || STATUS_TUGAS.belum_dimulai;
     const late = terlambat(t);
     const set = terbuka.get(t.id) || new Set();
@@ -587,18 +767,19 @@ window.Proyek = (() => {
     const isiRiwayat = el("div", {});
     const isiDiskusi = el("div", {});
     const panduanCard = kartuPanduanTugas(t.deskripsi);
+    const subtaskCard = blokSubtasksTugas(t);
     const secProgres = el("section", { id: "dp-" + t.id, hidden: "" }, el("h3", {}, "Log progres"), isiProgres);
     const secDiskusi = el("section", { id: "dd-" + t.id, hidden: "" }, el("h3", {}, "Diskusi tugas"), isiDiskusi);
     const secRiwayat = el("section", { id: "dr-" + t.id, hidden: "" }, el("h3", {}, "Riwayat perubahan tugas"), isiRiwayat);
     const detail = el("tr", { class: "detail-row", hidden: "" },
-      el("td", { colspan: "7" }, el("div", { class: "detail" }, panduanCard, secProgres, secDiskusi, secRiwayat)));
+      el("td", { colspan: "7" }, el("div", { class: "detail" }, subtaskCard, panduanCard, secProgres, secDiskusi, secRiwayat)));
 
     async function muatProgres() {
       isiProgres.replaceChildren(skeleton(3));
       try {
         const { progres: logs } = await api(`/api/projects/${id}/tasks/${t.id}/progress`);
         const bagian = [];
-        if (action !== "resources" && user.role === "mahasiswa" && user.id === t.pic_id) {
+        if (!arsip && action !== "resources" && user.role === "mahasiswa" && user.id === t.pic_id) {
           bagian.push(formProgres(t));
         }
         bagian.push(logs.length
@@ -649,7 +830,7 @@ window.Proyek = (() => {
             el("div", { class: "comment-list" },
               ...komentar.map((c) => {
                 let btnHapus = null;
-                if (c.author_id === user.id || user.role === "admin") {
+                if (!arsip && (c.author_id === user.id || user.role === "admin")) {
                   btnHapus = el("button", {
                     type: "button",
                     class: "btn btn-quiet btn-danger btn-sm",
@@ -689,7 +870,7 @@ window.Proyek = (() => {
           bagian.push(kosong("file-text", "Belum ada diskusi pada tugas ini."));
         }
 
-        const bolehKirim = (user.role === "mahasiswa" && Boolean(ctx.project.peran_proyek)) || user.role === "dosen";
+        const bolehKirim = !arsip && ((user.role === "mahasiswa" && Boolean(ctx.project.peran_proyek)) || user.role === "dosen");
         if (bolehKirim) {
           const inputKomen = el("textarea", {
             class: "input",
@@ -766,9 +947,31 @@ window.Proyek = (() => {
     toggle(bRiwayat, secRiwayat, "riwayat", muatRiwayat);
 
     let bUbah = null;
+    let bHapus = null;
     if (ketua) {
       bUbah = el("button", { type: "button", class: "btn btn-quiet btn-sm", "aria-label": "Ubah tugas " + t.judul }, "Ubah");
       bUbah.addEventListener("click", () => bukaDialogTugas(t));
+      if (t.status === "belum_dimulai" && (Number(t.persen) || 0) === 0) {
+        bHapus = el("button", { type: "button", class: "btn btn-quiet btn-danger btn-sm", "aria-label": "Hapus tugas " + t.judul }, "Hapus");
+        bHapus.addEventListener("click", async () => {
+          const ok = await UI.konfirmasi({
+            judul: "Hapus tugas ini?",
+            pesan: `Tugas "${t.judul}" akan dihapus permanen beserta riwayat dan diskusinya.`,
+            labelYa: "Ya, hapus tugas",
+            bahaya: true,
+          });
+          if (!ok) return;
+          UI.sibuk(bHapus, true);
+          try {
+            await api(`/api/projects/${id}/tasks/${t.id}`, { method: "DELETE" });
+            UI.toast(`Tugas "${t.judul}" dihapus.`, "success");
+            await muatUtama();
+          } catch (err) {
+            UI.toast(err.message || "Gagal menghapus tugas.", "error");
+            UI.sibuk(bHapus, false);
+          }
+        });
+      }
     }
 
     // Pulihkan bagian yang sedang terbuka setelah data dimuat ulang.
@@ -792,6 +995,11 @@ window.Proyek = (() => {
     }
 
     const deskRingkas = ringkasDeskripsiTugas(t.deskripsi);
+    const subtaskItems = Array.isArray(t.subtasks) ? t.subtasks : [];
+    const subtaskDone = subtaskItems.filter((x) => x && x.selesai).length;
+    const subtaskPill = subtaskItems.length
+      ? el("span", { class: "task-subtask-pill tnum", id: "subtask-pill-" + t.id }, `Checklist ${subtaskDone}/${subtaskItems.length}`)
+      : null;
     const labelTahap = t.urutan_tahap && t.tahap
       ? `T${t.urutan_tahap} · ${t.tahap}`
       : t.tahap
@@ -803,6 +1011,7 @@ window.Proyek = (() => {
       el("th", { scope: "row", class: "cell-nama" },
         labelTahap ? el("span", { class: "ai-tahap-badge task-stage-pill" }, labelTahap) : null,
         el("strong", {}, t.judul),
+        subtaskPill,
         deskRingkas ? el("small", { class: "desk" }, deskRingkas) : null),
       el("td", { "data-label": "PIC" }, t.pic_nama),
       el("td", { "data-label": "Bobot" }, String(t.bobot)),
@@ -813,7 +1022,7 @@ window.Proyek = (() => {
         t.tanggal_mulai ? el("small", { class: "task-start-sub" }, "Mulai " + formatTanggalPendek(t.tanggal_mulai)) : null),
       el("td", { "data-label": "Progres" }, progres(t.persen, t.judul)),
       el("td", { "data-label": "Status" }, badge(s.label, s.kelas, s.ikon)),
-      el("td", { class: "aksi-sel", "data-label": "Aksi" }, bProgres, bDiskusi, bRiwayat, bUbah));
+      el("td", { class: "aksi-sel", "data-label": "Aksi" }, bProgres, bDiskusi, bRiwayat, bUbah, bHapus));
 
     return [ringkas, detail];
   }
@@ -1560,7 +1769,9 @@ window.Proyek = (() => {
       { kunci: "sedang_dikerjakan", label: "Sedang dikerjakan", kelas: "badge-info", next: "selesai", nextLabel: "Selesai ✓" },
       { kunci: "selesai", label: "Selesai", kelas: "badge-success", next: "sedang_dikerjakan", nextLabel: "Buka lagi" },
     ];
+    const arsip = isArchived();
     const punyaTugasSendiri =
+      !arsip &&
       action !== "resources" &&
       user.role === "mahasiswa" &&
       tugasTampil.some((t) => t.pic_id === user.id);
@@ -1572,7 +1783,7 @@ window.Proyek = (() => {
       const cards = items.length
         ? items.map((t) => {
             const late = terlambat(t);
-            const milikSendiri = action !== "resources" && user.role === "mahasiswa" && user.id === t.pic_id;
+            const milikSendiri = !arsip && action !== "resources" && user.role === "mahasiswa" && user.id === t.pic_id;
             const sedangSimpan = kanbanBusyIds.has(t.id);
 
             const btnDetail = el("button", { type: "button", class: "btn btn-quiet btn-sm" }, "Detail & Progres", UI.ikon("arrow-right"));
@@ -1698,7 +1909,7 @@ window.Proyek = (() => {
       });
       let tombolTambah = null;
       let tombolBantuAi = null;
-      if (ketua) {
+      if (ketua && !isArchived()) {
         tombolBantuAi = el("button", { type: "button", class: "btn btn-secondary btn-sm", id: "btnBantuBagiTugas" }, "Bantu bagi tugas");
         tombolBantuAi.addEventListener("click", bukaDialogAiTugas);
         tombolTambah = el("button", { type: "button", class: "btn btn-primary btn-sm" }, UI.ikon("plus"), "Tambah tugas");
@@ -1815,11 +2026,18 @@ window.Proyek = (() => {
   const tabAnggota = {
     boleh: () => true,
     render(panel) {
-      const ketua = ctx.project.peran_proyek === "ketua";
+      const arsip = isArchived();
+      const ketua = ctx.project.peran_proyek === "ketua" && !arsip;
+      const kandidatKetuaLain = ctx.anggota.filter((a) => a.peran_proyek !== "ketua");
       let tombolTambah = null;
+      let tombolAlihKetua = null;
       if (ketua) {
         tombolTambah = el("button", { type: "button", class: "btn btn-primary btn-sm" }, UI.ikon("plus"), "Tambah anggota");
         tombolTambah.addEventListener("click", bukaDialogAnggota);
+        if (kandidatKetuaLain.length > 0) {
+          tombolAlihKetua = el("button", { type: "button", class: "btn btn-secondary btn-sm", id: "btnBukaAlihKetua" }, "Serahkan ketua");
+          tombolAlihKetua.addEventListener("click", () => bukaDialogAlihKetua(null));
+        }
       }
       const baris = ctx.anggota.map((a) => {
         const avTone = typeof UI.avatarTone === "function" ? UI.avatarTone(a.nama) : "";
@@ -1833,13 +2051,32 @@ window.Proyek = (() => {
         } else {
           av.textContent = inisial(a.nama);
         }
+        const aksiAnggota = [];
+        if (ketua && a.peran_proyek !== "ketua") {
+          const btnJadikanKetua = el("button", {
+            type: "button",
+            class: "btn btn-quiet btn-sm",
+            "aria-label": `Jadikan ${a.nama} ketua proyek`,
+          }, "Jadikan ketua");
+          btnJadikanKetua.addEventListener("click", () => bukaDialogAlihKetua(a.id));
+          const btnKeluarkan = el("button", {
+            type: "button",
+            class: "btn btn-quiet btn-danger btn-sm",
+            "aria-label": `Keluarkan ${a.nama} dari proyek`,
+          }, "Keluarkan");
+          btnKeluarkan.addEventListener("click", () => bukaDialogKeluarkanAnggota(a));
+          aksiAnggota.push(btnJadikanKetua, btnKeluarkan);
+        }
         return el("div", { class: "member-row" },
           av,
           el("div", { class: "member-info" }, el("strong", {}, a.nama), el("small", {}, a.email)),
-          badge(LABEL_PERAN[a.peran_proyek] || a.peran_proyek, a.peran_proyek === "ketua" ? "badge-primary" : ""));
+          badge(LABEL_PERAN[a.peran_proyek] || a.peran_proyek, a.peran_proyek === "ketua" ? "badge-primary" : ""),
+          aksiAnggota.length ? el("div", { class: "member-actions" }, ...aksiAnggota) : null);
       });
       const anak = [
-        el("div", { class: "panel-toolbar" }, el("h2", {}, `Anggota (${ctx.anggota.length})`), tombolTambah),
+        el("div", { class: "panel-toolbar" },
+          el("h2", {}, `Anggota (${ctx.anggota.length})`),
+          (tombolAlihKetua || tombolTambah) ? el("div", { class: "aksi" }, tombolAlihKetua, tombolTambah) : null),
       ];
       if (ketua) anak.push(kartuUndanganKetua(panel));
       anak.push(el("div", { class: "member-list" }, ...baris));
@@ -1943,11 +2180,78 @@ window.Proyek = (() => {
   const simpanTugas = $("simpanTugas");
   const tugasRoadmapDetails = $("tugasRoadmapDetails");
   const daftarTahapProyek = $("daftarTahapProyek");
+  const tugasSubtaskInput = $("tugasSubtaskInput");
+  const tugasSubtaskList = $("tugasSubtaskList");
+  const btnTambahSubtaskTugas = $("btnTambahSubtaskTugas");
   let editId = null;
+  let draftSubtasks = [];
+
+  function renderDraftSubtasks() {
+    if (!tugasSubtaskList) return;
+    if (!draftSubtasks.length) {
+      tugasSubtaskList.replaceChildren();
+      return;
+    }
+    tugasSubtaskList.replaceChildren(
+      ...draftSubtasks.map((st, idx) => {
+        const cb = el("input", {
+          type: "checkbox",
+          ...(st.selesai ? { checked: "" } : {}),
+          "aria-label": `Tandai selesai: ${st.teks}`,
+        });
+        cb.addEventListener("change", () => {
+          st.selesai = cb.checked;
+        });
+        const btnDel = el("button", {
+          type: "button",
+          class: "icon-btn",
+          "aria-label": `Hapus subtask ${st.teks}`,
+        }, UI.ikon("x"));
+        btnDel.addEventListener("click", () => {
+          draftSubtasks.splice(idx, 1);
+          renderDraftSubtasks();
+        });
+        return el("li", { class: "subtask-editor-item" },
+          el("label", { class: "subtask-editor-label" }, cb, el("span", {}, st.teks)),
+          btnDel);
+      })
+    );
+  }
+
+  function tambahDraftSubtask() {
+    if (!tugasSubtaskInput) return;
+    const teks = tugasSubtaskInput.value.replace(/\s+/g, " ").trim();
+    if (!teks) return;
+    if (draftSubtasks.length >= 20) {
+      UI.toast("Maksimal 20 subtask per tugas.", "warning");
+      return;
+    }
+    draftSubtasks.push({ id: `st-${Date.now()}-${draftSubtasks.length + 1}`, teks: teks.slice(0, 160), selesai: false });
+    tugasSubtaskInput.value = "";
+    renderDraftSubtasks();
+    tugasSubtaskInput.focus();
+  }
+
+  if (btnTambahSubtaskTugas) {
+    btnTambahSubtaskTugas.addEventListener("click", tambahDraftSubtask);
+  }
+  if (tugasSubtaskInput) {
+    tugasSubtaskInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        tambahDraftSubtask();
+      }
+    });
+  }
 
   function bukaDialogTugas(t) {
     editId = t ? t.id : null;
+    draftSubtasks = t && Array.isArray(t.subtasks)
+      ? t.subtasks.map((s, idx) => ({ id: s.id || `st-${idx + 1}`, teks: String(s.teks || ""), selesai: Boolean(s.selesai) }))
+      : [];
     formTugas.reset();
+    if (tugasSubtaskInput) tugasSubtaskInput.value = "";
+    renderDraftSubtasks();
     UI.bersihkanGalat(formTugas);
     pesanTugas.replaceChildren();
     formTugas.elements.pic_id.replaceChildren(
@@ -2025,6 +2329,10 @@ window.Proyek = (() => {
       return;
     }
 
+    if (tugasSubtaskInput && tugasSubtaskInput.value.trim()) {
+      tambahDraftSubtask();
+    }
+
     const payload = {
       judul: data.judul,
       deskripsi: data.deskripsi,
@@ -2035,6 +2343,7 @@ window.Proyek = (() => {
       urutan_tahap: urutanNum,
       tanggal_mulai: mulaiStr,
       prasyarat_tahap: parsedDeps || [],
+      subtasks: draftSubtasks.map((s) => ({ id: s.id, teks: s.teks, selesai: Boolean(s.selesai) })),
     };
 
     UI.sibuk(simpanTugas, true);
@@ -2851,6 +3160,12 @@ window.Proyek = (() => {
             pesanAiTugas.replaceChildren(alertGalat(`Tugas #${i + 1}: Prasyarat tahap harus merujuk tahap sebelumnya.`));
             return;
           }
+          const langkahSubtasks = Array.isArray(item.langkah)
+            ? item.langkah
+                .map((s, idx) => ({ id: `st-${idx + 1}`, teks: String(s || "").trim().slice(0, 160), selesai: false }))
+                .filter((s) => s.teks)
+                .slice(0, 20)
+            : [];
           payload.push({
             judul,
             deskripsi: String(item.deskripsi || "").trim(),
@@ -2861,6 +3176,7 @@ window.Proyek = (() => {
             urutan_tahap: urutanNum,
             tanggal_mulai: mulaiStr,
             prasyarat_tahap: parsedDeps,
+            subtasks: langkahSubtasks,
           });
         }
 
@@ -3128,6 +3444,226 @@ window.Proyek = (() => {
       UI.sibuk(simpanAnggota, false);
     }
   });
+
+  // ---------- Arsip, Keluar Proyek, Ekspor .ics, Keluarkan Anggota, Alih Ketua ----------
+  const btnArsipProyekEl = $("btnArsipProyek");
+  if (btnArsipProyekEl) {
+    btnArsipProyekEl.addEventListener("click", async () => {
+      const arsip = isArchived();
+      const ok = await UI.konfirmasi({
+        judul: arsip ? "Buka kembali arsip proyek?" : "Arsipkan proyek ini?",
+        pesan: arsip
+          ? "Proyek akan kembali aktif dan tugas, progres, anggota, serta penilaian bisa diubah lagi."
+          : "Proyek akan dikunci menjadi hanya-baca (portofolio & riwayat nilai tetap tersimpan). Kode undangan aktif akan dinonaktifkan.",
+        labelYa: arsip ? "Ya, buka kembali" : "Ya, arsipkan proyek",
+        bahaya: false,
+      });
+      if (!ok) return;
+      UI.sibuk(btnArsipProyekEl, true);
+      try {
+        const res = await api(`/api/projects/${id}/archive`, {
+          method: "PATCH",
+          body: { archived: !arsip },
+        });
+        try { sessionStorage.removeItem("kontribusiq-dashboard-cache"); } catch {}
+        UI.toast(res.message || (arsip ? "Proyek dibuka kembali." : "Proyek diarsipkan."), "success");
+        await muatUtama();
+      } catch (err) {
+        UI.toast(err.message || "Gagal memperbarui status arsip proyek.", "error");
+      } finally {
+        UI.sibuk(btnArsipProyekEl, false);
+      }
+    });
+  }
+
+  const btnKeluarProyekEl = $("btnKeluarProyek");
+  if (btnKeluarProyekEl) {
+    btnKeluarProyekEl.addEventListener("click", async () => {
+      const tugasAktifSaya = ctx.tugas.filter((t) => t.pic_id === user.id && t.status !== "selesai");
+      if (tugasAktifSaya.length > 0) {
+        UI.toast(
+          `Kamu masih menjadi PIC pada ${tugasAktifSaya.length} tugas aktif. Minta ketua mengalihkan PIC terlebih dahulu sebelum keluar.`,
+          "warning"
+        );
+        return;
+      }
+      const ok = await UI.konfirmasi({
+        judul: "Keluar dari proyek ini?",
+        pesan: `Kamu akan keluar dari proyek "${ctx.project ? ctx.project.nama : ""}" dan tidak lagi memiliki akses ke proyek ini.`,
+        labelYa: "Ya, keluar proyek",
+        bahaya: true,
+      });
+      if (!ok) return;
+      UI.sibuk(btnKeluarProyekEl, true);
+      try {
+        await api(`/api/projects/${id}/members/me`, { method: "DELETE" });
+        try { sessionStorage.removeItem("kontribusiq-dashboard-cache"); } catch {}
+        UI.toast("Berhasil keluar dari proyek.", "success");
+        location.replace("/proyek-saya.html");
+      } catch (err) {
+        UI.toast(err.message || "Gagal keluar dari proyek.", "error");
+        UI.sibuk(btnKeluarProyekEl, false);
+      }
+    });
+  }
+
+  const btnEksporIcsProyekEl = $("btnEksporIcsProyek");
+  if (btnEksporIcsProyekEl) {
+    btnEksporIcsProyekEl.addEventListener("click", () => {
+      if (!window.K || typeof K.eksporIcs !== "function") {
+        UI.toast("Fitur ekspor kalender tidak tersedia.", "error");
+        return;
+      }
+      const events = [];
+      if (ctx.project && ctx.project.deadline) {
+        events.push({
+          uid: `proj-${ctx.project.id}-deadline`,
+          tanggal: ctx.project.deadline,
+          judul: `[Proyek] ${ctx.project.nama}`,
+          deskripsi: ctx.project.deskripsi || `Deadline proyek ${ctx.project.nama}`,
+        });
+      }
+      for (const t of ctx.tugas) {
+        if (!t.deadline) continue;
+        events.push({
+          uid: `proj-${ctx.project.id}-task-${t.id}`,
+          tanggal: t.deadline,
+          judul: `[${ctx.project.nama}] ${t.judul}`,
+          deskripsi: `PIC: ${t.pic_nama} · Bobot: ${t.bobot} · Status: ${(STATUS_TUGAS[t.status] && STATUS_TUGAS[t.status].label) || t.status}`,
+        });
+      }
+      if (!events.length) {
+        UI.toast("Belum ada tanggal deadline untuk diekspor.", "info");
+        return;
+      }
+      const slug = String(ctx.project.nama || "proyek").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32) || "proyek";
+      K.eksporIcs(`jadwal-${slug}.ics`, events);
+      UI.toast(`${events.length} jadwal deadline diekspor ke file .ics.`, "success");
+    });
+  }
+
+  const dlgKeluarkan = $("dlgKeluarkanAnggota");
+  const formKeluarkan = $("formKeluarkanAnggota");
+  const pesanKeluarkan = $("pesanKeluarkan");
+  const simpanKeluarkan = $("simpanKeluarkan");
+  const blokAlihPic = $("blokAlihPicKeluarkan");
+  const daftarTugasKeluarkan = $("daftarTugasKeluarkan");
+  const selectPenggantiPic = $("selectPenggantiPic");
+  let targetAnggotaKeluar = null;
+
+  function bukaDialogKeluarkanAnggota(anggota) {
+    if (!dlgKeluarkan || !formKeluarkan) return;
+    targetAnggotaKeluar = anggota;
+    pesanKeluarkan.replaceChildren();
+    const tugasAktif = ctx.tugas.filter((t) => t.pic_id === anggota.id && t.status !== "selesai");
+    $("infoKeluarkan").textContent = `Yakin ingin mengeluarkan ${anggota.nama} (${anggota.email}) dari proyek ini?`;
+    if (tugasAktif.length > 0) {
+      blokAlihPic.hidden = false;
+      $("ringkasanTugasKeluarkan").textContent = `${anggota.nama} masih menjadi PIC untuk ${tugasAktif.length} tugas aktif. Pilih pengganti PIC sebelum mengeluarkan.`;
+      daftarTugasKeluarkan.replaceChildren(
+        ...tugasAktif.map((t) => el("li", {}, `${t.judul} (${t.persen}%)`))
+      );
+      const kandidat = ctx.anggota.filter((a) => a.id !== anggota.id);
+      selectPenggantiPic.replaceChildren(
+        ...kandidat.map((k) => el("option", { value: String(k.id) }, `${k.nama}${k.peran_proyek === "ketua" ? " (Ketua)" : ""}`))
+      );
+      selectPenggantiPic.required = true;
+    } else {
+      blokAlihPic.hidden = true;
+      daftarTugasKeluarkan.replaceChildren();
+      selectPenggantiPic.replaceChildren();
+      selectPenggantiPic.required = false;
+    }
+    dlgKeluarkan.showModal();
+  }
+
+  if (dlgKeluarkan && formKeluarkan) {
+    UI.pasangDialog(dlgKeluarkan);
+    $("batalKeluarkan").addEventListener("click", () => dlgKeluarkan.close());
+    $("tutupKeluarkan").addEventListener("click", () => dlgKeluarkan.close());
+    formKeluarkan.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!targetAnggotaKeluar) return;
+      pesanKeluarkan.replaceChildren();
+      const body = {};
+      if (!blokAlihPic.hidden) {
+        if (!selectPenggantiPic.value) {
+          alertDi(pesanKeluarkan, "Pilih PIC pengganti terlebih dahulu.");
+          return;
+        }
+        body.reassign_to = Number(selectPenggantiPic.value);
+      }
+      UI.sibuk(simpanKeluarkan, true);
+      try {
+        const res = await api(`/api/projects/${id}/members/${targetAnggotaKeluar.id}`, {
+          method: "DELETE",
+          body,
+        });
+        dlgKeluarkan.close();
+        const extra = res.reassigned_tasks ? ` (${res.reassigned_tasks} tugas dialihkan)` : "";
+        UI.toast(`${targetAnggotaKeluar.nama} dikeluarkan dari proyek${extra}.`, "success");
+        await muatUtama();
+      } catch (err) {
+        alertDi(pesanKeluarkan, err.message);
+      } finally {
+        UI.sibuk(simpanKeluarkan, false);
+      }
+    });
+  }
+
+  const dlgAlihKetua = $("dlgAlihKetua");
+  const formAlihKetua = $("formAlihKetua");
+  const pesanAlihKetua = $("pesanAlihKetua");
+  const simpanAlihKetua = $("simpanAlihKetua");
+  const selectKetuaBaru = $("selectKetuaBaru");
+
+  function bukaDialogAlihKetua(preselectId) {
+    if (!dlgAlihKetua || !formAlihKetua || !selectKetuaBaru) return;
+    pesanAlihKetua.replaceChildren();
+    const kandidat = ctx.anggota.filter((a) => a.peran_proyek !== "ketua");
+    if (!kandidat.length) {
+      UI.toast("Tambahkan anggota lain terlebih dahulu sebelum mengalihkan ketua.", "info");
+      return;
+    }
+    selectKetuaBaru.replaceChildren(
+      el("option", { value: "" }, "Pilih ketua pengganti..."),
+      ...kandidat.map((k) => el("option", { value: String(k.id) }, `${k.nama} (${k.email})`))
+    );
+    if (preselectId) selectKetuaBaru.value = String(preselectId);
+    dlgAlihKetua.showModal();
+    selectKetuaBaru.focus();
+  }
+
+  if (dlgAlihKetua && formAlihKetua) {
+    UI.pasangDialog(dlgAlihKetua);
+    $("batalAlihKetua").addEventListener("click", () => dlgAlihKetua.close());
+    $("tutupAlihKetua").addEventListener("click", () => dlgAlihKetua.close());
+    formAlihKetua.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      pesanAlihKetua.replaceChildren();
+      const newLeaderId = Number(selectKetuaBaru.value);
+      if (!newLeaderId) {
+        alertDi(pesanAlihKetua, "Pilih anggota yang akan menjadi ketua baru.");
+        selectKetuaBaru.focus();
+        return;
+      }
+      UI.sibuk(simpanAlihKetua, true);
+      try {
+        const res = await api(`/api/projects/${id}/leader`, {
+          method: "PATCH",
+          body: { new_leader_id: newLeaderId },
+        });
+        dlgAlihKetua.close();
+        try { sessionStorage.removeItem("kontribusiq-dashboard-cache"); } catch {}
+        UI.toast(`Jabatan ketua dialihkan ke ${res.leader.nama}.`, "success");
+        await muatUtama();
+      } catch (err) {
+        alertDi(pesanAlihKetua, err.message);
+      } finally {
+        UI.sibuk(simpanAlihKetua, false);
+      }
+    });
+  }
 
   // ---------- Mulai ----------
   async function mulai() {

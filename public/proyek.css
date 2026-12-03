@@ -1666,3 +1666,309 @@ body.is-kanban-dragging * {
     justify-content: flex-start;
   }
 }
+
+/* ---------- Aksi Header, Arsip, Anggota, Subtask, Bukti & Rubrik ---------- */
+.proj-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+.proj-archive-banner {
+  margin-top: var(--s-3);
+}
+.member-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1);
+  margin-left: auto;
+}
+.member-task-preview {
+  margin: var(--s-2) 0 var(--s-3);
+  padding-left: var(--s-4);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  display: grid;
+  gap: 4px;
+}
+
+/* Subtask editor & checklist tugas kelompok */
+.subtask-editor-row {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+}
+.subtask-editor-row .input {
+  flex: 1 1 auto;
+}
+.subtask-editor-list {
+  list-style: none;
+  margin: var(--s-2) 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.subtask-editor-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  padding: 6px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  font-size: var(--fs-sm);
+}
+.subtask-editor-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  cursor: pointer;
+}
+.task-subtask-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  width: fit-content;
+}
+.task-subtask-card {
+  margin-bottom: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  display: grid;
+  gap: var(--s-2);
+}
+.task-subtask-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.task-subtask-item {
+  display: flex;
+  align-items: flex-start;
+}
+.task-subtask-label {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  font-size: var(--fs-sm);
+  color: var(--text);
+  cursor: pointer;
+}
+.task-subtask-cb {
+  margin-top: 3px;
+  flex: 0 0 auto;
+}
+.task-subtask-text.is-done {
+  text-decoration: line-through;
+  color: var(--text-2);
+}
+
+/* Pratinjau PDF & kartu tautan bukti */
+.file-preview-pdf {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--primary);
+}
+.file-preview-pdf .icon {
+  width: 1rem;
+  height: 1rem;
+}
+.proof-doc-card,
+.proof-link-card {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  margin: var(--s-2) 0;
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.proof-doc-card:hover,
+.proof-link-card:hover {
+  border-color: var(--primary);
+  background: var(--surface-2);
+}
+.proof-doc-icon,
+.proof-link-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--primary);
+  flex: 0 0 auto;
+}
+.proof-doc-body,
+.proof-link-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.proof-doc-body strong,
+.proof-link-title {
+  font-size: var(--fs-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.proof-doc-body small,
+.proof-link-host {
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+.proof-link-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+.proof-link-provider {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--primary);
+}
+
+/* Rubrik peer rating & catatan anonim */
+.rubrik-card {
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-4);
+  align-items: stretch;
+}
+.rubrik-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+.rubrik-list {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-2) 0;
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.rubrik-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+.rubrik-meta {
+  display: grid;
+  gap: 2px;
+  min-width: 12rem;
+  flex: 1 1 14rem;
+}
+.rubrik-label {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+.rubrik-desc {
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+.rubrik-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.rubrik-val {
+  min-width: 2.2rem;
+  text-align: right;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text-2);
+}
+.rubrik-note-box {
+  display: grid;
+  gap: 6px;
+}
+.rubrik-note-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+.rubrik-char-count {
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+.rubrik-textarea {
+  resize: vertical;
+  min-height: 3.5rem;
+}
+.rubrik-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.rubrik-pill {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+}
+.anon-notes-box {
+  margin-top: var(--s-2);
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  display: grid;
+  gap: 4px;
+}
+.anon-notes-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text-2);
+}
+.anon-notes-label .icon {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+.anon-notes-list {
+  margin: 0;
+  padding-left: var(--s-4);
+  font-size: var(--fs-xs);
+  color: var(--text);
+  display: grid;
+  gap: 4px;
+}

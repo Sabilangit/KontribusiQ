@@ -5,15 +5,25 @@ const path = require("path");
 const cloudinaryStorage = require("./cloudinary-storage");
 const store = require("./store");
 const { createRequireLogin } = require("./auth-middleware");
-const { getProjectAccess, isStudentRole } = require("./access");
-const { isSafeHttpUrl, readString, readIntInRange, detectImageFormat } = require("./security");
+const { getProjectAccess, isStudentRole, isProjectArchived, ARCHIVED_PROJECT_ERROR } = require("./access");
+const {
+  isSafeHttpUrl,
+  readString,
+  readIntInRange,
+  detectProofFileFormat,
+  sanitizeFilename,
+  analyzeProofUrl,
+} = require("./security");
 const { deriveTaskProgress } = require("./skor");
 const { createAppLimiters } = require("./rate-limit");
+
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+const MAX_PDF_BYTES = 5 * 1024 * 1024;
 
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 2 * 1024 * 1024,
+    fileSize: MAX_PDF_BYTES,
     files: 1,
     fields: 10,
     fieldSize: 4096,
@@ -21,7 +31,7 @@ const upload = multer({
     headerPairs: 50,
   },
 });
-const MIME = { png: "image/png", jpg: "image/jpeg", webp: "image/webp" };
+const MIME = { png: "image/png", jpg: "image/jpeg", webp: "image/webp", pdf: "application/pdf" };
 const DUPLICATE_WINDOW_MS = 15000;
 
 function parseUtcMs(ts) {
@@ -67,6 +77,9 @@ function createRouter({
     if (!isStudentRole(req.user) || task.pic_id !== req.user.id) {
       return res.status(403).json({ error: "Hanya PIC tugas ini yang bisa mengirim progres." });
     }
+    if (isProjectArchived(akses.project)) {
+      return res.status(409).json({ error: ARCHIVED_PROJECT_ERROR });
+    }
     req.tugas = task;
     next();
   }
@@ -75,7 +88,7 @@ function createRouter({
     upload.single("screenshot")(req, res, (err) => {
       if (err) {
         if (err.code === "LIMIT_FILE_SIZE") {
-          return res.status(400).json({ error: "Ukuran screenshot maksimal 2 MB." });
+          return res.status(400).json({ error: "Ukuran berkas bukti maksimal 5 MB (gambar maks. 2 MB, PDF maks. 5 MB)." });
         }
         if (["LIMIT_FIELD_VALUE", "LIMIT_FIELD_COUNT", "LIMIT_PART_COUNT", "LIMIT_FIELD_KEY"].includes(err.code)) {
           return res.status(400).json({ error: "Ukuran data formulir melebihi batas." });
@@ -119,14 +132,24 @@ function createRouter({
 
     let cloudinaryId = null;
     let screenshotFormat = null;
+    let resourceType = "image";
+    let proofFileName = null;
     let preloadedLogs = null;
     if (req.file) {
-      const extension = detectImageFormat(req.file.buffer);
+      const extension = detectProofFileFormat(req.file.buffer);
       if (!extension) {
-        return res.status(400).json({ error: "Screenshot harus berupa gambar PNG, JPG, atau WEBP." });
+        return res.status(400).json({ error: "Lampiran bukti harus berupa gambar PNG/JPG/WEBP atau dokumen PDF." });
+      }
+      if (extension !== "pdf" && req.file.buffer.length > MAX_IMAGE_BYTES) {
+        return res.status(400).json({ error: "Ukuran screenshot gambar maksimal 2 MB." });
       }
       screenshotFormat = extension;
-      cloudinaryId = `progress/${crypto.randomBytes(16).toString("hex")}`;
+      resourceType = extension === "pdf" ? "raw" : "image";
+      proofFileName = extension === "pdf" ? sanitizeFilename(req.file.originalname, "pdf") : null;
+      cloudinaryId =
+        extension === "pdf"
+          ? `progress/doc-${crypto.randomBytes(16).toString("hex")}.pdf`
+          : `progress/${crypto.randomBytes(16).toString("hex")}`;
     } else {
       const existingLogs = await list("progress_logs", [["task_id", "==", task.id]]);
       preloadedLogs = existingLogs;
@@ -156,13 +179,17 @@ function createRouter({
     }
 
     let uploadedId = null;
+    let uploadedResourceType = resourceType;
     if (cloudinaryId) {
-      const uploaded = await storage.upload(req.file.buffer, {
+      const uploadOpts = {
         publicId: cloudinaryId,
         format: screenshotFormat,
-      });
+      };
+      if (resourceType === "raw") uploadOpts.resourceType = "raw";
+      const uploaded = await storage.upload(req.file.buffer, uploadOpts);
       uploadedId = uploaded.publicId;
       screenshotFormat = uploaded.format || screenshotFormat;
+      uploadedResourceType = uploaded.resourceType || resourceType;
     }
 
     const created_at = now();
@@ -175,21 +202,35 @@ function createRouter({
       bukti_url: rawProof || null,
       bukti_file: uploadedId,
       bukti_format: screenshotFormat,
+      bukti_resource_type: uploadedId ? uploadedResourceType : null,
+      bukti_nama: proofFileName,
       created_at,
     };
     let id;
     try {
       id = await transaction(async (tx) => {
+        const projectRef = ref("projects", task.project_id);
         const counterRef = ref("_meta", "counter_progress_logs");
         const taskRef = ref("tasks", task.id);
         const actorRef = ref("users", req.user.id);
         const memberRef = ref("project_members", memberKey(task.project_id, req.user.id));
-        const [counter, currentTask, actorSnap, memberSnap] = await Promise.all([
+        const [projectSnap, counter, currentTask, actorSnap, memberSnap] = await Promise.all([
+          tx.get(projectRef),
           tx.get(counterRef),
           tx.get(taskRef),
           tx.get(actorRef),
           tx.get(memberRef),
         ]);
+        if (!projectSnap.exists) {
+          const err = new Error("Proyek tidak ditemukan.");
+          err.status = 404;
+          throw err;
+        }
+        if (isProjectArchived(projectSnap.data())) {
+          const err = new Error(ARCHIVED_PROJECT_ERROR);
+          err.status = 409;
+          throw err;
+        }
         if (!currentTask.exists) {
           const err = new Error("Tugas tidak ditemukan saat menyimpan progres.");
           err.status = 404;
@@ -232,9 +273,13 @@ function createRouter({
     } catch (error) {
       if (uploadedId) {
         try {
-          await storage.destroy(uploadedId);
+          if (uploadedResourceType === "raw") {
+            await storage.destroy(uploadedId, { resourceType: "raw" });
+          } else {
+            await storage.destroy(uploadedId);
+          }
         } catch (cleanupError) {
-          console.error("Gagal membersihkan screenshot setelah progres gagal disimpan.", cleanupError);
+          console.error("Gagal membersihkan berkas bukti setelah progres gagal disimpan.", cleanupError);
         }
       }
       if (error.status) return res.status(error.status).json({ error: error.message });
@@ -247,7 +292,11 @@ function createRouter({
         persen: percent,
         catatan,
         bukti_url: rawProof || null,
+        bukti_meta: analyzeProofUrl(rawProof),
         ada_screenshot: Boolean(uploadedId),
+        bukti_jenis: uploadedId ? (screenshotFormat === "pdf" ? "pdf" : "image") : null,
+        bukti_format: screenshotFormat,
+        bukti_nama: proofFileName,
         created_at,
       },
       tugas: { id: task.id, status: nextStatus, persen: percent },
@@ -268,15 +317,22 @@ function createRouter({
     const userMap = await getMany("users", logs.map((l) => l.user_id));
     const progres = logs
       .sort((a, b) => b.id - a.id)
-      .map((log) => ({
-        id: log.id,
-        persen: log.persen,
-        catatan: log.catatan,
-        bukti_url: log.bukti_url,
-        ada_screenshot: Boolean(log.bukti_file),
-        created_at: log.created_at,
-        pengirim: userMap.get(log.user_id)?.nama || "?",
-      }));
+      .map((log) => {
+        const format = log.bukti_format || (log.bukti_file ? path.extname(log.bukti_file).slice(1).toLowerCase() : null);
+        return {
+          id: log.id,
+          persen: log.persen,
+          catatan: log.catatan,
+          bukti_url: log.bukti_url,
+          bukti_meta: analyzeProofUrl(log.bukti_url),
+          ada_screenshot: Boolean(log.bukti_file),
+          bukti_jenis: log.bukti_file ? (format === "pdf" ? "pdf" : "image") : null,
+          bukti_format: format || null,
+          bukti_nama: log.bukti_nama || null,
+          created_at: log.created_at,
+          pengirim: userMap.get(log.user_id)?.nama || "?",
+        };
+      });
     res.json({ progres });
   });
 
@@ -291,14 +347,22 @@ function createRouter({
       logId ? get("progress_logs", logId) : Promise.resolve(null),
     ]);
     if (!task || task.project_id !== akses.project.id || !log || log.task_id !== task.id || !log.bukti_file) {
-      return res.status(404).json({ error: "Screenshot tidak ditemukan." });
+      return res.status(404).json({ error: "Berkas bukti tidak ditemukan." });
     }
 
-    const format = log.bukti_format || path.extname(log.bukti_file).slice(1);
-    const file = await storage.download(log.bukti_file, format);
-    if (!file) return res.status(404).json({ error: "Screenshot tidak ditemukan." });
+    const format = (log.bukti_format || path.extname(log.bukti_file).slice(1) || "").toLowerCase();
+    const resType = log.bukti_resource_type || (format === "pdf" ? "raw" : "image");
+    const file =
+      resType === "raw"
+        ? await storage.download(log.bukti_file, format, { resourceType: "raw" })
+        : await storage.download(log.bukti_file, format);
+    if (!file) return res.status(404).json({ error: "Berkas bukti tidak ditemukan." });
 
     res.setHeader("Content-Type", MIME[format] || "application/octet-stream");
+    if (format === "pdf") {
+      const safeName = sanitizeFilename(log.bukti_nama || `bukti-${log.id}.pdf`, "pdf");
+      res.setHeader("Content-Disposition", `inline; filename="${safeName}"`);
+    }
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Cache-Control", "private, no-store");
     res.on("close", () => {
