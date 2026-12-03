@@ -9,7 +9,52 @@ const defaultAiPlanner = require("./ai-planner");
 const MAX_PROJECT_TASKS = 200;
 const MAX_TASK_COMMENTS = 200;
 const MAX_BATCH_TASKS = 15;
-const LABEL = { judul: "judul", deskripsi: "deskripsi", pic_id: "PIC", bobot: "bobot", deadline: "deadline" };
+const LABEL = {
+  judul: "judul",
+  deskripsi: "deskripsi",
+  pic_id: "PIC",
+  bobot: "bobot",
+  deadline: "deadline",
+  tahap: "tahap",
+  urutan_tahap: "urutan tahap",
+  tanggal_mulai: "tanggal mulai",
+  prasyarat_tahap: "prasyarat tahap",
+};
+
+function parsePrasyaratInput(raw) {
+  if (raw === null || raw === "") return { ok: true, value: [] };
+  let items;
+  if (Array.isArray(raw)) {
+    items = raw;
+  } else if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!trimmed) return { ok: true, value: [] };
+    items = trimmed.split(",").map((s) => s.trim()).filter(Boolean);
+  } else {
+    return { ok: false, error: "Format prasyarat tahap tidak valid." };
+  }
+  const unique = new Set();
+  for (const item of items) {
+    const n = readIntInRange(item, 1, 15);
+    if (n === null) {
+      return { ok: false, error: "Prasyarat tahap harus berupa nomor tahap 1 sampai 15." };
+    }
+    unique.add(n);
+    if (unique.size > 5) {
+      return { ok: false, error: "Maksimal 5 prasyarat tahap per tugas." };
+    }
+  }
+  return { ok: true, value: [...unique].sort((a, b) => a - b) };
+}
+
+function sameFieldValue(key, a, b) {
+  if (key === "prasyarat_tahap") {
+    const left = Array.isArray(a) ? a : [];
+    const right = Array.isArray(b) ? b : [];
+    return left.length === right.length && left.every((val, idx) => val === right[idx]);
+  }
+  return (a ?? null) === (b ?? null);
+}
 
 function buildUserAvatarUrl(user) {
   if (!user || !user.avatar_cloudinary_id) return null;
@@ -83,6 +128,44 @@ function createRouter({
         return { error: "Deadline harus berformat YYYY-MM-DD." };
       }
       hasil.deadline = deadline;
+    }
+    if (src.tahap !== undefined) {
+      const tahapRes = readString(src.tahap);
+      if (!tahapRes.ok) return { error: "Format nama tahap tidak valid." };
+      const tahap = tahapRes.value.trim();
+      if (tahap.length > 60) return { error: "Nama tahap maksimal 60 karakter." };
+      hasil.tahap = tahap || null;
+    }
+    if (src.urutan_tahap !== undefined) {
+      if (src.urutan_tahap === null || (typeof src.urutan_tahap === "string" && src.urutan_tahap.trim() === "")) {
+        hasil.urutan_tahap = null;
+      } else {
+        const urutan = readIntInRange(src.urutan_tahap, 1, 15);
+        if (urutan === null) {
+          return { error: "Urutan tahap harus bilangan bulat 1 sampai 15." };
+        }
+        hasil.urutan_tahap = urutan;
+      }
+    }
+    if (src.tanggal_mulai !== undefined) {
+      const startRes = readString(src.tanggal_mulai);
+      if (!startRes.ok) return { error: "Format tanggal mulai tidak valid." };
+      const tanggalMulai = startRes.value.trim() ? startRes.value.trim() : null;
+      if (tanggalMulai && !isValidCalendarDate(tanggalMulai)) {
+        return { error: "Tanggal mulai harus berformat YYYY-MM-DD." };
+      }
+      hasil.tanggal_mulai = tanggalMulai;
+    }
+    if (src.prasyarat_tahap !== undefined) {
+      const parsedDeps = parsePrasyaratInput(src.prasyarat_tahap);
+      if (!parsedDeps.ok) return { error: parsedDeps.error };
+      hasil.prasyarat_tahap = parsedDeps.value;
+    }
+    if (hasil.tanggal_mulai && hasil.deadline && hasil.tanggal_mulai > hasil.deadline) {
+      return { error: "Tanggal mulai tidak boleh melewati deadline." };
+    }
+    if (hasil.urutan_tahap && Array.isArray(hasil.prasyarat_tahap) && hasil.prasyarat_tahap.some((p) => p >= hasil.urutan_tahap)) {
+      return { error: "Prasyarat tahap harus merujuk tahap sebelumnya." };
     }
     return { hasil };
   }
@@ -161,6 +244,10 @@ function createRouter({
         const taskData = {
           id,
           project_id: projectId,
+          tahap: null,
+          urutan_tahap: null,
+          tanggal_mulai: null,
+          prasyarat_tahap: [],
           ...values,
           status: "belum_dimulai",
           persen: 0,
@@ -198,9 +285,11 @@ function createRouter({
     if (!isStudentRole(req.user) || akses.peranProyek !== "ketua") {
       return res.status(403).json({ error: "Hanya ketua kelompok yang dapat menggunakan fitur bantu bagi tugas." });
     }
+    const rawStart = typeof req.query.tanggal_mulai === "string" ? req.query.tanggal_mulai.trim() : "";
+    const startDate = rawStart && isValidCalendarDate(rawStart) ? rawStart : todayDate();
     const existing = await list("tasks", [["project_id", "==", akses.project.id]]);
     const existingTitles = existing.map((t) => t.judul);
-    const templates = aiPlanner.getLocalTemplates(todayDate(), akses.project.deadline, existingTitles);
+    const templates = aiPlanner.getLocalTemplates(startDate, akses.project.deadline, existingTitles);
     res.json({
       ai_configured: typeof aiPlanner.isAiConfigured === "function" ? aiPlanner.isAiConfigured() : false,
       templates,
@@ -221,11 +310,16 @@ function createRouter({
     }
     const kedalamanRes = readString((req.body || {}).kedalaman);
     const gayaRes = readString((req.body || {}).gaya);
-    if (!kedalamanRes.ok || !gayaRes.ok) {
+    const startRes = readString((req.body || {}).tanggal_mulai);
+    if (!kedalamanRes.ok || !gayaRes.ok || !startRes.ok) {
       return res.status(400).json({ error: "Format opsi pembagian tugas tidak valid." });
     }
     const kedalaman = kedalamanRes.value.trim().toLowerCase() || "standar";
     const gaya = gayaRes.value.trim().toLowerCase() || "tahap";
+    const startDateInput = startRes.value.trim();
+    if (startDateInput && !isValidCalendarDate(startDateInput)) {
+      return res.status(400).json({ error: "Tanggal mulai harus berformat YYYY-MM-DD." });
+    }
 
     const promptText = deskRes.value.trim();
     if (promptText.length > defaultAiPlanner.MAX_PROMPT_CHARS) {
@@ -247,6 +341,7 @@ function createRouter({
         promptText,
         projectDeadline: akses.project.deadline || null,
         today: todayDate(),
+        startDate: startDateInput || todayDate(),
         existingTitles: existingTasks.map((t) => t.judul),
         memberCount: memberships.length || 1,
         kedalaman,
@@ -276,8 +371,9 @@ function createRouter({
     const judulRes = readString(body.judul);
     const deskRes = readString(body.deskripsi);
     const tahapRes = readString(body.tahap);
+    const startRes = readString(body.tanggal_mulai);
     const dlRes = readString(body.deadline);
-    if (!judulRes.ok || !deskRes.ok || !tahapRes.ok || !dlRes.ok) {
+    if (!judulRes.ok || !deskRes.ok || !tahapRes.ok || !startRes.ok || !dlRes.ok) {
       return res.status(400).json({ error: "Format data tugas yang akan dipecah tidak valid." });
     }
     const taskTitle = judulRes.value.trim();
@@ -287,6 +383,8 @@ function createRouter({
     const extraTitles = Array.isArray(body.existing_titles)
       ? body.existing_titles.filter((t) => typeof t === "string").slice(0, 15)
       : [];
+    const urutanTahap = readIntInRange(body.urutan_tahap, 1, 15);
+    const parsedDeps = body.prasyarat_tahap !== undefined ? parsePrasyaratInput(body.prasyarat_tahap) : { ok: true, value: [] };
 
     try {
       const splitRes = await aiPlanner.splitSingleTask({
@@ -294,7 +392,10 @@ function createRouter({
         taskTitle,
         taskDescription: deskRes.value.trim(),
         taskTahap: tahapRes.value.trim(),
+        taskUrutanTahap: urutanTahap,
+        taskPrasyaratTahap: parsedDeps.ok ? parsedDeps.value : [],
         taskBobot: Number(body.bobot) || 6,
+        taskStartDate: startRes.value.trim() || null,
         taskDeadline: dlRes.value.trim() || null,
         projectDeadline: akses.project.deadline || null,
         today: todayDate(),
@@ -327,6 +428,11 @@ function createRouter({
     if (rawItems.length > MAX_BATCH_TASKS) {
       return res.status(400).json({ error: `Maksimal ${MAX_BATCH_TASKS} tugas sekaligus.` });
     }
+    const ringkasanRes = readString((req.body || {}).roadmap_ringkasan);
+    if (!ringkasanRes.ok) {
+      return res.status(400).json({ error: "Format ringkasan alur roadmap tidak valid." });
+    }
+    const roadmapRingkasan = ringkasanRes.value.trim().slice(0, 300) || null;
 
     const validated = [];
     for (let i = 0; i < rawItems.length; i++) {
@@ -392,6 +498,10 @@ function createRouter({
           const taskData = {
             id,
             project_id: projectId,
+            tahap: null,
+            urutan_tahap: null,
+            tanggal_mulai: null,
+            prasyarat_tahap: [],
             ...values,
             status: "belum_dimulai",
             persen: 0,
@@ -413,6 +523,9 @@ function createRouter({
           out.push({ ...taskData, pic_nama: picUser.nama || "?", persen: 0 });
         }
 
+        if (roadmapRingkasan) {
+          tx.update(ref("projects", projectId), { roadmap_ringkasan: roadmapRingkasan });
+        }
         tx.set(ref("_meta", "counter_tasks"), { value: nextTaskId - 1 });
         tx.set(ref("_meta", "counter_task_history"), { value: nextHistId - 1 });
         return out;
@@ -492,10 +605,23 @@ function createRouter({
           throw httpError(404, "Tugas tidak ditemukan.");
         }
         const lama = taskSnap.data();
-        const perubahan = Object.entries(v.hasil).filter(([key, value]) => lama[key] !== value);
+        const perubahan = Object.entries(v.hasil).filter(([key, value]) => !sameFieldValue(key, lama[key], value));
         if (!perubahan.length) throw httpError(400, "Tidak ada perubahan.");
         if (lama.status === "selesai" && perubahan.some(([key]) => key === "bobot" || key === "deadline")) {
           throw httpError(409, "Bobot dan deadline tidak dapat diubah karena tugas sudah selesai.");
+        }
+
+        const mergedStart = v.hasil.tanggal_mulai !== undefined ? v.hasil.tanggal_mulai : (lama.tanggal_mulai || null);
+        const mergedDeadline = v.hasil.deadline !== undefined ? v.hasil.deadline : (lama.deadline || null);
+        if (mergedStart && mergedDeadline && mergedStart > mergedDeadline) {
+          throw httpError(400, "Tanggal mulai tidak boleh melewati deadline.");
+        }
+        const mergedUrutan = v.hasil.urutan_tahap !== undefined ? v.hasil.urutan_tahap : (lama.urutan_tahap || null);
+        const mergedDeps = v.hasil.prasyarat_tahap !== undefined
+          ? v.hasil.prasyarat_tahap
+          : (Array.isArray(lama.prasyarat_tahap) ? lama.prasyarat_tahap : []);
+        if (mergedUrutan && mergedDeps.some((p) => p >= mergedUrutan)) {
+          throw httpError(400, "Prasyarat tahap harus merujuk tahap sebelumnya.");
         }
 
         const picChanged = perubahan.some(([key]) => key === "pic_id");
@@ -531,6 +657,9 @@ function createRouter({
 
         const formatNilai = (field, val) => {
           if (val === null || val === undefined) return "";
+          if (field === "prasyarat_tahap") {
+            return Array.isArray(val) && val.length ? val.map((n) => `Tahap ${n}`).join(", ") : "";
+          }
           return field === "pic_id" ? userNames.get(val) || "?" : String(val);
         };
 

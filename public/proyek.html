@@ -144,6 +144,33 @@
             <input class="input" id="tugasDeadline" name="deadline" type="date">
           </div>
         </div>
+        <details class="task-roadmap-details" id="tugasRoadmapDetails">
+          <summary>Jadwal &amp; tahap roadmap <span class="opsional">(opsional)</span></summary>
+          <div class="task-roadmap-fields">
+            <div class="form-row">
+              <div class="field">
+                <label class="field-label" for="tugasTahap">Nama tahap</label>
+                <input class="input" id="tugasTahap" name="tahap" type="text" maxlength="60" list="daftarTahapProyek" placeholder="Mis. Riset &amp; Pengumpulan Data" autocomplete="off">
+                <datalist id="daftarTahapProyek"></datalist>
+              </div>
+              <div class="field">
+                <label class="field-label" for="tugasUrutanTahap">Urutan tahap (1–15)</label>
+                <input class="input" id="tugasUrutanTahap" name="urutan_tahap" type="number" min="1" max="15" inputmode="numeric" placeholder="Mis. 1">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label class="field-label" for="tugasMulai">Tanggal mulai</label>
+                <input class="input" id="tugasMulai" name="tanggal_mulai" type="date">
+              </div>
+              <div class="field">
+                <label class="field-label" for="tugasPrasyarat">Prasyarat tahap</label>
+                <input class="input" id="tugasPrasyarat" name="prasyarat_tahap" type="text" maxlength="30" placeholder="Mis. 1 atau 1, 2" autocomplete="off" aria-describedby="hintPrasyarat">
+                <p class="field-hint" id="hintPrasyarat">Nomor tahap sebelumnya, pisahkan koma.</p>
+              </div>
+            </div>
+          </div>
+        </details>
       </div>
       <div class="dialog-foot">
         <button class="btn btn-secondary" id="batalTugas" type="button">Batal</button>
@@ -209,10 +236,17 @@
               <button class="ai-chip-btn" type="button" data-gaya="modul" aria-pressed="false">Per Fitur / Modul</button>
             </div>
           </div>
+          <div class="ai-opt-group ai-opt-schedule">
+            <label class="ai-opt-label" for="aiStartDate">Tanggal mulai roadmap</label>
+            <div class="ai-date-row">
+              <input class="input input-sm" id="aiStartDate" type="date" aria-label="Tanggal mulai roadmap proyek">
+              <span class="ai-date-span" id="aiDateSpanNote"></span>
+            </div>
+          </div>
         </div>
 
         <div class="ai-gen-row">
-          <button class="btn btn-primary btn-sm" id="btnGenerateAi" type="button">Buat saran tugas (AI)</button>
+          <button class="btn btn-primary btn-sm" id="btnGenerateAi" type="button">Buat saran tugas &amp; roadmap (AI)</button>
           <span class="ai-status-note" id="aiStatusNote"></span>
         </div>
       </div>
@@ -225,12 +259,13 @@
       <div class="ai-draft-section" id="aiDraftSection" hidden>
         <div class="ai-draft-head">
           <div>
-            <strong id="aiDraftTitle">Pratinjau tugas</strong>
-            <small>Satu anggota boleh memegang beberapa tugas spesifik. Ubah ke Mode Edit bila ingin menyesuaikan judul, PIC, atau bobot.</small>
+            <strong id="aiDraftTitle">Pratinjau roadmap &amp; tugas</strong>
+            <small>Setiap tahap bisa melibatkan beberapa PIC, dengan 1 PIC penanggung jawab per tugas agar skor tetap adil.</small>
           </div>
           <div class="ai-draft-toolbar">
             <div class="view-seg" role="group" aria-label="Mode pratinjau tugas">
-              <button class="view-seg-btn" id="btnAiViewPeta" type="button" aria-pressed="true">Peta kerja</button>
+              <button class="view-seg-btn" id="btnAiViewRoadmap" type="button" aria-pressed="true">Roadmap</button>
+              <button class="view-seg-btn" id="btnAiViewPeta" type="button" aria-pressed="false">Peta kerja</button>
               <button class="view-seg-btn" id="btnAiViewEdit" type="button" aria-pressed="false">Edit detail</button>
             </div>
             <button class="btn btn-secondary btn-sm" id="btnSalinWaAi" type="button">Salin untuk WA</button>

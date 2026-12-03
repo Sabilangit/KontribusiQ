@@ -3,7 +3,13 @@ process.env.FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || "test-proje
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const tasksRouter = require("./tasks");
-const { createAiPlanner, computeDeadlineFromRatio, getLocalTemplates } = require("./ai-planner");
+const {
+  createAiPlanner,
+  computeDeadlineFromRatio,
+  computeScheduleFromRatios,
+  sanitizePrasyaratTahap,
+  getLocalTemplates,
+} = require("./ai-planner");
 const { createAppLimiters, createMemoryRateLimitStore } = require("./rate-limit");
 const { createMockStore, createMemoryApp, listen } = require("./mock-store.helper");
 
@@ -556,4 +562,219 @@ test("HTTP /api/individual-tasks/ai-subtasks enforces student role, validates in
   const indHtml = fs.readFileSync(path.join(__dirname, "public", "tugas-individu.html"), "utf8");
   assert.match(indHtml, /id="btnAiSubtugas"/);
   assert.doesNotMatch(indHtml, /\bstyle\s*=/i);
+});
+
+test("Roadmap schedule helpers, local templates, batch/patch validation, and proyek UI contracts", async (t) => {
+  const fs = require("fs");
+  const path = require("path");
+
+  // 1. computeScheduleFromRatios & sanitizePrasyaratTahap
+  assert.deepEqual(
+    computeScheduleFromRatios("2026-12-05", "2026-12-15", 0.0, 0.2),
+    { tanggal_mulai: "2026-12-05", deadline: "2026-12-07" }
+  );
+  assert.deepEqual(
+    computeScheduleFromRatios("2026-12-05", "2026-12-15", 0.3, 0.5),
+    { tanggal_mulai: "2026-12-08", deadline: "2026-12-10" }
+  );
+  // Rasio terbalik otomatis ditukar agar tanggal_mulai <= deadline
+  assert.deepEqual(
+    computeScheduleFromRatios("2026-12-05", "2026-12-15", 0.8, 0.3),
+    { tanggal_mulai: "2026-12-08", deadline: "2026-12-13" }
+  );
+  // Tanpa deadline proyek -> default 14 hari
+  assert.deepEqual(
+    computeScheduleFromRatios("2026-12-01", null, 0.0, 0.5),
+    { tanggal_mulai: "2026-12-01", deadline: "2026-12-08" }
+  );
+  // Anti-siklus prasyarat tahap
+  assert.deepEqual(sanitizePrasyaratTahap([3, 1, 2, 1, 5, 0, -1], 3), [1, 2]);
+  assert.deepEqual(sanitizePrasyaratTahap([1, 2], 1), []);
+
+  // 2. Template lokal memiliki struktur tahap, tanggal_mulai, deadline, & paralel
+  const tpls = getLocalTemplates("2026-12-05", "2026-12-15", []);
+  const appTpl = tpls.find((x) => x.id === "aplikasi");
+  assert.ok(appTpl && appTpl.tasks.length >= 6);
+  assert.ok(
+    appTpl.tasks.every(
+      (item) =>
+        Number.isInteger(item.urutan_tahap) &&
+        item.urutan_tahap >= 1 &&
+        /^\d{4}-\d{2}-\d{2}$/.test(item.tanggal_mulai) &&
+        /^\d{4}-\d{2}-\d{2}$/.test(item.deadline) &&
+        item.tanggal_mulai <= item.deadline &&
+        Array.isArray(item.prasyarat_tahap)
+    )
+  );
+  // Tahap 2 & Tahap 3 di template aplikasi sama-sama bergantung pada Tahap 1 (paralel)
+  const t2 = appTpl.tasks.find((x) => x.urutan_tahap === 2);
+  const t3 = appTpl.tasks.find((x) => x.urutan_tahap === 3);
+  assert.deepEqual(t2.prasyarat_tahap, [1]);
+  assert.deepEqual(t3.prasyarat_tahap, [1]);
+
+  // 3. HTTP /batch & PATCH validasi tahap, tanggal_mulai, prasyarat_tahap, dan roadmap_ringkasan
+  const store = createMockStore({
+    users: {
+      1: { id: 1, nama: "Ketua Raka", email: "raka@kampus.ac.id", role: "mahasiswa", status: "aktif" },
+      2: { id: 2, nama: "Anggota Siti", email: "siti@kampus.ac.id", role: "mahasiswa", status: "aktif" },
+    },
+    projects: {
+      200: { id: 200, nama: "Proyek Roadmap", deskripsi: "Uji roadmap", deadline: "2026-12-15", created_by: 1 },
+    },
+    project_members: {
+      "200_1": { project_id: 200, user_id: 1, peran_proyek: "ketua" },
+      "200_2": { project_id: 200, user_id: 2, peran_proyek: "anggota" },
+    },
+    tasks: {},
+    task_history: {},
+    _meta: { counter_tasks: { value: 0 }, counter_task_history: { value: 0 } },
+  });
+
+  const limiters = createAppLimiters({ store: createMemoryRateLimitStore() });
+  const app = createMemoryApp((a) => {
+    a.use(
+      "/api/projects/:projectId/tasks",
+      tasksRouter.createRouter({
+        ...store,
+        todayDate: () => "2026-12-05",
+        requireLogin: makeRequireLogin(store),
+        limiters,
+      })
+    );
+  });
+  const baseUrl = await listen(t, app);
+
+  // Tolak tanggal_mulai > deadline (400)
+  let res = await fetch(`${baseUrl}/api/projects/200/tasks/batch`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-user-id": "1" },
+    body: JSON.stringify({
+      tasks: [
+        {
+          judul: "Riset awal",
+          deskripsi: "",
+          pic_id: 1,
+          bobot: 5,
+          urutan_tahap: 1,
+          tahap: "Riset",
+          tanggal_mulai: "2026-12-10",
+          deadline: "2026-12-08",
+        },
+      ],
+    }),
+  });
+  assert.equal(res.status, 400);
+
+  // Tolak prasyarat >= urutan_tahap (anti-siklus, 400)
+  res = await fetch(`${baseUrl}/api/projects/200/tasks/batch`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-user-id": "1" },
+    body: JSON.stringify({
+      tasks: [
+        {
+          judul: "Analisis data",
+          deskripsi: "",
+          pic_id: 2,
+          bobot: 6,
+          urutan_tahap: 2,
+          tahap: "Analisis",
+          prasyarat_tahap: [2],
+          tanggal_mulai: "2026-12-08",
+          deadline: "2026-12-10",
+        },
+      ],
+    }),
+  });
+  assert.equal(res.status, 400);
+
+  // Simpan batch valid dengan multi-PIC pada Tahap 2 + roadmap_ringkasan
+  res = await fetch(`${baseUrl}/api/projects/200/tasks/batch`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-user-id": "1" },
+    body: JSON.stringify({
+      roadmap_ringkasan: "Mulai riset lalu finalisasi bersama.",
+      tasks: [
+        {
+          judul: "Riset & pengumpulan data",
+          deskripsi: "Langkah 1",
+          pic_id: 1,
+          bobot: 5,
+          urutan_tahap: 1,
+          tahap: "Riset & Data",
+          prasyarat_tahap: [],
+          tanggal_mulai: "2026-12-05",
+          deadline: "2026-12-07",
+        },
+        {
+          judul: "Review isi laporan",
+          deskripsi: "Langkah 2",
+          pic_id: 1,
+          bobot: 5,
+          urutan_tahap: 2,
+          tahap: "Review & Finalisasi",
+          prasyarat_tahap: [1],
+          tanggal_mulai: "2026-12-08",
+          deadline: "2026-12-10",
+        },
+        {
+          judul: "Finalisasi slide presentasi",
+          deskripsi: "Langkah 3",
+          pic_id: 2,
+          bobot: 5,
+          urutan_tahap: 2,
+          tahap: "Review & Finalisasi",
+          prasyarat_tahap: [1],
+          tanggal_mulai: "2026-12-08",
+          deadline: "2026-12-10",
+        },
+      ],
+    }),
+  });
+  assert.equal(res.status, 201);
+  const saved = await res.json();
+  assert.equal(saved.count, 3);
+  assert.equal(saved.tugas[1].tahap, "Review & Finalisasi");
+  assert.equal(saved.tugas[1].urutan_tahap, 2);
+  assert.equal(saved.tugas[1].tanggal_mulai, "2026-12-08");
+  assert.deepEqual(saved.tugas[1].prasyarat_tahap, [1]);
+  const updatedProj = await store.get("projects", 200);
+  assert.equal(updatedProj.roadmap_ringkasan, "Mulai riset lalu finalisasi bersama.");
+
+  // PATCH parsial: tolak jika tanggal_mulai baru melewati deadline tersimpan
+  const task1Id = saved.tugas[0].id;
+  res = await fetch(`${baseUrl}/api/projects/200/tasks/${task1Id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", "x-user-id": "1" },
+    body: JSON.stringify({ tanggal_mulai: "2026-12-09" }),
+  });
+  assert.equal(res.status, 400);
+
+  // PATCH valid mengubah tahap & tanggal_mulai tercatat di task_history
+  res = await fetch(`${baseUrl}/api/projects/200/tasks/${task1Id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", "x-user-id": "1" },
+    body: JSON.stringify({ tahap: "Riset Awal", tanggal_mulai: "2026-12-06" }),
+  });
+  assert.equal(res.status, 200);
+  const patched = await res.json();
+  assert.equal(patched.tugas.tahap, "Riset Awal");
+  assert.equal(patched.tugas.tanggal_mulai, "2026-12-06");
+  const histRes = await fetch(`${baseUrl}/api/projects/200/tasks/${task1Id}/history`, {
+    headers: { "x-user-id": "1" },
+  });
+  const histBody = await histRes.json();
+  assert.ok(histBody.riwayat.some((h) => h.field === "tahap" && h.nilai_baru === "Riset Awal"));
+  assert.ok(histBody.riwayat.some((h) => h.field === "tanggal mulai" && h.nilai_baru === "2026-12-06"));
+
+  // 4. Verifikasi kontrak HTML/JS halaman proyek (CSP-safe & auto-switch ke Roadmap)
+  const proyekHtml = fs.readFileSync(path.join(__dirname, "public", "proyek.html"), "utf8");
+  const proyekJs = fs.readFileSync(path.join(__dirname, "public", "proyek.js"), "utf8");
+  assert.match(proyekHtml, /id="btnAiViewRoadmap"/);
+  assert.match(proyekHtml, /id="aiStartDate"/);
+  assert.match(proyekHtml, /id="tugasTahap"/);
+  assert.doesNotMatch(proyekHtml, /\bstyle\s*=/i);
+  assert.match(proyekJs, /function kelompokkanTahapRoadmap/);
+  assert.match(proyekJs, /function tampilanRoadmap/);
+  assert.match(proyekJs, /simpanViewTugas\("roadmap"\)/);
+  assert.match(proyekJs, /ROADMAP & PEMBAGIAN TUGAS/);
 });
