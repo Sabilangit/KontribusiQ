@@ -408,3 +408,168 @@ test("backfillTaskProgress supports --dry-run, idempotent updates, and --force r
   assert.equal(forced.candidates, 3);
   assert.equal(forced.updated, 3);
 });
+
+test("Kanban instant drag supports 0% sedang_dikerjakan, 100% selesai, reopen, PIC-only authz, and UI drag contracts", async (t) => {
+  const fs = require("fs");
+  const path = require("path");
+  const store = createMockStore({
+    users: {
+      1: { id: 1, nama: "Ketua", email: "ketua@kampus.ac.id", role: "mahasiswa", status: "aktif" },
+      2: { id: 2, nama: "Anggota PIC", email: "pic@kampus.ac.id", role: "mahasiswa", status: "aktif" },
+    },
+    projects: {
+      20: { id: 20, nama: "Proyek Kanban", deadline: "2026-12-20", created_by: 1 },
+    },
+    project_members: {
+      "20_1": { project_id: 20, user_id: 1, peran_proyek: "ketua" },
+      "20_2": { project_id: 20, user_id: 2, peran_proyek: "anggota" },
+    },
+    tasks: {
+      5: {
+        id: 5,
+        project_id: 20,
+        judul: "Susun instrumen survei",
+        pic_id: 2,
+        bobot: 6,
+        deadline: "2026-12-15",
+        status: "belum_dimulai",
+        persen: 0,
+        aktivitas_terakhir: "2026-12-03 08:00:00",
+        completed_at: null,
+        created_at: "2026-12-03 08:00:00",
+      },
+    },
+    progress_logs: {},
+    peer_ratings: {},
+    _meta: { counter_progress_logs: { value: 0 } },
+  });
+
+  let tick = 0;
+  const times = [
+    "2026-12-03 09:00:00",
+    "2026-12-03 09:01:00",
+    "2026-12-03 09:02:00",
+    "2026-12-03 09:03:00",
+  ];
+  const limiters = createAppLimiters({ store: createMemoryRateLimitStore() });
+  const requireLogin = makeRequireLogin(store);
+  const app = createMemoryApp((a) => {
+    a.use(
+      "/api/projects/:projectId/tasks/:taskId/progress",
+      progressRouter.createRouter({
+        ...store,
+        now: () => times[Math.min(tick++, times.length - 1)],
+        requireLogin,
+        limiters,
+      })
+    );
+    a.use(
+      "/api/projects/:projectId/contribution",
+      contributionRouter.createRouter({
+        ...store,
+        todayDate: () => "2026-12-03",
+        requireLogin,
+        limiters,
+      })
+    );
+  });
+  const baseUrl = await listen(t, app);
+
+  // Ketua bukan PIC tugas #5 -> ditolak 403
+  let res = await fetch(`${baseUrl}/api/projects/20/tasks/5/progress`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-user-id": "1" },
+    body: JSON.stringify({ persen: 0, status: "sedang_dikerjakan", catatan: "Coba pindah" }),
+  });
+  assert.equal(res.status, 403);
+
+  // Status invalid -> 400
+  res = await fetch(`${baseUrl}/api/projects/20/tasks/5/progress`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-user-id": "2" },
+    body: JSON.stringify({ persen: 0, status: "ngawur", catatan: "Status invalid" }),
+  });
+  assert.equal(res.status, 400);
+
+  // 1. Drag Belum dimulai (0%) -> Sedang dikerjakan (tetap 0%, tanpa inflasi skor!)
+  res = await fetch(`${baseUrl}/api/projects/20/tasks/5/progress`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-user-id": "2" },
+    body: JSON.stringify({
+      persen: 0,
+      status: "sedang_dikerjakan",
+      catatan: "Memulai pengerjaan tugas (Sedang dikerjakan) melalui Kanban.",
+    }),
+  });
+  assert.equal(res.status, 201);
+  let body = await res.json();
+  assert.equal(body.tugas.status, "sedang_dikerjakan");
+  assert.equal(body.tugas.persen, 0);
+  let taskDoc = await store.get("tasks", 5);
+  assert.equal(taskDoc.status, "sedang_dikerjakan");
+  assert.equal(taskDoc.persen, 0);
+  assert.equal(taskDoc.completed_at, null);
+
+  // Skor tugas tetap 0 saat 0% sedang_dikerjakan
+  const contrib0 = await (await fetch(`${baseUrl}/api/projects/20/contribution`, { headers: { "x-user-id": "2" } })).json();
+  assert.equal(contrib0.anggota[0].tugas.skor, 0);
+
+  // 2. Drag Sedang dikerjakan (0%) -> Selesai (otomatis 100% + completed_at terisi)
+  res = await fetch(`${baseUrl}/api/projects/20/tasks/5/progress`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-user-id": "2" },
+    body: JSON.stringify({
+      persen: 100,
+      status: "selesai",
+      catatan: "Menyelesaikan tugas (100%) melalui Kanban.",
+    }),
+  });
+  assert.equal(res.status, 201);
+  body = await res.json();
+  assert.equal(body.tugas.status, "selesai");
+  assert.equal(body.tugas.persen, 100);
+  taskDoc = await store.get("tasks", 5);
+  assert.equal(taskDoc.completed_at, "2026-12-03 09:01:00");
+
+  // 3. Reopen Selesai -> Sedang dikerjakan (50%, completed_at kembali null)
+  res = await fetch(`${baseUrl}/api/projects/20/tasks/5/progress`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-user-id": "2" },
+    body: JSON.stringify({
+      persen: 50,
+      status: "sedang_dikerjakan",
+      catatan: "Membuka kembali tugas ke Sedang dikerjakan (50%) melalui Kanban.",
+    }),
+  });
+  assert.equal(res.status, 201);
+  taskDoc = await store.get("tasks", 5);
+  assert.equal(taskDoc.status, "sedang_dikerjakan");
+  assert.equal(taskDoc.persen, 50);
+  assert.equal(taskDoc.completed_at, null);
+
+  // 4. Drag balik ke Belum dimulai (0%)
+  res = await fetch(`${baseUrl}/api/projects/20/tasks/5/progress`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-user-id": "2" },
+    body: JSON.stringify({
+      persen: 0,
+      status: "belum_dimulai",
+      catatan: "Memindahkan status tugas ke Belum dimulai melalui Kanban.",
+    }),
+  });
+  assert.equal(res.status, 201);
+  taskDoc = await store.get("tasks", 5);
+  assert.equal(taskDoc.status, "belum_dimulai");
+  assert.equal(taskDoc.persen, 0);
+  assert.equal((await store.list("progress_logs", [["task_id", "==", 5]])).length, 4);
+
+  // 5. Kontrak UI drag-and-drop & animasi khusus Kanban
+  const proyekJs = fs.readFileSync(path.join(__dirname, "public", "proyek.js"), "utf8");
+  const proyekCss = fs.readFileSync(path.join(__dirname, "public", "proyek.css"), "utf8");
+  const iconsSvg = fs.readFileSync(path.join(__dirname, "public", "icons.svg"), "utf8");
+  assert.match(proyekJs, /function pasangDragKanban/);
+  assert.match(proyekJs, /function pindahStatusKanban/);
+  assert.match(proyekCss, /\.kanban-drag-ghost/);
+  assert.match(proyekCss, /\.kanban-drop-placeholder/);
+  assert.match(iconsSvg, /id="grip-vertical"/);
+});

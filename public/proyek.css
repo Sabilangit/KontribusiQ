@@ -423,6 +423,17 @@ select.input { appearance: auto; }
   background: var(--surface); color: var(--primary); box-shadow: 0 1px 3px rgb(12 21 38 / 0.12);
 }
 
+.kanban-wrap {
+  display: grid; gap: var(--s-3);
+}
+.kanban-drag-hint {
+  margin: 0;
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: var(--fs-xs); color: var(--text-2);
+}
+.kanban-drag-hint .icon {
+  width: 0.95rem; height: 0.95rem; color: var(--primary); flex-shrink: 0;
+}
 .kanban-board {
   display: grid; gap: var(--s-4); align-items: start;
 }
@@ -430,23 +441,73 @@ select.input { appearance: auto; }
   .kanban-board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 .kanban-col {
-  background: var(--surface-sunken); border: 1px solid var(--border);
+  background: var(--surface-sunken); border: 1.5px solid var(--border);
   border-radius: var(--r-panel); padding: var(--s-3);
   display: grid; gap: var(--s-3);
+  min-height: 11rem;
+  transition: border-color var(--t-base) var(--ease), background-color var(--t-base) var(--ease), box-shadow var(--t-base) var(--ease);
+}
+.kanban-board.is-dragging-active .kanban-col {
+  border-style: dashed;
+}
+.kanban-col.is-drop-target {
+  border-style: solid;
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  box-shadow: 0 0 0 3px var(--primary-soft-2);
 }
 .kanban-col-head {
   display: flex; align-items: center; justify-content: space-between; gap: var(--s-2);
   padding: 2px var(--s-1);
 }
-.kanban-col-body { display: grid; gap: var(--s-3); }
+.kanban-col-body { display: grid; gap: var(--s-3); align-content: start; }
 .kanban-card {
   display: grid; gap: var(--s-2); padding: var(--s-4);
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-control);
   box-shadow: var(--shadow-card);
-  transition: border-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+  transition: border-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease);
 }
 .kanban-card:hover { border-color: var(--primary); transform: translateY(-1px); }
+.kanban-card.is-draggable { cursor: grab; }
+.kanban-card.is-draggable:active { cursor: grabbing; }
 .kanban-card.is-late { border-left: 3px solid var(--error); }
+.kanban-card.is-saving { opacity: 0.72; pointer-events: none; }
+.kanban-card.is-drag-origin {
+  opacity: 0.28;
+  border-style: dashed;
+  border-color: var(--primary);
+  box-shadow: none;
+  transform: scale(0.985);
+}
+.kanban-card.is-just-dropped {
+  animation: kanban-land 340ms var(--ease-expo);
+}
+@keyframes kanban-land {
+  0% { opacity: 0.75; transform: translateY(-6px) scale(1.02); box-shadow: var(--shadow-pop); }
+  100% { opacity: 1; transform: translateY(0) scale(1); box-shadow: var(--shadow-card); }
+}
+
+.kanban-card-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+}
+.kanban-card-bar:empty { display: none; }
+.kanban-card-bar .task-stage-pill { margin-bottom: 0; }
+.kanban-grip {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 1.5rem; height: 1.5rem; margin-left: -4px;
+  border-radius: 6px; color: var(--text-2);
+  cursor: grab; touch-action: none; flex-shrink: 0;
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.kanban-grip:hover { background: var(--surface-sunken); color: var(--primary); }
+.kanban-grip .icon { width: 1rem; height: 1rem; }
+.kanban-own-tag {
+  margin-left: auto;
+  padding: 1px 7px; border-radius: var(--r-pill);
+  background: var(--primary-soft); color: var(--primary);
+  font-size: 0.68rem; font-weight: 700;
+}
+
 .kanban-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-2); }
 .kanban-card-top strong { font-size: var(--fs-sm); line-height: 1.35; overflow-wrap: anywhere; }
 .kanban-desc {
@@ -459,8 +520,56 @@ select.input { appearance: auto; }
 }
 .kanban-pic { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--text); }
 .avatar-xs { width: 1.45rem; height: 1.45rem; font-size: 0.65rem; }
-.kanban-foot { display: flex; justify-content: flex-end; padding-top: var(--s-1); border-top: 1px solid var(--border-subtle); }
+.kanban-foot {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2);
+  padding-top: var(--s-1); border-top: 1px solid var(--border-subtle);
+}
+.kanban-foot > :only-child { margin-left: auto; }
+.kanban-quick-btn { color: var(--primary); font-weight: 600; }
 .kanban-empty { margin: 0; padding: var(--s-4) var(--s-2); text-align: center; font-size: var(--fs-xs); color: var(--text-2); }
+
+/* Floating ghost card saat diseret & slot pendaratan */
+body.is-kanban-dragging,
+body.is-kanban-dragging * {
+  user-select: none !important;
+  cursor: grabbing !important;
+}
+.kanban-drag-ghost {
+  position: fixed;
+  z-index: 320;
+  margin: 0;
+  pointer-events: none;
+  will-change: transform;
+  transform-origin: 50% 18%;
+  border-color: var(--primary);
+  box-shadow: var(--shadow-pop);
+  transition: box-shadow 180ms var(--ease), opacity 180ms var(--ease);
+}
+.kanban-drag-ghost.is-lifted {
+  box-shadow: 0 22px 44px -14px rgb(12 21 38 / 0.34), 0 6px 14px -4px rgb(12 21 38 / 0.16);
+}
+.kanban-drag-ghost.is-settling {
+  transition: transform 230ms var(--ease-fluid), box-shadow 230ms var(--ease), width 230ms var(--ease-fluid);
+  box-shadow: var(--shadow-card);
+}
+.kanban-drop-placeholder {
+  display: grid; place-items: center;
+  border: 2px dashed var(--primary);
+  border-radius: var(--r-control);
+  background: var(--surface);
+  color: var(--primary);
+  font-size: var(--fs-xs); font-weight: 700;
+  animation: kanban-slot-in 180ms var(--ease-expo);
+}
+@keyframes kanban-slot-in {
+  from { opacity: 0; transform: scaleY(0.75); }
+  to { opacity: 1; transform: scaleY(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kanban-card.is-just-dropped,
+  .kanban-drop-placeholder { animation: none; }
+  .kanban-drag-ghost.is-settling { transition: none; }
+}
 
 /* ---------- Quick Progres (Slider, Preset, Dropzone) ---------- */
 .progres-quick { display: grid; gap: var(--s-2); margin-top: 4px; }

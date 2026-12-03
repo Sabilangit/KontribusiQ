@@ -47,9 +47,12 @@ function createRouter({
   const router = express.Router({ mergeParams: true });
   router.use(requireLogin);
 
-  function statusDariPersen(persen) {
+  const VALID_TASK_STATUSES = new Set(["belum_dimulai", "sedang_dikerjakan", "selesai"]);
+
+  function statusDariPersen(persen, requestedStatus = null) {
     if (persen >= 100) return "selesai";
     if (persen > 0) return "sedang_dikerjakan";
+    if (requestedStatus === "sedang_dikerjakan") return "sedang_dikerjakan";
     return "belum_dimulai";
   }
 
@@ -91,6 +94,14 @@ function createRouter({
       return res.status(400).json({ error: "Persentase harus bilangan bulat 0 sampai 100." });
     }
 
+    const statusRes = readString(body.status);
+    if (!statusRes.ok) return res.status(400).json({ error: "Format status tugas tidak valid." });
+    const rawStatus = statusRes.value.trim();
+    if (rawStatus && !VALID_TASK_STATUSES.has(rawStatus)) {
+      return res.status(400).json({ error: "Status tugas tidak valid." });
+    }
+    const nextStatus = statusDariPersen(percent, rawStatus || null);
+
     const catatanRes = readString(body.catatan);
     if (!catatanRes.ok) return res.status(400).json({ error: "Format catatan progres tidak valid." });
     const catatan = catatanRes.value.trim();
@@ -126,6 +137,7 @@ function createRouter({
         if (
           last.user_id === req.user.id &&
           last.persen === percent &&
+          (last.status || statusDariPersen(last.persen)) === nextStatus &&
           last.catatan === catatan &&
           (last.bukti_url || "") === rawProof &&
           !last.bukti_file &&
@@ -158,6 +170,7 @@ function createRouter({
       task_id: task.id,
       user_id: req.user.id,
       persen: percent,
+      status: nextStatus,
       catatan,
       bukti_url: rawProof || null,
       bukti_file: uploadedId,
@@ -209,7 +222,7 @@ function createRouter({
         tx.set(counterRef, { value: next });
         tx.create(progressRef, { ...record, id: next });
         tx.update(taskRef, {
-          status: statusDariPersen(percent),
+          status: nextStatus,
           persen: percent,
           aktivitas_terakhir: created_at,
           completed_at: nextCompletedAt,
@@ -237,7 +250,7 @@ function createRouter({
         ada_screenshot: Boolean(uploadedId),
         created_at,
       },
-      tugas: { id: task.id, status: statusDariPersen(percent), persen: percent },
+      tugas: { id: task.id, status: nextStatus, persen: percent },
     });
   });
 
