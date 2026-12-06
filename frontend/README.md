@@ -1,25 +1,45 @@
 # KontribusiQ frontend
 
-Vite + Svelte 5 multi-page app. Every `frontend/<halaman>.html` is one page (same URLs as before, e.g. `/dashboard.html`).
+Vite + Svelte 5. Alamat halaman sama seperti sebelumnya (`/dashboard.html`, `/proyek.html`, ...).
 
 ```
-<halaman>.html                 page head (title, meta, CSS links) + module entry
-src/pages/<halaman>/Page.svelte  page markup (Svelte component)
-src/pages/<halaman>/main.js      mounts the page, then loads the page logic
-src/pages/<halaman>/*.js         page logic (imperative DOM code carried over from the old public/*.js)
-src/lib/*.js                     shared modules (ui, app, topbar, komponen, tour, auth)
-src/components/AppShell.svelte   skip link + topbar container + <main> shared by app pages
-static/                          copied as-is to dist/ (css/, icons, manifest, sw.js, robots, sitemap, audio, video)
-scripts/prerender.mjs            post-build: renders each Page.svelte into dist/*.html and fills the service-worker precache list
+<halaman>.html                     kepala halaman (judul, meta, link CSS) + titik masuk modul
+src/app/                           SPA: App.svelte (kerangka bersama), routes.js (tabel rute), router.js, scope.js, main.js
+src/pages/<halaman>/Main.svelte    isi <main> halaman SPA
+src/pages/<halaman>/Dialogs.svelte dialog halaman SPA (opsional; dipakai di luar <main>)
+src/pages/<halaman>/*.js           logika halaman (kode imperatif lama, dibungkus fungsi jalankan())
+src/pages/<halaman>/Page.svelte    halaman non-SPA (index, demo, masuk, daftar, ..., admin, mata-kuliah, hak-akses)
+src/lib/*.js                       modul bersama (ui, app, topbar, komponen, tour, auth)
+src/components/                    AppShell.svelte (kerangka halaman non-SPA), Empty.svelte
+static/                            disalin apa adanya ke dist/ (css/, ikon, manifest, sw.js, robots, sitemap, audio, video)
+scripts/prerender.mjs              pasca-build: render markup Svelte ke dist/*.html, isi daftar precache service worker
 ```
 
-Commands (from the repo root): `npm run build`, `npm run lint:frontend`, `npm run dev:frontend`.
+Perintah (dari root repo): `npm run build`, `npm run lint:frontend`, `npm run dev:frontend`.
 
-## Status of the migration
+## Router (SPA)
 
-The first phase is a like-for-like move: no UI change. Page markup lives in Svelte components and is prerendered at build time,
-so first paint matches the old static HTML. The page logic is still the old imperative code (it is loaded as ES modules after
-the page mounts). Shared helpers still use globals (`UI`, `K`, `Topbar`, `api`, `el`, ...), declared in `eslint.config.js`.
-CSS is served unchanged from `static/css` so the cascade order stays identical.
+Halaman aplikasi (`dashboard`, `proyek-saya`, `proyek`, `tugas-individu`, `tugas-saya`, `notifikasi`, `laporan`,
+`profil`, `panduan`, `daftar-proyek`) berjalan sebagai satu aplikasi: klik tautan ke halaman lain tidak memuat ulang
+seluruh dokumen. Tiap file `<halaman>.html` tetap ada, jadi buka langsung/refresh tetap bekerja dan HTML awalnya
+diprarender.
 
-Next phases (one page at a time): replace imperative DOM code with reactive Svelte components, remove the legacy globals, bundle CSS.
+Cara kerja satu perpindahan (`src/app/router.js`):
+1. Muat komponen dan modul logika halaman tujuan, dan CSS-nya (link lama yang sama di awal daftar dipertahankan, sisanya diganti agar urutan cascade sama dengan muat langsung).
+2. `scope.js` membersihkan sisa halaman lama: listener di `window`/`document` dilepas dan respons `fetch` yang datang terlambat dibuang (kode lama menulis ke DOM lewat id yang sama di tiap halaman).
+3. `Topbar.lepas()` dan `Tour.lepas()` membongkar shell/tur lama, lalu kerangka `App.svelte` dipasang ulang dengan isi halaman baru.
+4. Logika halaman baru dijalankan berurutan.
+
+Tidak masuk SPA (dimuat penuh): `admin.html`, `mata-kuliah.html`, `hak-akses.html`, karena server memeriksa sesi saat
+melayani file itu, serta halaman publik (`index`, `demo`, `masuk`, `daftar`, `lupa-password`, `reset-password`, `404`, `offline`).
+Tautan ke halaman-halaman itu tetap navigasi biasa. Halaman yang memindahkan pengguna lewat `location.href` (mis. pengalihan karena role) juga memuat penuh.
+
+Menambah halaman SPA: buat `<halaman>.html` (salin kepala halaman SPA yang ada, termasuk atribut `data-kq-css`), `src/pages/<halaman>/Main.svelte`
+(+ `Dialogs.svelte`), logika dengan pola `export default async function jalankan()`, lalu daftarkan di `src/app/routes.js`.
+
+## Status migrasi
+
+Markup sudah Svelte dan diprarender. Logika halaman masih kode imperatif lama (DOM langsung) dan helper bersama masih global
+(`UI`, `K`, `Topbar`, `api`, `el`, ...; lihat `eslint.config.js`). CSS disajikan tanpa diubah dari `static/css`.
+
+Tahap berikutnya (per halaman): tulis ulang logika menjadi komponen reaktif, hapus global lama, bundel CSS.

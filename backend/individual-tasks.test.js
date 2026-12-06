@@ -9,7 +9,7 @@ const dashboardRouter = require("./dashboard");
 const searchRouter = require("./search-routes");
 const { createAppLimiters, createMemoryRateLimitStore } = require("./rate-limit");
 const { createMockStore, createMemoryApp, listen } = require("./mock-store.helper");
-const { readFrontend, readFrontendBuffer } = require("./test-support/frontend-source");
+const { FRONTEND, readFrontend, readFrontendBuffer } = require("./test-support/frontend-source");
 
 function setupApp(store, { nowParts } = {}) {
   const limiters = createAppLimiters({ store: createMemoryRateLimitStore() });
@@ -519,8 +519,8 @@ test("Tugas Individu static page and topbar navigation wiring stay role-scoped",
   assert.match(html, /id="inputSubtugasBaru"/);
   assert.match(html, /id="filterPrioritas"/);
   assert.match(html, /id="urutkan"/);
-  assert.match(html, /<script type="module" src="\/src\/pages\/tugas-individu\/main\.js"><\/script>/);
-  assert.match(readFrontend("main.js", "tugas-individu"), /tugas-individu\.js/);
+  assert.match(html, /<script type="module" src="\/src\/app\/main\.js"><\/script>/);
+  assert.match(fs.readFileSync(path.join(FRONTEND, "src", "app", "routes.js"), "utf8"), /pages\/tugas-individu\/tugas-individu\.js/);
 
   assert.match(dashHtml, /id="daftarIndividuDash"/);
   assert.match(notifHtml, /id="filterSumber"/);

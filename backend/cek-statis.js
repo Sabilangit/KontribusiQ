@@ -78,11 +78,8 @@ const ikonAda = new Set(hasil(/<symbol id="([\w-]+)"/g, ada("icons.svg") ? baca(
     const isi = baca(h);
     const ids = new Set(hasil(/\sid="([\w-]+)"/g, isi).map((r) => r[1]));
     const nama = h.replace(/\.html$/, "");
-    const main = `pages/${nama}/main.js`;
-    const dimuat = [main];
-    if (ada(main)) {
-      for (const r of hasil(/import\s*\(?\s*"([^"]+\.js)"/g, baca(main))) dimuat.push(path.posix.normalize(path.posix.join(`pages/${nama}`, r[1])));
-    }
+    // Logika halaman = semua .js di src/pages/<halaman>/ (SPA) atau yang diimpor main.js; pustaka bersama dikecualikan.
+    const dimuat = jss.filter((f) => f.startsWith(`pages/${nama}/`) && !f.endsWith("/main.js"));
     for (const f of dimuat) {
       if (!jss.includes(f)) continue;
       const t = baca(f);

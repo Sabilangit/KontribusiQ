@@ -1,3 +1,5 @@
+// @kq-page-start
+export default async function jalankan() {
 (async () => {
   const verifyToken = new URLSearchParams(location.search).get("verify_token");
   let verifyOutcome = null;
@@ -754,3 +756,5 @@
     }
   });
 })();
+}
+// @kq-page-end

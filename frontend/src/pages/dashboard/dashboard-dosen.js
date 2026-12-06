@@ -1,3 +1,5 @@
+// @kq-page-start
+export default async function jalankan() {
 /* Dashboard dosen. Dipanggil dari dashboard.js bila peran = dosen. */
 window.DashboardDosen = async (user) => {
   const { badge, progres, skeleton, kosong, alertGalat, statusProyek, tgl } = K;
@@ -222,3 +224,5 @@ window.DashboardDosen = async (user) => {
   tampilMuat();
   muat();
 };
+}
+// @kq-page-end

@@ -1,3 +1,5 @@
+// @kq-page-start
+export default async function jalankan() {
 /* Halaman detail proyek: kerangka, header, tab, tab Tugas dan Anggota.
    Tab Penilaian, Kontribusi, dan Aktivitas ada di proyek-laporan.js. */
 
@@ -3849,3 +3851,5 @@ window.Proyek = (() => {
 
   mulai();
 })();
+}
+// @kq-page-end

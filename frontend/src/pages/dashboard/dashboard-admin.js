@@ -1,3 +1,5 @@
+// @kq-page-start
+export default async function jalankan() {
 /* Dashboard admin. Dipanggil dari dashboard.js bila peran = admin. */
 window.DashboardAdmin = async (user) => {
   const { skeleton, kosong, alertGalat, tgl } = K;
@@ -130,3 +132,5 @@ window.DashboardAdmin = async (user) => {
   tampilMuat();
   muat();
 };
+}
+// @kq-page-end

@@ -1,6 +1,6 @@
 // Pasca-build: sisipkan markup Svelte hasil SSR ke setiap halaman di dist/ (tampilan pertama
 // sama seperti HTML statis lama) dan isi daftar precache service worker dengan aset hash offline.html.
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createServer } from "vite";
 
@@ -15,8 +15,24 @@ try {
     const name = file.replace(/\.html$/, "");
     const html = readFileSync(join(dist, file), "utf8");
     if (!html.includes(OUTLET)) throw new Error(`${file}: penanda ${OUTLET} tidak ditemukan`);
-    const { default: Page } = await server.ssrLoadModule(`/src/pages/${name}/Page.svelte`);
-    const { body } = render(Page);
+    let body;
+    if (existsSync(join(root, "src/pages", name, "Main.svelte"))) {
+      // Halaman SPA: kerangka bersama (App) + isi halaman (Main/Dialogs).
+      const { app } = await server.ssrLoadModule("/src/app/state.svelte.js");
+      const { default: App } = await server.ssrLoadModule("/src/app/App.svelte");
+      app.Main = (await server.ssrLoadModule(`/src/pages/${name}/Main.svelte`)).default;
+      app.Dialogs = (
+        await server.ssrLoadModule(
+          existsSync(join(root, "src/pages", name, "Dialogs.svelte"))
+            ? `/src/pages/${name}/Dialogs.svelte`
+            : "/src/components/Empty.svelte"
+        )
+      ).default;
+      ({ body } = render(App));
+    } else {
+      const { default: Page } = await server.ssrLoadModule(`/src/pages/${name}/Page.svelte`);
+      ({ body } = render(Page));
+    }
     writeFileSync(join(dist, file), html.replace(OUTLET, () => body));
   }
 

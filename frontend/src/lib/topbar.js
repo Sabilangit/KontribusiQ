@@ -122,6 +122,8 @@
   let wipeEl = null;
   let wipeLabelEl = null;
   let wipeListenersReady = false;
+  let shellNodes = [];
+  let wadahAsli = null;
   let wipeNavigating = false;
 
   function bacaStore(kunci) {
@@ -1467,14 +1469,11 @@
       window.Tour.otomatis(userLengkap);
       return;
     }
-    const script = document.createElement("script");
-    script.src = "/tour.js";
-    script.onload = () => {
+    import("./tour.js").then(() => {
       if (window.Tour && typeof window.Tour.otomatis === "function") {
         window.Tour.otomatis(userLengkap);
       }
-    };
-    document.body.append(script);
+    });
   }
 
   function pasangShellDom(wadah, user, aktif, konteks, peranNavigasi, notifCount) {
@@ -1482,7 +1481,9 @@
     activeUserObj = user;
     document.body.classList.add("app-shell");
     const { sidebar, appbar, scrim, searchScrim, mobBottomNav } = buat(user, aktif, konteks, peranNavigasi);
-    wadah.replaceWith(sidebar, appbar, scrim, searchScrim, mobBottomNav);
+    wadahAsli = wadah;
+    shellNodes = [sidebar, appbar, scrim, searchScrim, mobBottomNav].filter(Boolean);
+    wadah.replaceWith(...shellNodes);
     pasangWipeNavigasi();
     jalankanRevealWipe();
     muatPanduanHalaman({ ...user, peranNavigasi });
@@ -1494,6 +1495,18 @@
         console.error("Pengingat gagal dimuat.", error);
       });
     }
+  }
+
+  // Dipakai router SPA saat pindah halaman: bongkar shell (sidebar, appbar, dll.) dan kembalikan wadah #topbar
+  // supaya pasang() berikutnya membangun shell untuk halaman baru dari awal.
+  function lepas() {
+    if (!shellNodes.length) return;
+    if (wadahAsli && !wadahAsli.isConnected) shellNodes[0].before(wadahAsli);
+    for (const node of shellNodes) node.remove();
+    shellNodes = [];
+    document.querySelectorAll("body > dialog.cmd-dialog").forEach((node) => node.remove());
+    document.body.classList.remove("no-scroll");
+    wipeListenersReady = false;
   }
 
   async function pasang({ aktif, konteks } = {}) {
@@ -1539,5 +1552,5 @@
     return { ...user, peranNavigasi };
   }
 
-  window.Topbar = { pasang, setKonteks, setPengingat, setAvatar, notifKey, hitungBelumDibaca, dashboard, dashboardCache, hapusCacheSesi, bukaFeedback: bukaDialogFeedback };
+  window.Topbar = { pasang, setKonteks, setPengingat, setAvatar, notifKey, hitungBelumDibaca, dashboard, dashboardCache, hapusCacheSesi, bukaFeedback: bukaDialogFeedback, lepas };
 })();

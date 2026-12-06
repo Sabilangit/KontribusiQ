@@ -1,3 +1,5 @@
+// @kq-page-start
+export default async function jalankan() {
 /* Tab Penilaian, Kontribusi, dan Aktivitas. Didaftarkan ke window.Proyek.tabs (dimuat setelah proyek.js). */
 (() => {
   const P = window.Proyek;
@@ -518,3 +520,5 @@
   };
   P.tabs.aktivitas = { boleh: bolehLaporan, render: renderAktivitas };
 })();
+}
+// @kq-page-end

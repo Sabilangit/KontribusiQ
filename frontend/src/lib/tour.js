@@ -931,5 +931,13 @@
     setTimeout(() => mulai(user, { paksa }), 550);
   }
 
-  window.Tour = { mulai, mulaiPanduan, otomatis };
+  // Dipakai router SPA saat pindah halaman: tutup tur yang masih terbuka tanpa menandainya selesai.
+  function lepas() {
+    if (aktifLayer) {
+      aktifLayer.remove();
+      aktifLayer = null;
+    }
+  }
+
+  window.Tour = { mulai, mulaiPanduan, otomatis, lepas };
 })();

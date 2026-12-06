@@ -17,4 +17,9 @@ export default [
     },
     rules: { "no-undef": "error", "no-import-assign": "error", "no-const-assign": "error" },
   },
+  {
+    // File rune Svelte (*.svelte.js) memakai $state dsb. sebagai kata kunci compiler.
+    files: ["src/**/*.svelte.js"],
+    languageOptions: { globals: { $state: "readonly", $derived: "readonly", $effect: "readonly" } },
+  },
 ];

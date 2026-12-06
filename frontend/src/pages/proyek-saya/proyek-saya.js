@@ -1,3 +1,5 @@
+// @kq-page-start
+export default async function jalankan() {
 (async () => {
   const user = await Topbar.pasang({ aktif: "proyek" });
   if (user.role !== "mahasiswa") {
@@ -244,3 +246,5 @@
 
   muat();
 })();
+}
+// @kq-page-end

@@ -1,3 +1,5 @@
+// @kq-page-start
+export default async function jalankan() {
 (async () => {
   const rosterAwal = new URLSearchParams(location.search).get("view") === "mahasiswa";
   const user = await Topbar.pasang({ aktif: rosterAwal ? "mahasiswa" : "proyek" });
@@ -478,3 +480,5 @@
 
   muat();
 })();
+}
+// @kq-page-end

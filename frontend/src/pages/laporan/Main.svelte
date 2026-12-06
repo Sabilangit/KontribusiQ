@@ -1,8 +1,4 @@
-<script>
-  import AppShell from "../../components/AppShell.svelte";
-</script>
 
-<AppShell>
     <nav class="crumbs" aria-label="Breadcrumb">
       <span id="crumbRuang">Ruang dosen</span><span aria-hidden="true">/</span><span aria-current="page">Laporan Kontribusi</span>
     </nav>
@@ -28,4 +24,4 @@
       <svg class="icon" aria-hidden="true"><use href="icons.svg#info"/></svg>
       <p>Laporan memuat skor kontribusi, daftar tugas, dan riwayat aktivitas. Penilaian rekan hanya ditampilkan sebagai rata-rata dan jumlah penilai, tanpa identitas penilai. Skor adalah rekomendasi, bukan nilai akhir.</p>
     </div>
-  </AppShell>
+  

@@ -1,3 +1,5 @@
+// @kq-page-start
+export default async function jalankan() {
 (async () => {
   const user = await Topbar.pasang({ aktif: "dashboard" });
   if (window.Tour) window.Tour.otomatis(user);
@@ -564,3 +566,5 @@
   if (!Topbar.dashboardCache || !Topbar.dashboardCache()) tampilMuat();
   muat();
 })();
+}
+// @kq-page-end

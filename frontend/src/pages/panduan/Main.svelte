@@ -1,8 +1,4 @@
-<script>
-  import AppShell from "../../components/AppShell.svelte";
-</script>
 
-<AppShell>
     <nav class="crumbs" aria-label="Breadcrumb">
       <span id="crumbRuang">Bantuan</span><span aria-hidden="true">/</span><span aria-current="page">Panduan Lengkap</span>
     </nav>
@@ -126,4 +122,4 @@
         <p>Klik nama akunmu di pojok kanan atas lalu pilih <strong>Tur Singkat</strong>, atau tekan <strong>Ctrl+K</strong> lalu ketik <em>panduan</em>.</p>
       </details>
     </section>
-  </AppShell>
+  

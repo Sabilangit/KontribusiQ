@@ -1,8 +1,4 @@
-<script>
-  import AppShell from "../../components/AppShell.svelte";
-</script>
 
-<AppShell>
     <nav class="crumbs" aria-label="Breadcrumb">
       <span>Ruang mahasiswa</span><span aria-hidden="true">/</span><span aria-current="page">Notifikasi</span>
     </nav>
@@ -47,4 +43,4 @@
       <div class="panel-body daftar-isi" id="daftar"></div>
     </section>
     <p class="hasil-info" id="hasil" aria-live="polite"></p>
-  </AppShell>
+  

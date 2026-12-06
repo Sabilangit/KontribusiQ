@@ -1,3 +1,5 @@
+// @kq-page-start
+export default async function jalankan() {
 /* Halaman Panduan Lengkap khusus per peran + tombol Simulasi Tur Spotlight per kartu */
 (async () => {
   const user = await Topbar.pasang({ aktif: "panduan", konteks: ["Bantuan", "Panduan Lengkap"] });
@@ -438,3 +440,5 @@
   renderTabs();
   renderKonten();
 })();
+}
+// @kq-page-end

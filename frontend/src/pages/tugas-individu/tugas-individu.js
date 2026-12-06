@@ -1,3 +1,5 @@
+// @kq-page-start
+export default async function jalankan() {
 (async () => {
   const user = await Topbar.pasang({ aktif: "tugas-individu" });
   if (user.role !== "mahasiswa") {
@@ -1069,3 +1071,5 @@
     bukaDialogTambah();
   }
 })();
+}
+// @kq-page-end

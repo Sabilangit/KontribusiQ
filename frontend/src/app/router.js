@@ -1,0 +1,151 @@
+import { flushSync, mount, unmount } from "svelte";
+import App from "./App.svelte";
+import { app } from "./state.svelte.js";
+import { routeFor } from "./routes.js";
+import { beginScope, endScope } from "./scope.js";
+
+let token = 0;
+let instance = null;
+let anchor = null;
+
+async function loadRoute(route) {
+  const [main, dialogs, logic] = await Promise.all([
+    route.main(),
+    route.dialogs(),
+    Promise.all(route.logic.map((load) => load())),
+  ]);
+  return { Main: main.default, Dialogs: dialogs.default, logic };
+}
+
+// Logika halaman lama dijalankan berurutan, sama seperti urutan tag <script> sebelumnya.
+async function runLogic(modules) {
+  for (const mod of modules) {
+    if (typeof mod.default === "function") await mod.default();
+  }
+}
+
+function sameLinks(link, href) {
+  return new URL(link.href, location.href).pathname === href;
+}
+
+// Siapkan CSS halaman tujuan. Link yang sama di awal daftar dipertahankan; sisanya diganti.
+// Link baru dimuat dengan media="print" lebih dulu, lalu diaktifkan bersamaan dengan pergantian DOM.
+async function prepareCss(list) {
+  const have = [...document.head.querySelectorAll("link[data-kq-css]")];
+  let keep = 0;
+  while (keep < have.length && keep < list.length && sameLinks(have[keep], list[keep])) keep += 1;
+  const drop = have.slice(keep);
+  const added = list.slice(keep).map((href) => {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = href;
+    link.media = "print";
+    link.setAttribute("data-kq-css", "");
+    document.head.append(link);
+    return link;
+  });
+  await Promise.all(
+    added.map((link) => new Promise((resolve) => {
+      link.addEventListener("load", resolve, { once: true });
+      link.addEventListener("error", resolve, { once: true });
+    }))
+  );
+  return {
+    commit() {
+      for (const link of drop) link.remove();
+      for (const link of added) link.media = "all";
+    },
+    abort() {
+      for (const link of added) link.remove();
+    },
+  };
+}
+
+function swapTo(route, loaded) {
+  window.Topbar?.lepas?.();
+  window.Tour?.lepas?.();
+  document.title = route.title;
+  // Kode halaman lama kadang mengganti seluruh isi <main> (termasuk penanda milik Svelte), jadi blok dinamis
+  // tidak aman dipakai untuk bertukar halaman. Kerangka dipasang ulang utuh di posisi yang sama.
+  unmount(instance);
+  app.Main = loaded.Main;
+  app.Dialogs = loaded.Dialogs;
+  instance = mount(App, { target: document.body, anchor });
+  flushSync();
+}
+
+export async function navigate(url, { push = true } = {}) {
+  const route = routeFor(url.pathname);
+  if (!route) {
+    location.href = url.href;
+    return;
+  }
+  const mine = ++token;
+  let loaded;
+  let css;
+  try {
+    loaded = await loadRoute(route);
+    css = await prepareCss(route.css);
+  } catch (error) {
+    console.error("Gagal memuat halaman, memuat ulang penuh.", error);
+    location.href = url.href;
+    return;
+  }
+  if (mine !== token) {
+    css.abort();
+    return;
+  }
+
+  endScope();
+  if (push) history.pushState(null, "", url.href);
+  swapTo(route, loaded);
+  css.commit();
+  // ui.js membungkus input password saat dimuat; untuk halaman yang baru dirender, lakukan lagi.
+  window.UI?.pasangTogglePassword?.(document);
+  document.activeElement?.blur?.();
+  window.scrollTo(0, 0);
+  beginScope();
+  await runLogic(loaded.logic);
+}
+
+function shouldHandle(event, link) {
+  if (event.defaultPrevented || event.button !== 0) return null;
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return null;
+  if (link.hasAttribute("download")) return null;
+  const target = link.getAttribute("target");
+  if (target && target !== "_self") return null;
+  let url;
+  try {
+    url = new URL(link.href, location.href);
+  } catch {
+    return null;
+  }
+  if (url.origin !== location.origin || !routeFor(url.pathname)) return null;
+  // Hanya hash yang berbeda (atau URL sama persis): biarkan browser yang menangani.
+  if (url.pathname === location.pathname && url.search === location.search) return null;
+  return url;
+}
+
+export async function startRouter(mounted, loaded) {
+  instance = mounted.instance;
+  anchor = mounted.anchor;
+  document.addEventListener(
+    "click",
+    (event) => {
+      const link = event.target?.closest?.("a[href]");
+      if (!link) return;
+      const url = shouldHandle(event, link);
+      if (!url) return;
+      event.preventDefault();
+      navigate(url);
+    },
+    true
+  );
+  window.addEventListener("popstate", () => {
+    const url = new URL(location.href);
+    if (routeFor(url.pathname)) navigate(url, { push: false });
+    else location.reload();
+  });
+  beginScope();
+  await runLogic(loaded.logic);
+}

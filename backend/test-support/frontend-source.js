@@ -21,15 +21,27 @@ function findScript(file) {
 function composeHtml(file) {
   const name = file.replace(/\.html$/, "");
   const entry = fs.readFileSync(path.join(FRONTEND, file), "utf8");
-  let svelte = fs.readFileSync(path.join(FRONTEND, "src", "pages", name, "Page.svelte"), "utf8");
-  svelte = svelte.replace(/^<script>[\s\S]*?<\/script>\s*/, "").replace(/&#123;/g, "{").replace(/&#125;/g, "}");
-  const shell = svelte.match(/<AppShell>([\s\S]*)<\/AppShell>/);
-  if (shell) {
-    const snippet = shell[1].match(/\{#snippet dialogs\(\)\}([\s\S]*)\{\/snippet\}/);
-    const main = snippet ? shell[1].slice(0, snippet.index) : shell[1];
-    svelte =
-      '<a class="skip-link" href="#konten">Lewati ke konten utama</a>\n<div id="topbar"></div>\n' +
-      `<main class="page" id="konten">${main}</main>\n${snippet ? snippet[1] : ""}`;
+  const pageDir = path.join(FRONTEND, "src", "pages", name);
+  const unescape = (text) => text.replace(/&#123;/g, "{").replace(/&#125;/g, "}");
+  const shellHtml = (main, dialogs) =>
+    '<a class="skip-link" href="#konten">Lewati ke konten utama</a>\n<div id="topbar"></div>\n' +
+    `<main class="page" id="konten">${main}</main>\n${dialogs}`;
+  let svelte;
+  if (fs.existsSync(path.join(pageDir, "Main.svelte"))) {
+    // Halaman SPA: isi di Main.svelte (+ Dialogs.svelte), dibungkus kerangka bersama.
+    const dialogsFile = path.join(pageDir, "Dialogs.svelte");
+    svelte = shellHtml(
+      unescape(fs.readFileSync(path.join(pageDir, "Main.svelte"), "utf8")),
+      fs.existsSync(dialogsFile) ? unescape(fs.readFileSync(dialogsFile, "utf8")) : ""
+    );
+  } else {
+    svelte = fs.readFileSync(path.join(pageDir, "Page.svelte"), "utf8");
+    svelte = unescape(svelte.replace(/^<script>[\s\S]*?<\/script>\s*/, ""));
+    const shell = svelte.match(/<AppShell>([\s\S]*)<\/AppShell>/);
+    if (shell) {
+      const snippet = shell[1].match(/\{#snippet dialogs\(\)\}([\s\S]*)\{\/snippet\}/);
+      svelte = shellHtml(snippet ? shell[1].slice(0, snippet.index) : shell[1], snippet ? snippet[1] : "");
+    }
   }
   const moduleScript = (entry.match(/<script type="module" src="[^"]+"><\/script>/) || [""])[0];
   return entry.replace(/<body([^>]*)>[\s\S]*<\/body>/, (_, attrs) => `<body${attrs}>\n${svelte}\n${moduleScript}\n</body>`);
@@ -49,7 +61,15 @@ function frontendPath(file) {
 function readFrontend(file, page) {
   if (page) return fs.readFileSync(path.join(FRONTEND, "src", "pages", page, file), "utf8");
   if (file.endsWith(".html")) return composeHtml(file);
-  return fs.readFileSync(frontendPath(file), "utf8");
+  return unwrapPageLogic(fs.readFileSync(frontendPath(file), "utf8"));
+}
+
+// Logika halaman SPA dibungkus `export default async function jalankan() { ... }` agar router bisa menjalankannya
+// ulang. Tes mengevaluasi kodenya sebagai skrip biasa, jadi pembungkus itu dilepas di sini.
+function unwrapPageLogic(code) {
+  return code
+    .replace("// @kq-page-start\nexport default async function jalankan() {\n", "")
+    .replace(/\n\}\n\/\/ @kq-page-end\n?$/, "\n");
 }
 
 function readFrontendBuffer(file) {
