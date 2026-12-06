@@ -10,7 +10,7 @@
     "lint:frontend": "npm run lint -w frontend",
     "start": "node backend/server.js",
     "pretest": "npm run build",
-    "test": "node --test backend/",
+    "test": "node --test \"backend/**/*.test.js\"",
     "migrate:firebase": "node backend/migrate-to-firebase.js",
     "backfill:tasks": "node backend/backfill-task-progress.js"
   },
