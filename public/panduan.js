@@ -9,23 +9,23 @@
       ikon: "user",
       judul: "Alur Kerja Mahasiswa (Anggota Kelompok)",
       ringkas: "Fokus pada tugas yang menjadi tanggung jawabmu (PIC), kirim progres beserta bukti, dan beri penilaian rekan secara jujur serta anonim.",
-      aksiLabel: "Buka Tugas Saya",
+      aksiLabel: "Buka Tugas Kelompok",
       aksiHref: "/tugas-saya.html",
       langkah: [
         {
           tourUrl: "/dashboard.html?guide=mhs-kpi",
           judul: "Pantau Dashboard & Kartu KPI",
-          isi: "Setiap kali masuk, Dashboard menampilkan proyek aktif, jumlah tugasmu, tingkat penyelesaian, dan daftar tugas dengan deadline terdekat.",
+          isi: "Setiap kali masuk, Dashboard menampilkan proyek aktif, jumlah tugas kelompokmu, tugas terlambat, rata-rata progresmu, serta panel Fokus & deadline terdekat.",
           poin: [
-            "Cek kartu Perlu Perhatian untuk melihat tugas yang mepet atau terlambat.",
-            "Klik langsung nama tugas di Prioritas Tugas untuk membuka detail proyeknya.",
+            "Klik langsung kartu KPI untuk melompat ke daftar Proyek, Tugas Kelompok, atau tugas Terlambat.",
+            "Gunakan filter Semua / Kelompok / Individu di panel Fokus & deadline terdekat lalu klik tugas untuk langsung membukanya.",
           ],
           tip: "Tip: Angka progres di Dashboard menunjukkan kemajuan pekerjaanmu, bukan skor kontribusi akhir.",
         },
         {
           tourUrl: "/tugas-saya.html?guide=mhs-kalender",
-          judul: "Gunakan Mini-Kalender di Tugas Saya",
-          isi: "Buka menu Tugas Saya untuk melihat seluruh tanggung jawabmu lintas proyek sekaligus kalender deadline visual.",
+          judul: "Gunakan Mini-Kalender di Tugas Kelompok",
+          isi: "Buka menu Tugas Kelompok untuk melihat seluruh tanggung jawabmu lintas proyek sekaligus kalender deadline visual.",
           poin: [
             "Titik merah menandakan tugas terlambat, kuning mepet (≤3 hari), biru terjadwal, dan hijau selesai.",
             "Klik tanggal mana saja pada kalender untuk melihat tugas yang jatuh tempo di hari tersebut.",
@@ -175,7 +175,7 @@
           judul: "Deteksi Dini dari Dashboard Dosen",
           isi: "Dashboard Dosen langsung merangkum total proyek, tugas selesai, kelompok yang perlu perhatian, dan aktivitas terbaru.",
           poin: [
-            "Kartu Kelompok yang perlu perhatian menyorot proyek dengan tugas melewati deadline.",
+            "Panel Kelompok & status proyek menyorot kelompok dengan tugas terlambat sekaligus menampilkan ringkasan proyek aktif.",
             "Klik Tinjau kelompok untuk langsung melompat ke tab Kontribusi proyek tersebut.",
           ],
           tip: "Tip: Pemantauan berkala di tengah semester membantu mencegah ketimpangan kerja di minggu terakhir.",

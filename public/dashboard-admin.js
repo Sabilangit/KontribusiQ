@@ -1,25 +1,22 @@
-/* Dashboard admin (desain A01). Dipanggil dari dashboard.js bila peran = admin. */
+/* Dashboard admin. Dipanggil dari dashboard.js bila peran = admin. */
 window.DashboardAdmin = async (user) => {
   const { skeleton, kosong, alertGalat, tgl } = K;
   const main = document.getElementById("konten");
   const LABEL = { mahasiswa: "mahasiswa", dosen: "dosen", admin: "admin" };
 
   const statusMuat = el("div", { role: "status" });
-  const kpis = el("dl", { class: "kpis kpis-admin" });
+  const kpis = el("div", { class: "kpis kpis-admin", "aria-label": "Ringkasan sistem" });
   const isiAktivitas = el("div", { class: "panel-body" });
   const isiProyek = el("div", { class: "panel-body" });
 
   main.replaceChildren(
-    el("nav", { class: "crumbs", "aria-label": "Breadcrumb" },
-      el("span", {}, "Administrasi"),
-      el("span", { "aria-hidden": "true" }, "/"),
-      el("span", { "aria-current": "page" }, "Dashboard Admin")),
-    el("h1", { class: "dash-title" }, "Sistem yang tertata, akses yang terjaga."),
-    el("p", { class: "dash-lead" }, "Kelola akun pengguna tanpa mengubah pekerjaan akademik."),
-    el("nav", { class: "pills", "aria-label": "Pintasan" },
-      el("a", { class: "pill pill-primary", href: "/admin.html" }, "Kelola pengguna"),
-      el("a", { class: "pill", href: "/daftar-proyek.html" }, "Daftar proyek"),
-      el("a", { class: "pill", href: "/laporan.html" }, "Laporan kontribusi")),
+    el("div", { class: "dash-head" },
+      el("div", {},
+        el("h1", { class: "dash-title" }, "Dashboard Admin"),
+        el("p", { class: "dash-lead" }, "Kelola akun pengguna, mata kuliah, dan pantau ringkasan proyek secara hanya-baca.")),
+      el("div", { class: "dash-head-actions" },
+        el("a", { class: "btn btn-secondary", href: "/mata-kuliah.html" }, "Mata kuliah"),
+        el("a", { class: "btn btn-primary", href: "/admin.html?action=add" }, UI.ikon("plus"), "Tambah dosen"))),
     statusMuat,
     kpis,
     el("div", { class: "dash-cols" },
@@ -39,20 +36,20 @@ window.DashboardAdmin = async (user) => {
             el("p", { class: "grp-help my-3-2" },
               "Admin membuat akun dosen dan melihat data. Admin tidak mengedit log, rating, tugas, atau skor mahasiswa."))))));
 
-  const kpi = (label, nilai, ikon) =>
-    el("div", { class: "kpi" },
+  const kpiLink = (label, nilai, ikon, href) =>
+    el("a", { class: "kpi kpi-link", href },
       el("div", { class: "kpi-top" },
-        el("dt", {}, label),
+        el("span", { class: "kpi-label" }, label),
         el("span", { class: "kpi-ico", "aria-hidden": "true" }, UI.ikon(ikon))),
-      el("dd", {}, String(nilai)));
+      el("div", { class: "kpi-val" }, String(nilai)));
 
   function tampilKpi(counts) {
     kpis.replaceChildren(
-      kpi("Total pengguna", counts.total, "users"),
-      kpi("Mahasiswa", counts.mahasiswa, "user"),
-      kpi("Dosen", counts.dosen, "book-open"),
-      kpi("Admin", counts.admin, "shield"),
-      kpi("Pengguna baru 7 hari", counts.baru_7_hari, "clock"));
+      kpiLink("Total pengguna", counts.total, "users", "/admin.html"),
+      kpiLink("Mahasiswa", counts.mahasiswa, "user", "/admin.html?role=mahasiswa"),
+      kpiLink("Dosen", counts.dosen, "book-open", "/admin.html?role=dosen"),
+      kpiLink("Admin", counts.admin, "shield", "/admin.html?role=admin"),
+      kpiLink("Pengguna baru 7 hari", counts.baru_7_hari, "clock", "/admin.html"));
   }
 
   function tampilAktivitas(terbaru) {
@@ -101,7 +98,9 @@ window.DashboardAdmin = async (user) => {
     statusMuat.replaceChildren();
     kpis.replaceChildren(
       ...["Total pengguna", "Mahasiswa", "Dosen", "Admin", "Pengguna baru 7 hari"]
-        .map((l) => el("div", { class: "kpi" }, el("dt", {}, l), el("dd", {}, "–"))));
+        .map((l) => el("div", { class: "kpi" },
+          el("div", { class: "kpi-top" }, el("span", { class: "kpi-label" }, l)),
+          el("div", { class: "kpi-val" }, "–"))));
     isiAktivitas.replaceChildren(skeleton(4));
     isiProyek.replaceChildren(skeleton(2));
   }

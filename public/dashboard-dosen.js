@@ -1,9 +1,10 @@
-/* Dashboard dosen (desain D01). Dipanggil dari dashboard.js bila peran = dosen. */
+/* Dashboard dosen. Dipanggil dari dashboard.js bila peran = dosen. */
 window.DashboardDosen = async (user) => {
-  const { badge, progres, skeleton, kosong, alertGalat } = K;
+  const { badge, progres, skeleton, kosong, alertGalat, statusProyek, tgl } = K;
   const main = document.getElementById("konten");
   let hari = new Date().toISOString().slice(0, 10);
   const BATAS_KELOMPOK = 3;
+  const BATAS_PROYEK_RINGKAS = 5;
   const BATAS_AKTIVITAS = 5;
 
   function waktuPendek(s) {
@@ -13,57 +14,96 @@ window.DashboardDosen = async (user) => {
   }
 
   const statusMuat = el("div", { role: "status" });
-  const kpis = el("dl", { class: "kpis" });
+  const kpis = el("div", { class: "kpis", "aria-label": "Ringkasan pengampuan" });
   const isiKelompok = el("div", { class: "panel-body" });
   const isiAktivitas = el("div", { class: "panel-body" });
   const jumlahBadge = el("span", { class: "badge badge-error", hidden: "" });
 
   main.replaceChildren(
-    el("nav", { class: "crumbs", "aria-label": "Breadcrumb" },
-      el("span", {}, "Ruang dosen"),
-      el("span", { "aria-hidden": "true" }, "/"),
-      el("span", { "aria-current": "page" }, "Dashboard")),
-    el("h1", { class: "dash-title" }, "Kontribusi yang dapat ditelusuri."),
-    el("p", { class: "dash-lead" }, "Pantau pekerjaan semua kelompok. Keputusan nilai tetap berada pada dosen."),
-    el("nav", { class: "pills", "aria-label": "Pintasan" },
-      el("a", { class: "pill pill-primary", href: "/daftar-proyek.html" }, "Daftar proyek"),
-      el("a", { class: "pill", href: "#hKelompok" }, "Perlu perhatian"),
-      el("a", { class: "pill", href: "/laporan.html" }, "Laporan kontribusi")),
+    el("div", { class: "dash-head" },
+      el("div", {},
+        el("h1", { class: "dash-title" }, "Dashboard Dosen"),
+        el("p", { class: "dash-lead" }, "Pantau progres kelompok di mata kuliah Anda. Skor 40/20/40 hanya rekomendasi — keputusan nilai tetap pada dosen.")),
+      el("div", { class: "dash-head-actions" },
+        el("a", { class: "btn btn-secondary", href: "/laporan.html" }, "Laporan kontribusi"),
+        el("a", { class: "btn btn-primary", href: "/daftar-proyek.html" }, "Semua proyek"))),
     statusMuat,
     kpis,
     el("div", { class: "dash-cols" },
       el("section", { class: "panel", "aria-labelledby": "hKelompok" },
-        el("div", { class: "panel-head" }, el("h2", { id: "hKelompok" }, "Kelompok yang perlu perhatian"), jumlahBadge),
+        el("div", { class: "panel-head" },
+          el("div", { class: "panel-head-title" },
+            el("h2", { id: "hKelompok" }, "Kelompok & status proyek"),
+            jumlahBadge),
+          el("a", { class: "btn btn-quiet btn-sm", href: "/daftar-proyek.html" }, "Semua")),
         isiKelompok),
       el("section", { class: "panel", "aria-labelledby": "hAktivitas" },
         el("div", { class: "panel-head" }, el("h2", { id: "hAktivitas" }, "Aktivitas terbaru")),
-        isiAktivitas)),
-    el("section", { class: "panel note-card" },
-      el("strong", {}, "Skor bukan nilai akhir."),
-      el("p", {}, "Gunakan komponen dan bukti sebagai bahan pertimbangan. Pengawasan, bukan pengubahan pekerjaan.")));
+        isiAktivitas)));
 
-  const kpi = (label, nilai, ikon, tone = "") =>
-    el("div", { class: "kpi" + (tone ? " kpi-" + tone : "") },
+  const kpiLink = ({ label, nilai, sub, ikon, href, tone = "" }) =>
+    el("a", { class: ("kpi kpi-link" + (tone ? " kpi-" + tone : "")).trim(), href },
       el("div", { class: "kpi-top" },
-        el("dt", {}, label),
+        el("span", { class: "kpi-label" }, label),
         el("span", { class: "kpi-ico", "aria-hidden": "true" }, UI.ikon(ikon))),
-      el("dd", {}, String(nilai)));
+      el("div", { class: "kpi-val" }, String(nilai)),
+      sub ? el("span", { class: "kpi-sub" }, sub) : null);
 
   function tampilKpi(r, perhatian) {
     kpis.replaceChildren(
-      kpi("Proyek", r.proyek, "folder"),
-      kpi("Tugas", r.tugas, "clipboard-list"),
-      kpi("Selesai", r.tugas_selesai, "check-circle", "success"),
-      kpi("Perlu perhatian", perhatian, "alert-triangle", perhatian > 0 ? "alert" : ""));
+      kpiLink({ label: "Proyek", nilai: r.proyek, sub: r.proyek ? "Total proyek terpantau" : "Belum ada proyek", ikon: "folder", href: "/daftar-proyek.html" }),
+      kpiLink({ label: "Tugas", nilai: r.tugas, sub: `${r.tugas_selesai} tugas selesai`, ikon: "clipboard-list", href: "/daftar-proyek.html" }),
+      kpiLink({ label: "Selesai", nilai: r.tugas_selesai, sub: "Tugas tuntas 100%", ikon: "check-circle", href: "/daftar-proyek.html?status=selesai", tone: "success" }),
+      kpiLink({
+        label: "Perlu perhatian",
+        nilai: perhatian,
+        sub: perhatian > 0 ? "Melewati deadline" : "Semua sesuai jadwal",
+        ikon: "alert-triangle",
+        href: "/daftar-proyek.html?status=telat",
+        tone: perhatian > 0 ? "alert" : "",
+      }));
   }
 
-  function tampilKelompok(flagged, reportMap) {
+  function kartuProyekRingkas(p) {
+    const s = statusProyek(p);
+    return el("a", { class: "proj-card" + (p.status === "arsip" ? " is-archived" : ""), href: "/proyek.html?id=" + p.id },
+      el("div", { class: "proj-card-top" },
+        el("strong", {}, p.nama),
+        badge(s.label, s.kelas, s.ikon)),
+      p.progres_persen === null
+        ? el("p", { class: "proj-card-empty" }, "Belum ada tugas")
+        : progres(p.progres_persen, p.nama),
+      el("div", { class: "proj-card-meta" },
+        el("span", {}, `${p.tugas_selesai}/${p.jumlah_tugas} tugas · ${p.jumlah_anggota} anggota`),
+        el("span", {}, tgl(p.deadline))));
+  }
+
+  function tampilKelompok(semuaProyek, flagged, reportMap) {
     jumlahBadge.hidden = !flagged.length;
-    jumlahBadge.textContent = flagged.length + " kelompok";
-    if (!flagged.length) {
-      isiKelompok.replaceChildren(kosong("check-circle", "Tidak ada kelompok yang perlu perhatian. Semua tugas masih sesuai jadwal."));
+    jumlahBadge.textContent = flagged.length + " perlu perhatian";
+
+    if (!semuaProyek.length) {
+      isiKelompok.replaceChildren(kosong("folder", "Belum ada proyek pada mata kuliah yang Anda ampu."));
       return;
     }
+
+    if (!flagged.length) {
+      const aktif = semuaProyek.filter((p) => p.status !== "arsip");
+      const sumberKartu = aktif.length ? aktif : semuaProyek;
+      const blok = [
+        el("div", { class: "rem-ok" },
+          UI.ikon("check-circle"),
+          el("span", {}, "Semua kelompok sesuai jadwal — tidak ada tugas terlambat.")),
+        ...sumberKartu.slice(0, BATAS_PROYEK_RINGKAS).map(kartuProyekRingkas),
+      ];
+      if (semuaProyek.length > BATAS_PROYEK_RINGKAS) {
+        blok.push(el("a", { class: "btn btn-quiet btn-sm lipat", href: "/daftar-proyek.html" },
+          `Lihat semua (${semuaProyek.length} proyek)`, UI.ikon("arrow-right")));
+      }
+      isiKelompok.replaceChildren(...blok);
+      return;
+    }
+
     const atas = flagged.slice(0, BATAS_KELOMPOK);
     const blok = atas.map((p) => {
       const report = reportMap.get(p.id);
@@ -85,9 +125,14 @@ window.DashboardDosen = async (user) => {
         el("p", { class: "grp-help" }, "Buka tab Aktivitas dan riwayat tugas untuk memahami konteks pekerjaan."));
     });
 
+    const lainnya = semuaProyek.filter((p) => !atas.includes(p) && p.status !== "arsip").slice(0, 3);
+    if (lainnya.length) {
+      blok.push(el("h3", { class: "dash-sub-h" }, "Proyek berjalan lainnya"), ...lainnya.map(kartuProyekRingkas));
+    }
+
     if (flagged.length > BATAS_KELOMPOK) {
-      blok.push(el("a", { class: "btn btn-quiet btn-sm", href: "/daftar-proyek.html#telat" },
-        `Lihat semua (${flagged.length})`, UI.ikon("arrow-right")));
+      blok.push(el("a", { class: "btn btn-quiet btn-sm lipat", href: "/daftar-proyek.html?status=telat" },
+        `Lihat semua (${flagged.length} perlu perhatian)`, UI.ikon("arrow-right")));
     }
     isiKelompok.replaceChildren(...blok);
   }
@@ -128,10 +173,10 @@ window.DashboardDosen = async (user) => {
   function tampilMuat() {
     statusMuat.replaceChildren();
     kpis.replaceChildren(
-      kpi("Proyek", "–", "folder"),
-      kpi("Tugas", "–", "clipboard-list"),
-      kpi("Selesai", "–", "check-circle", "success"),
-      kpi("Perlu perhatian", "–", "alert-triangle"));
+      ...["Proyek", "Tugas", "Selesai", "Perlu perhatian"]
+        .map((label) => el("div", { class: "kpi" },
+          el("div", { class: "kpi-top" }, el("span", { class: "kpi-label" }, label)),
+          el("div", { class: "kpi-val" }, "–"))));
     isiKelompok.replaceChildren(skeleton(3));
     isiAktivitas.replaceChildren(skeleton(3));
   }
@@ -140,12 +185,13 @@ window.DashboardDosen = async (user) => {
     try {
       const d = await Topbar.dashboard(paksa);
       if (d.hari_ini) hari = d.hari_ini;
-      if (Array.isArray(d.notifikasi)) Topbar.setPengingat(d.notifikasi.length);
+      if (Array.isArray(d.notifikasi) && typeof Topbar.setPengingat === "function") Topbar.setPengingat(d.notifikasi.length);
       statusMuat.replaceChildren();
-      const flagged = d.proyek.filter((p) => p.tugas_terlambat > 0).sort((a, b) => b.tugas_terlambat - a.tugas_terlambat);
+      const semuaProyek = Array.isArray(d.proyek) ? d.proyek : [];
+      const flagged = semuaProyek.filter((p) => p.tugas_terlambat > 0).sort((a, b) => b.tugas_terlambat - a.tugas_terlambat);
       tampilKpi(d.ringkasan, flagged.length);
       const dipilih = flagged.slice(0, BATAS_KELOMPOK);
-      const kandidat = [...dipilih, ...d.proyek.filter((p) => !dipilih.includes(p))].slice(0, 3);
+      const kandidat = [...dipilih, ...semuaProyek.filter((p) => !dipilih.includes(p))].slice(0, 3);
       if (kandidat.length) {
         isiKelompok.replaceChildren(skeleton(3));
         isiAktivitas.replaceChildren(skeleton(4));
@@ -157,7 +203,7 @@ window.DashboardDosen = async (user) => {
       hasil.forEach((h, i) => {
         if (h.status === "fulfilled") reportMap.set(kandidat[i].id, h.value);
       });
-      tampilKelompok(flagged, reportMap);
+      tampilKelompok(semuaProyek, flagged, reportMap);
       tampilAktivitas(kandidat, hasil);
     } catch (e) {
       const ulang = el("button", { type: "button", class: "btn btn-secondary btn-sm" }, "Coba lagi");

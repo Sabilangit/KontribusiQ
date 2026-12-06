@@ -326,8 +326,13 @@ test("atomic task updates, PIC immutability after progress, atomic course code s
   assert.equal(p2.status, 200);
   const hist = await (await fetch(`${baseUrl}/api/projects/100/tasks/50/history`, { headers: { "x-user-id": "1" } })).json();
   assert.equal(hist.riwayat.length, 2);
-  assert.equal(hist.riwayat[0].nilai_lama, "Awal");
-  assert.equal(hist.riwayat[1].nilai_baru, "8");
+  const judulHist = hist.riwayat.find((r) => r.field === "judul");
+  const bobotHist = hist.riwayat.find((r) => r.field === "bobot");
+  assert.ok(judulHist && bobotHist, "both concurrent PATCH history entries must be preserved");
+  assert.equal(judulHist.nilai_lama, "Awal");
+  assert.equal(judulHist.nilai_baru, "Judul A");
+  assert.equal(bobotHist.nilai_lama, "2");
+  assert.equal(bobotHist.nilai_baru, "8");
 
   // Atomic course code swap cleans old unique key & enforces new unique key
   const cPatch = await fetch(`${baseUrl}/api/admin/courses/10`, {

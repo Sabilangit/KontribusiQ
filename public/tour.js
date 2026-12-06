@@ -62,9 +62,10 @@
         },
         {
           badge: "Produktivitas",
-          target: ".cmd-trigger",
+          target: ".app-search",
+          fallbackTarget: ".cmd-trigger",
           judul: "Pencarian Cepat, Pengingat Email & Tema",
-          isi: "Tekan Ctrl+K (atau ⌘K) untuk mencari mahasiswa atau proyek secara instan. Di halaman Profil Anda juga bisa memverifikasi email, mengaktifkan pengingat email harian otomatis, memilih 3 tema tampilan, serta memasang aplikasi (PWA).",
+          isi: "Ketik di kotak pencarian atau tekan Ctrl+K (⌘K) untuk mencari mahasiswa, proyek, dan lompat halaman secara instan. Di halaman Profil Anda juga bisa memverifikasi email, mengaktifkan pengingat email harian otomatis, memilih 3 tema tampilan, serta memasang aplikasi (PWA).",
         },
       ];
     }
@@ -92,9 +93,10 @@
         },
         {
           badge: "Produktivitas",
-          target: ".cmd-trigger",
+          target: ".app-search",
+          fallbackTarget: ".cmd-trigger",
           judul: "Lompat Cepat dengan Ctrl+K",
-          isi: "Tekan Ctrl+K kapan saja untuk berpindah halaman, mencari pengguna/proyek, atau mengganti tema Editorial Night.",
+          isi: "Gunakan kotak pencarian atau tekan Ctrl+K kapan saja untuk berpindah halaman, mencari pengguna/proyek, atau mengganti tema Editorial Night.",
         },
       ];
     }
@@ -111,14 +113,14 @@
       {
         badge: "Navigasi",
         target: ".sidebar",
-        judul: "Proyek, Tugas Individu, Kanban & .ics",
-        isi: "Buka Proyek Saya untuk kerja kelompok, Tugas Saya untuk tugas lintas proyek, atau Tugas Individu untuk mengelola tugas pribadi lengkap dengan sub-tugas, jadwal berulang, papan Kanban drag-and-drop, dan ekspor kalender .ics.",
+        judul: "Proyek, Tugas Kelompok & Individu",
+        isi: "Buka Proyek Saya untuk kerja kelompok, Tugas Kelompok untuk semua tugas proyekmu (PIC), atau Tugas Individu untuk tugas kuliah pribadi lengkap dengan sub-tugas, jadwal berulang, papan Kanban drag-and-drop, dan ekspor kalender .ics.",
       },
       {
         badge: "Ringkasan",
         target: ".kpis",
-        judul: "Pantau Beban Kerjamu",
-        isi: "Kartu angka ini merangkum proyek aktif, tugas yang menjadi tanggung jawabmu (PIC), tugas selesai, dan peringatan keterlambatan.",
+        judul: "Kartu KPI Dapat Diklik",
+        isi: "Kartu angka ini merangkum proyek aktif, tugas kelompokmu, peringatan terlambat (semuanya bisa diklik langsung ke daftarnya), serta rata-rata progres pekerjaanmu.",
       },
       {
         badge: "Kolaborasi",
@@ -129,9 +131,10 @@
       },
       {
         badge: "Tips Cepat",
-        target: ".cmd-trigger",
-        judul: "Ctrl+K, Pengingat Harian & PWA",
-        isi: "Tekan Ctrl+K (atau ⌘K) untuk lompat cepat ke mana saja. Di halaman Profil kamu bisa ganti/verifikasi email, aktifkan pengingat email harian (07.00 WITA), pilih 3 tema, dan pasang KontribusiQ sebagai aplikasi (PWA) di HP!",
+        target: ".app-search",
+        fallbackTarget: ".cmd-trigger",
+        judul: "Cari / Ctrl+K, Pengingat Harian & PWA",
+        isi: "Gunakan kotak pencarian atau tekan Ctrl+K (⌘K) untuk lompat cepat ke mana saja. Di halaman Profil kamu bisa ganti/verifikasi email, aktifkan pengingat email harian (07.00 WITA), pilih 3 tema, dan pasang KontribusiQ sebagai aplikasi (PWA) di HP!",
       },
     ];
   }
@@ -258,23 +261,23 @@
         isi: "Empat kartu ini merangkum jumlah proyek aktif, total tugas yang kamu pegang (PIC), tugas selesai, dan jumlah tugas terlambat secara real-time.",
       },
       {
-        badge: "Simulasi · Prioritas",
+        badge: "Simulasi · Fokus",
         target: "#daftarTugasSaya",
-        judul: "2. Prioritas Tugas Terdekat",
-        isi: "Tugas dengan tenggat paling dekat muncul di urutan teratas. Klik langsung judul tugas untuk membuka proyek dan memperbarui progresnya.",
+        judul: "2. Fokus & Deadline Terdekat",
+        isi: "Semua tugas kelompok dan individumu dikumpulkan dalam satu daftar terurut dari tenggat terdekat, lengkap dengan filter Semua, Kelompok, dan Individu.",
       },
       {
         badge: "Simulasi · Pengingat",
         target: "#daftarPerhatian",
         judul: "3. Daftar Perlu Perhatian",
-        isi: "Peringatan keterlambatan, deadline mepet (≤3 hari), atau tugas yang lama belum diperbarui langsung terkumpul di panel ini.",
+        isi: "Peringatan keterlambatan, deadline mepet (≤3 hari), atau tugas yang lama belum diperbarui langsung terkumpul di panel ringkas ini.",
       },
       {
         badge: "Simulasi · Progres",
         target: "#progresSaya",
-        fallbackTarget: "#catatan",
+        fallbackTarget: "#kpis",
         judul: "4. Progres vs Skor Kontribusi",
-        isi: "Bar ini menunjukkan rata-rata progres berbobot tugasmu. Ingat: progres berbeda dengan skor kontribusi 40/20/40 yang juga memperhitungkan ketepatan waktu dan penilaian rekan.",
+        isi: "Kartu ini menampilkan rata-rata progres berbobot tugasmu. Ingat: progres berbeda dengan skor kontribusi 40/20/40 yang juga memperhitungkan ketepatan waktu dan penilaian rekan.",
       },
     ],
     "mhs-kalender": [
@@ -418,7 +421,8 @@
       },
       {
         badge: "Simulasi · Pintasan Cepat",
-        target: ".cmd-trigger",
+        target: ".app-search",
+        fallbackTarget: ".cmd-trigger",
         judul: "3. Buat Proyek via Ctrl+K",
         isi: "Dari halaman mana saja, tekan Ctrl+K lalu pilih 'Buat proyek baru' untuk langsung membuka formulir proyek baru.",
       },
@@ -510,8 +514,8 @@
         badge: "Simulasi · Deteksi Dini",
         target: "#hKelompok",
         fallbackTarget: ".dash-cols",
-        judul: "2. Kelompok yang Perlu Perhatian",
-        isi: "Kelompok dengan tugas melewati deadline langsung disorot di panel ini. Klik 'Tinjau kelompok' untuk melihat grafik kontribusi mereka.",
+        judul: "2. Kelompok & Status Proyek",
+        isi: "Kelompok yang melewati deadline langsung disorot di bagian atas, diikuti kartu ringkas proyek berjalan agar progres kelas selalu terlihat.",
       },
       {
         badge: "Simulasi · Aktivitas Terbaru",
@@ -639,9 +643,10 @@
       },
       {
         badge: "Simulasi · Navigasi Cepat",
-        target: ".cmd-trigger",
+        target: ".app-search",
+        fallbackTarget: ".cmd-trigger",
         judul: "2. Lompat Cepat dengan Ctrl+K",
-        isi: "Gunakan Ctrl+K kapan saja untuk berpindah antar menu administrasi atau mencari pengguna dan proyek secara instan.",
+        isi: "Gunakan kotak pencarian atau tekan Ctrl+K kapan saja untuk berpindah antar menu administrasi atau mencari pengguna dan proyek secara instan.",
       },
     ],
     "akun-profil": [

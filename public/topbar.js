@@ -25,38 +25,12 @@
     ...PROFIL,
     teks: "Profil Admin",
   };
-  const TUGAS_SUBMENU = [
-    { teks: "Semua Tugas", href: "/tugas-saya.html" },
-    { teks: "Belum Dikerjakan", href: "/tugas-saya.html?filter=belum_dimulai", query: ["filter", "belum_dimulai"] },
-    { teks: "Sedang Dikerjakan", href: "/tugas-saya.html?filter=sedang_dikerjakan", query: ["filter", "sedang_dikerjakan"] },
-    { teks: "Selesai", href: "/tugas-saya.html?filter=selesai", query: ["filter", "selesai"] },
-    { teks: "Terlambat", href: "/tugas-saya.html?filter=terlambat", query: ["filter", "terlambat"] },
-  ];
-  const TUGAS_INDIVIDU_SUBMENU = [
-    { teks: "Semua Tugas", href: "/tugas-individu.html" },
-    { teks: "Belum Dikerjakan", href: "/tugas-individu.html?status=belum_dikerjakan", query: ["status", "belum_dikerjakan"] },
-    { teks: "Sedang Dikerjakan", href: "/tugas-individu.html?status=sedang_dikerjakan", query: ["status", "sedang_dikerjakan"] },
-    { teks: "Selesai", href: "/tugas-individu.html?status=selesai", query: ["status", "selesai"] },
-    { teks: "Terlambat", href: "/tugas-individu.html?status=terlambat", query: ["status", "terlambat"] },
-  ];
   const MENU = {
     mahasiswa: [
       { ...DASH, teks: "Dashboard" },
-      {
-        kunci: "proyek", teks: "Proyek Saya", href: "/proyek-saya.html", ikon: "folder-kanban",
-        submenu: [
-          { teks: "Semua Proyek", href: "/proyek-saya.html" },
-          { teks: "Proyek Aktif", href: "/proyek-saya.html?status=berjalan", query: ["status", "berjalan"] },
-        ],
-      },
-      {
-        kunci: "tugas", teks: "Tugas Saya", href: "/tugas-saya.html", ikon: "clipboard-check",
-        submenu: TUGAS_SUBMENU,
-      },
-      {
-        kunci: "tugas-individu", teks: "Tugas Individu", href: "/tugas-individu.html", ikon: "check-square",
-        submenu: TUGAS_INDIVIDU_SUBMENU,
-      },
+      { kunci: "proyek", teks: "Proyek Saya", href: "/proyek-saya.html", ikon: "folder-kanban" },
+      { kunci: "tugas", teks: "Tugas Kelompok", href: "/tugas-saya.html", ikon: "clipboard-check" },
+      { kunci: "tugas-individu", teks: "Tugas Individu", href: "/tugas-individu.html", ikon: "check-square" },
       { kunci: "notifikasi", teks: "Notifikasi", href: "/notifikasi.html", ikon: "bell" },
       PROFIL,
     ],
@@ -67,17 +41,10 @@
         submenu: [
           { teks: "Semua Proyek", href: "/proyek-saya.html" },
           { teks: "Proyek yang Dikelola", href: "/proyek-saya.html?peran=ketua", query: ["peran", "ketua"] },
-          { teks: "Proyek Aktif", href: "/proyek-saya.html?status=berjalan", query: ["status", "berjalan"] },
         ],
       },
-      {
-        kunci: "tugas", teks: "Tugas Saya", href: "/tugas-saya.html", ikon: "clipboard-check",
-        submenu: TUGAS_SUBMENU,
-      },
-      {
-        kunci: "tugas-individu", teks: "Tugas Individu", href: "/tugas-individu.html", ikon: "check-square",
-        submenu: TUGAS_INDIVIDU_SUBMENU,
-      },
+      { kunci: "tugas", teks: "Tugas Kelompok", href: "/tugas-saya.html", ikon: "clipboard-check" },
+      { kunci: "tugas-individu", teks: "Tugas Individu", href: "/tugas-individu.html", ikon: "check-square" },
       { kunci: "notifikasi", teks: "Notifikasi", href: "/notifikasi.html", ikon: "bell" },
       PROFIL,
     ],
@@ -87,7 +54,6 @@
         kunci: "proyek", teks: "Daftar Proyek", href: "/daftar-proyek.html", ikon: "folder-kanban",
         submenu: [
           { teks: "Semua Proyek", href: "/daftar-proyek.html" },
-          { teks: "Proyek Aktif", href: "/daftar-proyek.html?status=berjalan", query: ["status", "berjalan"] },
           { teks: "Perlu Perhatian", href: "/daftar-proyek.html?status=telat", query: ["status", "telat"] },
         ],
       },
@@ -103,18 +69,9 @@
         submenu: [
           { teks: "Semua Pengguna", href: "/admin.html" },
           { teks: "Tambah Dosen", href: "/admin.html?action=add", query: ["action", "add"] },
-          { teks: "Data Mahasiswa", href: "/admin.html?role=mahasiswa", query: ["role", "mahasiswa"] },
-          { teks: "Data Dosen", href: "/admin.html?role=dosen", query: ["role", "dosen"] },
-          { teks: "Data Admin", href: "/admin.html?role=admin", query: ["role", "admin"] },
         ],
       },
-      {
-        kunci: "mata-kuliah", teks: "Kelola Mata Kuliah", href: "/mata-kuliah.html", ikon: "book-open",
-        submenu: [
-          { teks: "Daftar Mata Kuliah", href: "/mata-kuliah.html" },
-          { teks: "Tambah Mata Kuliah", href: "/mata-kuliah.html?action=add", query: ["action", "add"] },
-        ],
-      },
+      { kunci: "mata-kuliah", teks: "Kelola Mata Kuliah", href: "/mata-kuliah.html", ikon: "book-open" },
       { kunci: "hak-akses", teks: "Kelola Hak Akses", href: "/hak-akses.html", ikon: "shield" },
       PROFIL_ADMIN,
     ],
@@ -769,11 +726,20 @@
     const tutupCariBtn = h("button", {
       class: "icon-btn app-search-close", type: "button", "aria-label": "Tutup pencarian",
     }, UI.ikon("x"));
+    const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || "");
+    const tombolCmd = h("button", {
+      class: "cmd-trigger app-search-kbd",
+      type: "button",
+      "aria-label": "Buka Command Palette (Ctrl+K)",
+      title: isMac ? "Pencarian cepat (⌘K)" : "Pencarian cepat (Ctrl+K)",
+    },
+      h("kbd", {}, isMac ? "⌘K" : "Ctrl K"));
     const pencarian = h("div", { class: "app-search" },
       h("div", { class: "app-search-box" },
         h("label", { class: "sr-only", for: "pencarianGlobal" }, "Cari dalam aplikasi"),
         UI.ikon("search"),
-        h("input", { class: "app-search-input", id: "pencarianGlobal", type: "search", placeholder: "Cari...", autocomplete: "off" })),
+        h("input", { class: "app-search-input", id: "pencarianGlobal", type: "search", placeholder: "Cari proyek, tugas, atau menu...", autocomplete: "off" }),
+        tombolCmd),
       tutupCariBtn,
       h("div", { class: "app-search-results", id: "hasilPencarian", "aria-live": "polite", hidden: "" }));
     const searchScrim = h("div", { class: "app-search-scrim", hidden: "" });
@@ -882,18 +848,6 @@
       if (!event.target.closest(".app-search")) tutupCari();
     });
     aksi.append(pencarian);
-
-    // Tombol Command Palette (Ctrl+K)
-    const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || "");
-    const tombolCmd = h("button", {
-      class: "cmd-trigger",
-      type: "button",
-      "aria-label": "Buka Command Palette (Ctrl+K)",
-      title: isMac ? "Pencarian cepat (⌘K)" : "Pencarian cepat (Ctrl+K)",
-    },
-      UI.ikon("command"),
-      h("kbd", {}, isMac ? "⌘K" : "Ctrl K"));
-    aksi.append(tombolCmd);
 
     // Tombol ganti tema (Terang -> Warm Paper -> Editorial Night)
     const tombolTema = h("button", {
@@ -1339,7 +1293,7 @@
     const LABEL_PENDEK_MOB = {
       dashboard: "Beranda",
       proyek: "Proyek",
-      tugas: "Tugas",
+      tugas: "Kelompok",
       "tugas-individu": "Individu",
       notifikasi: "Notif",
       mahasiswa: "Mahasiswa",

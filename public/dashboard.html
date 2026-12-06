@@ -23,73 +23,91 @@
   <div id="topbar"></div>
 
   <main class="page" id="konten">
-    <nav class="crumbs" aria-label="Breadcrumb">
-      <span id="crumbRuang">Ruang mahasiswa</span><span aria-hidden="true">/</span><span aria-current="page">Dashboard</span>
-    </nav>
-    <h1 class="dash-title" id="judul">Dashboard</h1>
-    <p class="dash-lead" id="sapaan"></p>
-
-    <nav class="pills" id="pills" aria-label="Bagian dashboard">
-      <a class="pill pill-primary" href="#hProyek">Proyek saya</a>
-      <a class="pill" href="#hTugas">Tugas terdekat</a>
-      <a class="pill" href="#hPerhatian">Perlu perhatian</a>
-      <a class="pill" href="/tugas-individu.html">Tugas individu</a>
-    </nav>
-
-    <div id="statusMuat" role="status"></div>
-
-    <dl class="kpis" id="kpis"></dl>
-
-    <div class="dash-cols" id="dashCols">
-      <section class="panel" aria-labelledby="hTugas">
-        <div class="panel-head">
-          <div>
-            <h2 id="hTugas">Prioritas tugas</h2>
-            <p class="panel-sub">Pekerjaan dengan deadline terdekat</p>
-          </div>
-        </div>
-        <div class="panel-body" id="daftarTugasSaya"></div>
-      </section>
-
-      <div class="dash-side">
-        <section class="panel" aria-labelledby="hPerhatian">
-          <div class="panel-head">
-            <h2 id="hPerhatian">Perlu perhatian</h2>
-            <span class="badge badge-error" id="jumlahPerhatian" hidden></span>
-          </div>
-          <div class="panel-body" id="daftarPerhatian"></div>
-        </section>
-        <section class="panel" aria-labelledby="hProgres">
-          <div class="panel-head"><h2 id="hProgres">Progres pekerjaanmu</h2></div>
-          <div class="panel-body" id="progresSaya"></div>
-        </section>
-        <section class="panel" id="panelIndividu" aria-labelledby="hIndividu">
-          <div class="panel-head">
-            <h2 id="hIndividu">Tugas individu</h2>
-            <a class="btn btn-quiet btn-sm" href="/tugas-individu.html">Kelola</a>
-          </div>
-          <div class="panel-body" id="daftarIndividuDash"></div>
-        </section>
+    <div class="dash-head">
+      <div>
+        <h1 class="dash-title" id="judul">Dashboard</h1>
+        <p class="dash-lead" id="sapaan"></p>
+      </div>
+      <div class="dash-head-actions">
+        <a class="btn btn-secondary" id="btnGabungKodeDash" href="/proyek-saya.html?gabung=1" hidden>Gabung kode</a>
+        <button class="btn btn-primary" id="btnProyekBaru" type="button" hidden>
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#plus"/></svg>Proyek baru
+        </button>
       </div>
     </div>
 
-    <section class="panel note-card" id="catatan">
-      <strong>Progres bukan skor kontribusi.</strong>
-      <p>Progres menunjukkan kemajuan pekerjaanmu. Skor kontribusi dihitung terpisah sebagai rekomendasi; rincian keseluruhan kelompok dilihat ketua dan dosen.</p>
+    <div id="statusMuat" role="status"></div>
+
+    <section class="panel onboard-card" id="dashOnboarding" hidden aria-labelledby="hOnboard">
+      <div class="onboard-head">
+        <span class="badge badge-primary">Langkah awal</span>
+        <h2 id="hOnboard">Mulai ruang kerjamu di KontribusiQ</h2>
+        <p class="panel-sub">Belum ada proyek kelompok atau tugas aktif. Pilih cara mulai di bawah ini:</p>
+      </div>
+      <div class="onboard-grid">
+        <button type="button" class="onboard-item onboard-item-primary" id="btnOnboardProyek">
+          <span class="onboard-ico" aria-hidden="true"><svg class="icon"><use href="icons.svg#plus"/></svg></span>
+          <strong>Buat Proyek Kelompok</strong>
+          <span>Jadi ketua, undang teman lewat kode 6 karakter, dan bagi tugas berbobot.</span>
+        </button>
+        <a class="onboard-item" href="/proyek-saya.html?gabung=1">
+          <span class="onboard-ico" aria-hidden="true"><svg class="icon"><use href="icons.svg#users"/></svg></span>
+          <strong>Gabung via Kode Undangan</strong>
+          <span>Masukkan kode 6 karakter dari ketua kelompok untuk langsung bergabung.</span>
+        </a>
+        <a class="onboard-item" href="/tugas-individu.html?action=add">
+          <span class="onboard-ico" aria-hidden="true"><svg class="icon"><use href="icons.svg#check-square"/></svg></span>
+          <strong>Catat Tugas Individu</strong>
+          <span>Kelola tugas kuliah pribadi dengan sub-tugas, Kanban, dan pengingat.</span>
+        </a>
+      </div>
     </section>
 
-    <section class="panel table-panel" aria-labelledby="hProyek">
-      <div class="panel-head">
-        <h2 id="hProyek">Proyek</h2>
-        <div class="panel-head-actions">
-          <a class="btn btn-secondary btn-sm" id="btnGabungKodeDash" href="/proyek-saya.html?gabung=1" hidden>Gabung kode</a>
-          <button class="btn btn-primary btn-sm" id="btnProyekBaru" type="button" hidden>
-            <svg class="icon" aria-hidden="true"><use href="icons.svg#plus"/></svg>Proyek baru
-          </button>
+    <div class="kpis" id="kpis" aria-label="Ringkasan utama"></div>
+
+    <div class="dash-cols" id="dashCols">
+      <section class="panel" aria-labelledby="hTugas">
+        <div class="panel-head dash-focus-head">
+          <div>
+            <h2 id="hTugas">Fokus &amp; deadline terdekat</h2>
+            <p class="panel-sub">Urutan pekerjaan berdasarkan tenggat paling dekat</p>
+          </div>
+          <div class="focus-tabs" id="filterFokus" role="tablist" aria-label="Saring jenis tugas">
+            <button class="focus-tab" type="button" role="tab" aria-selected="true" data-tab="semua">Semua</button>
+            <button class="focus-tab" type="button" role="tab" aria-selected="false" data-tab="kelompok">Kelompok</button>
+            <button class="focus-tab" type="button" role="tab" aria-selected="false" data-tab="individu">Individu</button>
+          </div>
         </div>
+        <div class="panel-body">
+          <div id="daftarTugasSaya"></div>
+          <div id="daftarIndividuDash" hidden></div>
+        </div>
+        <div class="panel-foot">
+          <a class="dash-foot-link" href="/tugas-saya.html">Semua tugas kelompok →</a>
+          <a class="dash-foot-link" href="/tugas-individu.html">Kelola tugas individu →</a>
+        </div>
+      </section>
+
+      <div class="dash-side">
+        <section class="panel" id="panelProyekDash" aria-labelledby="hProyek">
+          <div class="panel-head">
+            <h2 id="hProyek">Proyek kamu</h2>
+            <a class="btn btn-quiet btn-sm" href="/proyek-saya.html">Lihat semua</a>
+          </div>
+          <div class="panel-body" id="daftarProyek"></div>
+        </section>
+        <section class="panel" aria-labelledby="hPerhatian">
+          <div class="panel-head">
+            <div class="panel-head-title">
+              <h2 id="hPerhatian">Perlu perhatian</h2>
+              <span class="badge badge-error" id="jumlahPerhatian" hidden></span>
+            </div>
+            <a class="btn btn-quiet btn-sm" href="/notifikasi.html">Semua</a>
+          </div>
+          <div class="panel-body" id="daftarPerhatian"></div>
+        </section>
       </div>
-      <div id="daftarProyek"></div>
-    </section>
+    </div>
   </main>
 
   <dialog class="dialog" id="dlgProyek" aria-labelledby="judulDlgProyek">
