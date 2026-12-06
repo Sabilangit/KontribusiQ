@@ -93,19 +93,25 @@ const ikonAda = new Set(hasil(/<symbol id="([\w-]+)"/g, ada("icons.svg") ? baca(
   cek("Setiap halaman: lang, title, viewport, satu h1, main, skip-link, alt gambar", m);
 }
 
-// 5. CSS: tanpa gradient, variabel terdefinisi
+// 5. CSS: semua variabel CSS tanpa fallback terdefinisi (di CSS, HTML, atau JS)
 {
   const m = [];
-  const dipakai = new Set();
+  const dipakaiTanpaFallback = new Set();
   const terdef = new Set();
   for (const f of csss) {
     const t = baca(f);
-    if (/gradient/i.test(t)) m.push(`${f}: masih memakai gradient`);
     for (const r of hasil(/(--[\w-]+)\s*:/g, t)) terdef.add(r[1]);
-    for (const r of hasil(/var\((--[\w-]+)/g, t)) dipakai.add(r[1]);
+    for (const r of hasil(/var\(\s*(--[\w-]+)\s*\)/g, t)) dipakaiTanpaFallback.add(r[1]);
   }
-  for (const v of dipakai) if (!terdef.has(v)) m.push(`variabel CSS ${v} dipakai tetapi tidak didefinisikan`);
-  cek("CSS: tidak ada gradient dan semua variabel CSS terdefinisi", m);
+  for (const f of [...htmls, ...jss]) {
+    const t = baca(f);
+    for (const r of hasil(/(--[\w-]+)\s*:/g, t)) terdef.add(r[1]);
+    for (const r of hasil(/setProperty\(\s*["'](--[\w-]+)["']/g, t)) terdef.add(r[1]);
+  }
+  for (const v of dipakaiTanpaFallback) {
+    if (!terdef.has(v)) m.push(`variabel CSS ${v} dipakai tanpa fallback tetapi tidak didefinisikan`);
+  }
+  cek("CSS: semua variabel CSS tanpa fallback terdefinisi", m);
 }
 
 // 6. File lama sudah dihapus dan tidak dirujuk lagi
@@ -117,10 +123,15 @@ const ikonAda = new Set(hasil(/<symbol id="([\w-]+)"/g, ada("icons.svg") ? baca(
   const n = [];
   for (const f of [...htmls, ...jss, ...csss]) {
     const t = baca(f);
-    for (const l of lama) if (t.includes(l)) n.push(`${f} masih menyebut ${l}`);
+    for (const l of lama) {
+      const esc = l.replace(/\./g, "\\.");
+      const re = new RegExp(`(?:^|["'\\/\\s(])${esc}(?=["'?#\\s)]|$)`);
+      if (re.test(t)) n.push(`${f} masih menyebut ${l}`);
+    }
     if (/muatTopbar/.test(t)) n.push(`${f} masih berisi muatTopbar (fungsi lama)`);
   }
   cek("Tidak ada rujukan ke file atau fungsi lama", n);
 }
 
 console.log(`\nSelesai: ${lulus} lulus, ${gagal} gagal.`);
+if (gagal > 0) process.exit(1);

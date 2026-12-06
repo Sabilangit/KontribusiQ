@@ -350,3 +350,21 @@
 .toggle-copy small.is-warn {
   color: var(--warning);
 }
+.session-logout-box {
+  margin-top: var(--s-5);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+.session-logout-box strong {
+  display: block;
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+.session-logout-box .field-hint {
+  margin: 2px 0 0;
+}

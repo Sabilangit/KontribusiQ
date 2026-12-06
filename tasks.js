@@ -5,6 +5,7 @@ const { getProjectAccess, isStudentRole, isProjectArchived, ARCHIVED_PROJECT_ERR
 const { readString, readIntInRange, isValidCalendarDate } = require("./security");
 const { createAppLimiters } = require("./rate-limit");
 const defaultAiPlanner = require("./ai-planner");
+const { recordNotificationEvent, extractMentionedUserIds } = require("./notifications");
 
 const MAX_PROJECT_TASKS = 200;
 const MAX_TASK_COMMENTS = 200;
@@ -129,6 +130,7 @@ function createRouter({
   getMany = store.getMany,
   list = store.list,
   listIn = store.listIn,
+  create,
   nextId = store.nextId,
   createMany = store.createMany,
   remove = store.remove,
@@ -145,6 +147,11 @@ function createRouter({
   aiPlanner = defaultAiPlanner,
 } = {}) {
   const deps = { get, list, validId, getMember };
+  const notifDeps = {
+    create: create !== undefined ? create : get === store.get ? store.create : null,
+    validId,
+    now,
+  };
   const router = express.Router({ mergeParams: true });
   router.use(requireLogin);
 
@@ -346,6 +353,16 @@ function createRouter({
           waktu: created_at,
         });
         return { ...taskData, pic_nama: picUser.nama || "?", persen: 0 };
+      });
+      await recordNotificationEvent(notifDeps, {
+        userIds: [task.pic_id],
+        actor_id: req.user.id,
+        project_id: akses.project.id,
+        task_id: task.id,
+        jenis: "tugas_baru",
+        href: `/proyek.html?id=${akses.project.id}&task=${task.id}#tugas`,
+        pesan: `${req.user.nama || "Ketua"} menugaskan "${task.judul}" kepadamu di proyek "${akses.project.nama}".`,
+        created_at: task.created_at,
       });
       res.status(201).json({ tugas: task });
     } catch (error) {
@@ -676,7 +693,7 @@ function createRouter({
     }
 
     try {
-      await transaction(async (tx) => {
+      const txOutcome = await transaction(async (tx) => {
         const projectRef = ref("projects", akses.project.id);
         const taskRef = ref("tasks", taskId);
         const counterRef = ref("_meta", "counter_task_history");
@@ -790,8 +807,22 @@ function createRouter({
           });
         }
         tx.set(counterRef, { value: nextCounter });
+        return { picChanged: Object.prototype.hasOwnProperty.call(changes, "pic_id"), newPicId: changes.pic_id, judul: changes.judul || lama.judul, timestamp };
       });
-      res.json({ tugas: await tampilkanTugas(await get("tasks", taskId)) });
+      const updatedTask = await tampilkanTugas(await get("tasks", taskId));
+      if (txOutcome && txOutcome.picChanged && txOutcome.newPicId) {
+        await recordNotificationEvent(notifDeps, {
+          userIds: [txOutcome.newPicId],
+          actor_id: req.user.id,
+          project_id: akses.project.id,
+          task_id: taskId,
+          jenis: "tugas_baru",
+          href: `/proyek.html?id=${akses.project.id}&task=${taskId}#tugas`,
+          pesan: `${req.user.nama || "Ketua"} mengalihkan tugas "${txOutcome.judul}" kepadamu di proyek "${akses.project.nama}".`,
+          created_at: txOutcome.timestamp,
+        });
+      }
+      res.json({ tugas: updatedTask });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ error: error.message });
       throw error;
@@ -902,7 +933,7 @@ function createRouter({
     const targetSubtaskId = hasToggle ? String(body.subtask_id || "").trim() : "";
 
     try {
-      await transaction(async (tx) => {
+      const txOutcome = await transaction(async (tx) => {
         const projectRef = ref("projects", akses.project.id);
         const taskRef = ref("tasks", taskId);
         const actorRef = ref("users", req.user.id);
@@ -1057,6 +1088,7 @@ function createRouter({
           throw httpError(400, `Jumlah komentar pada tugas ini sudah mencapai batas maksimal (${MAX_TASK_COMMENTS}).`);
         }
 
+        const taskData = taskSnap.data();
         const id = (counterSnap.exists ? counterSnap.data().value : 0) + 1;
         const created_at = now();
         const record = {
@@ -1070,13 +1102,46 @@ function createRouter({
         tx.set(ref("_meta", "counter_task_comments"), { value: id });
         tx.create(ref("task_comments", id), record);
         return {
-          ...record,
-          author_nama: actor.nama || "?",
-          author_role: actor.role || "mahasiswa",
-          author_avatar_url: buildUserAvatarUrl(actor),
+          komentar: {
+            ...record,
+            author_nama: actor.nama || "?",
+            author_role: actor.role || "mahasiswa",
+            author_avatar_url: buildUserAvatarUrl(actor),
+          },
+          taskPicId: taskData.pic_id || null,
+          taskJudul: taskData.judul || "Tugas",
         };
       });
-      res.status(201).json({ komentar: created });
+
+      // Notify PIC, project leader(s), and @mentioned members (best-effort)
+      if (notifDeps.create) {
+        try {
+          const memberships = await list("project_members", [["project_id", "==", akses.project.id]]);
+          const ketuaIds = memberships.filter((m) => m.peran_proyek === "ketua").map((m) => m.user_id);
+          let mentionedIds = [];
+          if (isi.includes("@") && typeof getMany === "function") {
+            const memberUsersMap = await getMany("users", memberships.map((m) => m.user_id));
+            mentionedIds = extractMentionedUserIds(isi, [...memberUsersMap.values()]);
+          }
+          const recipients = [...new Set([created.taskPicId, ...ketuaIds, ...mentionedIds].filter(Boolean))];
+          const prefixRole = created.komentar.author_role === "dosen" ? "Dosen " : "";
+          const ringkas = isi.length > 90 ? `${isi.slice(0, 87)}...` : isi;
+          await recordNotificationEvent(notifDeps, {
+            userIds: recipients,
+            actor_id: req.user.id,
+            project_id: akses.project.id,
+            task_id: taskId,
+            jenis: "komentar",
+            href: `/proyek.html?id=${akses.project.id}&task=${taskId}#tugas`,
+            pesan: `${prefixRole}${created.komentar.author_nama} mengomentari "${created.taskJudul}" (${akses.project.nama}): "${ringkas}"`,
+            created_at: created.komentar.created_at,
+          });
+        } catch (err) {
+          console.warn("Gagal mengirim notifikasi komentar:", err.message);
+        }
+      }
+
+      res.status(201).json({ komentar: created.komentar });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ error: error.message });
       throw error;
@@ -1094,7 +1159,7 @@ function createRouter({
     if (!taskId || !commentId) return res.status(404).json({ error: "Komentar tidak ditemukan." });
 
     try {
-      await transaction(async (tx) => {
+      const txOutcome = await transaction(async (tx) => {
         const [projectSnap, taskSnap, commentSnap] = await Promise.all([
           tx.get(ref("projects", akses.project.id)),
           tx.get(ref("tasks", taskId)),

@@ -753,4 +753,30 @@
       UI.sibuk(tombol, false);
     }
   });
+
+  const btnKeluarSemua = document.getElementById("btnKeluarSemuaPerangkat");
+  if (btnKeluarSemua) {
+    btnKeluarSemua.addEventListener("click", async () => {
+      const ok = typeof UI.konfirmasi === "function"
+        ? await UI.konfirmasi({
+            judul: "Keluar dari semua perangkat?",
+            pesan: "Semua sesi aktif milik akunmu di seluruh perangkat (termasuk perangkat ini) akan langsung diakhiri.",
+            labelYa: "Ya, keluar semua",
+            bahaya: true,
+          })
+        : confirm("Keluar dari semua perangkat sekarang?");
+      if (!ok) return;
+      UI.sibuk(btnKeluarSemua, true);
+      try {
+        await api("/api/logout-all", { method: "POST" });
+        if (typeof bersihkanCacheSesi === "function") bersihkanCacheSesi();
+        if (typeof Topbar !== "undefined" && typeof Topbar.hapusCacheSesi === "function") Topbar.hapusCacheSesi();
+        UI.toast("Semua sesi berhasil diakhiri.", "success");
+        setTimeout(() => { location.href = "/masuk.html?lanjut=1"; }, 350);
+      } catch (error) {
+        tampilAlert(pesanPassword, error.message || "Gagal mengeluarkan semua sesi.");
+        UI.sibuk(btnKeluarSemua, false);
+      }
+    });
+  }
 })();

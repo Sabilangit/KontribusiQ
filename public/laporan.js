@@ -6,14 +6,50 @@
   }
 
   const $ = (id) => document.getElementById(id);
-  const { badge, progres, skeleton, kosong, alertGalat, statusProyek } = K;
+  const { badge, progres, skeleton, kosong, alertGalat, statusProyek, STATUS_TINJAUAN } = K;
   const daftar = $("daftar");
   const hasil = $("hasil");
   const statusMuat = $("statusMuat");
+  const panelRekapMk = $("panelRekapMk");
+  const daftarMk = $("daftarMk");
   $("crumbRuang").textContent = user.role === "admin" ? "Administrasi" : "Ruang dosen";
 
   let semua = [];
+  let daftarCourse = [];
   let q = "";
+
+  function renderRekapMk() {
+    if (!panelRekapMk || !daftarMk) return;
+    if (!daftarCourse.length) {
+      panelRekapMk.hidden = true;
+      return;
+    }
+    panelRekapMk.hidden = false;
+    const baris = daftarCourse.map((c) => {
+      const sub = [c.semester, c.tahun].filter(Boolean).join(" ") || "Semester tidak diisi";
+      return el("tr", {},
+        el("th", { scope: "row", class: "cell-nama" },
+          el("strong", {}, `${c.kode} — ${c.nama}`),
+          el("small", {}, `${sub} · ${c.jumlah_proyek} proyek`)),
+        el("td", { "data-label": "Status" }, badge(c.aktif ? "Aktif" : "Nonaktif", c.aktif ? "badge-success" : "")),
+        el("td", { "data-label": "Rekap Excel" },
+          c.jumlah_proyek > 0
+            ? el("a", {
+                class: "btn btn-primary btn-sm",
+                href: `/api/courses/${c.id}/report/excel`,
+                "aria-label": `Unduh rekap Excel mata kuliah ${c.kode} ${c.nama}`,
+              }, UI.ikon("download"), "Unduh Rekap MK (Excel)")
+            : el("span", { class: "muted" }, "Belum ada proyek")));
+    });
+    daftarMk.replaceChildren(
+      el("table", { class: "table" },
+        el("thead", {}, el("tr", {},
+          el("th", { scope: "col" }, "Mata kuliah"),
+          el("th", { scope: "col" }, "Status"),
+          el("th", { scope: "col" }, "Ekspor gabungan"))),
+        el("tbody", {}, ...baris))
+    );
+  }
 
   function unduh(p, jenis, label) {
     return el("a", {
@@ -25,6 +61,7 @@
   function tabel(items) {
     const baris = items.map((p) => {
       const s = statusProyek(p);
+      const rev = (STATUS_TINJAUAN && STATUS_TINJAUAN[p.review_status]) || { label: "Belum ditinjau", kelas: "", ikon: "clock" };
       return el("tr", {},
         el("th", { scope: "row", class: "cell-nama" },
           el("a", { href: "/proyek.html?id=" + p.id }, p.nama),
@@ -32,6 +69,7 @@
         el("td", { "data-label": "Progres" },
           p.progres_persen === null ? el("span", { class: "muted" }, "Belum ada tugas") : progres(p.progres_persen, p.nama)),
         el("td", { "data-label": "Status" }, badge(s.label, s.kelas, s.ikon)),
+        el("td", { "data-label": "Tinjauan" }, badge(rev.label, rev.kelas, rev.ikon)),
         el("td", { "data-label": "Unduh" }, el("div", { class: "aksi-unduh" }, unduh(p, "pdf", "PDF"), unduh(p, "excel", "Excel"))),
         el("td", { "data-label": "Skor" },
           el("a", { class: "btn btn-quiet btn-sm", href: `/proyek.html?id=${p.id}#kontribusi`, "aria-label": "Lihat skor proyek " + p.nama },
@@ -42,6 +80,7 @@
         el("th", { scope: "col" }, "Proyek"),
         el("th", { scope: "col", class: "col-progres" }, "Progres"),
         el("th", { scope: "col" }, "Status"),
+        el("th", { scope: "col" }, "Tinjauan"),
         el("th", { scope: "col" }, "Unduh laporan"),
         el("th", { scope: "col" }, "Skor"))),
       el("tbody", {}, ...baris));
@@ -77,8 +116,13 @@
     statusMuat.replaceChildren();
     daftar.replaceChildren(el("div", { class: "panel-body" }, skeleton(4)));
     try {
-      const d = await Topbar.dashboard(paksa);
+      const [d, courseRes] = await Promise.all([
+        Topbar.dashboard(paksa),
+        api("/api/courses/mine").catch(() => ({ courses: [] })),
+      ]);
       semua = d.proyek;
+      daftarCourse = Array.isArray(courseRes.courses) ? courseRes.courses : [];
+      renderRekapMk();
       render();
     } catch (e) {
       const ulang = el("button", { type: "button", class: "btn btn-secondary btn-sm" }, "Coba lagi");

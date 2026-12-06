@@ -5,6 +5,7 @@ const { getAccessibleProjects, isProjectArchived } = require("./access");
 const { createAppLimiters } = require("./rate-limit");
 const { escapeHtml } = require("./security");
 const defaultMailer = require("./mailer");
+const { loadUserNotificationData } = require("./notifications");
 const {
   getNowParts,
   enrichIndividualTask,
@@ -96,12 +97,15 @@ function createRouter({
     const projects = await getAccessibleProjects(user, deps);
     const projectIds = projects.map((p) => p.id);
 
-    const [allMemberships, projectTasks, rawIndividualTasks] = await Promise.all([
+    const [allMemberships, projectTasks, rawIndividualTasks, notifData] = await Promise.all([
       projectIds.length ? listIn("project_members", "project_id", projectIds) : Promise.resolve([]),
       projectIds.length ? listIn("tasks", "project_id", projectIds) : Promise.resolve([]),
       user.role === "mahasiswa"
         ? list("individual_tasks", [["user_id", "==", user.id]])
         : Promise.resolve([]),
+      !lihatSemua || user.role === "dosen"
+        ? loadUserNotificationData(user.id, deps)
+        : Promise.resolve({ readKeys: [], events: [] }),
     ]);
 
     const jumlahAnggota = new Map();
@@ -152,6 +156,9 @@ function createRouter({
         course_id: project.course_id || null,
         status: isProjectArchived(project) ? "arsip" : "aktif",
         archived_at: project.archived_at || null,
+        review_status: project.review_status || "belum_ditinjau",
+        review_note: project.review_note || null,
+        reviewed_at: project.reviewed_at || null,
         peran_proyek: project.peran_proyek || null,
         jumlah_anggota: jumlahAnggota.get(project.id) || 0,
         jumlah_tugas: projectItems.length,
@@ -238,7 +245,15 @@ function createRouter({
           jenis = "tanpa_pembaruan";
           pesan = `${sebut} belum ada pembaruan selama ${diam} hari.`;
         }
-        if (jenis) notifikasi.push({ jenis, project_id: task.project_id, task_id: task.id, pesan });
+        if (jenis) {
+          notifikasi.push({
+            jenis,
+            project_id: task.project_id,
+            task_id: task.id,
+            href: `/proyek.html?id=${task.project_id}&task=${task.id}#tugas`,
+            pesan,
+          });
+        }
       }
 
       if (user.role === "mahasiswa") {
@@ -274,8 +289,30 @@ function createRouter({
         }
       }
 
-      const urutan = { terlambat: 0, segera: 1, tanpa_pembaruan: 2 };
-      notifikasi.sort((a, b) => urutan[a.jenis] - urutan[b.jenis]);
+      const urutan = {
+        terlambat: 0,
+        segera: 1,
+        tanpa_pembaruan: 2,
+        tinjauan_dosen: 3,
+        tugas_baru: 4,
+        komentar: 5,
+        anggota_baru: 6,
+        proyek_arsip: 7,
+      };
+      if (notifData && Array.isArray(notifData.events) && notifData.events.length) {
+        for (const ev of notifData.events) {
+          if (ev.project_id && archivedProjectIds.has(ev.project_id) && ev.jenis !== "tinjauan_dosen") {
+            continue;
+          }
+          notifikasi.push(ev);
+        }
+      }
+      notifikasi.sort((a, b) => {
+        const ua = urutan[a.jenis] !== undefined ? urutan[a.jenis] : 9;
+        const ub = urutan[b.jenis] !== undefined ? urutan[b.jenis] : 9;
+        if (ua !== ub) return ua - ub;
+        return (Number(b.event_id) || 0) - (Number(a.event_id) || 0);
+      });
     }
 
     res.json({
@@ -292,6 +329,7 @@ function createRouter({
       tugas_individu_ringkasan: tugasIndividuRingkasan,
       tugas_individu_segera: tugasIndividuSegera,
       notifikasi,
+      notifikasi_dibaca: notifData && Array.isArray(notifData.readKeys) ? notifData.readKeys : [],
     });
   });
 

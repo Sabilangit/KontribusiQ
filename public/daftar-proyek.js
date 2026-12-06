@@ -86,7 +86,7 @@
     const curId = p.course_id ? Number(p.course_id) : null;
     const curVal = curId ? String(curId) : "";
     const select = el("select", { class: "input", "aria-label": "Mata kuliah " + p.nama });
-    select.append(el("option", { value: "" }, "Belum dipetakan (semua dosen)"));
+    select.append(el("option", { value: "" }, "Belum dipetakan (tidak terlihat dosen)"));
 
     if (curId) {
       const curCourse = courseMap.get(curId);
@@ -152,7 +152,7 @@
       } else {
         const ok = await tanya({
           judul: "Lepas mata kuliah?",
-          pesan: `Lepas mata kuliah dari proyek "${p.nama}"? Proyek akan kembali terlihat oleh semua dosen sementara.`,
+          pesan: `Lepas mata kuliah dari proyek "${p.nama}"? Proyek ini tidak akan terlihat oleh dosen mana pun sampai dipetakan kembali ke mata kuliah aktif.`,
           labelYa: "Lepas mata kuliah",
           bahaya: true,
         });

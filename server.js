@@ -23,6 +23,10 @@ const searchRoutes = require("./search-routes");
 const individualTaskRoutes = require("./individual-tasks");
 const feedbackRoutes = require("./feedback");
 const cronRoutes = require("./cron-routes");
+const notificationRoutes = require("./notifications");
+const courseReportRoutes = require("./course-reports");
+const { compressionMiddleware } = require("./compression-middleware");
+const { requestIdMiddleware, createRequestLogger, logStructuredError } = require("./request-logger");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -70,7 +74,21 @@ const staticFiles = express.static(PUBLIC_DIR, {
   },
 });
 
+app.use(requestIdMiddleware);
+app.use(createRequestLogger());
 app.use(securityHeadersMiddleware);
+app.use(compressionMiddleware);
+
+// Endpoint health check ringan (tanpa session/Firestore) untuk Cloud Run & uptime monitor.
+app.get("/api/health", (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.json({
+    ok: true,
+    status: "ok",
+    uptime_s: Math.round(process.uptime()),
+    timestamp: new Date().toISOString(),
+  });
+});
 
 // Blokir eksposur file sisa non-aplikasi di public/ sebelum menyajikan file statis.
 app.isBlockedStaticPath = isBlockedStaticPath;
@@ -127,6 +145,8 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/search", searchRoutes);
 app.use("/api/individual-tasks", individualTaskRoutes);
 app.use("/api/feedback", feedbackRoutes);
+app.use("/api/notifications", notificationRoutes);
+app.use("/api/courses", courseReportRoutes);
 
 // Lindungi halaman HTML admin (butuh session) lalu sajikan file HTML-nya bila lolos.
 app.use(createAdminPageGuard());
@@ -143,7 +163,7 @@ app.use((req, res) => {
 });
 
 app.use((error, req, res, next) => {
-  console.error(error);
+  logStructuredError(error, req);
   if (res.headersSent) return next(error);
   if (error.type === "entity.parse.failed") {
     return res.status(400).json({ error: "Format JSON tidak valid." });
@@ -151,13 +171,30 @@ app.use((error, req, res, next) => {
   if (error.type === "entity.too.large") {
     return res.status(413).json({ error: "Ukuran permintaan melebihi batas." });
   }
-  res.status(500).json({ error: "Terjadi kesalahan server." });
+  res.status(500).json({ error: "Terjadi kesalahan server.", request_id: req.requestId || null });
 });
 
 if (require.main === module) {
-  app.listen(PORT, () => {
+  const server = app.listen(PORT, () => {
     console.log(`KontribusiQ jalan di port ${PORT}`);
   });
+
+  let shuttingDown = false;
+  const shutdown = (signal) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`Menerima ${signal}; menutup server KontribusiQ secara anggun...`);
+    server.close(() => {
+      process.exit(0);
+    });
+    const forceTimer = setTimeout(() => {
+      console.error("Penutupan server melewati batas waktu; memaksa keluar.");
+      process.exit(1);
+    }, 10_000);
+    if (typeof forceTimer.unref === "function") forceTimer.unref();
+  };
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
 }
 
 module.exports = app;

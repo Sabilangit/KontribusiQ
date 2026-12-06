@@ -37,6 +37,7 @@
           <div class="proj-badges" id="projBadges"></div>
         </div>
         <div class="proj-head-actions">
+          <button class="btn btn-secondary btn-sm" id="btnTinjauProyek" type="button" hidden>Catat tinjauan</button>
           <button class="btn btn-secondary btn-sm" id="btnEditProyek" type="button" hidden>Edit proyek</button>
           <div class="action-menu" id="projOverflowWrap" hidden>
             <button class="btn btn-secondary btn-sm action-menu-btn" id="btnProjOverflow" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="projOverflowMenu">
@@ -60,6 +61,13 @@
       <div class="alert alert-warning proj-archive-banner" id="projArchiveBanner" role="status" hidden>
         <svg class="icon" aria-hidden="true"><use href="icons.svg#folder"/></svg>
         <p id="projArchiveBannerText">Proyek ini diarsipkan (hanya-baca). Seluruh data, skor kontribusi, dan laporan tetap tersimpan tanpa dapat diubah.</p>
+      </div>
+      <div class="proj-review-banner" id="projReviewBanner" role="status" hidden>
+        <div class="proj-review-head">
+          <strong id="projReviewTitle">Tinjauan Dosen</strong>
+          <span class="badge" id="projReviewBadge"></span>
+        </div>
+        <p class="proj-review-note" id="projReviewNote"></p>
       </div>
       <p class="proj-desc" id="projDeskripsi" hidden></p>
       <ul class="proj-meta" id="projMeta"></ul>
@@ -362,10 +370,40 @@
     </form>
   </dialog>
 
+  <dialog class="dialog" id="dlgTinjauanDosen" aria-labelledby="judulDlgTinjauanDosen">
+    <div class="dialog-head">
+      <h2 id="judulDlgTinjauanDosen">Tinjauan dosen</h2>
+      <button class="icon-btn" id="tutupTinjauanDosen" type="button" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
+    </div>
+    <form id="formTinjauanDosen" novalidate>
+      <div class="dialog-body">
+        <div id="pesanTinjauanDosen" role="alert"></div>
+        <div class="field">
+          <label class="field-label" for="selectReviewStatus">Status tinjauan proyek</label>
+          <select class="input" id="selectReviewStatus" name="review_status">
+            <option value="belum_ditinjau">Belum ditinjau</option>
+            <option value="perlu_revisi">Perlu revisi</option>
+            <option value="disetujui">Disetujui dosen</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="field-label" for="inputReviewNote">Catatan evaluasi <span class="opsional">(opsional, maks. 1000 karakter)</span></label>
+          <textarea class="input" id="inputReviewNote" name="review_note" rows="4" maxlength="1000" placeholder="Tulis umpan balik, poin revisi, atau apresiasi untuk tim..."></textarea>
+        </div>
+      </div>
+      <div class="dialog-foot">
+        <button class="btn btn-secondary" id="batalTinjauanDosen" type="button">Batal</button>
+        <button class="btn btn-primary" id="simpanTinjauanDosen" type="submit">Simpan tinjauan</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="ui.js"></script>
   <script src="app.js"></script>
   <script src="topbar.js"></script>
   <script src="komponen.js"></script>
+  <script src="proyek-roadmap.js"></script>
+  <script src="proyek-kanban.js"></script>
   <script src="proyek.js"></script>
   <script src="proyek-laporan.js"></script>
 </body>

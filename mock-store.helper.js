@@ -1,8 +1,17 @@
 const express = require("express");
 const session = require("express-session");
+const { Timestamp } = require("firebase-admin/firestore");
 
 function clone(val) {
-  return val === undefined ? undefined : JSON.parse(JSON.stringify(val));
+  if (val === undefined || val === null || typeof val !== "object") return val;
+  if (val instanceof Date) return new Date(val.getTime());
+  if (typeof val.toMillis === "function") return Timestamp.fromMillis(val.toMillis());
+  if (Array.isArray(val)) return val.map(clone);
+  const out = {};
+  for (const [k, v] of Object.entries(val)) {
+    if (v !== undefined) out[k] = clone(v);
+  }
+  return out;
 }
 
 function matchFilter(doc, [field, op, value]) {
@@ -182,6 +191,14 @@ function createMockStore(initial = {}) {
         tx.set(cRef, { value: id });
         return id;
       });
+    },
+    async create(name, record, id) {
+      const newId = id === undefined ? await store.nextId(name) : store.validId(id);
+      if (!newId) throw new Error(`ID tidak valid untuk ${name}: ${id}`);
+      const value = { ...clone(record), id: newId };
+      if (colMap(name).has(String(newId))) throw new Error(`ALREADY_EXISTS: ${name}/${newId}`);
+      colMap(name).set(String(newId), clone(value));
+      return clone(value);
     },
     async createUnique(name, record, field) {
       const rawUnique = record && record[field];

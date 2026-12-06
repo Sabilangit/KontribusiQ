@@ -16,6 +16,8 @@
   const statusMuat = $("statusMuat");
   const form = $("formDosen");
   const pesan = $("pesanDosen");
+  const daftarAudit = $("daftarAudit");
+  const btnMuatUlangAudit = $("btnMuatUlangAudit");
 
   const LABEL_PERAN = { mahasiswa: "Mahasiswa", dosen: "Dosen", admin: "Admin" };
   const KELAS_PERAN = { mahasiswa: "", dosen: "badge-info", admin: "badge-primary" };
@@ -416,9 +418,67 @@
     }
   });
 
+  const LABEL_AUDIT = {
+    dosen_created: { label: "Buat dosen", kelas: "badge-info" },
+    user_role_changed: { label: "Ubah peran", kelas: "badge-primary" },
+    user_status_changed: { label: "Ubah status", kelas: "badge-warning" },
+    course_created: { label: "Buat MK", kelas: "badge-success" },
+    course_updated: { label: "Edit MK", kelas: "" },
+    course_deleted: { label: "Hapus MK", kelas: "badge-error" },
+    project_course_mapped: { label: "Pemetaan MK", kelas: "badge-info" },
+    project_leader_transferred: { label: "Alih ketua", kelas: "badge-warning" },
+  };
+
+  function formatAuditWaktu(s) {
+    if (!s) return "-";
+    try {
+      return new Date(String(s).replace(" ", "T") + "Z").toLocaleString("id-ID", {
+        day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
+      });
+    } catch {
+      return String(s);
+    }
+  }
+
+  async function muatAudit() {
+    if (!daftarAudit) return;
+    daftarAudit.replaceChildren(skeleton(3));
+    try {
+      const res = await api("/api/admin/audit-logs?limit=25");
+      const logs = Array.isArray(res.logs) ? res.logs : [];
+      if (!logs.length) {
+        daftarAudit.replaceChildren(kosong("history", "Belum ada riwayat aktivitas admin."));
+        return;
+      }
+      daftarAudit.replaceChildren(
+        el("table", { class: "table" },
+          el("thead", {}, el("tr", {},
+            el("th", { scope: "col" }, "Waktu"),
+            el("th", { scope: "col" }, "Aksi"),
+            el("th", { scope: "col" }, "Admin"),
+            el("th", { scope: "col" }, "Ringkasan"))),
+          el("tbody", {}, ...logs.map((item) => {
+            const meta = LABEL_AUDIT[item.action] || { label: item.action || "Aksi", kelas: "" };
+            return el("tr", {},
+              el("td", { "data-label": "Waktu" }, formatAuditWaktu(item.created_at)),
+              el("td", { "data-label": "Aksi" }, badge(meta.label, meta.kelas)),
+              el("td", { "data-label": "Admin" }, item.actor_nama || "Admin"),
+              el("td", { "data-label": "Ringkasan" }, item.summary || "-"));
+          })))
+      );
+    } catch (e) {
+      daftarAudit.replaceChildren(alertGalat("Riwayat audit gagal dimuat: " + e.message));
+    }
+  }
+
+  if (btnMuatUlangAudit) {
+    btnMuatUlangAudit.addEventListener("click", muatAudit);
+  }
+
   if (new URLSearchParams(location.search).get("action") === "add") {
     setTimeout(() => $("dosenNama").focus(), 0);
   }
 
   muat();
+  muatAudit();
 })();

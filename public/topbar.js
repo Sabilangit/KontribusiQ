@@ -72,6 +72,8 @@
         ],
       },
       { kunci: "mata-kuliah", teks: "Kelola Mata Kuliah", href: "/mata-kuliah.html", ikon: "book-open" },
+      { kunci: "proyek", teks: "Daftar Proyek", href: "/daftar-proyek.html", ikon: "folder-kanban" },
+      { kunci: "laporan", teks: "Laporan Kontribusi", href: "/laporan.html", ikon: "file-chart" },
       { kunci: "hak-akses", teks: "Kelola Hak Akses", href: "/hak-akses.html", ikon: "shield" },
       PROFIL_ADMIN,
     ],
@@ -94,10 +96,21 @@
 
   function notifKey(n) {
     if (!n || typeof n !== "object") return "";
+    if (n.event_id) return `ev:${n.event_id}`;
     if (n.sumber === "tugas_individu") {
       return `ind:${n.individual_task_id || ""}:${n.jenis || ""}`;
     }
     return `proj:${n.project_id || ""}:task:${n.task_id || ""}:${n.jenis || ""}`;
+  }
+
+  function sinkronNotifDibacaServer(userId, serverKeys) {
+    if (!userId || !Array.isArray(serverKeys)) return;
+    try {
+      const merged = new Set(serverKeys.filter((x) => typeof x === "string"));
+      localStorage.setItem(NOTIF_READ_PREFIX + userId, JSON.stringify([...merged]));
+    } catch {
+      // Abaikan bila localStorage tidak tersedia.
+    }
   }
 
   function bacaNotifDibaca(userId) {
@@ -229,6 +242,9 @@
         }
         if (!res.ok) throw new Error(data.error || "Dashboard gagal dimuat.");
         if (activeUserId) {
+          if (Array.isArray(data.notifikasi_dibaca)) {
+            sinkronNotifDibacaServer(activeUserId, data.notifikasi_dibaca);
+          }
           tulisStore(DASH_KEY, { userId: activeUserId, data, ts: Date.now() });
         }
         const shell = bacaStore(SHELL_KEY);

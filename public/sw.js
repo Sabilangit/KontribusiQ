@@ -1,6 +1,10 @@
-/* Service Worker KontribusiQ — cache aset statis ringan & fallback offline aman.
-   Aturan keamanan: JANGAN pernah menyimpan respons /api/* atau halaman HTML admin ke cache. */
-const CACHE_NAME = "kontribusiq-static-v3";
+/* Service Worker KontribusiQ — cache aset statis aman & fallback offline.
+   Aturan keamanan: JANGAN pernah menyimpan respons /api/* atau halaman HTML admin ke cache.
+   Strategi:
+   - Navigasi HTML: Network-First -> fallback /offline.html.
+   - Aset kode (.js/.css): Network-First dengan fallback cache agar deploy baru selalu menyajikan pasangan JS & CSS yang sinkron.
+   - Aset media/ikon/font: Stale-While-Revalidate untuk kecepatan render. */
+const CACHE_NAME = "kontribusiq-static-v4";
 const PRECACHE_ASSETS = [
   "/offline.html",
   "/design.css",
@@ -17,7 +21,8 @@ const PRECACHE_ASSETS = [
   "/icon-192.png",
   "/icon-512.png",
 ];
-const STATIC_EXT_RE = /\.(css|js|svg|png|jpg|jpeg|webp|ico|woff2|webmanifest)$/i;
+const CODE_ASSET_RE = /\.(css|js)$/i;
+const MEDIA_ASSET_RE = /\.(svg|png|jpg|jpeg|webp|ico|woff2|webmanifest)$/i;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -55,8 +60,25 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Aset statis publik: Stale-While-Revalidate.
-  if (STATIC_EXT_RE.test(url.pathname) && url.pathname !== "/sw.js") {
+  // Aset kode (.js / .css): Network-First agar versi JS & CSS selalu selaras pasca deploy.
+  if (CODE_ASSET_RE.test(url.pathname) && url.pathname !== "/sw.js") {
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        fetch(req)
+          .then((res) => {
+            if (res && res.ok && res.type === "basic") {
+              cache.put(req, res.clone());
+            }
+            return res;
+          })
+          .catch(() => cache.match(req))
+      )
+    );
+    return;
+  }
+
+  // Aset media/ikon/font: Stale-While-Revalidate.
+  if (MEDIA_ASSET_RE.test(url.pathname)) {
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) =>
         cache.match(req).then((cached) => {

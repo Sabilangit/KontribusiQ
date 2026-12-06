@@ -38,6 +38,7 @@ function createRouter({
   list = store.list,
   listIn = store.listIn,
   collection = store.collection,
+  create,
   createUnique = store.createUnique,
   update = store.update,
   transaction = store.transaction,
@@ -50,6 +51,25 @@ function createRouter({
 } = {}) {
   const router = express.Router();
   router.use(requireLogin, requireRole("admin"));
+  const auditCreate = create !== undefined ? create : get === store.get ? store.create : null;
+
+  async function recordAdminAudit(req, { action, target_type, target_id = null, summary = "", details = null }) {
+    if (!auditCreate) return;
+    try {
+      await auditCreate("admin_audit_logs", {
+        actor_id: req.user ? req.user.id : null,
+        actor_nama: req.user ? req.user.nama || "Admin" : "Admin",
+        action: String(action || "unknown").slice(0, 60),
+        target_type: String(target_type || "system").slice(0, 40),
+        target_id: target_id !== undefined && target_id !== null ? target_id : null,
+        summary: String(summary || "").slice(0, 260),
+        details: details || null,
+        created_at: now(),
+      });
+    } catch (error) {
+      console.warn("Gagal mencatat audit log admin:", error.message);
+    }
+  }
   router.use((req, res, next) => {
     if (req.method !== "GET" && req.method !== "HEAD" && req.path.startsWith("/users")) {
       res.on("finish", () => {
@@ -470,6 +490,13 @@ function createRouter({
         conflictMessage:
           "Pengguna ini masih menjadi Ketua proyek aktif. Alihkan kepemimpinan proyek terlebih dahulu sebelum menonaktifkan akun.",
       });
+      await recordAdminAudit(req, {
+        action: "user_status_changed",
+        target_type: "user",
+        target_id: updated.id,
+        summary: `Mengubah status ${updated.nama} (${updated.email}) menjadi ${status}.`,
+        details: { status, transfers: Array.isArray(body.leader_transfers) ? body.leader_transfers.length : 0 },
+      });
       res.json({ user: { id: updated.id, nama: updated.nama, email: updated.email, role: updated.role, status } });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ error: error.message, ...(error.extra || {}) });
@@ -498,6 +525,13 @@ function createRouter({
         rawTransfers: body.leader_transfers,
         conflictMessage:
           "Pengguna ini masih menjadi Ketua proyek aktif. Alihkan kepemimpinan proyek terlebih dahulu sebelum mengubah role.",
+      });
+      await recordAdminAudit(req, {
+        action: "user_role_changed",
+        target_type: "user",
+        target_id: updated.id,
+        summary: `Mengubah peran ${updated.nama} (${updated.email}) menjadi ${role}.`,
+        details: { role, transfers: Array.isArray(body.leader_transfers) ? body.leader_transfers.length : 0 },
       });
       res.json({ user: { id: updated.id, nama: updated.nama, email: updated.email, role } });
     } catch (error) {
@@ -548,6 +582,13 @@ function createRouter({
       "email"
     );
     if (!user) return res.status(409).json({ error: "Email sudah terdaftar." });
+
+    await recordAdminAudit(req, {
+      action: "dosen_created",
+      target_type: "user",
+      target_id: user.id,
+      summary: `Membuat akun dosen ${nama} (${email}).`,
+    });
 
     res.status(201).json({
       user: { id: user.id, nama, email, role: "dosen" },
@@ -628,6 +669,12 @@ function createRouter({
         tx.create(ref("courses", id), created);
         tx.create(uniqueRef, { id });
         return created;
+      });
+      await recordAdminAudit(req, {
+        action: "course_created",
+        target_type: "course",
+        target_id: course.id,
+        summary: `Menambahkan mata kuliah ${course.kode} — ${course.nama}.`,
       });
       res.status(201).json({ course });
     } catch (error) {
@@ -724,6 +771,13 @@ function createRouter({
         }
         return { ...current, ...values };
       });
+      await recordAdminAudit(req, {
+        action: "course_updated",
+        target_type: "course",
+        target_id: updated.id,
+        summary: `Memperbarui mata kuliah ${updated.kode} — ${updated.nama}.`,
+        details: values,
+      });
       res.json({ course: updated });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ error: error.message });
@@ -753,6 +807,12 @@ function createRouter({
         if (uniqueRef && uniqueSnap && uniqueSnap.exists && uniqueSnap.data().id === id) {
           tx.delete(uniqueRef);
         }
+      });
+      await recordAdminAudit(req, {
+        action: "course_deleted",
+        target_type: "course",
+        target_id: id,
+        summary: `Menghapus mata kuliah #${id}.`,
       });
       res.json({ ok: true });
     } catch (error) {
@@ -788,6 +848,15 @@ function createRouter({
 
         tx.update(projectRef, { course_id: courseId });
         return { ...projectSnap.data(), course_id: courseId };
+      });
+      await recordAdminAudit(req, {
+        action: "project_course_mapped",
+        target_type: "project",
+        target_id: id,
+        summary: courseId
+          ? `Memetakan proyek "${updated.nama}" (#${id}) ke mata kuliah #${courseId}.`
+          : `Melepas pemetaan mata kuliah dari proyek "${updated.nama}" (#${id}).`,
+        details: { course_id: courseId },
       });
       res.json({ project: updated });
     } catch (error) {
@@ -851,11 +920,41 @@ function createRouter({
         }
         return { id: newUser.id, nama: newUser.nama, email: newUser.email, peran_proyek: "ketua" };
       });
+      await recordAdminAudit(req, {
+        action: "project_leader_transferred",
+        target_type: "project",
+        target_id: id,
+        summary: `Mengalihkan ketua proyek #${id} ke ${leader.nama} (${leader.email}).`,
+        details: { new_leader_id: leader.id },
+      });
       res.json({ project_id: id, leader });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ error: error.message });
       throw error;
     }
+  });
+
+  router.get("/audit-logs", async (req, res) => {
+    const rawLimit = req.query && req.query.limit !== undefined ? Number(req.query.limit) : 30;
+    const limit = Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 30;
+    const rawAction = req.query && typeof req.query.action === "string" ? req.query.action.trim() : "";
+
+    let items = [];
+    try {
+      const snap = await collection("admin_audit_logs")
+        .orderBy("id", "desc")
+        .limit(rawAction ? 200 : limit)
+        .get();
+      items = snap.docs.map((d) => d.data());
+    } catch {
+      items = await list("admin_audit_logs");
+      items.sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
+    }
+
+    if (rawAction) {
+      items = items.filter((item) => item && item.action === rawAction);
+    }
+    res.json({ logs: items.slice(0, limit) });
   });
 
   return router;

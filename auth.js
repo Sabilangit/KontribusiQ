@@ -219,6 +219,25 @@ function createRouter({
     });
   });
 
+  router.post("/logout-all", requireLogin, limiters.passwordUser, async (req, res) => {
+    try {
+      await transaction(async (tx) => {
+        const userRef = ref("users", req.user.id);
+        const snap = await tx.get(userRef);
+        if (!snap.exists) return;
+        const cur = snap.data();
+        const nextVer = (cur.session_version || 1) + 1;
+        tx.update(userRef, { session_version: nextVer });
+      });
+      if (useUserCache) invalidateUserCache(req.user.id);
+      await clearSession(req, res);
+      res.json({ ok: true, message: "Semua sesi di seluruh perangkat telah dikeluarkan." });
+    } catch (error) {
+      console.error("Gagal mengeluarkan semua sesi:", error);
+      res.status(500).json({ error: "Gagal mengeluarkan semua sesi." });
+    }
+  });
+
   router.get("/me", async (req, res) => {
     if (!req.session || !req.session.userId) return res.status(401).json({ error: "Belum login." });
     const user = useUserCache ? await getCachedUser(req.session.userId) : await get("users", req.session.userId);

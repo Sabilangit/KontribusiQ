@@ -10,6 +10,16 @@ window.K = (() => {
     terlambat: { label: "Terlambat", kelas: "badge-error", ikon: "alert-triangle" },
     segera: { label: "Segera", kelas: "badge-warning", ikon: "clock" },
     tanpa_pembaruan: { label: "Perlu update", kelas: "", ikon: "info" },
+    tugas_baru: { label: "Tugas baru", kelas: "badge-primary", ikon: "clipboard-list" },
+    komentar: { label: "Komentar", kelas: "badge-info", ikon: "message-square" },
+    anggota_baru: { label: "Anggota baru", kelas: "badge-success", ikon: "users" },
+    proyek_arsip: { label: "Arsip proyek", kelas: "badge-warning", ikon: "folder" },
+    tinjauan_dosen: { label: "Tinjauan dosen", kelas: "badge-primary", ikon: "check-circle" },
+  };
+  const STATUS_TINJAUAN = {
+    belum_ditinjau: { label: "Belum ditinjau", kelas: "", ikon: "clock" },
+    perlu_revisi: { label: "Perlu revisi", kelas: "badge-warning", ikon: "alert-triangle" },
+    disetujui: { label: "Disetujui dosen", kelas: "badge-success", ikon: "check-circle" },
   };
 
   const badge = (label, kelas, namaIkon) =>
@@ -137,5 +147,5 @@ window.K = (() => {
     return true;
   }
 
-  return { LABEL_PERAN, STATUS_TUGAS, JENIS_NOTIF, badge, tgl, progres, skeleton, kosong, alertGalat, statusProyek, terlambatSaya, pill, avatar, eksporIcs };
+  return { LABEL_PERAN, STATUS_TUGAS, JENIS_NOTIF, STATUS_TINJAUAN, badge, tgl, progres, skeleton, kosong, alertGalat, statusProyek, terlambatSaya, pill, avatar, eksporIcs };
 })();

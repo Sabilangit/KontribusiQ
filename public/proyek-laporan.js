@@ -435,10 +435,72 @@
         el("span", { class: "weight-leg-item" }, el("span", { class: "weight-dot weight-nilai", "aria-hidden": "true" }), `Rekan ${b.penilaian}%`)));
   }
 
+  function kartuDistribusiBeban(data, ctx, tunggal) {
+    if (tunggal || !data.anggota || data.anggota.length < 2) return null;
+    const tugasList = Array.isArray(ctx.tugas) ? ctx.tugas : [];
+    const bobotPerUser = new Map();
+    const jumlahPerUser = new Map();
+    let totalBobot = 0;
+    for (const t of tugasList) {
+      const w = Math.max(0, Number(t.bobot) || 0);
+      totalBobot += w;
+      bobotPerUser.set(t.pic_id, (bobotPerUser.get(t.pic_id) || 0) + w);
+      jumlahPerUser.set(t.pic_id, (jumlahPerUser.get(t.pic_id) || 0) + 1);
+    }
+    if (!totalBobot) return null;
+
+    const ideal = 100 / data.anggota.length;
+    const items = data.anggota.map((a, idx) => {
+      const uid = a.user_id || a.id;
+      const bobot = bobotPerUser.get(uid) || 0;
+      const jumlah = jumlahPerUser.get(uid) || 0;
+      const persen = Math.round((bobot / totalBobot) * 1000) / 10;
+      return { nama: a.nama, bobot, jumlah, persen, idx: idx % 6 };
+    }).sort((x, y) => y.bobot - x.bobot || x.nama.localeCompare(y.nama, "id"));
+
+    const adaKosong = items.some((x) => x.bobot === 0);
+    const adaBerat = items.some((x) => x.persen > ideal * 1.6);
+    const statusLabel = adaKosong
+      ? badge("Ada anggota belum kebagian tugas", "badge-warning", "alert-triangle")
+      : adaBerat
+        ? badge("Beban belum merata", "badge-warning", "alert-triangle")
+        : badge("Beban relatif seimbang", "badge-success", "check-circle");
+
+    const track = el("div", { class: "workload-bar", role: "img", "aria-label": "Distribusi bobot tugas antar anggota" });
+    for (const item of items) {
+      if (item.persen <= 0) continue;
+      const seg = el("span", {
+        class: `workload-seg wl-c-${item.idx}`,
+        title: `${item.nama}: ${item.bobot} bobot (${item.persen}%, ${item.jumlah} tugas)`,
+      });
+      seg.style.width = `${item.persen}%`;
+      track.append(seg);
+    }
+
+    const legend = el("div", { class: "workload-legend" },
+      ...items.map((item) =>
+        el("div", { class: "workload-item" },
+          el("span", { class: `workload-dot wl-c-${item.idx}`, "aria-hidden": "true" }),
+          el("span", { class: "workload-name" }, item.nama),
+          el("span", { class: "workload-val tnum" }, `${item.jumlah} tugas · ${item.bobot} bobot (${item.persen}%)`))));
+
+    return el("section", { class: "panel chart-card workload-card", "aria-label": "Distribusi beban bobot tugas" },
+      el("div", { class: "weight-head" },
+        el("div", { class: "workload-title-wrap" },
+          el("strong", {}, "Distribusi beban bobot tugas"),
+          statusLabel),
+        el("span", { class: "tnum" }, `Total bobot ${totalBobot}`)),
+      track,
+      legend);
+  }
+
   async function renderKontribusi(panel, ctx) {
     const mahasiswa = ctx.user.role === "mahasiswa" && ctx.project.peran_proyek !== "ketua";
+    const btnCetak = el("button", { type: "button", class: "btn btn-quiet btn-sm no-print" }, "Cetak");
+    btnCetak.addEventListener("click", () => window.print());
     const aksi = el("div", { class: "aksi" },
       tombolUlang("Hitung ulang", () => renderKontribusi(panel, ctx)),
+      btnCetak,
       mahasiswa ? null : unduh(ctx.id));
     const judul = mahasiswa ? "Ringkasan kontribusi saya" : "Laporan kontribusi";
     const kepala = toolbar(judul, aksi);
@@ -450,10 +512,12 @@
             kartuDonutKontribusi(data, mahasiswa),
             kartuBandingAnggota(data, mahasiswa))
         : null;
+      const beban = kartuDistribusiBeban(data, ctx, mahasiswa);
       panel.replaceChildren(
         kepala,
         el("div", { class: "alert alert-info kontribusi-info" }, UI.ikon("info"), el("p", {}, data.catatan)),
         grafik,
+        beban,
         tabelKontribusi(data));
     } catch (e) {
       panel.replaceChildren(kepala, alertGalat(e.message, tombolUlang("Coba lagi", () => renderKontribusi(panel, ctx))));

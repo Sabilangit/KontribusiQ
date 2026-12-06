@@ -18,7 +18,7 @@
         api("/api/admin/users?role=dosen"),
       ]);
       courses = courseData.courses;
-      const dosen = userData.users.filter((item) => item.role === "dosen");
+      const dosen = userData.users.filter((item) => item.role === "dosen" && item.status !== "nonaktif");
       $("dosen").replaceChildren(el("option", { value: "" }, "Belum ditentukan"),
         ...dosen.map((item) => el("option", { value: String(item.id) }, item.nama)));
       render();
@@ -70,7 +70,7 @@
         const ok = await tanya({
           judul: "Hapus mata kuliah?",
           pesan: `Hapus mata kuliah ${course.kode} — ${course.nama}?`,
-          catatan: "Proyek yang terhubung akan dilepas pemetaannya.",
+          catatan: "Mata kuliah yang masih terhubung ke proyek tidak dapat dihapus sebelum proyeknya dipindahkan atau dilepas.",
           labelYa: "Hapus",
           bahaya: true,
         });

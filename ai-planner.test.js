@@ -768,7 +768,10 @@ test("Roadmap schedule helpers, local templates, batch/patch validation, and pro
 
   // 4. Verifikasi kontrak HTML/JS halaman proyek (CSP-safe & auto-switch ke Roadmap)
   const proyekHtml = fs.readFileSync(path.join(__dirname, "public", "proyek.html"), "utf8");
-  const proyekJs = fs.readFileSync(path.join(__dirname, "public", "proyek.js"), "utf8");
+  const proyekJs =
+    fs.readFileSync(path.join(__dirname, "public", "proyek.js"), "utf8") +
+    "\n" +
+    fs.readFileSync(path.join(__dirname, "public", "proyek-roadmap.js"), "utf8");
   assert.match(proyekHtml, /id="btnAiViewRoadmap"/);
   assert.match(proyekHtml, /id="aiStartDate"/);
   assert.match(proyekHtml, /id="tugasTahap"/);

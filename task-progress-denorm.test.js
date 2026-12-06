@@ -564,7 +564,10 @@ test("Kanban instant drag supports 0% sedang_dikerjakan, 100% selesai, reopen, P
   assert.equal((await store.list("progress_logs", [["task_id", "==", 5]])).length, 4);
 
   // 5. Kontrak UI drag-and-drop & animasi khusus Kanban
-  const proyekJs = fs.readFileSync(path.join(__dirname, "public", "proyek.js"), "utf8");
+  const proyekJs =
+    fs.readFileSync(path.join(__dirname, "public", "proyek.js"), "utf8") +
+    "\n" +
+    fs.readFileSync(path.join(__dirname, "public", "proyek-kanban.js"), "utf8");
   const proyekCss = fs.readFileSync(path.join(__dirname, "public", "proyek.css"), "utf8");
   const iconsSvg = fs.readFileSync(path.join(__dirname, "public", "icons.svg"), "utf8");
   assert.match(proyekJs, /function pasangDragKanban/);

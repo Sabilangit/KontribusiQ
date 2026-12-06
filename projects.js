@@ -6,6 +6,14 @@ const { getProjectAccess, getAccessibleProjects, isStudentRole, isProjectArchive
 const { readString, isValidCalendarDate } = require("./security");
 const { createAppLimiters } = require("./rate-limit");
 const cloudinaryStorage = require("./cloudinary-storage");
+const { recordNotificationEvent } = require("./notifications");
+
+const ALLOWED_REVIEW_STATUS = new Set(["belum_ditinjau", "perlu_revisi", "disetujui"]);
+const LABEL_REVIEW_STATUS = {
+  belum_ditinjau: "Belum ditinjau",
+  perlu_revisi: "Perlu revisi",
+  disetujui: "Disetujui",
+};
 
 const MAX_PROJECT_MEMBERS = 20;
 const MAX_PAGE_LIMIT = 200;
@@ -35,6 +43,10 @@ function sanitizeProjectPublic(project, includeInviteCode = false) {
     ...project,
     status: project.status === "arsip" ? "arsip" : "aktif",
     archived_at: project.archived_at || null,
+    review_status: ALLOWED_REVIEW_STATUS.has(project.review_status) ? project.review_status : "belum_ditinjau",
+    review_note: project.review_note || null,
+    reviewed_at: project.reviewed_at || null,
+    reviewed_by_nama: project.reviewed_by_nama || null,
   };
   if (!includeInviteCode) {
     delete copy.invite_code;
@@ -61,6 +73,7 @@ function createRouter({
   list = store.list,
   listIn = store.listIn,
   find = store.find,
+  create,
   collection = store.collection,
   nextId = store.nextId,
   createMany = store.createMany,
@@ -79,6 +92,11 @@ function createRouter({
   limiters = createAppLimiters(),
 } = {}) {
   const deps = { get, getMany, list, listIn, validId, getMember };
+  const notifDeps = {
+    create: create !== undefined ? create : get === store.get ? store.create : null,
+    validId,
+    now,
+  };
   const router = express.Router();
   router.use(requireLogin);
 
@@ -299,12 +317,27 @@ function createRouter({
           id: project.id,
           nama: project.nama,
           deadline: project.deadline || null,
+          ketuaIds: projectMembersSnap.docs
+            .map((d) => d.data())
+            .filter((m) => m && m.peran_proyek === "ketua")
+            .map((m) => m.user_id),
         };
       });
 
+      if (joined.ketuaIds && joined.ketuaIds.length) {
+        await recordNotificationEvent(notifDeps, {
+          userIds: joined.ketuaIds,
+          actor_id: req.user.id,
+          project_id: joined.id,
+          jenis: "anggota_baru",
+          href: `/proyek.html?id=${joined.id}#anggota`,
+          pesan: `${req.user.nama || "Mahasiswa"} bergabung ke proyek "${joined.nama}" melalui kode undangan.`,
+        });
+      }
+
       res.status(201).json({
         ok: true,
-        project: joined,
+        project: { id: joined.id, nama: joined.nama, deadline: joined.deadline },
         message: `Berhasil bergabung ke proyek "${joined.nama}".`,
       });
     } catch (error) {
@@ -545,12 +578,103 @@ function createRouter({
         return sanitizeProjectPublic({ ...currentProject, ...patch }, isKetua);
       });
 
+      if (notifDeps.create) {
+        try {
+          const memberships = await list("project_members", [["project_id", "==", akses.project.id]]);
+          await recordNotificationEvent(notifDeps, {
+            userIds: memberships.map((m) => m.user_id),
+            actor_id: req.user.id,
+            project_id: akses.project.id,
+            jenis: "proyek_arsip",
+            href: `/proyek.html?id=${akses.project.id}`,
+            pesan: wantArchive
+              ? `${req.user.nama || "Ketua"} mengarsipkan proyek "${akses.project.nama}" (mode hanya-baca).`
+              : `${req.user.nama || "Ketua"} membuka kembali proyek "${akses.project.nama}".`,
+          });
+        } catch {}
+      }
+
       res.json({
         project: {
           ...updated,
           peran_proyek: akses.peranProyek,
         },
         message: wantArchive ? "Proyek berhasil diarsipkan (hanya-baca)." : "Proyek berhasil dibuka kembali.",
+      });
+    } catch (error) {
+      if (error.status) return res.status(error.status).json({ error: error.message });
+      throw error;
+    }
+  });
+
+  router.patch("/:id/review", projectEditLimiter, async (req, res) => {
+    const akses = await getProjectAccess(req.params.id, req.user, deps);
+    if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
+    if (req.user.role !== "dosen") {
+      return res.status(403).json({ error: "Hanya dosen pengampu yang dapat menyimpan tinjauan proyek." });
+    }
+
+    const body = req.body || {};
+    const statusRes = readString(body.review_status, akses.project.review_status || "belum_ditinjau");
+    if (!statusRes.ok) return res.status(400).json({ error: "Format status tinjauan tidak valid." });
+    const reviewStatus = statusRes.value.trim() || "belum_ditinjau";
+    if (!ALLOWED_REVIEW_STATUS.has(reviewStatus)) {
+      return res.status(400).json({ error: "Status tinjauan harus belum_ditinjau, perlu_revisi, atau disetujui." });
+    }
+
+    const noteRes = readString(body.review_note, "");
+    if (!noteRes.ok) return res.status(400).json({ error: "Format catatan tinjauan tidak valid." });
+    const reviewNote = noteRes.value.trim();
+    if (reviewNote.length > 1000) {
+      return res.status(400).json({ error: "Catatan tinjauan maksimal 1000 karakter." });
+    }
+
+    try {
+      const updated = await transaction(async (tx) => {
+        const projectRef = ref("projects", akses.project.id);
+        const actorRef = ref("users", req.user.id);
+        const [projectSnap, actorSnap] = await Promise.all([tx.get(projectRef), tx.get(actorRef)]);
+        if (!projectSnap.exists) throw httpError(404, "Proyek tidak ditemukan.");
+        const actor = actorSnap.exists ? actorSnap.data() : null;
+        if (!actor || actor.role !== "dosen" || actor.status === "nonaktif") {
+          throw httpError(403, "Hanya dosen pengampu aktif yang dapat menyimpan tinjauan proyek.");
+        }
+        const cur = projectSnap.data();
+        const ts = now();
+        const patch = {
+          review_status: reviewStatus,
+          review_note: reviewNote || null,
+          reviewed_at: ts,
+          reviewed_by: req.user.id,
+          reviewed_by_nama: actor.nama || req.user.nama || "Dosen",
+          updated_at: ts,
+        };
+        tx.update(projectRef, patch);
+        return sanitizeProjectPublic({ ...cur, ...patch }, false);
+      });
+
+      if (notifDeps.create) {
+        try {
+          const memberships = await list("project_members", [["project_id", "==", akses.project.id]]);
+          const labelStatus = LABEL_REVIEW_STATUS[reviewStatus] || reviewStatus;
+          const ringkasNote = reviewNote ? ` — "${reviewNote.length > 80 ? `${reviewNote.slice(0, 77)}...` : reviewNote}"` : "";
+          await recordNotificationEvent(notifDeps, {
+            userIds: memberships.map((m) => m.user_id),
+            actor_id: req.user.id,
+            project_id: akses.project.id,
+            jenis: "tinjauan_dosen",
+            href: `/proyek.html?id=${akses.project.id}`,
+            pesan: `Dosen ${updated.reviewed_by_nama} memperbarui tinjauan proyek "${akses.project.nama}" menjadi ${labelStatus}${ringkasNote}.`,
+          });
+        } catch {}
+      }
+
+      res.json({
+        project: {
+          ...updated,
+          peran_proyek: null,
+        },
+        message: "Catatan tinjauan dosen tersimpan.",
       });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ error: error.message });
@@ -909,6 +1033,14 @@ function createRouter({
           joined_at: now(),
         });
         return { id: calon.id, nama: calon.nama, email: calon.email, peran_proyek: "anggota" };
+      });
+      await recordNotificationEvent(notifDeps, {
+        userIds: [anggota.id],
+        actor_id: req.user.id,
+        project_id: akses.project.id,
+        jenis: "anggota_baru",
+        href: `/proyek.html?id=${akses.project.id}`,
+        pesan: `${req.user.nama || "Ketua"} menambahkanmu ke proyek "${akses.project.nama}".`,
       });
       res.status(201).json({ anggota });
     } catch (error) {

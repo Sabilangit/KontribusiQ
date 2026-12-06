@@ -208,7 +208,7 @@
     return {
       sumber: "kelompok",
       judul: t.judul,
-      href: `/proyek.html?id=${t.project_id}#tugas`,
+      href: `/proyek.html?id=${t.project_id}&task=${t.id}#tugas`,
       sourceLabel: t.project_nama || "Proyek kelompok",
       metaExtra: t.persen >= 100 ? "Selesai" : `${s.label} · ${t.persen}%`,
       deadlineStr: t.deadline || "",
@@ -358,7 +358,7 @@
     const href =
       typeof n.href === "string" && n.href.startsWith("/") && !n.href.startsWith("//")
         ? n.href
-        : "/proyek.html?id=" + n.project_id;
+        : `/proyek.html?id=${n.project_id}${n.task_id ? `&task=${n.task_id}` : ""}#tugas`;
     return el("a", { class: "rem-item rem-" + (n.jenis || "tanpa_pembaruan"), href },
       badge(j.label, j.kelas, j.ikon),
       el("span", { class: "rem-text" }, n.pesan));

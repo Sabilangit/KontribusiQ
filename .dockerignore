@@ -20,6 +20,11 @@ migrate-to-firebase.js
 .github
 .vscode
 skills-lock.json
+docs
+research
+advertising
+video-promo
+*.md
 public/README.md
 public/namafile.txt
 public/masuk.htm
