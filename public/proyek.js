@@ -122,6 +122,70 @@ window.Proyek = (() => {
   const MAKS_FILE_PDF = 5 * 1024 * 1024;
   const isArchived = () => Boolean(ctx.project && ctx.project.status === "arsip");
 
+  function rapikanTautan(raw) {
+    if (window.UI && typeof UI.normalisasiTautan === "function") {
+      return UI.normalisasiTautan(raw);
+    }
+    const s = String(raw || "").trim();
+    if (!s) return "";
+    if (/^https?:\/\//i.test(s) || /^[a-z][a-z0-9+.-]*:/i.test(s)) return s;
+    if (/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9-]{2,})+(?:[/:?#]\S*)?$/i.test(s)) {
+      return "https://" + s;
+    }
+    return s;
+  }
+
+  const openActionMenus = new Set();
+  function tutupSemuaActionMenu(kecuali = null) {
+    for (const entry of openActionMenus) {
+      if (entry.wrap && entry.wrap.isConnected === false) {
+        openActionMenus.delete(entry);
+        continue;
+      }
+      if (entry === kecuali) continue;
+      entry.pop.hidden = true;
+      entry.btn.setAttribute("aria-expanded", "false");
+    }
+  }
+  function pasangActionMenu(wrap, btn, pop) {
+    if (!wrap || !btn || !pop) return null;
+    const entry = { wrap, btn, pop };
+    openActionMenus.add(entry);
+    btn.addEventListener("click", (e) => {
+      if (e && typeof e.stopPropagation === "function") e.stopPropagation();
+      const akanBuka = Boolean(pop.hidden);
+      tutupSemuaActionMenu(akanBuka ? entry : null);
+      pop.hidden = !akanBuka;
+      btn.setAttribute("aria-expanded", String(akanBuka));
+      if (akanBuka && typeof btn.getBoundingClientRect === "function" && typeof window.innerHeight === "number") {
+        const rect = btn.getBoundingClientRect();
+        if (pop.classList) pop.classList.toggle("is-up", window.innerHeight - rect.bottom < 190);
+      }
+    });
+    return entry;
+  }
+  if (typeof document.addEventListener === "function") {
+    document.addEventListener("click", (e) => {
+      for (const entry of openActionMenus) {
+        if (entry.pop.hidden) continue;
+        if (!entry.wrap.contains || !entry.wrap.contains(e.target)) {
+          entry.pop.hidden = true;
+          entry.btn.setAttribute("aria-expanded", "false");
+        }
+      }
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      for (const entry of openActionMenus) {
+        if (!entry.pop.hidden) {
+          entry.pop.hidden = true;
+          entry.btn.setAttribute("aria-expanded", "false");
+          if (typeof entry.btn.focus === "function") entry.btn.focus();
+        }
+      }
+    });
+  }
+
   function analisisTautanBukti(rawUrl, serverMeta) {
     if (serverMeta && typeof serverMeta === "object" && serverMeta.label) return serverMeta;
     if (typeof rawUrl !== "string" || !/^https?:\/\//i.test(rawUrl.trim())) return null;
@@ -208,22 +272,35 @@ window.Proyek = (() => {
     }
 
     const btnArsipProyek = $("btnArsipProyek");
+    const bolehArsip = (user.role === "mahasiswa" && p.peran_proyek === "ketua") || user.role === "admin";
     if (btnArsipProyek) {
-      const bolehArsip = (user.role === "mahasiswa" && p.peran_proyek === "ketua") || user.role === "admin";
       btnArsipProyek.hidden = !bolehArsip;
-      btnArsipProyek.textContent = arsip ? "Buka kembali arsip" : "Arsipkan proyek";
+      const labelArsip = $("labelArsipProyek");
+      const teksArsip = arsip ? "Buka kembali arsip" : "Arsipkan proyek";
+      if (labelArsip) labelArsip.textContent = teksArsip;
+      else btnArsipProyek.textContent = teksArsip;
     }
 
     const btnKeluarProyek = $("btnKeluarProyek");
+    const bolehKeluar = !arsip && user.role === "mahasiswa" && p.peran_proyek === "anggota";
     if (btnKeluarProyek) {
-      btnKeluarProyek.hidden = arsip || !(user.role === "mahasiswa" && p.peran_proyek === "anggota");
+      btnKeluarProyek.hidden = !bolehKeluar;
     }
 
     const btnEksporIcsProyek = $("btnEksporIcsProyek");
+    const adaDeadline = Boolean(p.deadline) || ctx.tugas.some((t) => Boolean(t.deadline));
     if (btnEksporIcsProyek) {
-      const adaDeadline = Boolean(p.deadline) || ctx.tugas.some((t) => Boolean(t.deadline));
       btnEksporIcsProyek.hidden = !adaDeadline;
     }
+
+    const projOverflowWrap = $("projOverflowWrap");
+    const projOverflowMenu = $("projOverflowMenu");
+    const btnProjOverflow = $("btnProjOverflow");
+    if (projOverflowWrap) {
+      projOverflowWrap.hidden = !(bolehArsip || bolehKeluar || adaDeadline);
+    }
+    if (projOverflowMenu) projOverflowMenu.hidden = true;
+    if (btnProjOverflow) btnProjOverflow.setAttribute("aria-expanded", "false");
 
     const desk = $("projDeskripsi");
     desk.textContent = p.deskripsi || "";
@@ -298,7 +375,11 @@ window.Proyek = (() => {
       el("div", { class: "progres-presets" }, ...presetBtns.map(([, b]) => b)));
 
     const catatan = el("textarea", { class: "input", id: fid + "-catatan", name: "catatan", rows: "3", maxlength: "1000" });
-    const bukti = el("input", { class: "input", id: fid + "-bukti", name: "bukti_url", type: "url", placeholder: "https://..." });
+    const bukti = el("input", { class: "input", id: fid + "-bukti", name: "bukti_url", type: "url", placeholder: "https://... atau github.com/..." });
+    bukti.addEventListener("blur", () => {
+      const rapi = rapikanTautan(bukti.value);
+      if (rapi !== bukti.value) bukti.value = rapi;
+    });
     const gambar = el("input", {
       class: "input", id: fid + "-gambar", name: "screenshot", type: "file",
       accept: "image/png,image/jpeg,image/webp,application/pdf", "aria-describedby": fid + "-hint",
@@ -439,7 +520,8 @@ window.Proyek = (() => {
         galat.persen = "Persentase harus bilangan bulat 0 sampai 100.";
       }
       if (!catatan.value.trim()) galat.catatan = "Catatan progres wajib diisi.";
-      const tautan = bukti.value.trim();
+      const tautan = rapikanTautan(bukti.value);
+      bukti.value = tautan;
       if (tautan && !/^https?:\/\/\S+$/i.test(tautan)) {
         galat.bukti_url = "Tautan bukti harus diawali http:// atau https://.";
       }
@@ -709,8 +791,15 @@ window.Proyek = (() => {
       !arsip &&
       user.role === "mahasiswa" &&
       (ctx.project.peran_proyek === "ketua" || user.id === t.pic_id);
-    const selesaiCount = items.filter((s) => s && s.selesai).length;
-    const countLabel = el("span", { class: "task-guide-count tnum" }, `${selesaiCount}/${items.length} selesai`);
+    const countLabel = el("span", { class: "task-guide-count tnum" });
+    const perbaruiHitungan = () => {
+      const doneNow = items.filter((x) => x && x.selesai).length;
+      countLabel.textContent = `${doneNow}/${items.length} selesai`;
+      const pillEl = document.getElementById("subtask-pill-" + t.id);
+      if (pillEl) pillEl.textContent = `Checklist ${doneNow}/${items.length}`;
+    };
+    perbaruiHitungan();
+    const busySub = new Set();
 
     const list = el("ul", { class: "task-subtask-list" },
       ...items.map((st) => {
@@ -724,25 +813,41 @@ window.Proyek = (() => {
         const teksSpan = el("span", { class: "task-subtask-text" + (st.selesai ? " is-done" : "") }, st.teks);
         if (bolehCentang) {
           cb.addEventListener("change", async () => {
-            const nextVal = cb.checked;
-            cb.disabled = true;
+            if (busySub.has(st.id)) {
+              cb.checked = Boolean(st.selesai);
+              return;
+            }
+            const prevVal = Boolean(st.selesai);
+            const nextVal = Boolean(cb.checked);
+            busySub.add(st.id);
+            st.selesai = nextVal;
+            teksSpan.classList.toggle("is-done", nextVal);
+            perbaruiHitungan();
+            if (nextVal && typeof UI.picuAnimasi === "function") {
+              UI.picuAnimasi(cb, "is-pop", 260);
+            }
             try {
               const res = await api(`/api/projects/${id}/tasks/${t.id}/subtasks`, {
                 method: "PATCH",
                 body: { subtask_id: st.id, selesai: nextVal },
               });
-              t.subtasks = (res.tugas && res.tugas.subtasks) || t.subtasks;
-              st.selesai = nextVal;
-              teksSpan.classList.toggle("is-done", nextVal);
-              const doneNow = t.subtasks.filter((x) => x && x.selesai).length;
-              countLabel.textContent = `${doneNow}/${t.subtasks.length} selesai`;
-              const pillEl = document.getElementById("subtask-pill-" + t.id);
-              if (pillEl) pillEl.textContent = `Checklist ${doneNow}/${t.subtasks.length}`;
+              const srvItem = res.tugas && Array.isArray(res.tugas.subtasks)
+                ? res.tugas.subtasks.find((x) => x && String(x.id) === String(st.id))
+                : null;
+              if (srvItem) {
+                st.selesai = Boolean(srvItem.selesai);
+                cb.checked = st.selesai;
+                teksSpan.classList.toggle("is-done", st.selesai);
+                perbaruiHitungan();
+              }
             } catch (err) {
-              cb.checked = !nextVal;
+              cb.checked = prevVal;
+              st.selesai = prevVal;
+              teksSpan.classList.toggle("is-done", prevVal);
+              perbaruiHitungan();
               UI.toast(err.message || "Gagal memperbarui subtask.", "error");
             } finally {
-              cb.disabled = false;
+              busySub.delete(st.id);
             }
           });
         }
@@ -920,7 +1025,13 @@ window.Proyek = (() => {
       tombol.addEventListener("click", async () => {
         const buka = sec.hidden;
         sec.hidden = !buka;
-        tombol.setAttribute("aria-expanded", String(buka));
+        if (tombol.getAttribute("role") === "menuitem") {
+          if (tombol.dataset) tombol.dataset.open = String(buka);
+          const lbl = tombol.querySelector ? tombol.querySelector(".action-menu-lbl") : null;
+          if (lbl) lbl.textContent = buka ? "Tutup riwayat" : "Riwayat";
+        } else {
+          tombol.setAttribute("aria-expanded", String(buka));
+        }
         detail.hidden = secProgres.hidden && secRiwayat.hidden && secDiskusi.hidden;
         const s2 = terbuka.get(t.id) || new Set();
         if (buka) s2.add(kunci);
@@ -974,6 +1085,44 @@ window.Proyek = (() => {
       }
     }
 
+    const aksiSekunder = [bRiwayat, bUbah, bHapus].filter(Boolean);
+    let blokSekunder = aksiSekunder[0] || null;
+    if (aksiSekunder.length >= 2) {
+      const popId = "task-act-menu-" + t.id;
+      const btnMenu = el("button", {
+        type: "button",
+        class: "btn btn-quiet btn-sm action-menu-btn",
+        "aria-haspopup": "menu",
+        "aria-expanded": "false",
+        "aria-controls": popId,
+        "aria-label": "Aksi lainnya untuk " + t.judul,
+      }, "Lainnya", UI.ikon("chevron-down"));
+
+      const menuItems = aksiSekunder.map((item) => {
+        const isDanger = item === bHapus;
+        item.className = "action-menu-item" + (isDanger ? " is-danger" : "");
+        item.setAttribute("role", "menuitem");
+        if (item === bRiwayat) {
+          if (typeof item.removeAttribute === "function") item.removeAttribute("aria-expanded");
+          else if (item.attrs) delete item.attrs["aria-expanded"];
+          item.replaceChildren(UI.ikon("history"), el("span", { class: "action-menu-lbl" }, "Riwayat"));
+        } else if (item === bUbah) {
+          item.replaceChildren(UI.ikon("settings"), el("span", { class: "action-menu-lbl" }, "Ubah tugas"));
+        } else if (item === bHapus) {
+          item.replaceChildren(UI.ikon("x"), el("span", { class: "action-menu-lbl" }, "Hapus tugas"));
+        }
+        item.addEventListener("click", () => {
+          popMenu.hidden = true;
+          btnMenu.setAttribute("aria-expanded", "false");
+        });
+        return item;
+      });
+
+      const popMenu = el("div", { class: "action-menu-pop", id: popId, role: "menu", hidden: "" }, ...menuItems);
+      blokSekunder = el("div", { class: "action-menu" }, btnMenu, popMenu);
+      pasangActionMenu(blokSekunder, btnMenu, popMenu);
+    }
+
     // Pulihkan bagian yang sedang terbuka setelah data dimuat ulang.
     if (set.has("progres") || ["progress", "logs", "resources"].includes(action)) {
       secProgres.hidden = false;
@@ -990,7 +1139,12 @@ window.Proyek = (() => {
     if (set.has("riwayat") || action === "history") {
       secRiwayat.hidden = false;
       detail.hidden = false;
-      bRiwayat.setAttribute("aria-expanded", "true");
+      if (bRiwayat.getAttribute("role") === "menuitem") {
+        const lbl = bRiwayat.querySelector ? bRiwayat.querySelector(".action-menu-lbl") : null;
+        if (lbl) lbl.textContent = "Tutup riwayat";
+      } else {
+        bRiwayat.setAttribute("aria-expanded", "true");
+      }
       muatRiwayat();
     }
 
@@ -1022,7 +1176,7 @@ window.Proyek = (() => {
         t.tanggal_mulai ? el("small", { class: "task-start-sub" }, "Mulai " + formatTanggalPendek(t.tanggal_mulai)) : null),
       el("td", { "data-label": "Progres" }, progres(t.persen, t.judul)),
       el("td", { "data-label": "Status" }, badge(s.label, s.kelas, s.ikon)),
-      el("td", { class: "aksi-sel", "data-label": "Aksi" }, bProgres, bDiskusi, bRiwayat, bUbah, bHapus));
+      el("td", { class: "aksi-sel", "data-label": "Aksi" }, bProgres, bDiskusi, blokSekunder));
 
     return [ringkas, detail];
   }
@@ -1923,7 +2077,7 @@ window.Proyek = (() => {
           ? tampilanRoadmap(tugasTampil, panel)
           : viewTugas === "kanban"
             ? papanKanban(tugasTampil, panel)
-            : el("div", { class: "panel table-panel" },
+            : el("div", { class: "panel table-panel table-panel-tugas" },
                 el("table", { class: "table tugas-table" },
                   el("thead", {}, el("tr", {},
                     th("Tugas"), th("PIC"), th("Bobot"), th("Deadline"), th("Progres", "col-progres"), th("Status"), th("Aksi"))),
@@ -3446,9 +3600,12 @@ window.Proyek = (() => {
   });
 
   // ---------- Arsip, Keluar Proyek, Ekspor .ics, Keluarkan Anggota, Alih Ketua ----------
+  pasangActionMenu($("projOverflowWrap"), $("btnProjOverflow"), $("projOverflowMenu"));
+
   const btnArsipProyekEl = $("btnArsipProyek");
   if (btnArsipProyekEl) {
     btnArsipProyekEl.addEventListener("click", async () => {
+      tutupSemuaActionMenu();
       const arsip = isArchived();
       const ok = await UI.konfirmasi({
         judul: arsip ? "Buka kembali arsip proyek?" : "Arsipkan proyek ini?",
@@ -3479,6 +3636,7 @@ window.Proyek = (() => {
   const btnKeluarProyekEl = $("btnKeluarProyek");
   if (btnKeluarProyekEl) {
     btnKeluarProyekEl.addEventListener("click", async () => {
+      tutupSemuaActionMenu();
       const tugasAktifSaya = ctx.tugas.filter((t) => t.pic_id === user.id && t.status !== "selesai");
       if (tugasAktifSaya.length > 0) {
         UI.toast(
@@ -3510,6 +3668,7 @@ window.Proyek = (() => {
   const btnEksporIcsProyekEl = $("btnEksporIcsProyek");
   if (btnEksporIcsProyekEl) {
     btnEksporIcsProyekEl.addEventListener("click", () => {
+      tutupSemuaActionMenu();
       if (!window.K || typeof K.eksporIcs !== "function") {
         UI.toast("Fitur ekspor kalender tidak tersedia.", "error");
         return;

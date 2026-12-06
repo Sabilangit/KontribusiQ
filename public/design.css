@@ -506,6 +506,22 @@ a { touch-action: manipulation; }
   .toasts { left: var(--s-4); right: var(--s-4); width: auto; bottom: max(var(--s-4), env(safe-area-inset-bottom)); }
 }
 
+@keyframes kq-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  45% { transform: translateX(4px); }
+  70% { transform: translateX(-3px); }
+  85% { transform: translateX(2px); }
+}
+.is-shake { animation: kq-shake 260ms var(--ease-fluid); }
+
+@keyframes kq-pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+.is-pop { animation: kq-pop 220ms var(--ease-spring); }
+
 /* ---------- Gerak dikurangi ---------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

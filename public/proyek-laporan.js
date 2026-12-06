@@ -68,6 +68,7 @@
           nilaiRubrik[krit.key] = n;
           gambar(n);
           segarkanRingkasan();
+          if (typeof UI.picuAnimasi === "function") UI.picuAnimasi(b, "is-pop", 260);
         });
         b.addEventListener("keydown", (e) => {
           let targetIdx = -1;

@@ -228,6 +228,34 @@
     });
   }
 
+  function normalisasiTautan(raw) {
+    const s = String(raw || "").trim();
+    if (!s) return "";
+    if (/^https?:\/\//i.test(s)) return s;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(s)) return s;
+    if (/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9-]{2,})+(?:[/:?#]\S*)?$/i.test(s)) {
+      return "https://" + s;
+    }
+    return s;
+  }
+
+  function picuAnimasi(el, cls, fallbackMs = 320) {
+    if (!el || !el.classList) return;
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
+    let selesai = false;
+    const bersihkan = () => {
+      if (selesai) return;
+      selesai = true;
+      el.classList.remove(cls);
+    };
+    if (typeof el.addEventListener === "function") {
+      el.addEventListener("animationend", bersihkan, { once: true });
+    }
+    setTimeout(bersihkan, fallbackMs);
+  }
+
   function tampilGalat(form, galat, { fokus = true } = {}) {
     let pertama = null;
     for (const [nama, pesan] of Object.entries(galat)) {
@@ -242,6 +270,7 @@
       input.closest(".field").append(p);
       input.setAttribute("aria-invalid", "true");
       input.setAttribute("aria-describedby", [petunjukAwal(input), id].filter(Boolean).join(" "));
+      picuAnimasi(input, "is-shake", 320);
       if (!pertama) pertama = input;
     }
     if (fokus && pertama) pertama.focus();
@@ -470,6 +499,8 @@
     toast,
     bersihkanGalat,
     tampilGalat,
+    normalisasiTautan,
+    picuAnimasi,
     pasangDialog,
     konfirmasi,
     pasangTogglePassword,

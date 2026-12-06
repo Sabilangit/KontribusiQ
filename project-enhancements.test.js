@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
+const vm = require("vm");
 const { Readable } = require("stream");
 const express = require("express");
 const { createMockStore } = require("./mock-store.helper");
@@ -630,6 +631,10 @@ test("UI contracts: proyek, proyek-saya, and daftar-proyek expose new dialogs, a
   assert.match(proyekHtml, /id="btnEksporIcsProyek"/);
   assert.match(proyekHtml, /id="btnArsipProyek"/);
   assert.match(proyekHtml, /id="btnKeluarProyek"/);
+  assert.match(proyekHtml, /id="projOverflowWrap"/);
+  assert.match(proyekHtml, /id="btnProjOverflow"/);
+  assert.match(proyekHtml, /id="projOverflowMenu"/);
+  assert.match(proyekHtml, /id="labelArsipProyek"/);
   assert.match(proyekHtml, /id="projArchiveBanner"/);
   assert.match(proyekHtml, /id="tugasSubtaskInput"/);
   assert.match(proyekHtml, /id="dlgKeluarkanAnggota"/);
@@ -640,4 +645,84 @@ test("UI contracts: proyek, proyek-saya, and daftar-proyek expose new dialogs, a
 
   const proyekSayaHtml = fs.readFileSync(path.join(__dirname, "public", "proyek-saya.html"), "utf8");
   assert.match(proyekSayaHtml, /value="arsip"/);
+
+  const designCss = fs.readFileSync(path.join(__dirname, "public", "design.css"), "utf8");
+  assert.match(designCss, /\.is-shake\b/);
+  assert.match(designCss, /\.is-pop\b/);
+
+  const proyekCss = fs.readFileSync(path.join(__dirname, "public", "proyek.css"), "utf8");
+  assert.match(proyekCss, /\.action-menu-pop\b/);
+  assert.match(proyekCss, /\.table-panel-tugas\b/);
+});
+
+test("UX polish: UI.normalisasiTautan (Postel's Law) and UI.tampilGalat micro-shake", () => {
+  const uiCode = fs.readFileSync(path.join(__dirname, "public", "ui.js"), "utf8");
+  function makeMockEl(tag, initialAttrs = {}) {
+    const classes = new Set();
+    const attrs = { ...initialAttrs };
+    const children = [];
+    return {
+      tag,
+      dataset: {},
+      children,
+      classList: {
+        add: (c) => classes.add(c),
+        remove: (c) => classes.delete(c),
+        has: (c) => classes.has(c),
+      },
+      setAttribute: (k, v) => { attrs[k] = String(v); },
+      getAttribute: (k) => (k in attrs ? attrs[k] : null),
+      removeAttribute: (k) => { delete attrs[k]; },
+      append: (...xs) => children.push(...xs),
+      querySelectorAll: () => [],
+      addEventListener: () => {},
+      focus: () => {},
+      closest: () => null,
+      offsetWidth: 100,
+    };
+  }
+  const fieldBox = makeMockEl("div");
+  const inputBukti = makeMockEl("input", { name: "bukti_url" });
+  inputBukti.closest = (sel) => (sel === ".field" ? fieldBox : null);
+  const mockForm = {
+    id: "testForm",
+    elements: { bukti_url: inputBukti },
+    querySelectorAll: () => [],
+  };
+
+  const ctx = {
+    window: null,
+    document: {
+      readyState: "complete",
+      documentElement: makeMockEl("html"),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: () => {},
+      createElement: (tag) => makeMockEl(tag),
+      createElementNS: (_ns, tag) => makeMockEl(tag),
+      createTextNode: (t) => ({ text: t }),
+    },
+    CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init && init.detail; } },
+    addEventListener: () => {},
+    dispatchEvent: () => {},
+    matchMedia: () => ({ matches: false }),
+    setTimeout,
+    clearTimeout,
+  };
+  ctx.window = ctx;
+  vm.runInNewContext(uiCode, ctx);
+
+  assert.equal(ctx.UI.normalisasiTautan(""), "");
+  assert.equal(ctx.UI.normalisasiTautan("  github.com/tim/repo/pull/12  "), "https://github.com/tim/repo/pull/12");
+  assert.equal(ctx.UI.normalisasiTautan("www.figma.com/design/abc"), "https://www.figma.com/design/abc");
+  assert.equal(ctx.UI.normalisasiTautan("https://docs.google.com/document/d/1"), "https://docs.google.com/document/d/1");
+  assert.equal(ctx.UI.normalisasiTautan("http://localhost:3000/test"), "http://localhost:3000/test");
+  // Unsafe or non-HTTP schemes must NOT get https:// prepended
+  assert.equal(ctx.UI.normalisasiTautan("javascript:alert(1)"), "javascript:alert(1)");
+  assert.equal(ctx.UI.normalisasiTautan("data:text/html,hi"), "data:text/html,hi");
+  assert.equal(ctx.UI.normalisasiTautan("ftp://files.example.com"), "ftp://files.example.com");
+
+  ctx.UI.tampilGalat(mockForm, { bukti_url: "Format tautan tidak valid." });
+  assert.equal(inputBukti.getAttribute("aria-invalid"), "true");
+  assert.equal(inputBukti.classList.has("is-shake"), true);
 });

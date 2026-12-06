@@ -882,7 +882,11 @@
     const deadlineTanggal = formTugas.elements.deadline_tanggal.value.trim();
     const deadlineWaktu = formTugas.elements.deadline_waktu.value.trim();
     const deskripsi = formTugas.elements.deskripsi.value.trim();
-    const tautanUrl = formTugas.elements.tautan_url ? formTugas.elements.tautan_url.value.trim() : "";
+    const rawTautan = formTugas.elements.tautan_url ? formTugas.elements.tautan_url.value : "";
+    const tautanUrl = typeof UI.normalisasiTautan === "function" ? UI.normalisasiTautan(rawTautan) : rawTautan.trim();
+    if (formTugas.elements.tautan_url && tautanUrl !== rawTautan) {
+      formTugas.elements.tautan_url.value = tautanUrl;
+    }
 
     if (!judul) galat.judul = "Judul tugas wajib diisi.";
     else if (judul.length > 150) galat.judul = "Judul tugas maksimal 150 karakter.";
@@ -907,6 +911,14 @@
     }
 
     return galat;
+  }
+
+  if (formTugas.elements.tautan_url) {
+    formTugas.elements.tautan_url.addEventListener("blur", () => {
+      const elTautan = formTugas.elements.tautan_url;
+      const rapi = typeof UI.normalisasiTautan === "function" ? UI.normalisasiTautan(elTautan.value) : elTautan.value.trim();
+      if (rapi !== elTautan.value) elTautan.value = rapi;
+    });
   }
 
   formTugas.addEventListener("input", (e) => {

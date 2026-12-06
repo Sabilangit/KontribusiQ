@@ -105,7 +105,12 @@
 .panel-toolbar .aksi { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .panel-intro { max-width: 62ch; margin: 0 0 var(--s-4); font-size: var(--fs-sm); color: var(--text-2); }
 .table-panel { overflow: hidden; }
+.table-panel-tugas { overflow: visible; }
+.table-panel-tugas .table thead th:first-child { border-top-left-radius: var(--r-panel); }
+.table-panel-tugas .table thead th:last-child { border-top-right-radius: var(--r-panel); }
 .table [hidden] { display: none !important; }
+@keyframes detail-masuk { from { opacity: 0; transform: translateY(-4px); } }
+.detail-row:not([hidden]) .detail { animation: detail-masuk 160ms var(--ease-expo); }
 .form-row { display: grid; gap: 0 var(--s-4); }
 @media (min-width: 480px) { .form-row { grid-template-columns: 1fr 1fr; } }
 select.input { appearance: auto; }
@@ -1716,8 +1721,8 @@ body.is-kanban-dragging * {
   gap: var(--s-2);
   padding: 6px 10px;
   border: 1px solid var(--border-subtle);
-  border-radius: var(--r-sm);
-  background: var(--surface-2);
+  border-radius: var(--r-control);
+  background: var(--surface-sunken);
   font-size: var(--fs-sm);
 }
 .subtask-editor-label {
@@ -1732,7 +1737,7 @@ body.is-kanban-dragging * {
   margin-top: 4px;
   padding: 2px 8px;
   border-radius: 999px;
-  background: var(--surface-2);
+  background: var(--surface-sunken);
   border: 1px solid var(--border-subtle);
   color: var(--text-2);
   font-size: var(--fs-xs);
@@ -1743,7 +1748,7 @@ body.is-kanban-dragging * {
   margin-bottom: var(--s-3);
   padding: var(--s-3) var(--s-4);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--r-md);
+  border-radius: var(--r-control);
   background: var(--surface);
   display: grid;
   gap: var(--s-2);
@@ -1782,7 +1787,7 @@ body.is-kanban-dragging * {
   align-items: center;
   gap: 6px;
   padding: 6px 10px;
-  border-radius: var(--r-sm);
+  border-radius: var(--r-control);
   background: var(--surface);
   border: 1px solid var(--border);
   font-size: var(--fs-xs);
@@ -1801,7 +1806,7 @@ body.is-kanban-dragging * {
   margin: var(--s-2) 0;
   padding: var(--s-2) var(--s-3);
   border: 1px solid var(--border);
-  border-radius: var(--r-md);
+  border-radius: var(--r-control);
   background: var(--surface);
   color: var(--text);
   text-decoration: none;
@@ -1810,7 +1815,7 @@ body.is-kanban-dragging * {
 .proof-doc-card:hover,
 .proof-link-card:hover {
   border-color: var(--primary);
-  background: var(--surface-2);
+  background: var(--surface-sunken);
 }
 .proof-doc-icon,
 .proof-link-icon {
@@ -1819,8 +1824,8 @@ body.is-kanban-dragging * {
   justify-content: center;
   width: 2.1rem;
   height: 2.1rem;
-  border-radius: var(--r-sm);
-  background: var(--surface-2);
+  border-radius: var(--r-control);
+  background: var(--surface-sunken);
   color: var(--primary);
   flex: 0 0 auto;
 }
@@ -1939,15 +1944,15 @@ body.is-kanban-dragging * {
   padding: 2px 7px;
   border-radius: 999px;
   border: 1px solid var(--border-subtle);
-  background: var(--surface-2);
+  background: var(--surface-sunken);
   color: var(--text-2);
   font-size: var(--fs-xs);
 }
 .anon-notes-box {
   margin-top: var(--s-2);
   padding: var(--s-2) var(--s-3);
-  border-radius: var(--r-sm);
-  background: var(--surface-2);
+  border-radius: var(--r-control);
+  background: var(--surface-sunken);
   border: 1px solid var(--border-subtle);
   display: grid;
   gap: 4px;
@@ -1971,4 +1976,78 @@ body.is-kanban-dragging * {
   color: var(--text);
   display: grid;
   gap: 4px;
+}
+
+/* ---------- Overflow Menu (Hick's Law) & Target Sentuh ---------- */
+.action-menu {
+  position: relative;
+  display: inline-flex;
+}
+.action-menu-btn .icon {
+  transition: transform var(--t-fast) var(--ease);
+}
+.action-menu-btn[aria-expanded="true"] .icon {
+  transform: rotate(180deg);
+}
+.action-menu-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 45;
+  min-width: 12.5rem;
+  padding: var(--s-1);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-pop);
+  display: grid;
+  gap: 2px;
+  animation: panel-masuk var(--t-fast) var(--ease-expo);
+}
+.action-menu-pop.is-up {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+.action-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: 100%;
+  min-height: 2.35rem;
+  padding: 0 var(--s-3);
+  background: transparent;
+  border: 0;
+  border-radius: var(--r-control);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.action-menu-item:hover {
+  background: var(--surface-sunken);
+}
+.action-menu-item .icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+.action-menu-item.is-danger {
+  color: var(--error);
+}
+.action-menu-item.is-danger .icon {
+  color: var(--error);
+}
+.action-menu-item.is-danger:hover {
+  background: var(--error-bg);
+}
+@media (max-width: 767px), (pointer: coarse) {
+  .action-menu-item,
+  .ai-chip-btn,
+  .progres-preset {
+    min-height: var(--h-control);
+  }
 }
