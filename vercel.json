@@ -1,8 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "npm ci",
+  "buildCommand": "npm run build",
+  "outputDirectory": "frontend/dist",
   "functions": {
     "server.js": {
-      "includeFiles": "node_modules/pdfkit/js/standard-fonts/**"
+      "includeFiles": "{node_modules/pdfkit/js/standard-fonts/**,frontend/dist/**}"
     }
   },
   "crons": [

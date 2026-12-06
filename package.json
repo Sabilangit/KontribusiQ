@@ -2,13 +2,17 @@
   "name": "kontribusiq",
   "version": "1.0.0",
   "description": "",
-  "main": "server.js",
+  "main": "backend/server.js",
   "scripts": {
-    "build": "echo \"No build step needed: static files are served from public/\"",
-    "start": "node server.js",
-    "test": "node --test",
-    "migrate:firebase": "node migrate-to-firebase.js",
-    "backfill:tasks": "node backfill-task-progress.js"
+    "dev": "node backend/server.js",
+    "dev:frontend": "npm run dev -w frontend",
+    "build": "npm run build -w frontend",
+    "lint:frontend": "npm run lint -w frontend",
+    "start": "node backend/server.js",
+    "pretest": "npm run build",
+    "test": "node --test backend/",
+    "migrate:firebase": "node backend/migrate-to-firebase.js",
+    "backfill:tasks": "node backend/backfill-task-progress.js"
   },
   "keywords": [],
   "author": "",
@@ -32,5 +36,8 @@
   },
   "devDependencies": {
     "better-sqlite3": "^13.2.0"
-  }
+  },
+  "workspaces": [
+    "frontend"
+  ]
 }

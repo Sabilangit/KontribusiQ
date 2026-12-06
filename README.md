@@ -20,12 +20,23 @@ On Google Cloud Run, use Application Default Credentials by assigning the runtim
 
 The Firestore rules in this repository deny direct client access. The Express backend uses Firebase Admin credentials, so it must continue to enforce authentication and authorization on every API route.
 
+## Project structure
+
+```
+backend/    Express API (server.js, routes, tests *.test.js, helper scripts)
+frontend/   Vite + Svelte multi-page app (see frontend/README.md)
+server.js   Thin entry point for platforms that look for it in the repo root (Vercel)
+```
+
 ## Run locally
 
 ```powershell
 npm install
-npm start
+npm run build   # builds frontend/dist, which the Express server serves
+npm start       # node backend/server.js
 ```
+
+For frontend development with hot reload, run `npm start` (API on port 3000) and `npm run dev:frontend` (Vite on port 5173, proxies `/api` to the API).
 
 The app listens on the port in `PORT` (3000 by default). It requires Firebase credentials; the local SQLite file is no longer used by the running app.
 
@@ -52,7 +63,7 @@ npm run backfill:tasks
 
 ## Deployment
 
-Deploy the included `Dockerfile` as a persistent Node.js web service (for example, Cloud Run) with the environment variables above. On Cloud Run, grant its runtime service account `roles/datastore.user`. Netlify's current `netlify.toml` publishes only the static `public/` directory; it does not run this Express API.
+Deploy the included `Dockerfile` as a persistent Node.js web service (for example, Cloud Run) with the environment variables above. On Cloud Run, grant its runtime service account `roles/datastore.user`. Netlify's current `netlify.toml` publishes only the static `frontend/dist` directory; it does not run this Express API. On Vercel, `vercel.json` builds the frontend (`npm run build`) and serves `frontend/dist`; the Express app runs from `server.js`. The Docker image builds the frontend in a separate stage.
 
 Deploy Firestore rules with the Firebase CLI:
 

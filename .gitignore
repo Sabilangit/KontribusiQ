@@ -12,3 +12,5 @@ firestore-debug.log
 .github/prompts/
 .vscode/
 skills-lock.json
+frontend/dist/
+frontend/node_modules/
