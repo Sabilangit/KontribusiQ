@@ -78,7 +78,7 @@ window.K = (() => {
     const inisial = ((bagian[0] || "?").charAt(0) + (bagian[1] || "").charAt(0)).toUpperCase();
     const tone = window.UI && typeof UI.avatarTone === "function" ? UI.avatarTone(nama) : "";
     const span = el("span", { class: ("avatar " + tone).trim(), "aria-hidden": "true" });
-    if (typeof avatarUrl === "string" && avatarUrl.startsWith("/") && !avatarUrl.startsWith("//")) {
+    if (typeof avatarUrl === "string" && avatarUrl.startsWith("/") && !/^\/[\/\\]/.test(avatarUrl)) {
       const img = el("img", { class: "avatar-img", src: avatarUrl, alt: "" });
       img.addEventListener("error", () => {
         span.replaceChildren(document.createTextNode(inisial));

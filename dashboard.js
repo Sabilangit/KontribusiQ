@@ -143,6 +143,7 @@ function createRouter({
     const namaProyek = new Map(projects.map((project) => [project.id, project.nama]));
     const statusProyekMap = new Map(projects.map((project) => [project.id, isProjectArchived(project) ? "arsip" : "aktif"]));
     const archivedProjectIds = new Set(projects.filter(isProjectArchived).map((project) => project.id));
+    const accessibleProjectIdSet = new Set(projectIds);
     const ketuaDi = new Set(projects.filter((project) => project.peran_proyek === "ketua").map((project) => project.id));
     const terlambat = (task) => task.persen < 100 && task.deadline && task.deadline < hariIni;
 
@@ -178,6 +179,8 @@ function createRouter({
     const daftarProyek =
       cappedLimit !== null
         ? daftarProyekLengkap.slice(safeOffset, safeOffset + cappedLimit)
+        : safeOffset > 0
+        ? daftarProyekLengkap.slice(safeOffset)
         : daftarProyekLengkap;
 
     const tugasSaya = lihatSemua
@@ -230,7 +233,10 @@ function createRouter({
           ? `Tugas "${task.judul}" di proyek "${projectName}"`
           : `Tugas "${task.judul}" milik ${task.pic_nama} di proyek "${projectName}"`;
         const sisa = task.deadline ? hariSelisih(task.deadline, hariIni) : null;
-        const diam = hariSelisih(hariIni, String(task.aktivitas_terakhir).slice(0, 10));
+        const lastActivityDate =
+          (deps.dateInTimezone || store.dateInTimezone)(task.aktivitas_terakhir) ||
+          String(task.aktivitas_terakhir).slice(0, 10);
+        const diam = hariSelisih(hariIni, lastActivityDate);
 
         let jenis = null;
         let pesan = "";
@@ -301,6 +307,9 @@ function createRouter({
       };
       if (notifData && Array.isArray(notifData.events) && notifData.events.length) {
         for (const ev of notifData.events) {
+          if (ev.project_id && !accessibleProjectIdSet.has(ev.project_id)) {
+            continue;
+          }
           if (ev.project_id && archivedProjectIds.has(ev.project_id) && ev.jenis !== "tinjauan_dosen") {
             continue;
           }
@@ -333,7 +342,8 @@ function createRouter({
     });
   });
 
-  router.post("/email-reminder", limiters.passwordUser, async (req, res) => {
+  const emailReminderLimiter = limiters.emailReminderUser || limiters.passwordUser;
+  router.post("/email-reminder", emailReminderLimiter, async (req, res) => {
     const user = req.user;
     if (user.role !== "mahasiswa" && user.role !== "dosen") {
       return res.status(403).json({ error: "Fitur pengingat email hanya untuk mahasiswa dan dosen." });
@@ -344,6 +354,8 @@ function createRouter({
         error: "Verifikasi email akunmu terlebih dahulu sebelum mengirim pengingat email.",
       });
     }
+    const targetEmail = freshUser.email || user.email;
+    const targetNama = freshUser.nama || user.nama;
     const baris = await collectUrgentReminders(user, { ...deps, todayDate, nowParts });
 
     if (!baris.length) {
@@ -359,10 +371,10 @@ function createRouter({
     let mailRes = { sent: false, reason: "unconfigured" };
     try {
       mailRes = await mailer.sendEmail({
-        to: user.email,
+        to: targetEmail,
         subject: `Pengingat Deadline KontribusiQ (${baris.length} tugas perlu perhatian)`,
-        text: `Halo ${user.nama},\n\nBerikut ringkasan tugas yang perlu segera diperhatikan:\n\n${baris.join("\n")}\n\nBuka KontribusiQ untuk memperbarui progresmu.`,
-        html: `<p>Halo <strong>${escapeHtml(user.nama)}</strong>,</p><p>Berikut ringkasan tugas yang perlu segera diperhatikan:</p><ul>${baris.map((b) => `<li>${escapeHtml(b.replace(/^- /, ""))}</li>`).join("")}</ul>`,
+        text: `Halo ${targetNama},\n\nBerikut ringkasan tugas yang perlu segera diperhatikan:\n\n${baris.join("\n")}\n\nBuka KontribusiQ untuk memperbarui progresmu.`,
+        html: `<p>Halo <strong>${escapeHtml(targetNama)}</strong>,</p><p>Berikut ringkasan tugas yang perlu segera diperhatikan:</p><ul>${baris.map((b) => `<li>${escapeHtml(b.replace(/^- /, ""))}</li>`).join("")}</ul>`,
       });
     } catch (error) {
       console.error("Gagal mengirim ringkasan email:", error.message);
@@ -375,8 +387,8 @@ function createRouter({
       count: baris.length,
       email_configured: typeof mailer.isEmailConfigured === "function" ? mailer.isEmailConfigured() : Boolean(mailRes.sent),
       message: mailRes.sent
-        ? `Ringkasan ${baris.length} pengingat telah dikirim ke ${user.email}.`
-        : "Layanan email belum dikonfigurasi di server (SMTP_USER / SMTP_PASS atau EMAIL_API_URL / EMAIL_API_KEY).",
+        ? `Ringkasan ${baris.length} pengingat telah dikirim ke ${targetEmail}.`
+        : "Layanan email belum dikonfigurasi di server.",
     });
   });
 

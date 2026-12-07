@@ -199,15 +199,24 @@
     return e;
   }
 
+  function isSafeInternalPath(raw) {
+    if (typeof raw !== "string" || !raw.startsWith("/") || /^\/[\/\\]/.test(raw)) return false;
+    try {
+      return new URL(raw, location.origin).origin === location.origin;
+    } catch {
+      return false;
+    }
+  }
+
   function inisial(nama) {
-    const b = nama.trim().split(/\s+/).filter(Boolean);
+    const b = String(nama || "").trim().split(/\s+/).filter(Boolean);
     return ((b[0] || "?").charAt(0) + (b[1] || "").charAt(0)).toUpperCase();
   }
 
   function isiAvatar(elemen, nama, avatarUrl) {
     if (!elemen) return;
     elemen.replaceChildren();
-    if (typeof avatarUrl === "string" && avatarUrl.startsWith("/") && !avatarUrl.startsWith("//")) {
+    if (isSafeInternalPath(avatarUrl)) {
       const img = h("img", { class: "avatar-img", src: avatarUrl, alt: "" });
       img.addEventListener("error", () => {
         elemen.replaceChildren(document.createTextNode(inisial(nama)));
@@ -252,6 +261,9 @@
           simpanShellCache(shell.user, shell.peranNavigasi, hitungBelumDibaca(data.notifikasi, activeUserId));
         }
         return data;
+      }).catch((err) => {
+        cacheDash = null;
+        throw err;
       });
     }
     return cacheDash;
@@ -635,9 +647,15 @@
       tombolCollapse.setAttribute("aria-expanded", String(!ringkas));
       tombolCollapse.setAttribute("aria-label", ringkas ? "Perlebar sidebar" : "Perkecil sidebar");
       tombolCollapse.title = ringkas ? "Perlebar sidebar" : "Perkecil sidebar";
-      localStorage.setItem("kontribusiq-sidebar-collapsed", String(ringkas));
+      try {
+        localStorage.setItem("kontribusiq-sidebar-collapsed", String(ringkas));
+      } catch {}
     }
-    aturCollapse(localStorage.getItem("kontribusiq-sidebar-collapsed") === "true");
+    let initialCollapsed = false;
+    try {
+      initialCollapsed = localStorage.getItem("kontribusiq-sidebar-collapsed") === "true";
+    } catch {}
+    aturCollapse(initialCollapsed);
     tombolCollapse.addEventListener("click", () => {
       aturCollapse(!document.body.classList.contains("sidebar-collapsed"));
     });
@@ -799,20 +817,29 @@
       hasilCari.replaceChildren(h("p", { class: "app-search-empty" }, "Mencari..."));
       try {
         const data = await fetch(`/api/search?q=${encodeURIComponent(q)}`).then(async (res) => {
+          if (res.status === 401) {
+            hapusCacheSesi();
+            location.href = "/masuk.html?lanjut=1";
+            return null;
+          }
           const body = await res.json().catch(() => ({}));
+          if (res.status === 403 && body.error === "Akun ini tidak aktif.") {
+            hapusCacheSesi();
+            location.href = "/masuk.html?nonaktif=1";
+            return null;
+          }
           if (!res.ok) throw new Error(body.error || "Pencarian gagal.");
           return body;
         });
-        if (idReq !== reqCari || inputCari.value.trim().length < 2) return;
+        if (!data || idReq !== reqCari || inputCari.value.trim().length < 2) return;
+        const results = Array.isArray(data.results) ? data.results : [];
         hasilCari.hidden = false;
-        if (!data.results.length) {
+        if (!results.length) {
           hasilCari.replaceChildren(h("p", { class: "app-search-empty" }, data.notice || "Tidak ada hasil."));
           return;
         }
-        const nodes = data.results.map((item) => {
-          const safeHref = typeof item.href === "string" && item.href.startsWith("/") && !item.href.startsWith("//")
-            ? item.href
-            : "#";
+        const nodes = results.map((item) => {
+          const safeHref = isSafeInternalPath(item.href) ? item.href : "#";
           return h("a", { class: "app-search-result", href: safeHref },
             h("span", { class: "app-search-type" }, item.type),
             h("strong", {}, item.label),
@@ -1089,11 +1116,24 @@
       cmdTimer = setTimeout(async () => {
         try {
           const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
-          if (!res.ok || id !== cmdReq) return;
+          if (res.status === 401) {
+            hapusCacheSesi();
+            location.href = "/masuk.html?lanjut=1";
+            return;
+          }
           const data = await res.json().catch(() => ({ results: [] }));
+          if (res.status === 403 && data.error === "Akun ini tidak aktif.") {
+            hapusCacheSesi();
+            location.href = "/masuk.html?nonaktif=1";
+            return;
+          }
           if (id !== cmdReq) return;
-          const mapped = (data.results || [])
-            .filter((r) => typeof r.href === "string" && r.href.startsWith("/") && !r.href.startsWith("//"))
+          if (!res.ok) {
+            gambarCmd([], false);
+            return;
+          }
+          const mapped = (Array.isArray(data.results) ? data.results : [])
+            .filter((r) => isSafeInternalPath(r && r.href))
             .slice(0, 8)
             .map((r) => ({
               grup: "Hasil pencarian",
@@ -1291,11 +1331,18 @@
 
     async function keluar(tombol) {
       UI.sibuk(tombol, true);
-      hapusCacheSesi();
       try {
-        await fetch("/api/logout", { method: "POST", headers: { "X-Requested-With": "fetch" } });
-      } finally {
+        const res = await fetch("/api/logout", { method: "POST", headers: { "X-Requested-With": "fetch" } });
+        if (!res.ok && res.status !== 401) {
+          throw new Error("Gagal keluar dari sesi. Coba lagi.");
+        }
+        hapusCacheSesi();
         location.href = "/";
+      } catch (err) {
+        UI.sibuk(tombol, false);
+        if (window.UI && typeof UI.toast === "function") {
+          UI.toast((err && err.message) || "Gagal keluar dari sesi.", "error");
+        }
       }
     }
     feedbackSide.addEventListener("click", () => {
@@ -1408,8 +1455,10 @@
   }
 
   function navigasiDenganWipe(href, labelTeks) {
+    if (!isSafeInternalPath(href)) return;
     const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced || wipeNavigating) {
+    const hasDirty = window.UI && typeof UI.hasDirtyForm === "function" && UI.hasDirtyForm();
+    if (reduced || wipeNavigating || hasDirty) {
       location.href = href;
       return;
     }
@@ -1427,6 +1476,13 @@
     setTimeout(() => {
       location.href = href;
     }, 150);
+    // Pemulihan otomatis bila navigasi dibatalkan user (mis. dialog beforeunload).
+    setTimeout(() => {
+      if (wipeNavigating) {
+        try { sessionStorage.removeItem(WIPE_KEY); } catch {}
+        resetWipe();
+      }
+    }, 1500);
   }
 
   function pasangWipeNavigasi() {
@@ -1514,6 +1570,7 @@
 
   async function pasang({ aktif, konteks } = {}) {
     const wadah = document.getElementById("topbar");
+    if (!wadah) return null;
     const cached = bacaShellCache();
 
     // Render instan dari sessionStorage (0 ms), lalu validasi sesi di latar belakang.
@@ -1531,11 +1588,15 @@
             location.reload();
             return;
           }
-          if (fresh.nama !== user.nama || fresh.avatar_url !== user.avatar_url) {
+          if (fresh.nama !== user.nama || fresh.email !== user.email || fresh.avatar_url !== user.avatar_url) {
             const nameEl = document.querySelector(".user-name");
+            const sideStrong = document.querySelector(".side-user strong");
             const menuStrong = document.querySelector(".menu-info strong");
+            const menuEmail = document.querySelector(".menu-info span");
             if (nameEl) nameEl.textContent = fresh.nama;
+            if (sideStrong) sideStrong.textContent = fresh.nama;
             if (menuStrong) menuStrong.textContent = fresh.nama;
+            if (menuEmail && fresh.email) menuEmail.textContent = fresh.email;
             setAvatar(fresh.avatar_url, fresh.nama);
           }
         })

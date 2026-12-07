@@ -1,4 +1,9 @@
 const nodemailer = require("nodemailer");
+const { isValidEmail } = require("./security");
+
+function stripHeaderControls(value) {
+  return typeof value === "string" ? value.replace(/[\r\n\x00]+/g, "").trim() : "";
+}
 
 function isSmtpConfigured(env = process.env) {
   return Boolean(String(env.SMTP_USER || "").trim() && String(env.SMTP_PASS || "").trim());
@@ -19,21 +24,34 @@ function createMailer({
   env = process.env,
 } = {}) {
   async function sendEmail({ to, subject, text, html, replyTo, attachments }) {
-    const cleanReplyTo = typeof replyTo === "string" ? replyTo.replace(/[\r\n]+/g, "").trim() : "";
+    const cleanTo = stripHeaderControls(to);
+    if (!isValidEmail(cleanTo)) {
+      throw new Error("Alamat email tujuan tidak valid.");
+    }
+    const cleanSubject = stripHeaderControls(subject);
+    const rawCleanReplyTo = stripHeaderControls(replyTo);
+    const cleanReplyTo = rawCleanReplyTo && !/[,;<>]/.test(rawCleanReplyTo) ? rawCleanReplyTo : "";
     const validAttachments = Array.isArray(attachments)
-      ? attachments.filter((item) => item && typeof item.filename === "string" && item.content)
+      ? attachments
+          .filter((item) => item && typeof item.filename === "string" && item.content)
+          .map((item) => ({
+            ...item,
+            filename: stripHeaderControls(item.filename) || "lampiran",
+          }))
       : [];
 
     if (isSmtpConfigured(env)) {
-      const user = String(env.SMTP_USER).trim();
-      const pass = String(env.SMTP_PASS).replace(/\s+/g, "");
-      const host = String(env.SMTP_HOST || "smtp.gmail.com").trim();
-      const port = Number(env.SMTP_PORT || 465);
+      const user = stripHeaderControls(env.SMTP_USER);
+      const host = stripHeaderControls(env.SMTP_HOST || "smtp.gmail.com") || "smtp.gmail.com";
+      const rawPass = String(env.SMTP_PASS || "");
+      const pass = host.toLowerCase().includes("gmail") ? rawPass.replace(/\s+/g, "") : rawPass.trim();
+      const parsedPort = env.SMTP_PORT !== undefined && String(env.SMTP_PORT).trim() !== "" ? Number(env.SMTP_PORT) : 465;
+      const port = Number.isInteger(parsedPort) && parsedPort >= 1 && parsedPort <= 65535 ? parsedPort : 465;
       const secure =
         env.SMTP_SECURE !== undefined && env.SMTP_SECURE !== ""
           ? String(env.SMTP_SECURE).toLowerCase() === "true"
           : port === 465;
-      const from = String(env.EMAIL_FROM || "").trim() || `KontribusiQ <${user}>`;
+      const from = stripHeaderControls(env.EMAIL_FROM || "") || `KontribusiQ <${user}>`;
 
       const transporter = createTransportImpl({
         host,
@@ -45,7 +63,7 @@ function createMailer({
         socketTimeout: timeoutMs,
       });
 
-      const mailOptions = { from, to, subject, text, html };
+      const mailOptions = { from, to: cleanTo, subject: cleanSubject, text, html };
       if (cleanReplyTo) mailOptions.replyTo = cleanReplyTo;
       if (validAttachments.length) {
         mailOptions.attachments = validAttachments.map((item) => ({
@@ -55,21 +73,29 @@ function createMailer({
         }));
       }
 
-      await transporter.sendMail(mailOptions);
+      try {
+        await transporter.sendMail(mailOptions);
+      } finally {
+        if (transporter && typeof transporter.close === "function") {
+          try {
+            transporter.close();
+          } catch {}
+        }
+      }
       return { sent: true, provider: "smtp" };
     }
 
     if (isHttpApiConfigured(env)) {
       const apiUrl = String(env.EMAIL_API_URL).trim();
       const apiKey = String(env.EMAIL_API_KEY).trim();
-      const from = String(env.EMAIL_FROM || "").trim() || "KontribusiQ <noreply@kontribusiq.local>";
+      const from = stripHeaderControls(env.EMAIL_FROM || "") || "KontribusiQ <noreply@kontribusiq.local>";
 
       const signal =
         typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
           ? AbortSignal.timeout(timeoutMs)
           : undefined;
 
-      const payload = { from, to, subject, text, html };
+      const payload = { from, to: cleanTo, subject: cleanSubject, text, html };
       if (cleanReplyTo) payload.reply_to = cleanReplyTo;
       if (validAttachments.length) {
         payload.attachments = validAttachments.map((item) => ({

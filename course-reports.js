@@ -3,7 +3,7 @@ const ExcelJS = require("exceljs");
 const store = require("./store");
 const { createRequireLogin } = require("./auth-middleware");
 const { isProjectArchived } = require("./access");
-const { hitungKontribusi: defaultHitungKontribusi } = require("./skor");
+const { hitungKontribusi: defaultHitungKontribusi, hasCompleteTaskProgress } = require("./skor");
 const { sanitizeExcelCell } = require("./security");
 const { createAppLimiters } = require("./rate-limit");
 
@@ -34,7 +34,7 @@ async function susunRekapMataKuliah(
       ])
     : [[], [], []];
 
-  const legacyTaskIds = allTasks.filter((t) => typeof t.persen !== "number").map((t) => t.id);
+  const legacyTaskIds = allTasks.filter((t) => !hasCompleteTaskProgress(t)).map((t) => t.id);
   const [allLogs, userMap] = await Promise.all([
     legacyTaskIds.length ? deps.listIn("progress_logs", "task_id", legacyTaskIds) : Promise.resolve([]),
     deps.getMany("users", [
@@ -119,25 +119,35 @@ async function susunRekapMataKuliah(
     });
 
     for (const row of kontribusi.anggota || []) {
-      uniqueStudentIds.add(row.user_id);
-      const u = userMap.get(row.user_id);
+      const studentId = row.id ?? row.user_id;
+      if (studentId !== undefined && studentId !== null) uniqueStudentIds.add(studentId);
+      const u = userMap.get(studentId);
+      const penilaian = row.penilaian || {};
+      const skorTugas = row.tugas && row.tugas.skor !== undefined ? row.tugas.skor : (row.skor_tugas ?? null);
+      const skorKetepatan = row.waktu && row.waktu.skor !== undefined ? row.waktu.skor : (row.skor_ketepatan ?? null);
+      const skorRekan = penilaian.skor !== undefined ? penilaian.skor : (row.skor_rekan ?? null);
+      const jumlahPenilai = penilaian.jumlah_penilai !== undefined ? penilaian.jumlah_penilai : (row.jumlah_penilai ?? null);
+      const tersembunyiAnonim = Boolean(penilaian.tersembunyi_anonim ?? row.tersembunyi_anonim);
+      const perluDiperiksa = Boolean(penilaian.perlu_diperiksa ?? row.perlu_diperiksa);
+      const skorAkhir = row.skor_total !== undefined ? row.skor_total : (row.skor_akhir ?? null);
+      const label = row.label || (row.lengkap ? "Lengkap" : "Data belum lengkap");
       rekapMahasiswa.push({
         project_id: project.id,
         project_nama: project.nama,
         review_status: reviewStatus,
-        user_id: row.user_id,
+        user_id: studentId,
         nama: row.nama,
         email: u ? u.email : "",
         nim: u && u.nim ? u.nim : "",
         peran_proyek: row.peran_proyek,
-        skor_akhir: row.skor_akhir,
-        skor_tugas: row.skor_tugas,
-        skor_ketepatan: row.skor_ketepatan,
-        skor_rekan: row.skor_rekan,
-        jumlah_penilai: row.jumlah_penilai,
-        tersembunyi_anonim: Boolean(row.tersembunyi_anonim),
-        perlu_diperiksa: Boolean(row.perlu_diperiksa),
-        label: row.label,
+        skor_akhir: skorAkhir,
+        skor_tugas: skorTugas,
+        skor_ketepatan: skorKetepatan,
+        skor_rekan: skorRekan,
+        jumlah_penilai: jumlahPenilai,
+        tersembunyi_anonim: tersembunyiAnonim,
+        perlu_diperiksa: perluDiperiksa,
+        label,
       });
     }
   }
@@ -335,7 +345,7 @@ function createRouter({
     return course;
   }
 
-  router.get("/mine", async (req, res) => {
+  router.get("/mine", limiters.reportViewUser, async (req, res) => {
     if (req.user.role !== "dosen" && req.user.role !== "admin") {
       return res.status(403).json({ error: "Hanya dosen dan admin yang dapat melihat daftar mata kuliah ini." });
     }

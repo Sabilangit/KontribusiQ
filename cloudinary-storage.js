@@ -32,18 +32,33 @@ function createCloudinaryStorage({
       opts.format = format;
     }
     return new Promise((resolve, reject) => {
+      let settled = false;
+      const finish = (fn, val) => {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        fn(val);
+      };
       const stream = cloudinary.uploader.upload_stream(
         opts,
         (error, result) => {
-          if (error) return reject(error);
-          if (!result || !result.public_id) return reject(new Error("Cloudinary tidak mengembalikan ID berkas."));
-          resolve({
+          if (error) return finish(reject, error);
+          if (!result || !result.public_id) return finish(reject, new Error("Cloudinary tidak mengembalikan ID berkas."));
+          finish(resolve, {
             publicId: result.public_id,
             format: result.format || format,
             resourceType: result.resource_type || resType,
           });
         }
       );
+      const timer = setTimeout(() => {
+        if (stream && typeof stream.destroy === "function") stream.destroy();
+        finish(reject, new Error("Unggah berkas ke Cloudinary melewati batas waktu."));
+      }, timeoutMs);
+      if (typeof timer.unref === "function") timer.unref();
+      if (stream && typeof stream.on === "function") {
+        stream.on("error", (err) => finish(reject, err));
+      }
       Readable.from([buffer]).pipe(stream);
     });
   }
@@ -80,7 +95,7 @@ function createCloudinaryStorage({
       type: "authenticated",
       invalidate: true,
     });
-    if (result.result !== "ok" && result.result !== "not found") {
+    if (!result || (result.result !== "ok" && result.result !== "not found")) {
       throw new Error("Cloudinary screenshot cleanup failed.");
     }
   }

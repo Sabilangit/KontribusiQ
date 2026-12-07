@@ -391,8 +391,13 @@
     render();
   }
 
+  const busyTaskIds = new Set();
+  const openSubtaskTaskIds = new Set();
+  let dlgSessionId = 0;
+
   async function ubahStatusTugas(tugas, statusBaru, tombol) {
-    if (tugas.status === statusBaru) return;
+    if (tugas.status === statusBaru || busyTaskIds.has(tugas.id)) return;
+    busyTaskIds.add(tugas.id);
     const selesaiBaru = statusBaru === "selesai";
     if (tombol) UI.sibuk(tombol, true);
     try {
@@ -415,6 +420,7 @@
     } catch (e) {
       UI.toast(e.message || "Gagal memperbarui status tugas.", "error");
     } finally {
+      busyTaskIds.delete(tugas.id);
       if (tombol) UI.sibuk(tombol, false);
     }
   }
@@ -446,10 +452,12 @@
   }
 
   async function toggleSubtugasInline(tugas, subId, selesaiBaru, checkbox) {
-    const salinan = (tugas.subtugas || []).map((s) =>
-      s.id === subId ? { ...s, selesai: selesaiBaru } : s
-    );
-    checkbox.disabled = true;
+    const prev = (tugas.subtugas || []).map((s) => ({ ...s }));
+    const salinan = prev.map((s) => (s.id === subId ? { ...s, selesai: selesaiBaru } : s));
+    tugas.subtugas = salinan;
+    const listWrap = checkbox.closest && checkbox.closest(".subtask-inline-list");
+    const siblings = listWrap ? [...listWrap.querySelectorAll("input[type='checkbox']")] : [checkbox];
+    siblings.forEach((cb) => { cb.disabled = true; });
     try {
       await api(`/api/individual-tasks/${tugas.id}`, {
         method: "PATCH",
@@ -457,10 +465,11 @@
       });
       await muat();
     } catch (e) {
+      tugas.subtugas = prev;
       checkbox.checked = !selesaiBaru;
       UI.toast(e.message || "Gagal memperbarui sub-tugas.", "error");
     } finally {
-      checkbox.disabled = false;
+      siblings.forEach((cb) => { cb.disabled = false; });
     }
   }
 
@@ -536,6 +545,11 @@
             UI.ikon("check-square"),
             `${doneCount}/${subList.length} langkah`),
           ul);
+        if (openSubtaskTaskIds.has(t.id)) subBox.open = true;
+        subBox.addEventListener("toggle", () => {
+          if (subBox.open) openSubtaskTaskIds.add(t.id);
+          else openSubtaskTaskIds.delete(t.id);
+        });
       }
 
       return el("tr", { class: rowClass },
@@ -630,7 +644,7 @@
             card.classList.add("is-dragging");
             if (e.dataTransfer) {
               e.dataTransfer.effectAllowed = "move";
-              e.dataTransfer.setData("text/plain", String(t.id));
+              e.dataTransfer.setData("application/x-kontribusiq-task-id", String(t.id));
             }
           });
           card.addEventListener("dragend", () => {
@@ -659,8 +673,11 @@
       colEl.addEventListener("drop", (e) => {
         e.preventDefault();
         colEl.classList.remove("is-drop-target");
-        const rawId = dragTaskId || Number(e.dataTransfer && e.dataTransfer.getData("text/plain"));
-        const target = semua.find((item) => item.id === Number(rawId));
+        const rawId =
+          dragTaskId ||
+          Number(e.dataTransfer && e.dataTransfer.getData("application/x-kontribusiq-task-id"));
+        if (!Number.isInteger(rawId) || rawId <= 0) return;
+        const target = semua.find((item) => item.id === rawId);
         if (target && target.status !== kol.kunci) {
           ubahStatusTugas(target, kol.kunci);
         }
@@ -781,6 +798,7 @@
       return;
     }
 
+    const reqSession = dlgSessionId;
     const labelAsli = btnAiSubtugas.textContent;
     UI.sibuk(btnAiSubtugas, true);
     btnAiSubtugas.textContent = "Membuat langkah...";
@@ -794,6 +812,7 @@
           existing_subtugas: formSubtugas.map((s) => s.teks),
         },
       });
+      if (reqSession !== dlgSessionId || !dlg.open) return;
       const hasil = Array.isArray(data && data.subtugas) ? data.subtugas : [];
       const existingLower = new Set(formSubtugas.map((s) => s.teks.trim().toLowerCase()));
       let ditambahkan = 0;
@@ -827,6 +846,7 @@
   if (btnAiSubtugas) btnAiSubtugas.addEventListener("click", buatSubtugasAi);
 
   function tutupDialog() {
+    dlgSessionId++;
     formTugas.reset();
     UI.bersihkanGalat(formTugas);
     pesanForm.replaceChildren();
@@ -837,6 +857,7 @@
   }
 
   function bukaDialogTambah() {
+    dlgSessionId++;
     editId = null;
     formSubtugas = [];
     formTugas.reset();
@@ -854,6 +875,7 @@
   }
 
   function bukaDialogEdit(t) {
+    dlgSessionId++;
     editId = t.id;
     formSubtugas = Array.isArray(t.subtugas) ? t.subtugas.map((s) => ({ ...s })) : [];
     formTugas.reset();
@@ -982,11 +1004,14 @@
   btnTambah.addEventListener("click", bukaDialogTambah);
   btnTutupDlg.addEventListener("click", tutupDialog);
   btnBatalDlg.addEventListener("click", tutupDialog);
-  dlg.addEventListener("cancel", () => {
-    formTugas.reset();
-    UI.bersihkanGalat(formTugas);
-    pesanForm.replaceChildren();
+  dlg.addEventListener("cancel", (e) => {
+    e.preventDefault();
+    tutupDialog();
+  });
+  dlg.addEventListener("close", () => {
+    dlgSessionId++;
     editId = null;
+    formSubtugas = [];
   });
 
   cariInput.addEventListener("input", (e) => {

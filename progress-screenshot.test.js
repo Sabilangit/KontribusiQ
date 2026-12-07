@@ -15,7 +15,7 @@ test("screenshot bytes require login and project access and are proxied, not red
     limiters,
     requireLogin(req, res, next) {
       if (!req.header("x-user-id")) return res.status(401).json({ error: "Login diperlukan." });
-      req.user = { id: Number(req.header("x-user-id")), role: "anggota" };
+      req.user = { id: Number(req.header("x-user-id")), role: "mahasiswa" };
       next();
     },
     get: async (collection, id) => {

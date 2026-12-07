@@ -69,7 +69,7 @@ function createRouter({
       for (const doc of scanSnap.docs.slice(0, ADMIN_USER_SCAN_LIMIT)) {
         const user = doc.data();
         if (seenUserIds.has(user.id)) continue;
-        if (`${user.nama} ${user.email}`.toLowerCase().includes(q)) {
+        if (`${user.nama || ""} ${user.email || ""}`.toLowerCase().includes(q)) {
           seenUserIds.add(user.id);
           matchedUsers.push({ type: "Pengguna", label: user.nama, detail: user.email, href: "/admin.html" });
         }
@@ -118,9 +118,12 @@ function createRouter({
       }
     }
 
+    const STUDENT_INDIVIDUAL_QUOTA = 4;
     const projQuota = isAdmin
       ? Math.min(matchedProjects.length, Math.max(ADMIN_PROJECT_QUOTA, MAX_RESULTS - matchedUsers.length))
-      : Math.min(matchedProjects.length, MAX_RESULTS);
+      : isStudent
+        ? Math.min(matchedProjects.length, MAX_RESULTS - Math.min(matchedIndividualTasks.length, STUDENT_INDIVIDUAL_QUOTA))
+        : Math.min(matchedProjects.length, MAX_RESULTS);
     const userQuota = isAdmin ? Math.min(matchedUsers.length, MAX_RESULTS - projQuota) : 0;
     const individualQuota = isStudent
       ? Math.min(matchedIndividualTasks.length, Math.max(0, MAX_RESULTS - projQuota))

@@ -32,13 +32,14 @@ function createRequestLogger({
     res.on("finish", () => {
       const durationMs = Math.round((Number(process.hrtime.bigint() - startNs) / 1e6) * 10) / 10;
       const status = res.statusCode;
-      const pathOnly = String(req.originalUrl || req.path || "/").split("?", 1)[0];
-      const isApi = pathOnly === "/api" || pathOnly.startsWith("/api/");
+      const pathOnly = String(req.originalUrl || req.path || "/").split("?", 1)[0].slice(0, 200);
+      const lowerPath = pathOnly.toLowerCase();
+      const isApi = lowerPath === "/api" || lowerPath.startsWith("/api/");
 
       let level = null;
       if (status >= 500) level = "error";
       else if (durationMs >= slowMs) level = "warn";
-      else if (logApiInfo && isApi && pathOnly !== "/api/health") level = "info";
+      else if (logApiInfo && isApi && lowerPath !== "/api/health") level = "info";
       if (!level) return;
 
       sink(level, {
@@ -58,7 +59,8 @@ function createRequestLogger({
 }
 
 function logStructuredError(error, req, { sink = (entry) => console.error(JSON.stringify(entry)) } = {}) {
-  const pathOnly = req ? String(req.originalUrl || req.path || "/").split("?", 1)[0] : null;
+  const pathOnly = req ? String(req.originalUrl || req.path || "/").split("?", 1)[0].slice(0, 200) : null;
+  const rawMessage = error && error.message ? String(error.message) : String(error);
   const entry = {
     level: "error",
     event: "unhandled_error",
@@ -66,8 +68,8 @@ function logStructuredError(error, req, { sink = (entry) => console.error(JSON.s
     method: req ? req.method : null,
     path: pathOnly,
     user_id: req && req.user && req.user.id ? req.user.id : null,
-    error_name: error && error.name ? String(error.name) : "Error",
-    error_message: error && error.message ? String(error.message) : String(error),
+    error_name: error && error.name ? String(error.name).slice(0, 80) : "Error",
+    error_message: rawMessage.slice(0, 400),
     timestamp: new Date().toISOString(),
   };
   if (process.env.NODE_ENV !== "production" && error && error.stack) {

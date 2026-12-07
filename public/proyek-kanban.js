@@ -87,7 +87,6 @@ window.ProyekKanban = (() => {
           const labelTujuan = (STATUS_TUGAS[targetStatus] && STATUS_TUGAS[targetStatus].label) || targetStatus;
           UI.toast(`Status "${t.judul}" diubah ke ${labelTujuan} (${nextPersen}%).`, "success");
         }
-        await muatUtama();
       } catch (err) {
         t.status = prevStatus;
         t.persen = prevPersen;
@@ -95,6 +94,13 @@ window.ProyekKanban = (() => {
         kanbanJustDroppedId = null;
         rerenderTab(panel);
         UI.toast(err.message || "Gagal memperbarui status tugas.", "error");
+        return;
+      }
+
+      try {
+        await muatUtama();
+      } catch {
+        // Progres sudah tersimpan di server; jangan rollback tampilan lokal jika sinkron ulang gagal sesaat.
       }
     }
 
@@ -106,10 +112,12 @@ window.ProyekKanban = (() => {
         if (e.pointerType === "touch" && (!e.target || !e.target.closest(".kanban-grip"))) return;
 
         const reducedMotion = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const pointerId = e.pointerId;
         const startX = e.clientX;
         const startY = e.clientY;
         let lastX = startX;
         let dragging = false;
+        let finished = false;
         let ghost = null;
         let placeholder = null;
         let activeCol = null;
@@ -153,6 +161,7 @@ window.ProyekKanban = (() => {
         }
 
         function onMove(ev) {
+          if (ev.pointerId !== pointerId) return;
           const dx = ev.clientX - startX;
           const dy = ev.clientY - startY;
 
@@ -163,7 +172,13 @@ window.ProyekKanban = (() => {
             offsetX = startX - cardRect.left;
             offsetY = startY - cardRect.top;
 
+            const fillWidths = [...card.querySelectorAll(".progress-fill")].map((node) => node.style.width || "");
             ghost = card.cloneNode(true);
+            // Hapus atribut inline style dari hasil cloneNode agar tidak memicu pelanggaran CSP style-src, lalu terapkan via CSSOM.
+            ghost.querySelectorAll("[style]").forEach((node) => node.removeAttribute("style"));
+            ghost.querySelectorAll(".progress-fill").forEach((node, idx) => {
+              if (fillWidths[idx]) node.style.width = fillWidths[idx];
+            });
             ghost.classList.add("kanban-drag-ghost");
             ghost.classList.remove("is-just-dropped");
             ghost.setAttribute("aria-hidden", "true");
@@ -222,20 +237,31 @@ window.ProyekKanban = (() => {
           }
         }
 
+        function onKeyCancel(ev) {
+          if (ev.key === "Escape") selesaiDrag({ type: "cancel", pointerId });
+        }
+        function onBlurCancel() {
+          selesaiDrag({ type: "cancel", pointerId });
+        }
+
         function selesaiDrag(ev) {
+          if (ev && ev.pointerId !== undefined && ev.pointerId !== pointerId) return;
+          if (finished) return;
+          finished = true;
           window.removeEventListener("pointermove", onMove);
           window.removeEventListener("pointerup", selesaiDrag);
           window.removeEventListener("pointercancel", selesaiDrag);
+          window.removeEventListener("blur", onBlurCancel);
+          window.removeEventListener("keydown", onKeyCancel);
           if (rafId) {
             cancelAnimationFrame(rafId);
             rafId = 0;
           }
           if (!dragging) return;
 
-          document.body.classList.remove("is-kanban-dragging");
           board.classList.remove("is-dragging-active");
 
-          const targetStatus = ev.type === "pointerup" && activeCol ? activeCol.dataset.status : null;
+          const targetStatus = ev && ev.type === "pointerup" && activeCol ? activeCol.dataset.status : null;
           const pindahValid = Boolean(targetStatus && targetStatus !== curStatus);
 
           let destRect;
@@ -263,6 +289,7 @@ window.ProyekKanban = (() => {
             }
             bersihkanPreviewKolom();
             card.classList.remove("is-drag-origin");
+            document.body.classList.remove("is-kanban-dragging");
             if (pindahValid) {
               pindahStatusKanban(t, targetStatus, panel);
             }
@@ -275,6 +302,8 @@ window.ProyekKanban = (() => {
         window.addEventListener("pointermove", onMove, { passive: false });
         window.addEventListener("pointerup", selesaiDrag);
         window.addEventListener("pointercancel", selesaiDrag);
+        window.addEventListener("blur", onBlurCancel);
+        window.addEventListener("keydown", onKeyCancel);
       });
     }
 

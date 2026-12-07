@@ -387,6 +387,7 @@ function parseIsoDateUtc(dateStr) {
   const [y, m, d] = dateStr.split("-").map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d));
   if (Number.isNaN(dt.getTime())) return null;
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
   return dt;
 }
 
@@ -606,11 +607,30 @@ function sanitizeSubtasks(rawSubtasks, { existingSubtasks = [], maxItems = 6 } =
 }
 
 function cleanPlainText(raw, maxLen) {
-  return String(raw || "")
+  if (typeof raw !== "string") return "";
+  return raw
     .replace(/```[\s\S]*?```/g, "")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, maxLen);
+}
+
+function sanitizePromptText(raw, maxLen) {
+  if (typeof raw !== "string") return "";
+  return raw
+    .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "")
+    .replace(/[<>]/g, "")
+    .trim()
+    .slice(0, maxLen);
+}
+
+function toFiniteNumber(value) {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value === "string" && value.trim() !== "") {
+    const n = Number(value.trim());
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
 }
 
 function sanitizeTasks(rawTasks, { today, startDate = null, projectDeadline, existingTitles = [], maxTasks = MAX_AI_TASKS }) {
@@ -660,25 +680,21 @@ function sanitizeTasks(rawTasks, { today, startDate = null, projectDeadline, exi
       saran_bukti,
     });
 
-    const rawBobot = Math.round(Number(item.bobot));
-    const bobot = Number.isFinite(rawBobot) ? Math.min(10, Math.max(1, rawBobot)) : 5;
+    const parsedBobot = toFiniteNumber(item.bobot);
+    const bobot = parsedBobot !== null ? Math.min(10, Math.max(1, Math.round(parsedBobot))) : 5;
 
     let tanggal_mulai = null;
     let deadline = null;
-    const hasRangeRatios =
-      item.mulai_rasio !== undefined &&
-      item.mulai_rasio !== null &&
-      Number.isFinite(Number(item.mulai_rasio)) &&
-      item.selesai_rasio !== undefined &&
-      item.selesai_rasio !== null &&
-      Number.isFinite(Number(item.selesai_rasio));
+    const mulaiRatio = toFiniteNumber(item.mulai_rasio);
+    const selesaiRatio = toFiniteNumber(item.selesai_rasio);
+    const hasRangeRatios = mulaiRatio !== null && selesaiRatio !== null;
 
     if (hasRangeRatios) {
-      const sched = computeScheduleFromRatios(effectiveStart, projectDeadline, item.mulai_rasio, item.selesai_rasio);
+      const sched = computeScheduleFromRatios(effectiveStart, projectDeadline, mulaiRatio, selesaiRatio);
       tanggal_mulai = sched.tanggal_mulai;
       deadline = sched.deadline;
     } else {
-      deadline = computeDeadlineFromRatio(effectiveStart, projectDeadline, item.selesai_rasio ?? item.posisi_timeline);
+      deadline = computeDeadlineFromRatio(effectiveStart, projectDeadline, selesaiRatio ?? toFiniteNumber(item.posisi_timeline));
       if (effectiveStart && deadline) {
         const candidateStart = out.length === 0 ? effectiveStart : (prevDeadline || effectiveStart);
         tanggal_mulai = candidateStart <= deadline ? candidateStart : deadline;
@@ -738,7 +754,8 @@ function createAiPlanner({
     let timer = null;
 
     try {
-      const apiPromise = client.interactions.create({
+      const controller = typeof AbortController === "function" ? new AbortController() : null;
+      const requestPayload = {
         model,
         store: false,
         system_instruction: systemInstruction,
@@ -752,9 +769,22 @@ function createAiPlanner({
           max_output_tokens: maxOutputTokens,
           thinking_level: "minimal",
         },
-      });
+      };
+      const apiPromise = Promise.resolve().then(() =>
+        controller
+          ? client.interactions.create(requestPayload, { signal: controller.signal })
+          : client.interactions.create(requestPayload)
+      );
+      // Cegah UnhandledPromiseRejection jika apiPromise menolak setelah timeoutPromise menang.
+      apiPromise.catch(() => {});
+
       const timeoutPromise = new Promise((_, reject) => {
         timer = setTimeout(() => {
+          if (controller) {
+            try {
+              controller.abort();
+            } catch {}
+          }
           const err = new Error(`Asisten AI terlalu lama merespons. Coba lagi nanti. ${fallbackHint}`);
           err.status = 504;
           err.code = "AI_TIMEOUT";
@@ -815,12 +845,15 @@ function createAiPlanner({
     const depthCfg = DEPTH_PRESETS[safeDepthKey];
     const styleNote = STYLE_PRESETS[safeStyleKey];
 
-    const safePrompt = String(promptText || "").trim().slice(0, MAX_PROMPT_CHARS);
-    const safeProjectName = String(projectName || "").trim().slice(0, 120);
-    const safeProjectDesc = String(projectDescription || "").trim().slice(0, 300);
-    const safeExisting = existingTitles
+    const safePrompt = sanitizePromptText(promptText, MAX_PROMPT_CHARS);
+    const safeProjectName = sanitizePromptText(projectName, 120);
+    const safeProjectDesc = sanitizePromptText(projectDescription, 300);
+    const allExisting = Array.isArray(existingTitles)
+      ? existingTitles.map((t) => String(t || "").trim()).filter(Boolean)
+      : [];
+    const safeExisting = allExisting
       .slice(0, 20)
-      .map((t) => String(t || "").trim().slice(0, 100))
+      .map((t) => sanitizePromptText(t, 100))
       .filter(Boolean);
     const safeMembers = Math.min(20, Math.max(1, Number(memberCount) || 1));
 
@@ -847,7 +880,7 @@ function createAiPlanner({
       maxOutputTokens: safeDepthKey === "detail" ? 3000 : 2400,
     });
 
-    if (!parsed || parsed.valid === false) {
+    if (!parsed || parsed.valid !== true) {
       const reason = cleanPlainText(parsed && parsed.alasan_penolakan, 220);
       return {
         valid: false,
@@ -861,7 +894,7 @@ function createAiPlanner({
       today,
       startDate,
       projectDeadline,
-      existingTitles: safeExisting,
+      existingTitles: allExisting,
       maxTasks: Math.min(MAX_AI_TASKS, depthCfg.max),
     });
     if (!tasks.length) {
@@ -895,13 +928,16 @@ function createAiPlanner({
     today = null,
     existingTitles = [],
   }) {
-    const safeTitle = String(taskTitle || "").trim().slice(0, 150);
-    const safeDesc = String(taskDescription || "").trim().slice(0, 500);
-    const safeTahap = String(taskTahap || "").trim().slice(0, 60);
-    const safeProjectName = String(projectName || "").trim().slice(0, 120);
-    const safeExisting = existingTitles
+    const safeTitle = sanitizePromptText(taskTitle, 150);
+    const safeDesc = sanitizePromptText(taskDescription, 500);
+    const safeTahap = sanitizePromptText(taskTahap, 60);
+    const safeProjectName = sanitizePromptText(projectName, 120);
+    const allExisting = Array.isArray(existingTitles)
+      ? existingTitles.map((t) => String(t || "").trim()).filter(Boolean)
+      : [];
+    const safeExisting = allExisting
       .slice(0, 25)
-      .map((t) => String(t || "").trim().slice(0, 100))
+      .map((t) => sanitizePromptText(t, 100))
       .filter(Boolean);
 
     const userInput = [
@@ -927,7 +963,7 @@ function createAiPlanner({
       maxOutputTokens: 1300,
     });
 
-    if (!parsed || parsed.valid === false) {
+    if (!parsed || parsed.valid !== true) {
       const reason = cleanPlainText(parsed && parsed.alasan_penolakan, 220);
       return {
         valid: false,
@@ -937,12 +973,15 @@ function createAiPlanner({
     }
 
     const effectiveStart = parseIsoDateUtc(taskStartDate) ? taskStartDate : today;
-    const effectiveDeadline = taskDeadline || projectDeadline || null;
+    const effectiveDeadline =
+      (parseIsoDateUtc(taskDeadline) ? taskDeadline : null) ||
+      (parseIsoDateUtc(projectDeadline) ? projectDeadline : null) ||
+      null;
     const rawSanitized = sanitizeTasks(parsed.tasks, {
       today,
       startDate: effectiveStart,
       projectDeadline: effectiveDeadline,
-      existingTitles: [...safeExisting, safeTitle],
+      existingTitles: [...allExisting, safeTitle],
       maxTasks: 3,
     });
     const parentOrder = Number.isInteger(Number(taskUrutanTahap)) && Number(taskUrutanTahap) >= 1 && Number(taskUrutanTahap) <= 15
@@ -973,12 +1012,13 @@ function createAiPlanner({
     existingSubtasks = [],
     maxItems = 6,
   }) {
-    const safeTitle = String(judul || "").trim().slice(0, 150);
-    const safeCourse = String(mataKuliah || "").trim().slice(0, 100);
-    const safeDesc = String(deskripsi || "").trim().slice(0, MAX_PROMPT_CHARS);
-    const safeExisting = Array.isArray(existingSubtasks)
-      ? existingSubtasks.slice(0, 20).map((s) => String(s || "").trim().slice(0, 150)).filter(Boolean)
+    const safeTitle = sanitizePromptText(judul, 150);
+    const safeCourse = sanitizePromptText(mataKuliah, 100);
+    const safeDesc = sanitizePromptText(deskripsi, MAX_PROMPT_CHARS);
+    const allExisting = Array.isArray(existingSubtasks)
+      ? existingSubtasks.map((s) => String(s || "").trim()).filter(Boolean)
       : [];
+    const safeExisting = allExisting.slice(0, 20).map((s) => sanitizePromptText(s, 150)).filter(Boolean);
     const targetMax = Math.min(6, Math.max(1, Number(maxItems) || 6));
 
     const userInput = [
@@ -1004,7 +1044,7 @@ function createAiPlanner({
       fallbackHint: "Kamu tetap bisa menambah langkah sub-tugas secara manual.",
     });
 
-    if (!parsed || parsed.valid === false) {
+    if (!parsed || parsed.valid !== true) {
       const reason = cleanPlainText(parsed && parsed.alasan_penolakan, 220);
       return {
         valid: false,
@@ -1014,7 +1054,7 @@ function createAiPlanner({
     }
 
     const subtugas = sanitizeSubtasks(parsed.subtugas, {
-      existingSubtasks: safeExisting,
+      existingSubtasks: allExisting,
       maxItems: targetMax,
     });
     if (!subtugas.length) {

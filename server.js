@@ -8,6 +8,7 @@ const {
   securityHeadersMiddleware,
   csrfGuard,
   isBlockedStaticPath,
+  normalizeStaticPath,
 } = require("./security");
 const { createAdminPageGuard, isAdminHtmlPath } = require("./auth-middleware");
 const authRoutes = require("./auth");
@@ -45,6 +46,12 @@ if (process.env.TRUST_PROXY !== undefined) {
 }
 
 const PUBLIC_DIR = path.join(__dirname, "public");
+const PRIVATE_PAGES_DIR = path.join(__dirname, "private-pages");
+const ADMIN_PAGE_FILES = new Map([
+  ["/admin.html", "admin.html"],
+  ["/mata-kuliah.html", "mata-kuliah.html"],
+  ["/hak-akses.html", "hak-akses.html"],
+]);
 const CACHEABLE_ASSET_EXTS = new Set([".css", ".js", ".svg", ".png", ".jpg", ".jpeg", ".webp", ".woff2", ".ico"]);
 
 const staticFiles = express.static(PUBLIC_DIR, {
@@ -103,7 +110,8 @@ app.use((req, res, next) => {
 // Layani file statis non-admin SEBELUM middleware session agar CSS/JS/SVG/HTML publik
 // tidak memicu pembacaan FirestoreSessionStore pada setiap request aset.
 app.use((req, res, next) => {
-  if (req.path === "/api" || req.path.startsWith("/api/")) return next();
+  const lowerPath = req.path.toLowerCase();
+  if (lowerPath === "/api" || lowerPath.startsWith("/api/")) return next();
   if (isAdminHtmlPath(req.path)) return next();
   return staticFiles(req, res, next);
 });
@@ -148,12 +156,22 @@ app.use("/api/feedback", feedbackRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/courses", courseReportRoutes);
 
-// Lindungi halaman HTML admin (butuh session) lalu sajikan file HTML-nya bila lolos.
+// Lindungi halaman HTML admin (butuh session) lalu sajikan file HTML-nya dari private-pages/ bila lolos.
 app.use(createAdminPageGuard());
+app.use((req, res, next) => {
+  if (req.method !== "GET" && req.method !== "HEAD") return next();
+  const canonical = normalizeStaticPath(req.path);
+  const privateFile = canonical && ADMIN_PAGE_FILES.get(canonical);
+  if (!privateFile) return next();
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Pragma", "no-cache");
+  return res.sendFile(path.join(PRIVATE_PAGES_DIR, privateFile));
+});
 app.use(staticFiles);
 
 app.use((req, res) => {
-  if (req.path === "/api" || req.path.startsWith("/api/")) {
+  const lowerPath = req.path.toLowerCase();
+  if (lowerPath === "/api" || lowerPath.startsWith("/api/")) {
     return res.status(404).json({ error: "Endpoint tidak ditemukan." });
   }
   if (req.method === "GET" && req.accepts("html")) {
@@ -163,11 +181,13 @@ app.use((req, res) => {
 });
 
 app.use((error, req, res, next) => {
-  logStructuredError(error, req);
-  if (res.headersSent) return next(error);
-  if (error.type === "entity.parse.failed") {
+  if (error && error.type === "entity.parse.failed") {
+    logStructuredError(new Error("Invalid JSON body"), req);
+    if (res.headersSent) return next(error);
     return res.status(400).json({ error: "Format JSON tidak valid." });
   }
+  logStructuredError(error, req);
+  if (res.headersSent) return next(error);
   if (error.type === "entity.too.large") {
     return res.status(413).json({ error: "Ukuran permintaan melebihi batas." });
   }

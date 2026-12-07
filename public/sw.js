@@ -71,7 +71,7 @@ self.addEventListener("fetch", (event) => {
             }
             return res;
           })
-          .catch(() => cache.match(req))
+          .catch(() => cache.match(req).then((hit) => hit || Response.error()))
       )
     );
     return;
@@ -89,7 +89,7 @@ self.addEventListener("fetch", (event) => {
               }
               return res;
             })
-            .catch(() => cached);
+            .catch(() => cached || Response.error());
           return cached || networkFetch;
         })
       )

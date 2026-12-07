@@ -1,10 +1,12 @@
 const bcrypt = require("bcryptjs");
 const { createUnique, now } = require("./store");
+const { isValidEmail } = require("./security");
 
-const [namaMentah, emailMentah, password] = process.argv.slice(2);
+const [namaMentah, emailMentah, passwordArg] = process.argv.slice(2);
+const password = passwordArg || process.env.ADMIN_PASSWORD || "";
 
 if (!namaMentah || !emailMentah || !password) {
-  console.log('Cara pakai: node buat-admin.js "Nama Admin" email@contoh.com passwordmu');
+  console.log('Cara pakai: ADMIN_PASSWORD=... node buat-admin.js "Nama Admin" email@contoh.com');
   process.exit(1);
 }
 
@@ -14,7 +16,7 @@ if (!nama || nama.length > 100) {
   console.log("Nama wajib diisi dan maksimal 100 karakter.");
   process.exit(1);
 }
-if (email.length > 254 || !/^\S+@\S+\.\S+$/.test(email)) {
+if (!isValidEmail(email)) {
   console.log("Format email tidak valid.");
   process.exit(1);
 }

@@ -200,9 +200,11 @@
   const selectAdminKetuaBaru = $("selectAdminKetuaBaru");
   const simpanAdminAlihKetua = $("simpanAdminAlihKetua");
   let targetProyekAlihKetua = null;
+  let alihKetuaReqId = 0;
 
   async function bukaDialogAdminAlihKetua(p) {
     if (!dlgAdminAlihKetua || !formAdminAlihKetua || !selectAdminKetuaBaru) return;
+    const reqId = ++alihKetuaReqId;
     targetProyekAlihKetua = p;
     pesanAdminAlihKetua.replaceChildren();
     infoAdminAlihKetua.textContent = `Memuat daftar anggota proyek "${p.nama}"...`;
@@ -212,6 +214,7 @@
     if (typeof dlgAdminAlihKetua.showModal === "function") dlgAdminAlihKetua.showModal();
     try {
       const { anggota } = await api(`/api/projects/${p.id}`);
+      if (reqId !== alihKetuaReqId || targetProyekAlihKetua !== p) return;
       const ketuaSaatIni = (anggota || []).find((a) => a.peran_proyek === "ketua");
       const kandidat = (anggota || []).filter((a) => a.peran_proyek !== "ketua");
       if (!kandidat.length) {
@@ -228,6 +231,7 @@
       simpanAdminAlihKetua.disabled = false;
       selectAdminKetuaBaru.focus();
     } catch (err) {
+      if (reqId !== alihKetuaReqId || targetProyekAlihKetua !== p) return;
       pesanAdminAlihKetua.replaceChildren(alertGalat(err.message || "Gagal memuat anggota proyek."));
     }
   }

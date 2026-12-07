@@ -278,7 +278,13 @@ test("Lecturer project review workflow and bulk course Excel report enforce scop
     const repJson = await (await fetch(`${baseUrl}/api/courses/${course.id}/report`)).json();
     assert.equal(repJson.ringkasan.jumlah_proyek, 1);
     assert.equal(repJson.ringkasan.jumlah_disetujui, 1);
+    assert.equal(repJson.ringkasan.jumlah_mahasiswa, 2);
     assert.equal(repJson.mahasiswa.length, 2);
+    const andiRow = repJson.mahasiswa.find((m) => m.user_id === mhs1.id);
+    assert.ok(andiRow);
+    assert.equal(andiRow.email, "andi@campus.ac.id");
+    assert.equal(andiRow.skor_tugas, 100);
+    assert.ok(typeof andiRow.skor_akhir === "number" && andiRow.skor_akhir > 0);
 
     const xlsxRes = await fetch(`${baseUrl}/api/courses/${course.id}/report/excel`);
     assert.equal(xlsxRes.status, 200);

@@ -156,6 +156,9 @@ function createRouter({
     } else {
       const existingLogs = await list("progress_logs", [["task_id", "==", task.id]]);
       preloadedLogs = existingLogs;
+      if (existingLogs.length >= 200) {
+        return res.status(400).json({ error: "Riwayat progres tugas ini sudah mencapai batas maksimal (200 entri)." });
+      }
       if (existingLogs.length) {
         existingLogs.sort((a, b) => b.id - a.id);
         const last = existingLogs[0];
@@ -184,12 +187,23 @@ function createRouter({
     let uploadedId = null;
     let uploadedResourceType = resourceType;
     if (cloudinaryId) {
+      const existingLogsForCap = preloadedLogs || (await list("progress_logs", [["task_id", "==", task.id]]));
+      preloadedLogs = existingLogsForCap;
+      if (existingLogsForCap.length >= 200) {
+        return res.status(400).json({ error: "Riwayat progres tugas ini sudah mencapai batas maksimal (200 entri)." });
+      }
       const uploadOpts = {
         publicId: cloudinaryId,
         format: screenshotFormat,
       };
       if (resourceType === "raw") uploadOpts.resourceType = "raw";
-      const uploaded = await storage.upload(req.file.buffer, uploadOpts);
+      let uploaded;
+      try {
+        uploaded = await storage.upload(req.file.buffer, uploadOpts);
+      } catch (error) {
+        console.error("Gagal mengunggah berkas bukti ke penyimpanan:", error.message);
+        return res.status(502).json({ error: "Gagal mengunggah berkas bukti. Coba lagi nanti." });
+      }
       uploadedId = uploaded.publicId;
       screenshotFormat = uploaded.format || screenshotFormat;
       uploadedResourceType = uploaded.resourceType || resourceType;
@@ -265,11 +279,13 @@ function createRouter({
         const progressRef = ref("progress_logs", next);
         tx.set(counterRef, { value: next });
         tx.create(progressRef, { ...record, id: next });
+        const everCompleted = Boolean(taskData.ever_completed || taskData.status === "selesai" || percent >= 100);
         tx.update(taskRef, {
           status: nextStatus,
           persen: percent,
           aktivitas_terakhir: created_at,
           completed_at: nextCompletedAt,
+          ever_completed: everCompleted,
         });
         return next;
       });
@@ -420,10 +436,14 @@ function createRouter({
           throw err;
         }
 
-        const remaining = allLogs.filter((item) => item.id !== targetLog.id);
+        const remaining = allLogs
+          .filter((item) => item.id !== targetLog.id)
+          .sort((a, b) => a.id - b.id);
+        const latestRemaining = remaining.length ? remaining[remaining.length - 1] : null;
         const derived = deriveTaskProgress(taskData, remaining);
-        const nextStatus = statusDariPersen(derived.persen, null);
+        const nextStatus = statusDariPersen(derived.persen, latestRemaining ? latestRemaining.status : null);
         const nextAktivitas = derived.aktivitas_terakhir || taskData.created_at || null;
+        const everCompleted = remaining.some((item) => item.persen >= 100);
 
         tx.delete(logRef);
         tx.update(taskRef, {
@@ -431,6 +451,7 @@ function createRouter({
           persen: derived.persen,
           aktivitas_terakhir: nextAktivitas,
           completed_at: derived.completed_at,
+          ever_completed: everCompleted,
         });
 
         return {
@@ -474,10 +495,16 @@ function createRouter({
 
     const format = (log.bukti_format || path.extname(log.bukti_file).slice(1) || "").toLowerCase();
     const resType = log.bukti_resource_type || (format === "pdf" ? "raw" : "image");
-    const file =
-      resType === "raw"
-        ? await storage.download(log.bukti_file, format, { resourceType: "raw" })
-        : await storage.download(log.bukti_file, format);
+    let file;
+    try {
+      file =
+        resType === "raw"
+          ? await storage.download(log.bukti_file, format, { resourceType: "raw" })
+          : await storage.download(log.bukti_file, format);
+    } catch (error) {
+      console.error("Gagal memuat berkas bukti:", error.message);
+      return res.status(502).json({ error: "Gagal memuat berkas bukti." });
+    }
     if (!file) return res.status(404).json({ error: "Berkas bukti tidak ditemukan." });
 
     res.setHeader("Content-Type", MIME[format] || "application/octet-stream");

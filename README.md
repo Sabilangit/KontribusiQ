@@ -54,10 +54,10 @@ npm run backfill:tasks
 
 Deploy the included `Dockerfile` as a persistent Node.js web service (for example, Cloud Run) with the environment variables above. On Cloud Run, grant its runtime service account `roles/datastore.user`. Netlify's current `netlify.toml` publishes only the static `public/` directory; it does not run this Express API.
 
-Deploy Firestore rules with the Firebase CLI:
+Deploy Firestore rules and indexes/TTL policies with the Firebase CLI:
 
 ```powershell
-firebase deploy --only firestore:rules
+firebase deploy --only firestore:rules,firestore:indexes
 ```
 
 Never deploy a service-account JSON key as part of the public website or commit it to source control.

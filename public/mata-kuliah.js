@@ -60,7 +60,15 @@
         $("judulCourse").textContent = "Edit mata kuliah";
         $("kode").value = course.kode;
         $("nama").value = course.nama;
-        $("dosen").value = course.dosen_id ? String(course.dosen_id) : "";
+        const selDosen = $("dosen");
+        const prevTemp = selDosen.querySelector('option[data-temp-dosen="1"]');
+        if (prevTemp) prevTemp.remove();
+        const targetDosenId = course.dosen_id ? String(course.dosen_id) : "";
+        if (targetDosenId && ![...selDosen.options].some((o) => o.value === targetDosenId)) {
+          const label = course.dosen_nama ? `${course.dosen_nama} (nonaktif)` : `Dosen #${targetDosenId} (nonaktif)`;
+          selDosen.append(el("option", { value: targetDosenId, "data-temp-dosen": "1" }, label));
+        }
+        selDosen.value = targetDosenId;
         $("semester").value = course.semester || "";
         $("tahun").value = course.tahun || "";
         $("aktif").value = course.aktif !== false ? "true" : "false";

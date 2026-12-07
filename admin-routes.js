@@ -2,7 +2,7 @@ const express = require("express");
 const bcrypt = require("bcryptjs");
 const store = require("./store");
 const { createRequireLogin, requireRole: defaultRequireRole, invalidateUserCache } = require("./auth-middleware");
-const { readString } = require("./security");
+const { readString, isValidEmail } = require("./security");
 
 function uniqueCodeKey(code) {
   return Buffer.from(String(code)).toString("base64url");
@@ -112,7 +112,8 @@ function createRouter({
       const actorRef = actorId ? ref("users", actorId) : null;
       const targetRef = ref("users", targetId);
       const targetLockRef = ref("_meta", `leader_user_${targetId}`);
-      const checksDosenCourses = nextRole !== null && nextRole !== "dosen";
+      const checksDosenCourses =
+        (nextRole !== null && nextRole !== "dosen") || nextStatus === "nonaktif";
       const [actorSnap, targetSnap, targetLockSnap, ownMembersSnap, dosenCoursesSnap] = await Promise.all([
         actorRef ? tx.get(actorRef) : Promise.resolve(null),
         tx.get(targetRef),
@@ -132,7 +133,14 @@ function createRouter({
       if (!targetSnap.exists) throw httpError(404, "Pengguna tidak ditemukan.");
       const curTarget = targetSnap.data();
 
-      if (curTarget.role === "dosen" && nextRole !== null && nextRole !== "dosen" && dosenCoursesSnap && !dosenCoursesSnap.empty) {
+      const isNoOp =
+        (nextRole !== null && curTarget.role === nextRole && transferMap.size === 0) ||
+        (nextStatus !== null && (curTarget.status || "aktif") === nextStatus && transferMap.size === 0);
+      if (isNoOp) {
+        return curTarget;
+      }
+
+      if (curTarget.role === "dosen" && checksDosenCourses && dosenCoursesSnap && !dosenCoursesSnap.empty) {
         throw httpError(
           409,
           "Pengguna ini masih menjadi dosen pengampu mata kuliah. Lepas penugasan mata kuliah terlebih dahulu."
@@ -241,9 +249,10 @@ function createRouter({
             .sort((a, b) => a.nama.localeCompare(b.nama));
 
           const pSnap = projSnapMap.get(pid);
+          if (!pSnap || !pSnap.exists) continue;
           blocked.push({
             id: pid,
-            nama: pSnap && pSnap.exists ? pSnap.data().nama : `Proyek #${pid}`,
+            nama: pSnap.data().nama || `Proyek #${pid}`,
             candidates,
           });
         }
@@ -558,7 +567,7 @@ function createRouter({
     if (nama.length > 100) {
       return res.status(400).json({ error: "Nama maksimal 100 karakter." });
     }
-    if (email.length > 254 || !/^\S+@\S+\.\S+$/.test(email)) {
+    if (!isValidEmail(email)) {
       return res.status(400).json({ error: "Format email tidak valid." });
     }
     if (password.length < 8) {
@@ -796,10 +805,10 @@ function createRouter({
           tx.get(courseRef),
           tx.get(collection("projects").where("course_id", "==", id).limit(1)),
         ]);
+        if (!snap.exists) throw httpError(404, "Mata kuliah tidak ditemukan.");
         if (!referencingSnap.empty) {
           throw httpError(409, "Mata kuliah masih digunakan oleh proyek dan tidak bisa dihapus.");
         }
-        if (!snap.exists) throw httpError(404, "Mata kuliah tidak ditemukan.");
         const course = snap.data();
         const uniqueRef = course.kode ? ref("_unique_courses", uniqueCodeKey(course.kode)) : null;
         const uniqueSnap = uniqueRef ? await tx.get(uniqueRef) : null;
@@ -941,18 +950,17 @@ function createRouter({
 
     let items = [];
     try {
-      const snap = await collection("admin_audit_logs")
-        .orderBy("id", "desc")
-        .limit(rawAction ? 200 : limit)
-        .get();
+      const query = rawAction
+        ? collection("admin_audit_logs").where("action", "==", rawAction).orderBy("id", "desc").limit(limit)
+        : collection("admin_audit_logs").orderBy("id", "desc").limit(limit);
+      const snap = await query.get();
       items = snap.docs.map((d) => d.data());
     } catch {
       items = await list("admin_audit_logs");
       items.sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
-    }
-
-    if (rawAction) {
-      items = items.filter((item) => item && item.action === rawAction);
+      if (rawAction) {
+        items = items.filter((item) => item && item.action === rawAction);
+      }
     }
     res.json({ logs: items.slice(0, limit) });
   });

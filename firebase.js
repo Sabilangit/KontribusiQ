@@ -7,10 +7,19 @@ let app;
 if (getApps().length) {
   app = getApp();
 } else {
-  const serviceAccount = process.env.FIREBASE_SERVICE_ACCOUNT;
-  const credential = serviceAccount
-    ? cert(JSON.parse(serviceAccount))
-    : applicationDefault();
+  const rawServiceAccount = String(process.env.FIREBASE_SERVICE_ACCOUNT || "").trim();
+  let credential;
+  if (rawServiceAccount) {
+    let parsed;
+    try {
+      parsed = JSON.parse(rawServiceAccount);
+    } catch {
+      throw new Error("FIREBASE_SERVICE_ACCOUNT tidak berisi JSON yang valid.");
+    }
+    credential = cert(parsed);
+  } else {
+    credential = applicationDefault();
+  }
 
   app = initializeApp({
     credential,

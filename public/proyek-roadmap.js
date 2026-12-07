@@ -42,15 +42,18 @@ window.ProyekRoadmap = (() => {
     if (!hasStart && hasEnd) return `Deadline ${formatTanggalPendek(selesai)}`;
     const [y1, m1, d1] = mulai.split("-").map(Number);
     const [y2, m2, d2] = selesai.split("-").map(Number);
+    const b1 = BULAN_SINGKAT[m1 - 1];
+    const b2 = BULAN_SINGKAT[m2 - 1];
+    if (!b1 || !b2) return `${mulai} – ${selesai}`;
     let label;
     if (mulai === selesai) {
-      label = `${d1} ${BULAN_SINGKAT[m1 - 1]} ${y1}`;
+      label = `${d1} ${b1} ${y1}`;
     } else if (y1 === y2 && m1 === m2) {
-      label = `${d1}–${d2} ${BULAN_SINGKAT[m1 - 1]} ${y1}`;
+      label = `${d1}–${d2} ${b1} ${y1}`;
     } else if (y1 === y2) {
-      label = `${d1} ${BULAN_SINGKAT[m1 - 1]} – ${d2} ${BULAN_SINGKAT[m2 - 1]} ${y1}`;
+      label = `${d1} ${b1} – ${d2} ${b2} ${y1}`;
     } else {
-      label = `${d1} ${BULAN_SINGKAT[m1 - 1]} ${y1} – ${d2} ${BULAN_SINGKAT[m2 - 1]} ${y2}`;
+      label = `${d1} ${b1} ${y1} – ${d2} ${b2} ${y2}`;
     }
     if (!denganDurasi) return label;
     const durasi = selisihHariInklusif(mulai, selesai);
@@ -253,8 +256,8 @@ window.ProyekRoadmap = (() => {
       const eMs = parseIsoMs(st.selesai);
       const startDay = Math.max(0, Math.round((sMs - minMs) / 86400000));
       const durDays = Math.max(1, Math.round((eMs - sMs) / 86400000) + 1);
-      const leftPct = (startDay / total) * 100;
-      const widthPct = Math.max(6, Math.min(100 - leftPct, (durDays / total) * 100));
+      const widthPct = Math.max(6, Math.min(100, (durDays / total) * 100));
+      const leftPct = Math.min((startDay / total) * 100, 100 - widthPct);
 
       const bar = el("span", {
         class: `rm-gantt-bar is-${modeDraft ? "draft" : st.status}`,
@@ -380,7 +383,7 @@ window.ProyekRoadmap = (() => {
       bukaDialogTugas,
       bukaDetailTugas,
     } = h;
-    const ketua = ctx.project.peran_proyek === "ketua";
+    const ketua = ctx.project.peran_proyek === "ketua" && ctx.project.status !== "arsip";
     const namaMap = new Map(ctx.anggota.map((a) => [a.id, a.nama]));
     const model = kelompokkanTahapRoadmap(tugasTampil, { hariIni: ctx.hariIni, namaMap });
 
@@ -445,7 +448,8 @@ window.ProyekRoadmap = (() => {
             el("div", { class: "rm-task-actions" }, btnUbah, btnDetail)));
       });
 
-      return el("li", { class: "rm-stage", id: `rm-stage-${st.key}` },
+      const safeStageId = String(st.key || idx).replace(/[^a-zA-Z0-9_-]+/g, "-");
+      return el("li", { class: "rm-stage", id: `rm-stage-${safeStageId}` },
         el("div", { class: "rm-rail", "aria-hidden": "true" },
           el("span", { class: `rm-node-dot is-${st.status}` }, st.urutan ? String(st.urutan) : "•"),
           !isLast ? el("span", { class: "rm-node-line" }) : null),

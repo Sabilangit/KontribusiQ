@@ -2,12 +2,36 @@ const zlib = require("zlib");
 
 const COMPRESSIBLE_RE = /^(?:text\/|application\/(?:javascript|json|xml|manifest\+json|speculationrules\+json)|image\/svg\+xml)/i;
 const MIN_BYTES = 1024;
+const MAX_BUFFER_BYTES = 2 * 1024 * 1024;
+
+function parseQuality(param) {
+  if (!param) return 1;
+  const match = /;\s*q\s*=\s*([0-9.]+)/i.exec(param);
+  if (!match) return 1;
+  const q = Number(match[1]);
+  return Number.isFinite(q) ? q : 0;
+}
 
 function selectEncoding(acceptEncoding) {
   const raw = String(acceptEncoding || "").toLowerCase();
   if (!raw) return null;
-  if (/\bbr\b/.test(raw)) return "br";
-  if (/\bgzip\b/.test(raw)) return "gzip";
+  let brQ = -1;
+  let gzipQ = -1;
+  let starQ = -1;
+  for (const part of raw.split(",")) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const [token, ...rest] = trimmed.split(";");
+    const name = token.trim();
+    const q = parseQuality(rest.length ? `;${rest.join(";")}` : "");
+    if (name === "br") brQ = q;
+    else if (name === "gzip") gzipQ = q;
+    else if (name === "*") starQ = q;
+  }
+  const effectiveBr = brQ >= 0 ? brQ : starQ;
+  const effectiveGzip = gzipQ >= 0 ? gzipQ : starQ;
+  if (effectiveBr > 0 && effectiveBr >= effectiveGzip) return "br";
+  if (effectiveGzip > 0) return "gzip";
   return null;
 }
 
@@ -38,12 +62,16 @@ function compressionMiddleware(req, res, next) {
   let totalBytes = 0;
 
   function shouldCompress() {
+    if (res.headersSent) return false;
     if (res.statusCode === 204 || res.statusCode === 304) return false;
     if (res.getHeader("Content-Encoding")) return false;
+    const cc = String(res.getHeader("Cache-Control") || "").toLowerCase();
+    // Hindari kompresi pada respons dinamis/privat (mitigasi BREACH & no-transform).
+    if (/\b(?:no-store|private|no-transform)\b/.test(cc)) return false;
     const ct = String(res.getHeader("Content-Type") || "");
     if (!COMPRESSIBLE_RE.test(ct)) return false;
     const cl = Number(res.getHeader("Content-Length"));
-    if (Number.isFinite(cl) && cl > 0 && cl < MIN_BYTES) return false;
+    if (Number.isFinite(cl) && (cl < MIN_BYTES || cl > MAX_BUFFER_BYTES)) return false;
     return true;
   }
 
@@ -65,6 +93,12 @@ function compressionMiddleware(req, res, next) {
     }
     if (chunk !== undefined && chunk !== null) {
       const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, typeof enc === "string" ? enc : "utf8");
+      if (totalBytes + buf.length > MAX_BUFFER_BYTES || res.headersSent) {
+        passthrough = true;
+        for (const prev of chunks) origWrite(prev);
+        chunks.length = 0;
+        return origWrite(buf, undefined, typeof enc === "function" ? enc : cb);
+      }
       chunks.push(buf);
       totalBytes += buf.length;
     }
@@ -97,7 +131,7 @@ function compressionMiddleware(req, res, next) {
       totalBytes += buf.length;
     }
 
-    if (totalBytes < MIN_BYTES) {
+    if (totalBytes < MIN_BYTES || totalBytes > MAX_BUFFER_BYTES || res.headersSent) {
       return flushPassthrough(undefined, undefined, cb);
     }
 
@@ -105,18 +139,16 @@ function compressionMiddleware(req, res, next) {
     chunks.length = 0;
 
     const done = (err, compressed) => {
-      if (err || !compressed || compressed.length >= combined.length) {
+      if (err || !compressed || compressed.length >= combined.length || res.headersSent) {
         passthrough = true;
         return origEnd(combined, undefined, cb);
       }
-      if (!res.headersSent) {
-        appendVary(res, "Accept-Encoding");
-        res.setHeader("Content-Encoding", encoding);
-        res.setHeader("Content-Length", String(compressed.length));
-        const etag = res.getHeader("ETag");
-        if (typeof etag === "string" && !etag.startsWith("W/")) {
-          res.setHeader("ETag", `W/${etag}`);
-        }
+      appendVary(res, "Accept-Encoding");
+      res.setHeader("Content-Encoding", encoding);
+      res.setHeader("Content-Length", String(compressed.length));
+      const etag = res.getHeader("ETag");
+      if (typeof etag === "string" && !etag.startsWith("W/")) {
+        res.setHeader("ETag", `W/${etag}`);
       }
       passthrough = true;
       return origEnd(compressed, undefined, cb);

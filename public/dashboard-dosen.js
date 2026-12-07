@@ -185,7 +185,13 @@ window.DashboardDosen = async (user) => {
     try {
       const d = await Topbar.dashboard(paksa);
       if (d.hari_ini) hari = d.hari_ini;
-      if (Array.isArray(d.notifikasi) && typeof Topbar.setPengingat === "function") Topbar.setPengingat(d.notifikasi.length);
+      if (Array.isArray(d.notifikasi) && typeof Topbar.setPengingat === "function") {
+        const belum =
+          typeof Topbar.hitungBelumDibaca === "function"
+            ? Topbar.hitungBelumDibaca(d.notifikasi, user && user.id)
+            : d.notifikasi.length;
+        Topbar.setPengingat(belum);
+      }
       statusMuat.replaceChildren();
       const semuaProyek = Array.isArray(d.proyek) ? d.proyek : [];
       const flagged = semuaProyek.filter((p) => p.tugas_terlambat > 0).sort((a, b) => b.tugas_terlambat - a.tugas_terlambat);

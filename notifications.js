@@ -106,8 +106,32 @@ async function recordNotificationEvent(
 
   const createdAt = created_at || nowFn();
   const expiresAt = Timestamp.fromMillis(Date.now() + NOTIFICATION_EVENT_TTL_MS);
+  const limitedTargets = targets.slice(0, 30);
+  const createManyFn = deps && typeof deps.createMany === "function" ? deps.createMany : null;
+  if (createManyFn && limitedTargets.length > 1) {
+    try {
+      const records = limitedTargets.map((uid) => ({
+        name: "notification_events",
+        data: {
+          user_id: uid,
+          project_id: projNum,
+          task_id: taskNum,
+          jenis,
+          sumber: "aktivitas",
+          pesan: cleanMsg,
+          href: cleanHref,
+          actor_id: actorNum,
+          created_at: createdAt,
+          expiresAt,
+        },
+      }));
+      return await createManyFn(records);
+    } catch (error) {
+      console.warn("Gagal batch event notifikasi, fallback per-user:", error.message);
+    }
+  }
   const created = [];
-  for (const uid of targets.slice(0, 30)) {
+  for (const uid of limitedTargets) {
     try {
       const doc = await createFn("notification_events", {
         user_id: uid,
@@ -132,9 +156,27 @@ async function recordNotificationEvent(
 async function loadUserNotificationData(userId, deps = store) {
   const getFn = deps && typeof deps.get === "function" ? deps.get : null;
   const listFn = deps && typeof deps.list === "function" ? deps.list : null;
+  const colFn = deps && typeof deps.collection === "function" ? deps.collection : null;
+
+  async function loadEvents() {
+    if (colFn) {
+      try {
+        const snap = await colFn("notification_events")
+          .where("user_id", "==", userId)
+          .orderBy("id", "desc")
+          .limit(MAX_EVENTS_PER_USER_LIST)
+          .get();
+        return snap.docs.map((d) => d.data());
+      } catch {
+        // Fallback jika index belum tersedia di lingkungan pengembangan/mock.
+      }
+    }
+    return listFn ? listFn("notification_events", [["user_id", "==", userId]]).catch(() => []) : [];
+  }
+
   const [stateDoc, rawEvents] = await Promise.all([
     getFn ? getFn("notification_states", userId).catch(() => null) : Promise.resolve(null),
-    listFn ? listFn("notification_events", [["user_id", "==", userId]]).catch(() => []) : Promise.resolve([]),
+    loadEvents(),
   ]);
 
   const readKeys = sanitizeReadKeys(stateDoc && stateDoc.read_keys);
@@ -165,6 +207,8 @@ async function loadUserNotificationData(userId, deps = store) {
 function createRouter({
   get = store.get,
   put = store.put,
+  ref = store.ref,
+  transaction = store.transaction,
   remove = store.remove,
   now = store.now,
   validId = store.validId,
@@ -189,28 +233,49 @@ function createRouter({
     if (body.keys.length > MAX_BATCH_KEYS) {
       return res.status(400).json({ error: `Maksimal ${MAX_BATCH_KEYS} notifikasi per permintaan.` });
     }
+    if (body.read !== undefined && typeof body.read !== "boolean") {
+      return res.status(400).json({ error: "Status baca harus berupa boolean." });
+    }
     const read = body.read !== false;
     const incoming = sanitizeReadKeys(body.keys);
-    const existingDoc = await get("notification_states", req.user.id);
-    const current = sanitizeReadKeys(existingDoc && existingDoc.read_keys);
-    const set = new Set(current);
 
-    if (read) {
-      for (const key of incoming) set.add(key);
+    const computeNextKeys = (existingDoc) => {
+      const current = sanitizeReadKeys(existingDoc && existingDoc.read_keys);
+      const set = new Set(current);
+      if (read) {
+        for (const key of incoming) set.add(key);
+      } else {
+        for (const key of incoming) set.delete(key);
+      }
+      let nextKeys = [...set];
+      if (nextKeys.length > MAX_STORED_READ_KEYS) {
+        nextKeys = nextKeys.slice(nextKeys.length - MAX_STORED_READ_KEYS);
+      }
+      return nextKeys;
+    };
+
+    let nextKeys;
+    if (typeof transaction === "function" && typeof ref === "function") {
+      nextKeys = await transaction(async (tx) => {
+        const stateRef = ref("notification_states", String(req.user.id));
+        const snap = await tx.get(stateRef);
+        const computed = computeNextKeys(snap.exists ? snap.data() : null);
+        tx.set(stateRef, {
+          user_id: req.user.id,
+          read_keys: computed,
+          updated_at: now(),
+        });
+        return computed;
+      });
     } else {
-      for (const key of incoming) set.delete(key);
+      const existingDoc = await get("notification_states", req.user.id);
+      nextKeys = computeNextKeys(existingDoc);
+      await put("notification_states", String(req.user.id), {
+        user_id: req.user.id,
+        read_keys: nextKeys,
+        updated_at: now(),
+      });
     }
-
-    let nextKeys = [...set];
-    if (nextKeys.length > MAX_STORED_READ_KEYS) {
-      nextKeys = nextKeys.slice(nextKeys.length - MAX_STORED_READ_KEYS);
-    }
-
-    await put("notification_states", String(req.user.id), {
-      user_id: req.user.id,
-      read_keys: nextKeys,
-      updated_at: now(),
-    });
     res.json({ ok: true, read_keys: nextKeys });
   });
 

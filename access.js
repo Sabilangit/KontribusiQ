@@ -1,7 +1,9 @@
 const store = require("./store");
 
 async function getProjectAccess(projectId, user, deps = store) {
-  const id = store.validId(projectId);
+  if (!user) return null;
+  const validateId = typeof deps.validId === "function" ? deps.validId : store.validId;
+  const id = validateId(projectId);
   if (!id) return null;
   const project = await deps.get("projects", id);
   if (!project) return null;
@@ -19,12 +21,14 @@ async function getProjectAccess(projectId, user, deps = store) {
     return { project, peranProyek: null };
   }
 
+  if (user.role !== "mahasiswa") return null;
   const anggota = await deps.getMember(id, user.id);
   if (!anggota) return null;
   return { project, peranProyek: anggota.peran_proyek };
 }
 
 async function getAccessibleProjects(user, deps = store) {
+  if (!user) return [];
   if (user.role === "admin") {
     const projects = await deps.list("projects");
     return projects.map((project) => ({ ...project, peran_proyek: null }));
@@ -47,6 +51,7 @@ async function getAccessibleProjects(user, deps = store) {
     return projects.map((project) => ({ ...project, peran_proyek: null }));
   }
 
+  if (user.role !== "mahasiswa") return [];
   const memberships = await deps.list("project_members", [["user_id", "==", user.id]]);
   if (!memberships.length) return [];
   const projectMap = await deps.getMany(

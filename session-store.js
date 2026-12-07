@@ -7,7 +7,19 @@ const DEFAULT_CACHE_TTL_MS = 0;
 const MAX_CACHE_ENTRIES = 500;
 
 function isExpired(data, nowMs = Date.now()) {
-  return Boolean(data && data.expiresAt && typeof data.expiresAt.toMillis === "function" && data.expiresAt.toMillis() <= nowMs);
+  if (!data || !data.expiresAt || typeof data.expiresAt.toMillis !== "function") return true;
+  return data.expiresAt.toMillis() <= nowMs;
+}
+
+function isNotFoundError(error) {
+  if (!error) return false;
+  return error.code === 5 || error.code === "not-found" || error.code === "NOT_FOUND";
+}
+
+function invokeCallback(callback, ...args) {
+  if (typeof callback === "function") {
+    process.nextTick(() => callback(...args));
+  }
 }
 
 function validSessionId(id) {
@@ -53,27 +65,24 @@ class FirestoreSessionStore extends session.Store {
   }
 
   get(id, callback) {
-    if (!validSessionId(id)) return callback(null, null);
+    if (!validSessionId(id)) return invokeCallback(callback, null, null);
     const cached = this._cacheGet(id);
     if (cached) {
-      return process.nextTick(() => callback(null, cached));
+      return invokeCallback(callback, null, cached);
     }
     const docRef = this.sessions.doc(id);
     docRef
       .get()
       .then(async (snapshot) => {
-        if (!snapshot.exists) return callback(null, null);
+        if (!snapshot.exists) return null;
         const data = snapshot.data();
         if (!isExpired(data)) {
-          const expiresAtMs =
-            data && data.expiresAt && typeof data.expiresAt.toMillis === "function"
-              ? data.expiresAt.toMillis()
-              : Date.now() + DEFAULT_SESSION_TTL_MS;
+          const expiresAtMs = data.expiresAt.toMillis();
           this._cacheSet(id, data.session, expiresAtMs);
-          return callback(null, data.session);
+          return data.session;
         }
         this.cache.delete(id);
-        const refreshed = await this.database.runTransaction(async (tx) => {
+        return this.database.runTransaction(async (tx) => {
           const fresh = await tx.get(docRef);
           if (!fresh.exists) return null;
           const freshData = fresh.data();
@@ -83,18 +92,24 @@ class FirestoreSessionStore extends session.Store {
           }
           return freshData.session;
         });
-        callback(null, refreshed);
       })
-      .catch(callback);
+      .then(
+        (result) => invokeCallback(callback, null, result),
+        (error) => invokeCallback(callback, error)
+      );
   }
 
-  set(id, value, callback) {
-    if (!validSessionId(id)) return callback && callback(new Error("Session ID tidak valid."));
+  _computeExpires(value) {
     const cookie = value && value.cookie;
     const origMs = cookie && Number(cookie.originalMaxAge);
     const fallbackMs = Number.isFinite(origMs) && origMs > 0 ? origMs : DEFAULT_SESSION_TTL_MS;
     const rawExpires = cookie && cookie.expires ? new Date(cookie.expires) : new Date(Date.now() + fallbackMs);
-    const expires = Number.isNaN(rawExpires.getTime()) ? new Date(Date.now() + fallbackMs) : rawExpires;
+    return Number.isNaN(rawExpires.getTime()) ? new Date(Date.now() + fallbackMs) : rawExpires;
+  }
+
+  set(id, value, callback) {
+    if (!validSessionId(id)) return invokeCallback(callback, new Error("Session ID tidak valid."));
+    const expires = this._computeExpires(value);
     const serialized = cloneSession(value);
     this.sessions
       .doc(id)
@@ -103,25 +118,49 @@ class FirestoreSessionStore extends session.Store {
         session: serialized,
         expiresAt: Timestamp.fromDate(expires),
       })
-      .then(() => {
-        this._cacheSet(id, serialized, expires.getTime());
-        if (callback) callback(null);
-      })
-      .catch((error) => callback && callback(error));
+      .then(
+        () => {
+          this._cacheSet(id, serialized, expires.getTime());
+          invokeCallback(callback, null);
+        },
+        (error) => invokeCallback(callback, error)
+      );
   }
 
   destroy(id, callback) {
-    if (!validSessionId(id)) return callback && callback(null);
+    if (!validSessionId(id)) return invokeCallback(callback, null);
     this.cache.delete(id);
     this.sessions
       .doc(id)
       .delete()
-      .then(() => callback && callback(null))
-      .catch((error) => callback && callback(error));
+      .then(
+        () => invokeCallback(callback, null),
+        (error) => invokeCallback(callback, error)
+      );
   }
 
   touch(id, value, callback) {
-    this.set(id, value, callback);
+    if (!validSessionId(id)) return invokeCallback(callback, null);
+    const expires = this._computeExpires(value);
+    const serialized = cloneSession(value);
+    this.sessions
+      .doc(id)
+      .update({
+        expiresAt: Timestamp.fromDate(expires),
+      })
+      .then(
+        () => {
+          this._cacheSet(id, serialized, expires.getTime());
+          invokeCallback(callback, null);
+        },
+        (error) => {
+          if (isNotFoundError(error)) {
+            this.cache.delete(id);
+            return invokeCallback(callback, null);
+          }
+          invokeCallback(callback, error);
+        }
+      );
   }
 }
 

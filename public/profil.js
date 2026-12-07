@@ -84,6 +84,11 @@
   const EXPORT_SIZE = 512;
 
   UI.pasangDialog(dlgCrop);
+  if (dlgCrop) {
+    dlgCrop.addEventListener("close", () => {
+      if (inputAvatar) inputAvatar.value = "";
+    });
+  }
 
   const cropState = {
     img: null,
@@ -106,7 +111,10 @@
 
   function renderProfilAvatar(url) {
     profilAvatar.replaceChildren();
-    if (url) {
+    const safeUrl =
+      typeof url === "string" &&
+      ((url.startsWith("/") && !/^\/[\/\\]/.test(url)) || /^data:image\/(?:png|jpeg|webp);base64,/i.test(url));
+    if (safeUrl) {
       const img = el("img", { class: "avatar-img", src: url, alt: "" });
       img.addEventListener("error", () => {
         profilAvatar.replaceChildren(document.createTextNode(inisialNama(user.nama)));
@@ -638,6 +646,11 @@
         return;
       }
       const data = await res.json().catch(() => ({}));
+      if (res.status === 403 && data.error === "Akun ini tidak aktif.") {
+        if (typeof Topbar.hapusCacheSesi === "function") Topbar.hapusCacheSesi();
+        location.href = "/masuk.html?nonaktif=1";
+        return;
+      }
       if (!res.ok) throw new Error(data.error || "Gagal mengunggah foto profil.");
 
       avatarUrlAktif = (data.user && data.user.avatar_url) || null;

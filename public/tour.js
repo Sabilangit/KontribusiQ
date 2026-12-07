@@ -597,7 +597,7 @@
       },
       {
         badge: "Simulasi · Daftar Akun",
-        target: "#daftar",
+        target: "#daftarPengguna",
         fallbackTarget: ".table-panel",
         judul: "2. Ubah Peran & Status Akun",
         isi: "Anda dapat menambahkan akun Dosen baru, mengubah peran, atau menonaktifkan akun. Sesi pengguna otomatis diputus saat status/peran berubah.",
@@ -606,7 +606,7 @@
     "admin-ketua": [
       {
         badge: "Simulasi · Pengalihan Ketua",
-        target: "#daftar",
+        target: "#daftarPengguna",
         fallbackTarget: ".table-panel",
         judul: "1. Penjagaan Ketua Tunggal",
         isi: "Saat menonaktifkan atau mempromosikan mahasiswa yang menjadi satu-satunya Ketua di suatu proyek, sistem otomatis meminta pemilihan Ketua pengganti secara atomik.",

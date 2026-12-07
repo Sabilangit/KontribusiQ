@@ -34,7 +34,24 @@ function normalizeClientIp(rawIp) {
     const r = expandEmbedded(rightRaw);
     const missing = Math.max(0, 8 - l.length - r.length);
     const full = [...l, ...Array(missing).fill("0"), ...r].slice(0, 8).map((g) => g.padStart(4, "0"));
-    if (full.length === 8) return `${full.slice(0, 4).join(":")}::/64`;
+    if (full.length === 8) {
+      // Deteksi alamat IPv4-mapped IPv6 dalam bentuk hex/ekspansi (mis. ::ffff:c0a8:0101 atau 0:0:0:0:0:ffff:192.168.1.1)
+      if (
+        full[0] === "0000" &&
+        full[1] === "0000" &&
+        full[2] === "0000" &&
+        full[3] === "0000" &&
+        full[4] === "0000" &&
+        full[5] === "ffff"
+      ) {
+        const hi = parseInt(full[6], 16);
+        const lo = parseInt(full[7], 16);
+        if (Number.isInteger(hi) && Number.isInteger(lo)) {
+          return `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+        }
+      }
+      return `${full.slice(0, 4).join(":")}::/64`;
+    }
   }
   return ip;
 }
@@ -60,6 +77,11 @@ function createMemoryRateLimitStore() {
       if (buckets.size > 5000) {
         for (const [k, entry] of buckets) {
           if (entry.resetAt <= nowMs) buckets.delete(k);
+        }
+        while (buckets.size > 5000) {
+          const oldest = buckets.keys().next().value;
+          if (oldest === undefined) break;
+          buckets.delete(oldest);
         }
       }
       const existing = buckets.get(bucketKey);
@@ -219,6 +241,33 @@ function createAppLimiters({ store, failClosed = true } = {}) {
       name: "password_reset_ip",
       windowMs: 15 * 60 * 1000,
       max: 10,
+      keyGenerator: (req) => normalizeClientIp(req.ip),
+      ...opts,
+    }),
+    forgotPasswordEmail: createRateLimiter({
+      name: "forgot_password_email",
+      windowMs: 15 * 60 * 1000,
+      max: 5,
+      keyGenerator: (req) => {
+        const email =
+          req.body && typeof req.body.email === "string"
+            ? req.body.email.trim().toLowerCase().slice(0, 254)
+            : "";
+        return email || normalizeClientIp(req.ip);
+      },
+      ...opts,
+    }),
+    emailReminderUser: createRateLimiter({
+      name: "email_reminder_user",
+      windowMs: 15 * 60 * 1000,
+      max: 10,
+      keyGenerator: userOrIpKey,
+      ...opts,
+    }),
+    aiPlanIp: createRateLimiter({
+      name: "ai_plan_ip",
+      windowMs: 60 * 60 * 1000,
+      max: 24,
       keyGenerator: (req) => normalizeClientIp(req.ip),
       ...opts,
     }),

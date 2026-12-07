@@ -134,9 +134,14 @@
   async function syncReadToServer(keys, read) {
     if (!Array.isArray(keys) || !keys.length) return;
     try {
-      await api("/api/notifications/read", {
+      await fetch("/api/notifications/read", {
         method: "PUT",
-        body: { keys, read: Boolean(read) },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Requested-With": "fetch",
+        },
+        body: JSON.stringify({ keys, read: Boolean(read) }),
+        keepalive: true,
       });
     } catch {
       // Tetap simpan di localStorage bila offline; sinkron ulang saat online.

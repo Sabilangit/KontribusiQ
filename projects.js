@@ -229,7 +229,8 @@ function createRouter({
     }
   });
 
-  router.get("/", async (req, res) => {
+  const projectListLimiter = limiters.dashboardUser || ((_req, _res, next) => next());
+  router.get("/", projectListLimiter, async (req, res) => {
     const daftar = await getAccessibleProjects(req.user, deps);
     const projectIds = daftar.map((p) => p.id);
     const allMemberships = projectIds.length ? await listIn("project_members", "project_id", projectIds) : [];
@@ -250,7 +251,11 @@ function createRouter({
     const cappedLimit = Number.isInteger(limitParam) && limitParam > 0 ? Math.min(limitParam, MAX_PAGE_LIMIT) : null;
     const safeOffset = Math.max(0, Number.isInteger(offsetParam) ? offsetParam : 0);
     const projects =
-      cappedLimit !== null ? sorted.slice(safeOffset, safeOffset + cappedLimit) : sorted;
+      cappedLimit !== null
+        ? sorted.slice(safeOffset, safeOffset + cappedLimit)
+        : safeOffset > 0
+        ? sorted.slice(safeOffset)
+        : sorted;
 
     res.json({ projects, total: sorted.length });
   });
@@ -640,6 +645,14 @@ function createRouter({
           throw httpError(403, "Hanya dosen pengampu aktif yang dapat menyimpan tinjauan proyek.");
         }
         const cur = projectSnap.data();
+        if (cur.course_id === null || cur.course_id === undefined) {
+          throw httpError(403, "Proyek ini tidak terhubung ke mata kuliah yang kamu ampu.");
+        }
+        const courseSnap = await tx.get(ref("courses", cur.course_id));
+        const courseData = courseSnap.exists ? courseSnap.data() : null;
+        if (!courseData || courseData.dosen_id !== req.user.id) {
+          throw httpError(403, "Hanya dosen pengampu mata kuliah ini yang dapat meninjau proyek.");
+        }
         const ts = now();
         const patch = {
           review_status: reviewStatus,
@@ -801,11 +814,12 @@ function createRouter({
       });
 
       // Pembersihan cascade data anak setelah proyek resmi terhapus secara atomik.
-      const [members, tasks, ratings, projectComments] = await Promise.all([
+      const [members, tasks, ratings, projectComments, projectNotifs] = await Promise.all([
         list("project_members", [["project_id", "==", projectId]]),
         list("tasks", [["project_id", "==", projectId]]),
         list("peer_ratings", [["project_id", "==", projectId]]),
         list("task_comments", [["project_id", "==", projectId]]),
+        list("notification_events", [["project_id", "==", projectId]]),
       ]);
       const taskIds = tasks.map((t) => t.id).filter(Boolean);
       const [logs, histories, taskComments] = taskIds.length
@@ -834,22 +848,27 @@ function createRouter({
         deleteKeysInChunks("task_history", histories.map((h) => h && h.id)),
         deleteKeysInChunks("task_comments", commentIds),
         deleteKeysInChunks("peer_ratings", ratings.map((r) => `${projectId}_${r.rater_id}_${r.ratee_id}`)),
+        deleteKeysInChunks("notification_events", projectNotifs.map((n) => n && n.id)),
       ]);
 
       if (proofAssets.length && storage && typeof storage.destroy === "function") {
-        await Promise.all(
-          proofAssets.map(async ({ publicId, resType }) => {
-            try {
-              if (resType === "raw") {
-                await storage.destroy(publicId, { resourceType: "raw" });
-              } else {
-                await storage.destroy(publicId);
+        const CHUNK_SIZE = 5;
+        for (let i = 0; i < proofAssets.length; i += CHUNK_SIZE) {
+          const chunk = proofAssets.slice(i, i + CHUNK_SIZE);
+          await Promise.all(
+            chunk.map(async ({ publicId, resType }) => {
+              try {
+                if (resType === "raw") {
+                  await storage.destroy(publicId, { resourceType: "raw" });
+                } else {
+                  await storage.destroy(publicId);
+                }
+              } catch {
+                // Abaikan galat sementara penyimpanan eksternal agar penghapusan proyek tetap selesai bersih.
               }
-            } catch {
-              // Abaikan galat sementara penyimpanan eksternal agar penghapusan proyek tetap selesai bersih.
-            }
-          })
-        );
+            })
+          );
+        }
       }
 
       res.json({ ok: true, id: deletedProject.id, nama: deletedProject.nama });
@@ -1227,10 +1246,16 @@ function createRouter({
         }
 
         tx.delete(targetMemberRef);
+        const curProjectData = projectSnap.data();
+        if (curProjectData && curProjectData.invite_code) {
+          tx.delete(ref("_project_invites", curProjectData.invite_code));
+          tx.update(projectRef, { invite_code: null, invite_code_updated_at: now() });
+        }
         return {
           removed_user_id: targetUserId,
           reassigned_tasks: activeTasks.length,
           reassign_to: activeTasks.length ? reassignToId : null,
+          invite_code_revoked: Boolean(curProjectData && curProjectData.invite_code),
         };
       });
       res.json({ ok: true, ...result });

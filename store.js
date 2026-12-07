@@ -28,8 +28,12 @@ async function list(name, filters = [], order = []) {
 }
 
 async function find(name, filters = []) {
-  const result = await list(name, filters);
-  return result[0] || null;
+  let query = collection(name);
+  for (const [field, operator, value] of filters) {
+    query = query.where(field, operator, value);
+  }
+  const result = await query.limit(1).get();
+  return result.docs.length ? result.docs[0].data() : null;
 }
 
 async function nextId(name) {
@@ -45,7 +49,9 @@ async function nextId(name) {
 function validKey(raw) {
   if (raw === undefined || raw === null) return null;
   const str = String(raw).trim();
-  return str ? str : null;
+  if (!str || str === "." || str === ".." || str.includes("/")) return null;
+  if (Buffer.byteLength(str, "utf8") > 1500) return null;
+  return str;
 }
 
 async function create(name, data, id) {
@@ -80,8 +86,13 @@ async function createUnique(name, data, field) {
 }
 
 async function createMany(records) {
+  if (!Array.isArray(records) || !records.length) return [];
+  const needsAutoId = (record) => record.id === undefined && record.key === undefined;
+  const uniqueCounterCount = new Set(records.filter(needsAutoId).map((record) => record.name)).size;
+  if (records.length + uniqueCounterCount > 500) {
+    throw new Error("createMany melebihi batas maksimal 500 operasi transaksi Firestore.");
+  }
   return db.runTransaction(async (transaction) => {
-    const needsAutoId = (record) => record.id === undefined && record.key === undefined;
     const names = [...new Set(records.filter(needsAutoId).map((record) => record.name))];
     const counters = new Map();
     for (const name of names) {
@@ -147,8 +158,10 @@ async function createIfMissing(name, key, data) {
 }
 
 async function update(name, id, data) {
-  await collection(name).doc(String(id)).update(data);
-  return get(name, id);
+  const docKey = validKey(id);
+  if (!docKey) throw new Error(`Key tidak valid untuk update(${name}).`);
+  await collection(name).doc(docKey).update(data);
+  return get(name, docKey);
 }
 
 function validId(raw) {
@@ -244,7 +257,8 @@ function dateInTimezone(utcTimestamp, tz = process.env.APP_TIMEZONE || "UTC") {
   if (!utcTimestamp) return null;
   const raw = String(utcTimestamp).trim();
   if (!raw) return null;
-  const iso = raw.includes("T") ? raw : raw.replace(" ", "T") + (/(?:Z|[+-]\d{2}:?\d{2})$/.test(raw) ? "" : "Z");
+  const hasTzOffset = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw);
+  const iso = (raw.includes("T") ? raw : raw.replace(" ", "T")) + (hasTzOffset ? "" : "Z");
   const ms = Date.parse(iso);
   if (Number.isNaN(ms)) return raw.slice(0, 10);
   return formatDateInTz(new Date(ms), tz);

@@ -112,7 +112,7 @@
       type: "button",
       class: "btn btn-primary btn-sm",
       ...(arsip ? { hidden: "" } : {}),
-    }, r.skor !== null ? "Perbarui penilaian" : "Simpan penilaian");
+    }, r.skor !== null && r.skor !== undefined ? "Perbarui penilaian" : "Simpan penilaian");
 
     btnSimpan.addEventListener("click", async () => {
       const rata = hitungRata();
@@ -155,7 +155,9 @@
         textarea));
   }
 
+  let penilaianReqId = 0;
   async function renderPenilaian(panel, ctx) {
+    const reqId = ++penilaianReqId;
     const arsip = Boolean(ctx.project && ctx.project.status === "arsip");
     const kepala = [
       toolbar("Nilai rekan kelompok"),
@@ -167,11 +169,13 @@
     panel.replaceChildren(...kepala, skeleton(3));
     try {
       const { rekan } = await api(`/api/projects/${ctx.id}/ratings/mine`);
+      if (reqId !== penilaianReqId) return;
       panel.replaceChildren(...kepala,
         rekan.length
           ? el("div", { class: "nilai-list" }, ...rekan.map((r) => barisNilai(r, ctx)))
           : el("div", { class: "panel" }, kosong("users", "Belum ada rekan lain di proyek ini.")));
     } catch (e) {
+      if (reqId !== penilaianReqId) return;
       panel.replaceChildren(...kepala, alertGalat(e.message, tombolUlang("Coba lagi", () => renderPenilaian(panel, ctx))));
     }
   }
@@ -331,9 +335,9 @@
         el("strong", { class: "tnum" }, s.skor === null ? "—" : String(s.skor)))
     );
 
-    return el("section", { class: "panel chart-card", "aria-label": "Komposisi skor 40/20/40" },
+    return el("section", { class: "panel chart-card", "aria-label": `Komposisi skor ${b.tugas}/${b.waktu}/${b.penilaian}` },
       el("div", { class: "weight-head" },
-        el("strong", {}, "Komposisi 40 / 20 / 40"),
+        el("strong", {}, `Komposisi ${b.tugas} / ${b.waktu} / ${b.penilaian}`),
         el("span", { class: "tnum" }, tunggal ? "Skor saya" : "Rata-rata tim")),
       el("div", { class: "donut-wrap" },
         el("div", { class: "donut-box" },
@@ -375,10 +379,12 @@
     }
 
     const urut = [...data.anggota].sort((x, y) => {
-      if (x.skor_total === null && y.skor_total === null) return x.nama.localeCompare(y.nama, "id");
+      const nx = String(x.nama || "");
+      const ny = String(y.nama || "");
+      if (x.skor_total === null && y.skor_total === null) return nx.localeCompare(ny, "id");
       if (x.skor_total === null) return 1;
       if (y.skor_total === null) return -1;
-      return y.skor_total - x.skor_total || x.nama.localeCompare(y.nama, "id");
+      return y.skor_total - x.skor_total || nx.localeCompare(ny, "id");
     });
     const avg = rataRata(urut.map((a) => a.skor_total));
 
@@ -456,7 +462,7 @@
       const jumlah = jumlahPerUser.get(uid) || 0;
       const persen = Math.round((bobot / totalBobot) * 1000) / 10;
       return { nama: a.nama, bobot, jumlah, persen, idx: idx % 6 };
-    }).sort((x, y) => y.bobot - x.bobot || x.nama.localeCompare(y.nama, "id"));
+    }).sort((x, y) => y.bobot - x.bobot || String(x.nama || "").localeCompare(String(y.nama || ""), "id"));
 
     const adaKosong = items.some((x) => x.bobot === 0);
     const adaBerat = items.some((x) => x.persen > ideal * 1.6);
@@ -494,7 +500,9 @@
       legend);
   }
 
+  let kontribusiReqId = 0;
   async function renderKontribusi(panel, ctx) {
+    const reqId = ++kontribusiReqId;
     const mahasiswa = ctx.user.role === "mahasiswa" && ctx.project.peran_proyek !== "ketua";
     const btnCetak = el("button", { type: "button", class: "btn btn-quiet btn-sm no-print" }, "Cetak");
     btnCetak.addEventListener("click", () => window.print());
@@ -507,6 +515,7 @@
     panel.replaceChildren(kepala, skeleton(4));
     try {
       const data = await api(`/api/projects/${ctx.id}/contribution`);
+      if (reqId !== kontribusiReqId) return;
       const grafik = data.anggota.length
         ? el("div", { class: "chart-grid" },
             kartuDonutKontribusi(data, mahasiswa),
@@ -520,6 +529,7 @@
         beban,
         tabelKontribusi(data));
     } catch (e) {
+      if (reqId !== kontribusiReqId) return;
       panel.replaceChildren(kepala, alertGalat(e.message, tombolUlang("Coba lagi", () => renderKontribusi(panel, ctx))));
     }
   }
@@ -528,7 +538,9 @@
   const JUMLAH = 30;
   const LABEL_JENIS = { progres: "Progres", tugas: "Tugas", anggota: "Anggota" };
 
+  let aktivitasReqId = 0;
   async function renderAktivitas(panel, ctx) {
+    const reqId = ++aktivitasReqId;
     const kepala = [
       toolbar("Riwayat aktivitas", unduh(ctx.id)),
       el("p", { class: "panel-intro" },
@@ -537,7 +549,8 @@
     panel.replaceChildren(...kepala, skeleton(4));
     try {
       const lap = await api(`/api/projects/${ctx.id}/report`);
-      const semua = lap.aktivitas;
+      if (reqId !== aktivitasReqId) return;
+      const semua = Array.isArray(lap.aktivitas) ? lap.aktivitas : [];
       if (!semua.length) {
         panel.replaceChildren(...kepala, el("div", { class: "panel" }, kosong("clock", "Belum ada aktivitas.")));
         return;
@@ -568,6 +581,7 @@
       gambar();
       panel.replaceChildren(...kepala, daftar, wadahLagi);
     } catch (e) {
+      if (reqId !== aktivitasReqId) return;
       panel.replaceChildren(...kepala, alertGalat(e.message, tombolUlang("Coba lagi", () => renderAktivitas(panel, ctx))));
     }
   }

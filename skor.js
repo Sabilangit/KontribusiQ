@@ -101,8 +101,10 @@ async function hitungKontribusi(projectId, { viewer = null, preloaded = null, de
     })
     .filter(Boolean);
 
+  const activeMemberIds = new Set(memberships.map((m) => m.user_id));
+
   const semuaTugas = tasks.map((task) => {
-    if (!usePreloadedLogs && hasCompleteTaskProgress(task)) {
+    if (hasCompleteTaskProgress(task) && (!usePreloadedLogs || !progressByTask.has(task.id))) {
       return {
         ...task,
         persen: task.persen,
@@ -143,7 +145,9 @@ async function hitungKontribusi(projectId, { viewer = null, preloaded = null, de
     const skorWaktu =
       tepat + terlambat > 0 ? bulat1((tepat / (tepat + terlambat)) * 100) : null;
 
-    const memberRatings = ratings.filter((rating) => rating.ratee_id === member.id);
+    const memberRatings = ratings.filter(
+      (rating) => rating.ratee_id === member.id && activeMemberIds.has(rating.rater_id)
+    );
     const skors = memberRatings.map((rating) => rating.skor);
     const hasViewerRatedMember = viewerId !== null && memberRatings.some((rating) => rating.rater_id === viewerId);
     const needsAnonymityGuard = isKetuaViewer || hasViewerRatedMember;

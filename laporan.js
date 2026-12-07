@@ -135,7 +135,7 @@ async function susunLaporan(project, { viewer = null, deps = store, hitungKontri
       ringkas: `${m.nama} bergabung sebagai ${m.peran_proyek}`,
     });
   }
-  aktivitas.sort((x, y) => (x.waktu < y.waktu ? 1 : x.waktu > y.waktu ? -1 : 0));
+  aktivitas.sort((x, y) => String(y.waktu || "").localeCompare(String(x.waktu || "")));
 
   return {
     proyek: {
@@ -158,7 +158,7 @@ async function susunLaporan(project, { viewer = null, deps = store, hitungKontri
 
 function namaBerkas(proyek, ekstensi) {
   const slug =
-    proyek.nama.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "proyek";
+    String((proyek && proyek.nama) || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "proyek";
   return `laporan-${proyek.id}-${slug}.${ekstensi}`;
 }
 
@@ -393,8 +393,12 @@ function createRouter({
       tulisPdf(res, lap);
     } catch (e) {
       console.error(e);
-      if (!res.headersSent) res.status(500).json({ error: "Gagal membuat PDF." });
-      else res.end();
+      if (!res.headersSent) {
+        res.removeHeader("Content-Disposition");
+        res.status(500).json({ error: "Gagal membuat PDF." });
+      } else {
+        res.end();
+      }
     }
   });
 
@@ -407,8 +411,12 @@ function createRouter({
       await tulisExcel(res, lap);
     } catch (e) {
       console.error(e);
-      if (!res.headersSent) res.status(500).json({ error: "Gagal membuat file Excel." });
-      else res.end();
+      if (!res.headersSent) {
+        res.removeHeader("Content-Disposition");
+        res.status(500).json({ error: "Gagal membuat file Excel." });
+      } else {
+        res.end();
+      }
     }
   });
 

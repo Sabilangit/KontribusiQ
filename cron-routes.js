@@ -3,7 +3,7 @@ const express = require("express");
 const { Timestamp } = require("firebase-admin/firestore");
 const store = require("./store");
 const defaultMailer = require("./mailer");
-const { escapeHtml } = require("./security");
+const { escapeHtml, isValidEmail, isSafeHttpUrl } = require("./security");
 const { collectUrgentReminders } = require("./dashboard");
 const { getNowParts } = require("./individual-tasks");
 
@@ -17,9 +17,10 @@ function timingSafeBearerMatch(authHeader, expectedSecret) {
   const prefix = "Bearer ";
   if (!authHeader.startsWith(prefix)) return false;
   const provided = authHeader.slice(prefix.length).trim();
-  const a = Buffer.from(provided, "utf8");
-  const b = Buffer.from(String(expectedSecret).trim(), "utf8");
-  if (a.length === 0 || a.length !== b.length) return false;
+  const expected = String(expectedSecret).trim();
+  if (!provided || !expected) return false;
+  const a = crypto.createHash("sha256").update(provided, "utf8").digest();
+  const b = crypto.createHash("sha256").update(expected, "utf8").digest();
   return crypto.timingSafeEqual(a, b);
 }
 
@@ -74,12 +75,12 @@ function createRouter({
           u.status !== "nonaktif" &&
           u.email_verified === true &&
           (u.role === "mahasiswa" || u.role === "dosen") &&
-          typeof u.email === "string" &&
-          u.email.includes("@")
+          isValidEmail(u.email)
       )
       .sort((a, b) => (Number(a.id) || 0) - (Number(b.id) || 0));
 
-    const appBaseUrl = String(env.APP_BASE_URL || "").trim().replace(/\/+$/, "");
+    const rawBaseUrl = String(env.APP_BASE_URL || "").trim().replace(/\/+$/, "");
+    const appBaseUrl = isSafeHttpUrl(rawBaseUrl, 500) ? rawBaseUrl : "";
     const notifUrl = appBaseUrl ? `${appBaseUrl}/notifikasi.html` : null;
 
     const startedAt = Date.now();
@@ -133,13 +134,20 @@ function createRouter({
         }
 
         const lockKey = `${user.id}_${today}`;
-        const acquired = await createIfMissing("_daily_reminders", lockKey, {
-          user_id: user.id,
-          date: today,
-          count: baris.length,
-          created_at: now(),
-          expiresAt: Timestamp.fromMillis(Date.now() + DAILY_REMINDER_TTL_MS),
-        });
+        let acquired = false;
+        try {
+          acquired = await createIfMissing("_daily_reminders", lockKey, {
+            user_id: user.id,
+            date: today,
+            count: baris.length,
+            created_at: now(),
+            expiresAt: Timestamp.fromMillis(Date.now() + DAILY_REMINDER_TTL_MS),
+          });
+        } catch (error) {
+          console.error(`Gagal mencatat kunci pengingat user ${user.id}:`, error.message);
+          failed++;
+          continue;
+        }
         if (!acquired) {
           skipped_already_sent++;
           continue;

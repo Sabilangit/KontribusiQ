@@ -1,10 +1,11 @@
 FROM node:22-slim
 
 WORKDIR /app
-COPY --chown=node:node package*.json ./
+COPY package*.json ./
 RUN npm ci --omit=dev --ignore-scripts
-COPY --chown=node:node . .
+COPY . .
 
 ENV NODE_ENV=production
+EXPOSE 3000
 USER node
-CMD ["npm", "start"]
+CMD ["node", "server.js"]

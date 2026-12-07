@@ -40,6 +40,7 @@
   let semua = [];
   let tombolPil = [];
   let timerCari = null;
+  let muatReqId = 0;
 
   async function patchAdminUser(url, body) {
     const res = await fetch(url, {
@@ -48,11 +49,13 @@
       body: JSON.stringify(body),
     });
     if (res.status === 401) {
+      if (window.Topbar && typeof Topbar.hapusCacheSesi === "function") Topbar.hapusCacheSesi();
       location.href = "/masuk.html?lanjut=1";
       throw new Error("Belum login.");
     }
     const data = await res.json().catch(() => ({}));
     if (res.status === 403 && data.error === "Akun ini tidak aktif.") {
+      if (window.Topbar && typeof Topbar.hapusCacheSesi === "function") Topbar.hapusCacheSesi();
       location.href = "/masuk.html?nonaktif=1";
       throw new Error(data.error);
     }
@@ -336,6 +339,7 @@
   });
 
   async function muat(append = false) {
+    const reqId = ++muatReqId;
     statusMuat.replaceChildren();
     if (!append) {
       daftar.replaceChildren(el("div", { class: "panel-body" }, skeleton(4)));
@@ -343,6 +347,7 @@
     try {
       if (append) {
         const res = await api(buildUsersUrl(state.nextCursor));
+        if (reqId !== muatReqId) return;
         const existing = new Set(semua.map((u) => u.id));
         for (const u of res.users || []) {
           if (!existing.has(u.id)) {
@@ -361,6 +366,7 @@
         api(buildUsersUrl(null)),
         api("/api/admin/users/summary"),
       ]);
+      if (reqId !== muatReqId) return;
       if (uRes.status === "rejected") throw uRes.reason;
       semua = uRes.value.users || [];
       state.hasMore = Boolean(uRes.value.has_more);
@@ -372,6 +378,7 @@
       bangunPil();
       render();
     } catch (e) {
+      if (reqId !== muatReqId) return;
       if (append) {
         statusMuat.replaceChildren(alertGalat("Gagal memuat halaman berikutnya: " + e.message));
         return;

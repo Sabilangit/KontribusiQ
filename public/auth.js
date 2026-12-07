@@ -24,6 +24,12 @@
 
   // Dialihkan dari halaman yang butuh login atau akun dinonaktifkan.
   const qs = new URLSearchParams(location.search);
+  const resetTokenFromUrl = mode === "reset" ? (qs.get("token") || "").trim() : "";
+  if (mode === "reset" && resetTokenFromUrl && typeof history !== "undefined" && typeof history.replaceState === "function") {
+    try {
+      history.replaceState(null, "", location.pathname);
+    } catch {}
+  }
   if (mode === "login" && qs.has("nonaktif")) {
     const kotak = document.createElement("div");
     kotak.className = "alert alert-error";
@@ -144,7 +150,7 @@
         endpoint = "/api/forgot-password";
         payload = { email: data.email };
       } else if (mode === "reset") {
-        const token = qs.get("token") || "";
+        const token = resetTokenFromUrl;
         if (!token) {
           tampilAlert("Tautan reset password tidak memiliki token yang valid.");
           UI.sibuk(tombol, false);

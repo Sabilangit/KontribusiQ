@@ -11,6 +11,7 @@ const { getAccessibleProjects } = require("./access");
 const {
   getSessionCookieOptions,
   readString,
+  isValidEmail,
   detectImageFormat,
   escapeHtml,
   resolveAppOrigin,
@@ -118,15 +119,23 @@ function createRouter({
       if (err) return res.status(500).json({ error: "Gagal membuat sesi." });
       req.session.userId = user.id;
       req.session.sessionVersion = user.session_version || 1;
-      res.status(status).json({
-        user: {
-          id: user.id,
-          nama: user.nama,
-          email: user.email,
-          role: user.role,
-          avatar_url: buildAvatarUrl(user),
-        },
-      });
+      const sendResponse = () =>
+        res.status(status).json({
+          user: {
+            id: user.id,
+            nama: user.nama,
+            email: user.email,
+            role: user.role,
+            avatar_url: buildAvatarUrl(user),
+          },
+        });
+      if (typeof req.session.save === "function") {
+        return req.session.save((saveErr) => {
+          if (saveErr) return res.status(500).json({ error: "Gagal menyimpan sesi." });
+          sendResponse();
+        });
+      }
+      sendResponse();
     });
   }
 
@@ -148,7 +157,7 @@ function createRouter({
     if (nama.length > 100) {
       return res.status(400).json({ error: "Nama maksimal 100 karakter." });
     }
-    if (email.length > 254 || !/^\S+@\S+\.\S+$/.test(email)) {
+    if (!isValidEmail(email)) {
       return res.status(400).json({ error: "Format email tidak valid." });
     }
     if (password.length < 8) {
@@ -205,7 +214,8 @@ function createRouter({
 
   router.post("/logout", (req, res) => {
     const cookieOpts = getSessionCookieOptions();
-    if (!req.session) {
+    const hasSessionCookie = typeof req.get === "function" && String(req.get("cookie") || "").includes("connect.sid=");
+    if (!req.session || (!req.session.userId && !hasSessionCookie)) {
       res.clearCookie("connect.sid", cookieOpts);
       return res.json({ ok: true });
     }
@@ -367,7 +377,7 @@ function createRouter({
     if (!emailBaru) {
       return res.status(400).json({ error: "Email baru wajib diisi." });
     }
-    if (emailBaru.length > 254 || !/^\S+@\S+\.\S+$/.test(emailBaru)) {
+    if (!isValidEmail(emailBaru)) {
       return res.status(400).json({ error: "Format email baru tidak valid." });
     }
     if (!password) {
@@ -557,6 +567,11 @@ function createRouter({
       });
     }
 
+    res.on("close", () => {
+      if (!res.writableEnded && asset.stream && typeof asset.stream.destroy === "function") {
+        asset.stream.destroy();
+      }
+    });
     asset.stream.on("error", () => {
       if (!res.headersSent) res.status(502).end();
       else res.destroy();
@@ -738,6 +753,9 @@ function createRouter({
     if (!lama || !baru) {
       return res.status(400).json({ error: "Password lama dan password baru wajib diisi." });
     }
+    if (Buffer.byteLength(lama, "utf8") > 72) {
+      return res.status(400).json({ error: "Password lama tidak benar." });
+    }
     if (baru.length < 8) return res.status(400).json({ error: "Password baru minimal 8 karakter." });
     if (Buffer.byteLength(baru, "utf8") > 72) {
       return res.status(400).json({ error: "Password baru maksimal 72 byte." });
@@ -778,48 +796,64 @@ function createRouter({
       if (err) return res.status(500).json({ error: "Password diperbarui, tetapi gagal menyegarkan sesi." });
       req.session.userId = req.user.id;
       req.session.sessionVersion = nextVersion;
+      if (typeof req.session.save === "function") {
+        return req.session.save((saveErr) => {
+          if (saveErr) return res.status(500).json({ error: "Password diperbarui, tetapi gagal menyimpan sesi." });
+          res.json({ ok: true });
+        });
+      }
       res.json({ ok: true });
     });
   });
 
-  router.post("/forgot-password", limiters.passwordResetIp, async (req, res) => {
+  const forgotPasswordEmailLimiter =
+    limiters.forgotPasswordEmail || ((_req, _res, next) => next());
+
+  router.post("/forgot-password", limiters.passwordResetIp, forgotPasswordEmailLimiter, async (req, res) => {
     const emailRes = readString((req.body || {}).email);
     if (!emailRes.ok) return res.status(400).json({ error: "Format email tidak valid." });
     const email = emailRes.value.trim().toLowerCase();
-    if (!email || email.length > 254 || !/^\S+@\S+\.\S+$/.test(email)) {
+    if (!email || !isValidEmail(email)) {
       return res.status(400).json({ error: "Format email tidak valid." });
     }
 
-    const user = await find("users", [["email", "==", email]]);
-    if (user && user.status !== "nonaktif") {
-      const rawToken = crypto.randomBytes(32).toString("hex");
-      const tokenHash = hashToken(rawToken);
-      const expMs = Date.now() + RESET_TOKEN_TTL_MS;
-      await put("_password_resets", tokenHash, {
-        token_hash: tokenHash,
-        user_id: user.id,
-        used: false,
-        created_at: now(),
-        expires_at_ms: expMs,
-        expiresAt: Timestamp.fromMillis(expMs),
-      });
-      const resetLink = `${resolveAppOrigin(req)}/reset-password.html?token=${rawToken}`;
-      const safeResetLink = escapeHtml(resetLink);
-      try {
-        await mailer.sendEmail({
-          to: user.email,
-          subject: "Reset Password Akun KontribusiQ",
-          text: `Halo ${user.nama},\n\nKlik tautan berikut untuk mengatur ulang password akun KontribusiQ Anda (berlaku 30 menit):\n${resetLink}\n\nJika Anda tidak meminta reset password, abaikan email ini.`,
-          html: `<p>Halo <strong>${escapeHtml(user.nama)}</strong>,</p><p>Klik tautan berikut untuk mengatur ulang password akun KontribusiQ Anda (berlaku 30 menit):</p><p><a href="${safeResetLink}">${safeResetLink}</a></p><p>Jika Anda tidak meminta reset password, abaikan email ini.</p>`,
+    const emailConfigured = typeof mailer.isEmailConfigured === "function" ? mailer.isEmailConfigured() : true;
+    const appOrigin = emailConfigured ? resolveAppOrigin(req) : null;
+
+    if (emailConfigured) {
+      const user = await find("users", [["email", "==", email]]);
+      if (user && user.status !== "nonaktif") {
+        const rawToken = crypto.randomBytes(32).toString("hex");
+        const tokenHash = hashToken(rawToken);
+        const expMs = Date.now() + RESET_TOKEN_TTL_MS;
+        await put("_password_resets", tokenHash, {
+          token_hash: tokenHash,
+          user_id: user.id,
+          email: user.email,
+          session_version: user.session_version || 1,
+          used: false,
+          created_at: now(),
+          expires_at_ms: expMs,
+          expiresAt: Timestamp.fromMillis(expMs),
         });
-      } catch (error) {
-        console.error("Gagal mengirim email reset password:", error.message);
+        const resetLink = `${appOrigin}/reset-password.html?token=${rawToken}`;
+        const safeResetLink = escapeHtml(resetLink);
+        try {
+          await mailer.sendEmail({
+            to: user.email,
+            subject: "Reset Password Akun KontribusiQ",
+            text: `Halo ${user.nama},\n\nKlik tautan berikut untuk mengatur ulang password akun KontribusiQ Anda (berlaku 30 menit):\n${resetLink}\n\nJika Anda tidak meminta reset password, abaikan email ini.`,
+            html: `<p>Halo <strong>${escapeHtml(user.nama)}</strong>,</p><p>Klik tautan berikut untuk mengatur ulang password akun KontribusiQ Anda (berlaku 30 menit):</p><p><a href="${safeResetLink}">${safeResetLink}</a></p><p>Jika Anda tidak meminta reset password, abaikan email ini.</p>`,
+          });
+        } catch (error) {
+          console.error("Gagal mengirim email reset password:", error.message);
+        }
       }
     }
 
     res.json({
       ok: true,
-      email_configured: typeof mailer.isEmailConfigured === "function" ? mailer.isEmailConfigured() : true,
+      email_configured: emailConfigured,
       message: "Jika email terdaftar dan aktif, tautan reset password telah dikirim.",
     });
   });
@@ -844,6 +878,11 @@ function createRouter({
     }
 
     const tokenHash = hashToken(rawToken);
+    const precheckToken = await get("_password_resets", tokenHash);
+    if (!precheckToken || precheckToken.used || isTokenExpired(precheckToken.expiresAt, precheckToken.expires_at_ms)) {
+      return res.status(400).json({ error: "Tautan reset password tidak valid atau sudah kedaluwarsa." });
+    }
+
     const password_hash = await bcrypt.hash(passwordBaru, 10);
     let targetUserId = null;
 
@@ -865,7 +904,16 @@ function createRouter({
           err.status = 403;
           throw err;
         }
-        const nextVer = (user.session_version || 1) + 1;
+        const currentVer = user.session_version || 1;
+        if (
+          (tokenDoc.session_version !== undefined && tokenDoc.session_version !== currentVer) ||
+          (tokenDoc.email && tokenDoc.email !== user.email)
+        ) {
+          const err = new Error("Tautan reset password tidak valid atau sudah kedaluwarsa.");
+          err.status = 400;
+          throw err;
+        }
+        const nextVer = currentVer + 1;
         tx.update(userRef, { password_hash, session_version: nextVer });
         tx.update(tokenRef, { used: true, used_at: now() });
         return user.id;
@@ -884,6 +932,16 @@ function createRouter({
     if (!user) return res.status(401).json({ error: "Belum login." });
     if (user.email_verified) {
       return res.json({ ok: true, already_verified: true, message: "Email akun ini sudah terverifikasi." });
+    }
+
+    const emailConfigured = typeof mailer.isEmailConfigured === "function" ? mailer.isEmailConfigured() : true;
+    if (!emailConfigured) {
+      return res.json({
+        ok: true,
+        sent: false,
+        email_configured: false,
+        message: "Layanan email belum dikonfigurasi di server.",
+      });
     }
 
     const rawToken = crypto.randomBytes(32).toString("hex");
@@ -920,7 +978,7 @@ function createRouter({
       email_configured: typeof mailer.isEmailConfigured === "function" ? mailer.isEmailConfigured() : Boolean(mailRes.sent),
       message: mailRes.sent
         ? "Tautan verifikasi telah dikirim ke email Anda."
-        : "Layanan email belum dikonfigurasi di server (SMTP_USER / SMTP_PASS atau EMAIL_API_URL / EMAIL_API_KEY).",
+        : "Layanan email belum dikonfigurasi di server.",
     });
   });
 

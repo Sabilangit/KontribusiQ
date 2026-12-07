@@ -15,17 +15,21 @@ const VALID_RECURRENCES = new Set(["tidak", "harian", "mingguan", "bulanan"]);
 
 function advanceCalendarDate(isoDate, pengulangan) {
   const [y, m, d] = isoDate.split("-").map(Number);
+  if (!Number.isInteger(y) || y < 1970 || y >= 9999) return isoDate;
   if (pengulangan === "harian") {
     const dt = new Date(Date.UTC(y, m - 1, d + 1));
+    if (dt.getUTCFullYear() > 9999) return isoDate;
     return dt.toISOString().slice(0, 10);
   }
   if (pengulangan === "mingguan") {
     const dt = new Date(Date.UTC(y, m - 1, d + 7));
+    if (dt.getUTCFullYear() > 9999) return isoDate;
     return dt.toISOString().slice(0, 10);
   }
   if (pengulangan === "bulanan") {
     const targetMonthIndex = m; // 0-based next month (since m is 1-based)
     const targetYear = y + Math.floor(targetMonthIndex / 12);
+    if (targetYear > 9999) return isoDate;
     const normalizedMonth = targetMonthIndex % 12;
     const maxDay = new Date(Date.UTC(targetYear, normalizedMonth + 1, 0)).getUTCDate();
     const clampedDay = Math.min(d, maxDay);
@@ -324,7 +328,27 @@ function createRouter({
   });
 
   const aiSubtaskLimiter = limiters.aiPlanUser || limiters.taskMutateUser;
-  router.post("/ai-subtasks", aiSubtaskLimiter, async (req, res) => {
+  const aiSubtaskIpLimiter = limiters.aiPlanIp || ((_req, _res, next) => next());
+  const aiSubtaskInFlight = new Set();
+
+  function aiSubtaskConcurrencyGuard(req, res, next) {
+    const uid = req.user && req.user.id;
+    if (uid && aiSubtaskInFlight.has(uid)) {
+      return res.status(429).json({
+        error: "Permintaan AI sebelumnya masih diproses. Tunggu sebentar sebelum mencoba lagi.",
+        code: "AI_CONCURRENT",
+      });
+    }
+    if (uid) {
+      aiSubtaskInFlight.add(uid);
+      const release = () => aiSubtaskInFlight.delete(uid);
+      res.on("finish", release);
+      res.on("close", release);
+    }
+    next();
+  }
+
+  router.post("/ai-subtasks", aiSubtaskLimiter, aiSubtaskIpLimiter, aiSubtaskConcurrencyGuard, async (req, res) => {
     const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
     const judulRes = readString(body.judul);
     if (!judulRes.ok) return res.status(400).json({ error: "Format judul tugas tidak valid." });
@@ -383,10 +407,16 @@ function createRouter({
         subtugas: result.subtugas,
       });
     } catch (error) {
-      const status = error && Number.isInteger(error.status) ? error.status : 502;
+      const hasKnownStatus = error && Number.isInteger(error.status);
+      const status = hasKnownStatus ? error.status : 502;
+      if (!hasKnownStatus) {
+        console.error("Gagal memproses AI subtasks:", error && error.message ? error.message : error);
+      }
       return res.status(status).json({
-        error: (error && error.message) || "Asisten AI sedang tidak tersedia. Kamu tetap bisa menambah sub-tugas manual.",
-        code: (error && error.code) || "AI_ERROR",
+        error:
+          (hasKnownStatus && error.message) ||
+          "Asisten AI sedang tidak tersedia. Kamu tetap bisa menambah sub-tugas manual.",
+        code: (hasKnownStatus && error.code) || "AI_ERROR",
       });
     }
   });

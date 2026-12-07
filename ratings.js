@@ -24,10 +24,16 @@ function parseRubrik(raw) {
   return { ok: true, value: out };
 }
 
-function summarizeRubrik(ratings) {
-  const valid = ratings.filter(
-    (r) => r && r.rubrik && RUBRIK_KEYS.every((k) => typeof r.rubrik[k] === "number" && r.rubrik[k] >= 1 && r.rubrik[k] <= 5)
+function hasValidRubrik(r) {
+  return Boolean(
+    r &&
+      r.rubrik &&
+      RUBRIK_KEYS.every((k) => typeof r.rubrik[k] === "number" && r.rubrik[k] >= 1 && r.rubrik[k] <= 5)
   );
+}
+
+function summarizeRubrik(ratings) {
+  const valid = ratings.filter(hasValidRubrik);
   if (valid.length < MIN_PENILAI) return null;
   const out = {};
   for (const k of RUBRIK_KEYS) {
@@ -120,18 +126,21 @@ function createRouter({
       list("peer_ratings", [["project_id", "==", akses.project.id]]),
     ]);
     const userMap = await getMany("users", memberships.map((m) => m.user_id));
+    const activeMemberIds = new Set(memberships.map((m) => m.user_id));
     const isKetuaViewer = isStudentRole(req.user) && akses.peranProyek === "ketua";
 
     const anggota = memberships
       .map((membership) => {
         const user = userMap.get(membership.user_id);
         if (!user) return null;
-        const memberRatings = ratings.filter((rating) => rating.ratee_id === membership.user_id);
+        const memberRatings = ratings.filter(
+          (rating) => rating.ratee_id === membership.user_id && activeMemberIds.has(rating.rater_id)
+        );
 
         if (isKetuaViewer || memberRatings.some((rating) => rating.rater_id === req.user.id)) {
           const otherRatings = memberRatings.filter((rating) => rating.rater_id !== req.user.id);
           const amanAnonim = otherRatings.length >= MIN_PENILAI_ANONIM_REKAN;
-          const otherRubrikCount = otherRatings.filter((r) => r && r.rubrik).length;
+          const otherRubrikCount = otherRatings.filter(hasValidRubrik).length;
           return {
             id: user.id,
             nama: user.nama,

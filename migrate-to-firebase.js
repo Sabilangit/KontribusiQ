@@ -47,11 +47,24 @@ function validateMigrationData(data) {
     throw new Error(`Tautan bukti tidak aman pada progress_logs id: ${invalidUrls.join(", ")}`);
   }
 
-  const normalizedUsers = (data.users || []).map((user) => ({
-    ...user,
-    status: user.status || "aktif",
-    session_version: user.session_version || 1,
-  }));
+  const seenEmails = new Set();
+  const duplicateEmails = [];
+  const normalizedUsers = (data.users || []).map((user) => {
+    const normalizedEmail = typeof user.email === "string" ? user.email.trim().toLowerCase() : user.email;
+    if (typeof normalizedEmail === "string" && normalizedEmail) {
+      if (seenEmails.has(normalizedEmail)) duplicateEmails.push(normalizedEmail);
+      seenEmails.add(normalizedEmail);
+    }
+    return {
+      ...user,
+      ...(normalizedEmail !== undefined ? { email: normalizedEmail } : {}),
+      status: user.status || "aktif",
+      session_version: user.session_version || 1,
+    };
+  });
+  if (duplicateEmails.length) {
+    throw new Error(`Email duplikat (case-insensitive) ditemukan saat migrasi: ${[...new Set(duplicateEmails)].join(", ")}`);
+  }
 
   return {
     ...data,
@@ -115,6 +128,7 @@ async function uploadProgressFiles(rows, { upload = cloudinaryStorage.upload, fs
     }
     row.bukti_file = asset.publicId;
     row.bukti_format = asset.format || (format === "jpeg" ? "jpg" : format);
+    row.bukti_resource_type = asset.resourceType || "image";
   }
 }
 

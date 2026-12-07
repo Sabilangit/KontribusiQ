@@ -108,7 +108,7 @@ function createRouter({
       }
 
       const kategoriKey = rawKategori.value.trim().toLowerCase();
-      const meta = KATEGORI_META[kategoriKey];
+      const meta = Object.prototype.hasOwnProperty.call(KATEGORI_META, kategoriKey) ? KATEGORI_META[kategoriKey] : null;
       if (!meta) {
         return res.status(400).json({ error: "Pilih kategori laporan yang valid (bug, saran, kritik, atau lainnya)." });
       }

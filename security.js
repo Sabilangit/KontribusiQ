@@ -12,7 +12,7 @@ function normalizeStaticPath(reqPath) {
   } catch {
     return null;
   }
-  if (decoded.includes("\0")) return null;
+  if (decoded.includes("\0") || decoded.includes(":")) return null;
   const unified = decoded.replace(/\\/g, "/");
   const normalized = path.posix.normalize(unified.startsWith("/") ? unified : `/${unified}`);
   const withoutTrailingSlash = normalized.replace(/\/+$/, "") || "/";
@@ -187,10 +187,32 @@ function readIntInRange(raw, min, max) {
   return n;
 }
 
+function isValidEmail(raw) {
+  if (typeof raw !== "string") return false;
+  const email = raw.trim();
+  if (!email || email.length > 254) return false;
+  if (/[\s\x00-\x1f\x7f,;<>'"()[\]\\]/.test(email)) return false;
+  const atIndex = email.indexOf("@");
+  if (atIndex <= 0 || atIndex !== email.lastIndexOf("@")) return false;
+  const local = email.slice(0, atIndex);
+  const domain = email.slice(atIndex + 1);
+  if (local.length > 64 || !domain || domain.length > 253) return false;
+  if (local.startsWith(".") || local.endsWith(".") || local.includes("..")) return false;
+  if (domain.startsWith(".") || domain.endsWith(".") || domain.includes("..") || !domain.includes(".")) return false;
+  const labels = domain.split(".");
+  if (labels.some((label) => !label || label.length > 63 || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i.test(label))) {
+    return false;
+  }
+  const tld = labels[labels.length - 1];
+  if (tld.length < 2) return false;
+  return /^[a-z0-9.!#$%&*+/=?^_`{|}~-]+$/i.test(local);
+}
+
 function isSafeHttpUrl(raw, maxLen = 500) {
   if (typeof raw !== "string") return false;
   const trimmed = raw.trim();
   if (!trimmed || trimmed.length > maxLen) return false;
+  if (/[\x00-\x1f\x7f]/.test(trimmed)) return false;
   try {
     const url = new URL(trimmed);
     return url.protocol === "http:" || url.protocol === "https:";
@@ -299,7 +321,7 @@ function analyzeProofUrl(rawUrl) {
 
   if (host === "figma.com") {
     const kindMap = { design: "Figma Design", file: "Figma Design", proto: "Figma Prototype", board: "FigJam Board", slides: "Figma Slides" };
-    const label = kindMap[parts[0]] || "Figma";
+    const label = Object.prototype.hasOwnProperty.call(kindMap, parts[0]) ? kindMap[parts[0]] : "Figma";
     const slug = parts[2] ? decodeSlug(parts[2]).slice(0, 70) : "";
     return { provider: "figma", label, title: slug || "Berkas Desain Figma", host };
   }
@@ -311,7 +333,7 @@ function analyzeProofUrl(rawUrl) {
       presentation: { provider: "gslides", label: "Google Slides", title: "Presentasi Google Slides" },
       forms: { provider: "gforms", label: "Google Forms", title: "Formulir Google Forms" },
     };
-    const hit = map[parts[0]];
+    const hit = Object.prototype.hasOwnProperty.call(map, parts[0]) ? map[parts[0]] : null;
     if (hit) return { ...hit, host };
     return { provider: "gdrive", label: "Google Docs", title: "Dokumen Google", host };
   }
@@ -394,6 +416,7 @@ module.exports = {
   csrfGuard,
   readString,
   readIntInRange,
+  isValidEmail,
   isSafeHttpUrl,
   sanitizeExcelCell,
   isValidCalendarDate,

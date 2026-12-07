@@ -34,7 +34,9 @@ window.Proyek = (() => {
   }
 
   function formatWaktu(s) {
-    return new Date(s.replace(" ", "T") + "Z").toLocaleString("id-ID");
+    if (!s) return "-";
+    const dt = new Date(String(s).replace(" ", "T") + (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(String(s)) ? "" : "Z"));
+    return Number.isNaN(dt.getTime()) ? String(s) : dt.toLocaleString("id-ID");
   }
 
   function unduh(id) {
@@ -151,6 +153,9 @@ window.Proyek = (() => {
   }
   function pasangActionMenu(wrap, btn, pop) {
     if (!wrap || !btn || !pop) return null;
+    for (const prev of openActionMenus) {
+      if (prev.wrap && prev.wrap.isConnected === false) openActionMenus.delete(prev);
+    }
     const entry = { wrap, btn, pop };
     openActionMenus.add(entry);
     btn.addEventListener("click", (e) => {
@@ -230,7 +235,7 @@ window.Proyek = (() => {
   const terlambat = (t) => t.persen < 100 && t.deadline && t.deadline < ctx.hariIni;
 
   function inisial(nama) {
-    const b = nama.trim().split(/\s+/).filter(Boolean);
+    const b = String(nama || "").trim().split(/\s+/).filter(Boolean);
     return ((b[0] || "?").charAt(0) + (b[1] || "").charAt(0)).toUpperCase();
   }
 
@@ -470,7 +475,7 @@ window.Proyek = (() => {
       const items = e.clipboardData && e.clipboardData.items;
       if (!items) return;
       for (const item of items) {
-        if (item.kind === "file" && item.type && item.type.startsWith("image/")) {
+        if (item.kind === "file" && item.type && ["image/png", "image/jpeg", "image/webp"].includes(item.type)) {
           const file = item.getAsFile();
           if (file) {
             e.preventDefault();
@@ -587,6 +592,7 @@ window.Proyek = (() => {
       if (berkas) fd.append("screenshot", berkas);
 
       UI.sibuk(kirim, true);
+      let savedOk = false;
       try {
         const res = await fetch(`/api/projects/${id}/tasks/${t.id}/progress`, {
           method: "POST",
@@ -594,22 +600,37 @@ window.Proyek = (() => {
           body: fd,
         });
         if (res.status === 401) {
+          if (window.Topbar && typeof Topbar.hapusCacheSesi === "function") Topbar.hapusCacheSesi();
           location.href = "/masuk.html?lanjut=1";
           return;
         }
         const data = await res.json().catch(() => ({}));
+        if (res.status === 403 && data.error === "Akun ini tidak aktif.") {
+          if (window.Topbar && typeof Topbar.hapusCacheSesi === "function") Topbar.hapusCacheSesi();
+          location.href = "/masuk.html?nonaktif=1";
+          return;
+        }
         if (!res.ok) throw new Error(data.error || "Terjadi kesalahan.");
+        savedOk = true;
+        try { sessionStorage.removeItem("kontribusiq-dash-v1"); } catch {}
         if (angka === 100 && t.persen < 100 && typeof UI.selebrasi === "function") {
           UI.selebrasi("Selamat! Tugas selesai 100%.");
         } else {
           UI.toast("Progres berhasil dikirim.", "success");
         }
-        await muatUtama();
       } catch (err) {
         const k = PETA_GALAT_PROGRES[err.message];
         if (k) UI.tampilGalat(form, { [k]: err.message });
         else alertDi(pesan, err.message);
         UI.sibuk(kirim, false);
+        return;
+      }
+      if (savedOk) {
+        try {
+          await muatUtama();
+        } catch {
+          UI.sibuk(kirim, false);
+        }
       }
     });
     return form;
@@ -979,7 +1000,7 @@ window.Proyek = (() => {
     function buatAvatarKecil(nama, avatarUrl) {
       const avTone = typeof UI.avatarTone === "function" ? UI.avatarTone(nama) : "";
       const av = el("span", { class: ("avatar " + avTone).trim(), "aria-hidden": "true" });
-      if (typeof avatarUrl === "string" && avatarUrl.startsWith("/") && !avatarUrl.startsWith("//")) {
+      if (typeof avatarUrl === "string" && avatarUrl.startsWith("/") && !/^\/[\/\\]/.test(avatarUrl)) {
         const img = el("img", { class: "avatar-img", src: avatarUrl, alt: "" });
         img.addEventListener("error", () => {
           av.replaceChildren(document.createTextNode(inisial(nama)));
@@ -1192,7 +1213,7 @@ window.Proyek = (() => {
     }
 
     // Pulihkan bagian yang sedang terbuka setelah data dimuat ulang.
-    if (set.has("progres") || ["progress", "logs", "resources"].includes(action)) {
+    if (set.has("progres")) {
       secProgres.hidden = false;
       detail.hidden = false;
       bProgres.setAttribute("aria-expanded", "true");
@@ -1204,7 +1225,7 @@ window.Proyek = (() => {
       bDiskusi.setAttribute("aria-expanded", "true");
       muatDiskusi();
     }
-    if (set.has("riwayat") || action === "history") {
+    if (set.has("riwayat")) {
       secRiwayat.hidden = false;
       detail.hidden = false;
       if (bRiwayat.getAttribute("role") === "menuitem") {
@@ -1269,6 +1290,7 @@ window.Proyek = (() => {
   const selisihHariInklusif = RM.selisihHariInklusif || (() => null);
   const formatTanggalPendek = RM.formatTanggalPendek || ((s) => s || "");
   const formatRentangTanggal = RM.formatRentangTanggal || (() => "Jadwal belum diatur");
+  const rentangTumpangTindih = RM.rentangTumpangTindih || (() => false);
   const parsePrasyaratTeks = RM.parsePrasyaratTeks || (() => []);
   const kelompokkanTahapRoadmap = (items, opts = {}) =>
     typeof RM.kelompokkanTahapRoadmap === "function"
@@ -1673,7 +1695,7 @@ window.Proyek = (() => {
       const baris = ctx.anggota.map((a) => {
         const avTone = typeof UI.avatarTone === "function" ? UI.avatarTone(a.nama) : "";
         const av = el("span", { class: ("avatar " + avTone).trim(), "aria-hidden": "true" });
-        if (typeof a.avatar_url === "string" && a.avatar_url.startsWith("/") && !a.avatar_url.startsWith("//")) {
+        if (typeof a.avatar_url === "string" && a.avatar_url.startsWith("/") && !/^\/[\/\\]/.test(a.avatar_url)) {
           const img = el("img", { class: "avatar-img", src: a.avatar_url, alt: "" });
           img.addEventListener("error", () => {
             av.replaceChildren(document.createTextNode(inisial(a.nama)));
@@ -1753,8 +1775,12 @@ window.Proyek = (() => {
     if (tabBadges.has("anggota")) tabBadges.get("anggota").textContent = String(ctx.anggota.length);
   }
 
+  let tabListenersBound = false;
+  let tabKeysSignature = "";
+
   function bangunTabs() {
     const tersedia = URUTAN.filter((k) => TAB[k] && TAB[k].boleh(ctx));
+    tabKeysSignature = tersedia.join(",");
     tabBadges.clear();
     tablist.replaceChildren(...tersedia.map((k) => {
       const jumlah = (k === "tugas" || k === "anggota")
@@ -1773,21 +1799,24 @@ window.Proyek = (() => {
     tabpanels.replaceChildren(...tersedia.map((k) =>
       el("div", { role: "tabpanel", id: "panel-" + k, class: "tabpanel", "aria-labelledby": "tab-" + k, tabindex: "0", hidden: "" })));
 
-    tablist.addEventListener("keydown", (e) => {
-      const tabs = [...tablist.querySelectorAll("[role=tab]")];
-      const i = tabs.indexOf(document.activeElement);
-      if (i < 0) return;
-      let j = null;
-      if (e.key === "ArrowRight") j = (i + 1) % tabs.length;
-      else if (e.key === "ArrowLeft") j = (i - 1 + tabs.length) % tabs.length;
-      else if (e.key === "Home") j = 0;
-      else if (e.key === "End") j = tabs.length - 1;
-      if (j === null) return;
-      e.preventDefault();
-      tabs[j].focus();
-      location.hash = tabs[j].id.replace("tab-", "");
-    });
-    window.addEventListener("hashchange", () => aktifkan(dariHash()));
+    if (!tabListenersBound) {
+      tabListenersBound = true;
+      tablist.addEventListener("keydown", (e) => {
+        const tabs = [...tablist.querySelectorAll("[role=tab]")];
+        const i = tabs.indexOf(document.activeElement);
+        if (i < 0) return;
+        let j = null;
+        if (e.key === "ArrowRight") j = (i + 1) % tabs.length;
+        else if (e.key === "ArrowLeft") j = (i - 1 + tabs.length) % tabs.length;
+        else if (e.key === "Home") j = 0;
+        else if (e.key === "End") j = tabs.length - 1;
+        if (j === null) return;
+        e.preventDefault();
+        tabs[j].focus();
+        location.hash = tabs[j].id.replace("tab-", "");
+      });
+      window.addEventListener("hashchange", () => aktifkan(dariHash()));
+    }
 
     tabsWrap.hidden = false;
     dibangun = true;
@@ -1804,6 +1833,15 @@ window.Proyek = (() => {
     ctx.tugas = tugas;
     if (project.hari_ini) ctx.hariIni = project.hari_ini;
     tampilHeader();
+    if (dibangun) {
+      const nextKeys = URUTAN.filter((k) => TAB[k] && TAB[k].boleh(ctx));
+      if (nextKeys.join(",") !== tabKeysSignature) {
+        bangunTabs();
+        if (!nextKeys.includes(tabAktif)) {
+          tabAktif = nextKeys[0] || "tugas";
+        }
+      }
+    }
     tandaiKotor(["tugas", "anggota", "penilaian", "kontribusi", "aktivitas"]);
   }
 
@@ -1902,8 +1940,8 @@ window.Proyek = (() => {
       tugasRoadmapDetails.open = adaMetaRoadmap || viewTugas === "roadmap";
     }
     if (t) {
-      formTugas.elements.judul.value = t.judul;
-      formTugas.elements.deskripsi.value = t.deskripsi;
+      formTugas.elements.judul.value = t.judul || "";
+      formTugas.elements.deskripsi.value = t.deskripsi || "";
       formTugas.elements.pic_id.value = String(t.pic_id);
       formTugas.elements.bobot.value = t.bobot;
       formTugas.elements.deadline.value = t.deadline || "";
@@ -2205,7 +2243,9 @@ window.Proyek = (() => {
         deadline: t.deadline || target.deadline || "",
         pic_id: sIdx === 0 ? target.pic_id : anggotaList[(index + sIdx) % anggotaList.length].id,
       }));
-      aiDrafts.splice(index, 1, ...pengganti);
+      const curIdx = aiDrafts.indexOf(target);
+      if (curIdx < 0) return;
+      aiDrafts.splice(curIdx, 1, ...pengganti);
       UI.toast(`Tugas dipecah menjadi ${pengganti.length} subtugas spesifik.`, "success");
       renderDraftAi();
     } catch (err) {
@@ -2412,10 +2452,11 @@ window.Proyek = (() => {
           title: "Urutan tahap (1–15)",
           "aria-label": `Urutan tahap tugas ${idx + 1}`,
         });
-        inpUrutan.value = d.urutan_tahap ? String(d.urutan_tahap) : "";
+        inpUrutan.value = d.urutan_tahap !== null && d.urutan_tahap !== undefined ? String(d.urutan_tahap) : "";
         inpUrutan.addEventListener("input", () => {
-          const n = Number(inpUrutan.value);
-          d.urutan_tahap = inpUrutan.value.trim() === "" ? null : (Number.isInteger(n) ? n : d.urutan_tahap);
+          const trimmed = inpUrutan.value.trim();
+          const n = Number(trimmed);
+          d.urutan_tahap = trimmed === "" ? null : (Number.isInteger(n) ? n : d.urutan_tahap);
         });
 
         const inpTahap = el("input", {
@@ -2439,11 +2480,18 @@ window.Proyek = (() => {
           title: "Nomor tahap prasyarat, pisahkan koma",
           "aria-label": `Prasyarat tahap tugas ${idx + 1}`,
         });
-        inpPrasyarat.value = Array.isArray(d.prasyarat_tahap) && d.prasyarat_tahap.length ? d.prasyarat_tahap.join(", ") : "";
+        inpPrasyarat.value =
+          d.prasyarat_raw !== undefined
+            ? d.prasyarat_raw
+            : (Array.isArray(d.prasyarat_tahap) && d.prasyarat_tahap.length ? d.prasyarat_tahap.join(", ") : "");
         inpPrasyarat.addEventListener("input", () => {
           const parsed = parsePrasyaratTeks(inpPrasyarat.value);
-          d.prasyarat_raw = inpPrasyarat.value;
-          if (parsed !== null) d.prasyarat_tahap = parsed;
+          if (parsed !== null) {
+            d.prasyarat_tahap = parsed;
+            delete d.prasyarat_raw;
+          } else {
+            d.prasyarat_raw = inpPrasyarat.value;
+          }
         });
 
         const selPic = el(
@@ -2504,6 +2552,12 @@ window.Proyek = (() => {
         inpDesk.value = d.deskripsi || "";
         inpDesk.addEventListener("input", () => {
           d.deskripsi = inpDesk.value;
+          if (typeof parsePanduanTugas === "function") {
+            const parsedGuide = parsePanduanTugas(d.deskripsi);
+            d.langkah = parsedGuide.langkah;
+            d.target_selesai = parsedGuide.target;
+            d.saran_bukti = parsedGuide.bukti;
+          }
         });
 
         let footRow = null;
@@ -2778,7 +2832,10 @@ window.Proyek = (() => {
             pesanAiTugas.replaceChildren(alertGalat(`Tugas #${i + 1}: Tanggal mulai tidak boleh melewati deadline.`));
             return;
           }
-          const urutanNum = item.urutan_tahap ? Number(item.urutan_tahap) : null;
+          const urutanNum =
+            item.urutan_tahap !== null && item.urutan_tahap !== undefined && item.urutan_tahap !== ""
+              ? Number(item.urutan_tahap)
+              : null;
           if (urutanNum !== null && (!Number.isInteger(urutanNum) || urutanNum < 1 || urutanNum > 15)) {
             pesanAiTugas.replaceChildren(alertGalat(`Tugas #${i + 1}: Urutan tahap harus 1–15.`));
             return;
@@ -2873,9 +2930,26 @@ window.Proyek = (() => {
     formEditProyek.elements.nama.value = ctx.project.nama || "";
     formEditProyek.elements.deskripsi.value = ctx.project.deskripsi || "";
     formEditProyek.elements.deadline.value = ctx.project.deadline || "";
+    const selCourse = formEditProyek.elements.course_id;
+    if (selCourse) {
+      const curId = ctx.project.course_id ? String(ctx.project.course_id) : "";
+      const curLabel = [ctx.project.course_kode, ctx.project.course_nama].filter(Boolean).join(" — ") || "Memuat mata kuliah...";
+      selCourse.replaceChildren(
+        el("option", { value: "" }, "Belum dipilih"),
+        ...(curId ? [el("option", { value: curId }, curLabel)] : [])
+      );
+      selCourse.value = curId;
+      selCourse.disabled = true;
+    }
+    if (simpanEditProyek) simpanEditProyek.disabled = true;
     dlgEditProyek.showModal();
     formEditProyek.elements.nama.focus();
-    await muatOpsiMatkulEdit(ctx.project.course_id, ctx.project.course_kode, ctx.project.course_nama);
+    try {
+      await muatOpsiMatkulEdit(ctx.project.course_id, ctx.project.course_kode, ctx.project.course_nama);
+    } finally {
+      if (selCourse) selCourse.disabled = false;
+      if (simpanEditProyek) simpanEditProyek.disabled = false;
+    }
   }
 
   if (dlgEditProyek && formEditProyek) {
@@ -3021,7 +3095,7 @@ window.Proyek = (() => {
         formHapusProyek.reset();
         dlgHapusProyek.close();
         try {
-          sessionStorage.removeItem("kontribusiq-dashboard-cache");
+          sessionStorage.removeItem("kontribusiq-dash-v1");
         } catch {
           // Abaikan jika sessionStorage tidak tersedia.
         }
@@ -3102,7 +3176,7 @@ window.Proyek = (() => {
           method: "PATCH",
           body: { archived: !arsip },
         });
-        try { sessionStorage.removeItem("kontribusiq-dashboard-cache"); } catch {}
+        try { sessionStorage.removeItem("kontribusiq-dash-v1"); } catch {}
         UI.toast(res.message || (arsip ? "Proyek dibuka kembali." : "Proyek diarsipkan."), "success");
         await muatUtama();
       } catch (err) {
@@ -3135,7 +3209,7 @@ window.Proyek = (() => {
       UI.sibuk(btnKeluarProyekEl, true);
       try {
         await api(`/api/projects/${id}/members/me`, { method: "DELETE" });
-        try { sessionStorage.removeItem("kontribusiq-dashboard-cache"); } catch {}
+        try { sessionStorage.removeItem("kontribusiq-dash-v1"); } catch {}
         UI.toast("Berhasil keluar dari proyek.", "success");
         location.replace("/proyek-saya.html");
       } catch (err) {
@@ -3307,7 +3381,7 @@ window.Proyek = (() => {
           body: { new_leader_id: newLeaderId },
         });
         dlgAlihKetua.close();
-        try { sessionStorage.removeItem("kontribusiq-dashboard-cache"); } catch {}
+        try { sessionStorage.removeItem("kontribusiq-dash-v1"); } catch {}
         UI.toast(`Jabatan ketua dialihkan ke ${res.leader.nama}.`, "success");
         await muatUtama();
       } catch (err) {
@@ -3327,6 +3401,7 @@ window.Proyek = (() => {
   const simpanTinjauanDosen = $("simpanTinjauanDosen");
   const btnTinjauProyekEl = $("btnTinjauProyek");
 
+  if (dlgTinjauanDosen) UI.pasangDialog(dlgTinjauanDosen);
   if (btnTinjauProyekEl && dlgTinjauanDosen) {
     btnTinjauProyekEl.addEventListener("click", () => {
       if (pesanTinjauanDosen) pesanTinjauanDosen.replaceChildren();
@@ -3377,6 +3452,18 @@ window.Proyek = (() => {
     const active = document.activeElement;
     if (active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return true;
     if (document.body && document.body.classList.contains("is-kanban-dragging")) return true;
+    if (tabAktif === "penilaian") return true;
+    if (tabpanels) {
+      const textInputs = tabpanels.querySelectorAll("textarea, input[type='url'], input[type='text']");
+      for (const field of textInputs) {
+        if (field.closest && field.closest(".filter-bar")) continue;
+        if (String(field.value || "").trim() !== "") return true;
+      }
+      const fileInputs = tabpanels.querySelectorAll("input[type='file']");
+      for (const f of fileInputs) {
+        if (f.files && f.files.length > 0) return true;
+      }
+    }
     return false;
   }
 
@@ -3433,6 +3520,10 @@ window.Proyek = (() => {
       viewTugas = "tabel";
       filterTugas = "semua";
       terbuka.set(focusTaskId, new Set(["progres"]));
+    } else if (["progress", "logs", "resources"].includes(action) && ctx.tugas.length) {
+      terbuka.set(ctx.tugas[0].id, new Set(["progres"]));
+    } else if (action === "history" && ctx.tugas.length) {
+      terbuka.set(ctx.tugas[0].id, new Set(["riwayat"]));
     }
     await aktifkan(targetTab);
     if (focusTaskId) {
@@ -3449,8 +3540,8 @@ window.Proyek = (() => {
       if (typeof requestAnimationFrame === "function") requestAnimationFrame(highlightTask);
       else highlightTask();
     }
-    if (ctx.project.peran_proyek === "ketua" && action === "add-task") bukaDialogTugas(null);
-    if (ctx.project.peran_proyek === "ketua" && action === "invite") bukaDialogAnggota();
+    if (ctx.project.peran_proyek === "ketua" && !isArchived() && action === "add-task") bukaDialogTugas(null);
+    if (ctx.project.peran_proyek === "ketua" && !isArchived() && action === "invite") bukaDialogAnggota();
     pasangAutoSync();
   }
 

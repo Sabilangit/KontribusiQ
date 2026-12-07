@@ -389,7 +389,27 @@ function createRouter({
   });
 
   const aiPlanLimiter = limiters.aiPlanUser || limiters.taskMutateUser;
-  router.post("/ai-plan", aiPlanLimiter, async (req, res) => {
+  const aiPlanIpLimiter = limiters.aiPlanIp || ((_req, _res, next) => next());
+  const aiInFlightUsers = new Set();
+
+  function aiConcurrencyGuard(req, res, next) {
+    const uid = req.user && req.user.id;
+    if (uid && aiInFlightUsers.has(uid)) {
+      return res.status(429).json({
+        error: "Permintaan AI sebelumnya masih diproses. Tunggu sebentar sebelum mencoba lagi.",
+        code: "AI_CONCURRENT",
+      });
+    }
+    if (uid) {
+      aiInFlightUsers.add(uid);
+      const release = () => aiInFlightUsers.delete(uid);
+      res.on("finish", release);
+      res.on("close", release);
+    }
+    next();
+  }
+
+  router.post("/ai-plan", aiPlanLimiter, aiPlanIpLimiter, aiConcurrencyGuard, async (req, res) => {
     const akses = await getProjectAccess(req.params.projectId, req.user, deps);
     if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
     if (!isStudentRole(req.user) || akses.peranProyek !== "ketua") {
@@ -455,7 +475,7 @@ function createRouter({
     }
   });
 
-  router.post("/ai-split", aiPlanLimiter, async (req, res) => {
+  router.post("/ai-split", aiPlanLimiter, aiPlanIpLimiter, aiConcurrencyGuard, async (req, res) => {
     const akses = await getProjectAccess(req.params.projectId, req.user, deps);
     if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
     if (!isStudentRole(req.user) || akses.peranProyek !== "ketua") {
@@ -721,7 +741,7 @@ function createRouter({
         const lama = taskSnap.data();
         const perubahan = Object.entries(v.hasil).filter(([key, value]) => !sameFieldValue(key, lama[key], value));
         if (!perubahan.length) throw httpError(400, "Tidak ada perubahan.");
-        if (lama.status === "selesai" && perubahan.some(([key]) => key === "bobot" || key === "deadline")) {
+        if ((lama.status === "selesai" || lama.ever_completed) && perubahan.some(([key]) => key === "bobot" || key === "deadline")) {
           throw httpError(409, "Bobot dan deadline tidak dapat diubah karena tugas sudah selesai.");
         }
 
@@ -809,7 +829,9 @@ function createRouter({
         tx.set(counterRef, { value: nextCounter });
         return { picChanged: Object.prototype.hasOwnProperty.call(changes, "pic_id"), newPicId: changes.pic_id, judul: changes.judul || lama.judul, timestamp };
       });
-      const updatedTask = await tampilkanTugas(await get("tasks", taskId));
+      const freshTask = await get("tasks", taskId);
+      if (!freshTask) return res.status(404).json({ error: "Tugas tidak ditemukan." });
+      const updatedTask = await tampilkanTugas(freshTask);
       if (txOutcome && txOutcome.picChanged && txOutcome.newPicId) {
         await recordNotificationEvent(notifDeps, {
           userIds: [txOutcome.newPicId],
@@ -883,13 +905,15 @@ function createRouter({
         return { id: current.id, judul: current.judul || "" };
       });
 
-      const [histories, comments] = await Promise.all([
+      const [histories, comments, taskNotifs] = await Promise.all([
         list("task_history", [["task_id", "==", taskId]]),
         list("task_comments", [["task_id", "==", taskId]]),
+        list("notification_events", [["task_id", "==", taskId]]),
       ]);
       await Promise.all([
         ...histories.map((h) => h && h.id && remove("task_history", h.id)),
         ...comments.map((c) => c && c.id && remove("task_comments", c.id)),
+        ...taskNotifs.map((n) => n && n.id && remove("notification_events", n.id)),
       ]);
 
       res.json({ ok: true, id: deleted.id, judul: deleted.judul });
@@ -985,7 +1009,9 @@ function createRouter({
         tx.update(taskRef, { subtasks: nextSubtasks });
       });
 
-      res.json({ tugas: await tampilkanTugas(await get("tasks", taskId)) });
+      const freshSubtaskTarget = await get("tasks", taskId);
+      if (!freshSubtaskTarget) return res.status(404).json({ error: "Tugas tidak ditemukan." });
+      res.json({ tugas: await tampilkanTugas(freshSubtaskTarget) });
     } catch (error) {
       if (error.status) return res.status(error.status).json({ error: error.message });
       throw error;
@@ -1075,11 +1101,28 @@ function createRouter({
         ]);
 
         if (!projectSnap.exists) throw httpError(404, "Proyek tidak ditemukan.");
-        if (isProjectArchived(projectSnap.data())) throw httpError(409, ARCHIVED_PROJECT_ERROR);
+        const projectData = projectSnap.data();
+        if (isProjectArchived(projectData)) throw httpError(409, ARCHIVED_PROJECT_ERROR);
 
         const actor = actorSnap.exists ? actorSnap.data() : null;
         if (!actor || actor.status === "nonaktif") {
           throw httpError(403, "Akun tidak aktif.");
+        }
+        if (isStudentRole(actor)) {
+          const memberSnap = await tx.get(ref("project_members", memberKey(akses.project.id, req.user.id)));
+          if (!memberSnap.exists) {
+            throw httpError(403, "Kamu bukan lagi anggota proyek ini.");
+          }
+        } else if (actor.role === "dosen") {
+          if (projectData.course_id === null || projectData.course_id === undefined) {
+            throw httpError(403, "Kamu tidak memiliki akses ke proyek ini.");
+          }
+          const courseSnap = await tx.get(ref("courses", projectData.course_id));
+          if (!courseSnap.exists || courseSnap.data().dosen_id !== req.user.id) {
+            throw httpError(403, "Kamu tidak memiliki akses ke proyek ini.");
+          }
+        } else if (actor.role !== "admin") {
+          throw httpError(403, "Kamu tidak punya akses untuk berkomentar.");
         }
         if (!taskSnap.exists || taskSnap.data().project_id !== akses.project.id) {
           throw httpError(404, "Tugas tidak ditemukan.");
@@ -1117,13 +1160,15 @@ function createRouter({
       if (notifDeps.create) {
         try {
           const memberships = await list("project_members", [["project_id", "==", akses.project.id]]);
+          const activeMemberIds = new Set(memberships.map((m) => m.user_id));
           const ketuaIds = memberships.filter((m) => m.peran_proyek === "ketua").map((m) => m.user_id);
           let mentionedIds = [];
           if (isi.includes("@") && typeof getMany === "function") {
             const memberUsersMap = await getMany("users", memberships.map((m) => m.user_id));
             mentionedIds = extractMentionedUserIds(isi, [...memberUsersMap.values()]);
           }
-          const recipients = [...new Set([created.taskPicId, ...ketuaIds, ...mentionedIds].filter(Boolean))];
+          const activePicId = created.taskPicId && activeMemberIds.has(created.taskPicId) ? created.taskPicId : null;
+          const recipients = [...new Set([activePicId, ...ketuaIds, ...mentionedIds].filter(Boolean))];
           const prefixRole = created.komentar.author_role === "dosen" ? "Dosen " : "";
           const ringkas = isi.length > 90 ? `${isi.slice(0, 87)}...` : isi;
           await recordNotificationEvent(notifDeps, {
@@ -1159,14 +1204,36 @@ function createRouter({
     if (!taskId || !commentId) return res.status(404).json({ error: "Komentar tidak ditemukan." });
 
     try {
-      const txOutcome = await transaction(async (tx) => {
-        const [projectSnap, taskSnap, commentSnap] = await Promise.all([
+      await transaction(async (tx) => {
+        const [projectSnap, actorSnap, taskSnap, commentSnap] = await Promise.all([
           tx.get(ref("projects", akses.project.id)),
+          tx.get(ref("users", req.user.id)),
           tx.get(ref("tasks", taskId)),
           tx.get(ref("task_comments", commentId)),
         ]);
         if (!projectSnap.exists) throw httpError(404, "Proyek tidak ditemukan.");
-        if (isProjectArchived(projectSnap.data())) throw httpError(409, ARCHIVED_PROJECT_ERROR);
+        const projectData = projectSnap.data();
+        if (isProjectArchived(projectData)) throw httpError(409, ARCHIVED_PROJECT_ERROR);
+        const actor = actorSnap.exists ? actorSnap.data() : null;
+        if (!actor || actor.status === "nonaktif") {
+          throw httpError(403, "Akun tidak aktif.");
+        }
+        if (isStudentRole(actor)) {
+          const memberSnap = await tx.get(ref("project_members", memberKey(akses.project.id, req.user.id)));
+          if (!memberSnap.exists) {
+            throw httpError(403, "Kamu bukan lagi anggota proyek ini.");
+          }
+        } else if (actor.role === "dosen") {
+          if (projectData.course_id === null || projectData.course_id === undefined) {
+            throw httpError(403, "Kamu tidak memiliki akses ke proyek ini.");
+          }
+          const courseSnap = await tx.get(ref("courses", projectData.course_id));
+          if (!courseSnap.exists || courseSnap.data().dosen_id !== req.user.id) {
+            throw httpError(403, "Kamu tidak memiliki akses ke proyek ini.");
+          }
+        } else if (actor.role !== "admin") {
+          throw httpError(403, "Kamu tidak punya akses untuk menghapus komentar.");
+        }
         if (!taskSnap.exists || taskSnap.data().project_id !== akses.project.id) {
           throw httpError(404, "Tugas tidak ditemukan.");
         }
@@ -1174,7 +1241,7 @@ function createRouter({
           throw httpError(404, "Komentar tidak ditemukan.");
         }
         const cur = commentSnap.data();
-        if (cur.author_id !== req.user.id && req.user.role !== "admin") {
+        if (cur.author_id !== req.user.id && actor.role !== "admin") {
           throw httpError(403, "Kamu hanya bisa menghapus komentarmu sendiri.");
         }
         tx.delete(ref("task_comments", commentId));

@@ -1,15 +1,18 @@
 const store = require("./store");
 const { deriveTaskProgress } = require("./skor");
 
-function statusFromPercent(persen) {
+function statusFromPercent(persen, latestLogStatus = null, existingStatus = null) {
   if (persen >= 100) return "selesai";
   if (persen > 0) return "sedang_dikerjakan";
+  if (latestLogStatus === "sedang_dikerjakan" || (!latestLogStatus && existingStatus === "sedang_dikerjakan")) {
+    return "sedang_dikerjakan";
+  }
   return "belum_dimulai";
 }
 
 function needsBackfill(task) {
+  if (!task || !task.id) return false;
   return (
-    !task ||
     typeof task.persen !== "number" ||
     task.aktivitas_terakhir === undefined ||
     task.completed_at === undefined
@@ -38,13 +41,15 @@ async function backfillTaskProgress({
     logsByTask.get(item.task_id).push(item);
   }
 
-  const updates = candidates.map((task) => {
-    const derived = deriveTaskProgress(task, logsByTask.get(task.id) || []);
+  const updates = candidates.filter((t) => t && t.id).map((task) => {
+    const taskLogs = (logsByTask.get(task.id) || []).slice().sort((a, b) => a.id - b.id);
+    const latestLog = taskLogs.length ? taskLogs[taskLogs.length - 1] : null;
+    const derived = deriveTaskProgress(task, taskLogs);
     const patch = {
       persen: derived.persen,
       aktivitas_terakhir: derived.aktivitas_terakhir,
       completed_at: derived.completed_at,
-      status: statusFromPercent(derived.persen),
+      status: statusFromPercent(derived.persen, latestLog ? latestLog.status : null, task.status || null),
     };
     return { id: task.id, patch };
   });
