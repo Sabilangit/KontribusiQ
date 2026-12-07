@@ -2,10 +2,16 @@ const { get } = require("./store");
 const { getSessionCookieOptions, normalizeStaticPath } = require("./security");
 
 const ADMIN_HTML_PATHS = new Set(["/admin.html", "/mata-kuliah.html", "/hak-akses.html"]);
+const AUTH_HTML_PATHS = new Set(["/masuk.html", "/daftar.html"]);
 
 function isAdminHtmlPath(reqPath) {
   const canonical = normalizeStaticPath(reqPath);
   return Boolean(canonical && ADMIN_HTML_PATHS.has(canonical));
+}
+
+function isAuthHtmlPath(reqPath) {
+  const canonical = normalizeStaticPath(reqPath);
+  return Boolean(canonical && AUTH_HTML_PATHS.has(canonical));
 }
 
 function invalidateUserCache() {
@@ -65,6 +71,17 @@ function requireRole(...roles) {
   };
 }
 
+function createAuthPageGuard() {
+  return function authPageGuard(req, res, next) {
+    if ((req.method === "GET" || req.method === "HEAD") && isAuthHtmlPath(req.path)) {
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("Pragma", "no-cache");
+      if (req.session && req.session.userId) return res.redirect(302, "/dashboard");
+    }
+    return next();
+  };
+}
+
 function createAdminPageGuard(deps = {}) {
   const useCache = !deps.get || deps.get === get;
   const getUser = useCache ? (_, id) => getCachedUser(id) : deps.get;
@@ -102,8 +119,10 @@ module.exports = {
   requireRole,
   createRequireLogin,
   clearSession,
+  createAuthPageGuard,
   createAdminPageGuard,
   isAdminHtmlPath,
+  isAuthHtmlPath,
   invalidateUserCache,
   getCachedUser,
 };

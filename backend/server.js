@@ -9,7 +9,7 @@ const {
   csrfGuard,
   isBlockedStaticPath,
 } = require("./security");
-const { createAdminPageGuard, isAdminHtmlPath } = require("./auth-middleware");
+const { createAdminPageGuard, createAuthPageGuard, isAdminHtmlPath, isAuthHtmlPath } = require("./auth-middleware");
 const authRoutes = require("./auth");
 const projectRoutes = require("./projects");
 const taskRoutes = require("./tasks");
@@ -121,7 +121,7 @@ app.use((req, res, next) => {
 // tidak memicu pembacaan FirestoreSessionStore pada setiap request aset.
 app.use((req, res, next) => {
   if (req.path === "/api" || req.path.startsWith("/api/")) return next();
-  if (isAdminHtmlPath(req.path)) return next();
+  if (isAdminHtmlPath(req.path) || isAuthHtmlPath(req.path)) return next();
   return staticFiles(req, res, next);
 });
 
@@ -143,6 +143,9 @@ app.use(
     },
   })
 );
+
+// Redirect login/register pages after the session is loaded.
+app.use(createAuthPageGuard());
 
 app.use("/api", (req, res, next) => {
   res.setHeader("Cache-Control", "no-store");

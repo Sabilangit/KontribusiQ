@@ -41,6 +41,7 @@ export default defineConfig({
   ],
   build: {
     outDir: "dist",
+    manifest: true, // dipakai scripts/prerender.mjs untuk modulepreload potongan halaman
     emptyOutDir: true,
     rollupOptions: {
       input: Object.fromEntries(pages.map((f) => [f.replace(/\.html$/, ""), resolve(import.meta.dirname, f)])),
