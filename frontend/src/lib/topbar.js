@@ -1123,14 +1123,12 @@
     const topAvatar = h("span", { class: ("avatar " + avTone).trim(), "aria-hidden": "true" });
     isiAvatar(topAvatar, user.nama, user.avatar_url);
     const labelPeran = peranNavigasi === "ketua" ? "Mahasiswa · Ketua Proyek" : LABEL_PERAN[user.role] || user.role;
-    const chevAkun = h("span", { class: "side-user-chev", "aria-hidden": "true" }, UI.ikon("chevron-down"));
     const tombolAkun = h("button", {
       class: "side-user", type: "button", title: user.nama,
       "aria-haspopup": "menu", "aria-expanded": "false", "aria-controls": "menuPengguna",
     },
       sideAvatar,
-      h("div", {}, h("strong", {}, user.nama), h("span", { class: "peran" }, user.email || labelPeran)),
-      chevAkun);
+      h("div", {}, h("strong", {}, user.nama), h("span", { class: "peran" }, labelPeran)));
     sidebarBottom.append(tombolAkun);
     const keluarMenu = h("button", { class: "menu-item", type: "button" }, UI.ikon("log-out"), "Keluar");
     const profilMenu = h("a", { class: "menu-item", href: "/profil.html" }, UI.ikon("user"), "Profil Saya");
@@ -1196,7 +1194,7 @@
     window.addEventListener("kontribusiq:theme", sinkronAppearance);
 
     const panelTampilan = h("div", { class: "menu-appear" },
-      h("span", { class: "menu-appear-label" }, "Tampilan & kenyamanan mata"),
+      h("span", { class: "menu-appear-label" }, "Tampilan"),
       h("div", { class: "appear-pills", role: "group", "aria-label": "Pilih nuansa tema" }, ...temaBtns.map(([, b]) => b)),
       h("div", { class: "appear-dots", role: "group", "aria-label": "Pilih warna aksen" }, ...aksenBtns.map(([, b]) => b)));
 
@@ -1204,7 +1202,7 @@
     const panelAkun = h("div", { class: "menu side-menu", id: "menuPengguna", role: "menu", hidden: "" },
       h("div", { class: "menu-info" },
         topAvatar,
-        h("div", {}, h("strong", {}, user.nama), h("span", {}, labelPeran + " · " + user.email))),
+        h("div", {}, h("strong", {}, user.nama), h("span", {}, user.email || labelPeran))),
       panelTampilan,
       h("hr", { class: "menu-sep" }),
       profilMenu,
