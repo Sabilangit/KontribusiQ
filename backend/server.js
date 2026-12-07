@@ -91,8 +91,17 @@ const SPA_CLEAN_PAGES = new Set([
   "/daftar-proyek",
 ]);
 app.SPA_CLEAN_PAGES = SPA_CLEAN_PAGES;
+
+// Alamat bersih halaman publik non-SPA: /masuk dilayani dari masuk.html. Sama seperti SPA_CLEAN_PAGES, daftarnya
+// eksplisit agar halaman admin yang dijaga sesi tidak ikut terbuka tanpa penjaga.
+const PUBLIC_CLEAN_PAGES = new Set(["/masuk", "/daftar", "/lupa-password", "/reset-password", "/demo"]);
+app.PUBLIC_CLEAN_PAGES = PUBLIC_CLEAN_PAGES;
+
 app.use((req, res, next) => {
-  if ((req.method === "GET" || req.method === "HEAD") && SPA_CLEAN_PAGES.has(req.path)) {
+  if (
+    (req.method === "GET" || req.method === "HEAD") &&
+    (SPA_CLEAN_PAGES.has(req.path) || PUBLIC_CLEAN_PAGES.has(req.path))
+  ) {
     req.url = req.url.replace(req.path, `${req.path}.html`);
   }
   next();

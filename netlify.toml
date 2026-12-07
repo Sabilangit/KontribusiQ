@@ -61,3 +61,28 @@
   from = "/daftar-proyek"
   to = "/daftar-proyek.html"
   status = 200
+
+[[redirects]]
+  from = "/masuk"
+  to = "/masuk.html"
+  status = 200
+
+[[redirects]]
+  from = "/daftar"
+  to = "/daftar.html"
+  status = 200
+
+[[redirects]]
+  from = "/lupa-password"
+  to = "/lupa-password.html"
+  status = 200
+
+[[redirects]]
+  from = "/reset-password"
+  to = "/reset-password.html"
+  status = 200
+
+[[redirects]]
+  from = "/demo"
+  to = "/demo.html"
+  status = 200

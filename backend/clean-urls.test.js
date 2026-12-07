@@ -25,6 +25,13 @@ test("SPA clean URLs: server list matches frontend routes, /dashboard serves the
   const withQuery = await fetch(`${baseUrl}/proyek?id=3`);
   assert.equal(withQuery.status, 200);
 
+  // Halaman publik non-SPA: daftar eksplisit, dan alamat bersih /masuk menyajikan masuk.html.
+  assert.deepEqual([...app.PUBLIC_CLEAN_PAGES].sort(), ["/daftar", "/demo", "/lupa-password", "/masuk", "/reset-password"]);
+  const publicClean = await fetch(`${baseUrl}/masuk`);
+  assert.equal(publicClean.status, 200);
+  assert.match(publicClean.headers.get("content-type") || "", /text\/html/);
+  assert.match(await publicClean.text(), /<title>Masuk — KontribusiQ<\/title>/);
+
   // Halaman admin tidak ikut daftar bersih: /admin tidak boleh menyajikan admin.html tanpa penjaga sesi.
   const adminClean = await fetch(`${baseUrl}/admin`, { headers: { accept: "text/html" } });
   assert.equal(adminClean.status, 404);

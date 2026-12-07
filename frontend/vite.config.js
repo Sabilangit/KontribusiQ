@@ -10,12 +10,14 @@ const pages = readdirSync(import.meta.dirname).filter((f) => f.endsWith(".html")
 // Daftar diambil dari teks routes.js (bukan di-import: file itu memuat modul .svelte yang tidak bisa dibundel config).
 const routesSource = readFileSync(resolve(import.meta.dirname, "src/app/routes.js"), "utf8");
 const spaPages = new Set([...routesSource.matchAll(/^ {2}"(\/[\w-]+)\.html": \{/gm)].map((m) => m[1]));
+// Halaman publik non-SPA; daftar yang sama dengan PUBLIC_CLEAN_PAGES di backend/server.js.
+const publicCleanPages = new Set(["/masuk", "/daftar", "/lupa-password", "/reset-password", "/demo"]);
 const cleanUrlsDev = {
   name: "kq-clean-urls",
   configureServer(server) {
     server.middlewares.use((req, _res, next) => {
       const [path, query] = (req.url || "").split("?");
-      if (spaPages.has(path)) req.url = `${path}.html${query ? `?${query}` : ""}`;
+      if (spaPages.has(path) || publicCleanPages.has(path)) req.url = `${path}.html${query ? `?${query}` : ""}`;
       next();
     });
   },

@@ -209,8 +209,8 @@
   }
 
   function setAvatar(avatarUrl, nama) {
-    const namaAktif = nama || (document.querySelector(".user-name") && document.querySelector(".user-name").textContent) || "?";
-    document.querySelectorAll(".side-user .avatar, .user-btn .avatar").forEach((node) => {
+    const namaAktif = nama || (document.querySelector(".side-user strong") && document.querySelector(".side-user strong").textContent) || "?";
+    document.querySelectorAll(".side-user .avatar, .side-menu .avatar").forEach((node) => {
       isiAvatar(node, namaAktif, avatarUrl);
     });
   }
@@ -692,26 +692,16 @@
     const childAktif = tautanAktif && (tautanAktif.submenu || []).find(cocokRoute);
     const namaKonteks = childAktif ? childAktif.teks : tautanAktif ? tautanAktif.teks : "";
     const tutup = h("button", { class: "icon-btn side-close", type: "button", "aria-label": "Tutup menu" }, UI.ikon("x"));
-    const feedbackSide = h("button", { class: "side-link side-feedback", type: "button", title: "Lapor Bug / Masukan" },
-      UI.ikon("message-square"), h("span", { class: "side-link-text" }, "Lapor Bug / Masukan"));
-    const keluarSide = h("button", { class: "side-link side-logout", type: "button", title: "Keluar" },
-      UI.ikon("log-out"), h("span", { class: "side-link-text" }, "Keluar"));
-
+    // Tombol akun (avatar + nama) ada di dasar sidebar; menunya muncul di sebelah kanan (lihat "Menu akun").
     const sideAvatar = h("span", { class: "avatar", "aria-hidden": "true" });
     isiAvatar(sideAvatar, user.nama, user.avatar_url);
+    const sidebarBottom = h("div", { class: "sidebar-bottom" });
 
     const sidebar = h("aside", { class: "sidebar", id: "sidebar", "aria-label": "Menu utama" },
       h("div", { class: "sidebar-top" }, brand, h("div", { class: "sidebar-top-actions" }, tombolCollapse, tutup)),
       h("p", { class: "sidebar-label" }, LABEL_RUANG[peranNavigasi] || LABEL_RUANG[user.role] || ""),
       h("nav", { class: "side-nav", "aria-label": "Navigasi utama" }, ...navItems),
-      h("div", { class: "sidebar-bottom" },
-        feedbackSide,
-        keluarSide,
-        h("a", { class: "side-user", href: "/profil.html", title: user.nama },
-          sideAvatar,
-          h("div", {}, h("strong", {}, user.nama),
-            h("span", { class: "peran" },
-              peranNavigasi === "ketua" ? "Mahasiswa · Ketua Proyek" : LABEL_PERAN[user.role] || user.role)))));
+      sidebarBottom);
 
     // Header
     const [kj, ks] = konteks || [LABEL_RUANG[peranNavigasi] || LABEL_RUANG[user.role], namaKonteks || (KONTEKS_AWAL[peranNavigasi] || KONTEKS_AWAL[user.role] || ["", ""])[1]];
@@ -1132,12 +1122,16 @@
     const avTone = typeof UI.avatarTone === "function" ? UI.avatarTone(user.nama) : "";
     const topAvatar = h("span", { class: ("avatar " + avTone).trim(), "aria-hidden": "true" });
     isiAvatar(topAvatar, user.nama, user.avatar_url);
+    const labelPeran = peranNavigasi === "ketua" ? "Mahasiswa · Ketua Proyek" : LABEL_PERAN[user.role] || user.role;
+    const chevAkun = h("span", { class: "side-user-chev", "aria-hidden": "true" }, UI.ikon("chevron-down"));
     const tombolAkun = h("button", {
-      class: "user-btn", type: "button", "aria-expanded": "false", "aria-controls": "menuPengguna",
+      class: "side-user", type: "button", title: user.nama,
+      "aria-haspopup": "menu", "aria-expanded": "false", "aria-controls": "menuPengguna",
     },
-      topAvatar,
-      h("span", { class: "user-name" }, user.nama),
-      UI.ikon("chevron-down"));
+      sideAvatar,
+      h("div", {}, h("strong", {}, user.nama), h("span", { class: "peran" }, user.email || labelPeran)),
+      chevAkun);
+    sidebarBottom.append(tombolAkun);
     const keluarMenu = h("button", { class: "menu-item", type: "button" }, UI.ikon("log-out"), "Keluar");
     const profilMenu = h("a", { class: "menu-item", href: "/profil.html" }, UI.ikon("user"), "Profil Saya");
     const passwordMenu = h("a", { class: "menu-item", href: "/profil.html#password" }, UI.ikon("settings"), "Pengaturan Akun");
@@ -1164,6 +1158,7 @@
     });
     feedbackMenu.addEventListener("click", () => {
       aturAkun(false);
+      if (!mq.matches && buka) atur(false, false);
       bukaDialogFeedback();
     });
 
@@ -1205,19 +1200,22 @@
       h("div", { class: "appear-pills", role: "group", "aria-label": "Pilih nuansa tema" }, ...temaBtns.map(([, b]) => b)),
       h("div", { class: "appear-dots", role: "group", "aria-label": "Pilih warna aksen" }, ...aksenBtns.map(([, b]) => b)));
 
-    const panelAkun = h("div", { class: "menu", id: "menuPengguna", hidden: "" },
+    // Menu akun: panel melayang di <body> (bukan di dalam sidebar yang bisa menggulir) dan diposisikan saat dibuka.
+    const panelAkun = h("div", { class: "menu side-menu", id: "menuPengguna", role: "menu", hidden: "" },
       h("div", { class: "menu-info" },
-        h("strong", {}, user.nama),
-        h("span", {}, (LABEL_PERAN[user.role] || user.role) + " · " + user.email)),
+        topAvatar,
+        h("div", {}, h("strong", {}, user.nama), h("span", {}, labelPeran + " · " + user.email))),
       panelTampilan,
+      h("hr", { class: "menu-sep" }),
       profilMenu,
       passwordMenu,
       panduanLengkapMenu,
       panduanMenu,
+      h("hr", { class: "menu-sep" }),
       feedbackMenu,
       instalMenu,
+      h("hr", { class: "menu-sep" }),
       keluarMenu);
-    aksi.append(h("div", { class: "user-menu" }, tombolAkun, panelAkun));
 
     const appbar = h("header", { class: "appbar" }, kiri, aksi);
     const scrim = h("div", { class: "scrim", hidden: "" });
@@ -1255,13 +1253,38 @@
     mq.addEventListener("change", sinkron);
 
     const akunTerbuka = () => tombolAkun.getAttribute("aria-expanded") === "true";
+    // Desktop: di kanan tombol, rata dengan dasar tombol. Laci HP/tablet: di atas tombol, selebar tombol.
+    function posisikanAkun() {
+      const r = tombolAkun.getBoundingClientRect();
+      const m = panelAkun.style;
+      m.top = "auto";
+      if (mq.matches) {
+        m.left = Math.round(r.right + 8) + "px";
+        m.width = "";
+        m.bottom = Math.max(8, Math.round(window.innerHeight - r.bottom)) + "px";
+      } else {
+        m.left = Math.round(r.left) + "px";
+        m.width = Math.round(r.width) + "px";
+        m.bottom = Math.round(window.innerHeight - r.top + 8) + "px";
+      }
+    }
     function aturAkun(b) {
+      if (b) posisikanAkun();
       tombolAkun.setAttribute("aria-expanded", String(b));
       panelAkun.hidden = !b;
     }
     tombolAkun.addEventListener("click", () => aturAkun(!akunTerbuka()));
+    panelAkun.addEventListener("click", (e) => {
+      if (!e.target.closest("a.menu-item")) return;
+      aturAkun(false);
+      if (!mq.matches && buka) atur(false, false);
+    });
+    // Ukuran layar berubah (mis. bilah alamat HP muncul/hilang): pertahankan menu, cukup posisikan ulang.
+    window.addEventListener("resize", () => {
+      if (akunTerbuka()) posisikanAkun();
+    });
     document.addEventListener("click", (e) => {
-      if (akunTerbuka() && !e.target.closest(".user-menu")) aturAkun(false);
+      if (akunTerbuka() && !e.target.closest(".side-user, .side-menu")) aturAkun(false);
     });
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
@@ -1285,11 +1308,6 @@
         location.href = "/";
       }
     }
-    feedbackSide.addEventListener("click", () => {
-      if (!mq.matches && buka) atur(false, false);
-      bukaDialogFeedback();
-    });
-    keluarSide.addEventListener("click", () => keluar(keluarSide));
     keluarMenu.addEventListener("click", () => keluar(keluarMenu));
 
     // Navigasi cepat bawah layar khusus mobile/tablet (< 1024px)
@@ -1320,7 +1338,7 @@
     const mobBottomNav = h("nav", { class: "mob-bottom-nav", "aria-label": "Navigasi cepat mobile" }, ...mobItems);
 
     sinkron();
-    return { sidebar, appbar, scrim, searchScrim, mobBottomNav };
+    return { sidebar, appbar, scrim, searchScrim, mobBottomNav, akunMenu: panelAkun };
   }
 
   async function ambilMe() {
@@ -1481,9 +1499,9 @@
     activeUserId = user.id;
     activeUserObj = user;
     document.body.classList.add("app-shell");
-    const { sidebar, appbar, scrim, searchScrim, mobBottomNav } = buat(user, aktif, konteks, peranNavigasi);
+    const { sidebar, appbar, scrim, searchScrim, mobBottomNav, akunMenu } = buat(user, aktif, konteks, peranNavigasi);
     wadahAsli = wadah;
-    shellNodes = [sidebar, appbar, scrim, searchScrim, mobBottomNav].filter(Boolean);
+    shellNodes = [sidebar, appbar, scrim, searchScrim, mobBottomNav, akunMenu].filter(Boolean);
     wadah.replaceWith(...shellNodes);
     pasangWipeNavigasi();
     jalankanRevealWipe();
@@ -1530,7 +1548,7 @@
             return;
           }
           if (fresh.nama !== user.nama || fresh.avatar_url !== user.avatar_url) {
-            const nameEl = document.querySelector(".user-name");
+            const nameEl = document.querySelector(".side-user strong");
             const menuStrong = document.querySelector(".menu-info strong");
             if (nameEl) nameEl.textContent = fresh.nama;
             if (menuStrong) menuStrong.textContent = fresh.nama;

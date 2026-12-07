@@ -31,7 +31,12 @@
     { "source": "/laporan", "destination": "/laporan.html" },
     { "source": "/profil", "destination": "/profil.html" },
     { "source": "/panduan", "destination": "/panduan.html" },
-    { "source": "/daftar-proyek", "destination": "/daftar-proyek.html" }
+    { "source": "/daftar-proyek", "destination": "/daftar-proyek.html" },
+    { "source": "/masuk", "destination": "/masuk.html" },
+    { "source": "/daftar", "destination": "/daftar.html" },
+    { "source": "/lupa-password", "destination": "/lupa-password.html" },
+    { "source": "/reset-password", "destination": "/reset-password.html" },
+    { "source": "/demo", "destination": "/demo.html" }
   ],
   "headers": [
     {
