@@ -1,6 +1,6 @@
 # KontribusiQ frontend
 
-Vite + Svelte 5. Alamat halaman sama seperti sebelumnya (`/dashboard.html`, `/proyek.html`, ...).
+Vite + Svelte 5. Halaman SPA tampil di address bar tanpa `.html` (`/dashboard`, `/proyek?id=3`). Bentuk lama (`/dashboard.html`) tetap bisa dibuka dan diubah ke bentuk bersih saat dimuat. Halaman non-SPA tetap memakai `.html`.
 
 ```
 <halaman>.html                     kepala halaman (judul, meta, link CSS) + titik masuk modul
@@ -33,6 +33,8 @@ Cara kerja satu perpindahan (`src/app/router.js`):
 Tidak masuk SPA (dimuat penuh): `admin.html`, `mata-kuliah.html`, `hak-akses.html`, karena server memeriksa sesi saat
 melayani file itu, serta halaman publik (`index`, `demo`, `masuk`, `daftar`, `lupa-password`, `reset-password`, `404`, `offline`).
 Tautan ke halaman-halaman itu tetap navigasi biasa. Halaman yang memindahkan pengguna lewat `location.href` (mis. pengalihan karena role) juga memuat penuh.
+
+Alamat bersih dilayani dari file `.html`-nya: Express (daftar eksplisit `SPA_CLEAN_PAGES` di `backend/server.js`, dicek tes terhadap `routes.js`), Vite dev (plugin di `vite.config.js`), Vercel (`rewrites`), Netlify (`[[redirects]]`). Daftar ini harus ikut diubah saat rute SPA ditambah. Halaman admin yang dijaga sesi sengaja tidak masuk daftar.
 
 Menambah halaman SPA: buat `<halaman>.html` (salin kepala halaman SPA yang ada, termasuk atribut `data-kq-css`), `src/pages/<halaman>/Main.svelte`
 (+ `Dialogs.svelte`), logika dengan pola `export default async function jalankan()`, lalu daftarkan di `src/app/routes.js`.

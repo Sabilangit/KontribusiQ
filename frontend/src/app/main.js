@@ -27,5 +27,10 @@ flushSync();
 const anchor = document.createComment("kq-app-end");
 target.append(anchor);
 
+// Tampilkan alamat tanpa ".html" (halaman tetap bisa dibuka lewat kedua bentuk).
+if (location.pathname.endsWith(".html")) {
+  history.replaceState(null, "", location.pathname.replace(/\.html$/, "") + location.search + location.hash);
+}
+
 installScope();
 await startRouter({ instance, anchor }, { logic });

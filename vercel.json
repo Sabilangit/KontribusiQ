@@ -21,7 +21,17 @@
     { "source": "/readme.md", "destination": "/server.js" },
     { "source": "/admin.html", "destination": "/server.js" },
     { "source": "/mata-kuliah.html", "destination": "/server.js" },
-    { "source": "/hak-akses.html", "destination": "/server.js" }
+    { "source": "/hak-akses.html", "destination": "/server.js" },
+    { "source": "/dashboard", "destination": "/dashboard.html" },
+    { "source": "/proyek-saya", "destination": "/proyek-saya.html" },
+    { "source": "/proyek", "destination": "/proyek.html" },
+    { "source": "/tugas-individu", "destination": "/tugas-individu.html" },
+    { "source": "/tugas-saya", "destination": "/tugas-saya.html" },
+    { "source": "/notifikasi", "destination": "/notifikasi.html" },
+    { "source": "/laporan", "destination": "/laporan.html" },
+    { "source": "/profil", "destination": "/profil.html" },
+    { "source": "/panduan", "destination": "/panduan.html" },
+    { "source": "/daftar-proyek", "destination": "/daftar-proyek.html" }
   ],
   "headers": [
     {

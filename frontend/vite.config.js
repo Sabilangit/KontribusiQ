@@ -1,4 +1,4 @@
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig } from "vite";
@@ -6,9 +6,25 @@ import { defineConfig } from "vite";
 // Setiap file *.html di frontend/ adalah satu halaman (multi-page app), sama seperti struktur lama.
 const pages = readdirSync(import.meta.dirname).filter((f) => f.endsWith(".html"));
 
+// Dev server: alamat bersih halaman SPA (/dashboard) dilayani dari file .html-nya, seperti di server produksi.
+// Daftar diambil dari teks routes.js (bukan di-import: file itu memuat modul .svelte yang tidak bisa dibundel config).
+const routesSource = readFileSync(resolve(import.meta.dirname, "src/app/routes.js"), "utf8");
+const spaPages = new Set([...routesSource.matchAll(/^ {2}"(\/[\w-]+)\.html": \{/gm)].map((m) => m[1]));
+const cleanUrlsDev = {
+  name: "kq-clean-urls",
+  configureServer(server) {
+    server.middlewares.use((req, _res, next) => {
+      const [path, query] = (req.url || "").split("?");
+      if (spaPages.has(path)) req.url = `${path}.html${query ? `?${query}` : ""}`;
+      next();
+    });
+  },
+};
+
 export default defineConfig({
   publicDir: "static",
   plugins: [
+    cleanUrlsDev,
     svelte({
       compilerOptions: {
         // Markup halaman dimigrasi apa adanya: spasi antar-node tidak boleh berubah.

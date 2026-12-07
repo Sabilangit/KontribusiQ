@@ -83,6 +83,18 @@ export const routes = {
   },
 };
 
+// Alamat halaman bisa ditulis "/dashboard.html" (bentuk lama) atau "/dashboard" (bentuk bersih); keduanya satu rute.
+export function normalizePath(pathname) {
+  return String(pathname || "").replace(/\.html$/, "");
+}
+
 export function routeFor(pathname) {
-  return routes[pathname] || null;
+  return routes[`${normalizePath(pathname)}.html`] || null;
+}
+
+// Alamat yang ditampilkan di address bar: tanpa ".html".
+export function cleanUrl(url) {
+  const clean = new URL(url.href);
+  clean.pathname = normalizePath(clean.pathname);
+  return clean;
 }

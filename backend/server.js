@@ -75,6 +75,29 @@ const staticFiles = express.static(PUBLIC_DIR, {
 
 app.use(securityHeadersMiddleware);
 
+// Alamat bersih halaman SPA: /dashboard dilayani dari dashboard.html. Daftar ini sengaja eksplisit (bukan
+// express.static extensions) agar halaman admin yang dijaga sesi (/admin.html dst.) tidak bisa dibuka tanpa penjaga.
+// Harus sama dengan kunci di frontend/src/app/routes.js (dicek oleh tes).
+const SPA_CLEAN_PAGES = new Set([
+  "/dashboard",
+  "/proyek-saya",
+  "/proyek",
+  "/tugas-individu",
+  "/tugas-saya",
+  "/notifikasi",
+  "/laporan",
+  "/profil",
+  "/panduan",
+  "/daftar-proyek",
+]);
+app.SPA_CLEAN_PAGES = SPA_CLEAN_PAGES;
+app.use((req, res, next) => {
+  if ((req.method === "GET" || req.method === "HEAD") && SPA_CLEAN_PAGES.has(req.path)) {
+    req.url = req.url.replace(req.path, `${req.path}.html`);
+  }
+  next();
+});
+
 // Blokir eksposur file sisa non-aplikasi di folder statis sebelum menyajikan file statis.
 app.isBlockedStaticPath = isBlockedStaticPath;
 app.adminPageGuard = createAdminPageGuard;

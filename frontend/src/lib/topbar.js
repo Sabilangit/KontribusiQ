@@ -1,6 +1,7 @@
 /* Shell aplikasi: sidebar + header.
    Dipakai: const user = await Topbar.pasang({ aktif: "dashboard", konteks: ["Semua proyek", "Mahasiswa"] }); */
 (() => {
+  const norm = (p) => String(p || "").replace(/\.html$/, "");
   const LABEL_PERAN = { mahasiswa: "Mahasiswa", dosen: "Dosen", ketua: "Ketua", admin: "Admin" };
   const LABEL_RUANG = {
     mahasiswa: "Ruang mahasiswa",
@@ -575,8 +576,8 @@
       if (!item.href) return false;
       const target = new URL(item.href, location.origin);
       if (
-        route.pathname === "/proyek.html" &&
-        ["/proyek-saya.html", "/daftar-proyek.html"].includes(target.pathname) &&
+        norm(route.pathname) === "/proyek" &&
+        ["/proyek-saya", "/daftar-proyek"].includes(norm(target.pathname)) &&
         (target.searchParams.has("focus") || target.searchParams.has("action"))
       ) {
         const focus = target.searchParams.get("focus");
@@ -587,7 +588,7 @@
         }
         return true;
       }
-      if (target.pathname !== route.pathname) return false;
+      if (norm(target.pathname) !== norm(route.pathname)) return false;
       if (item.query) {
         const conditions = Array.isArray(item.query[0]) ? item.query : [item.query];
         const valuesMatch = ["status", "peran", "focus", "action", "filter"]
@@ -602,7 +603,7 @@
     const cocokTanpaSubmenu = (item) => {
       if (!item.href) return false;
       const target = new URL(item.href, location.origin);
-      if (target.pathname !== route.pathname) return false;
+      if (norm(target.pathname) !== norm(route.pathname)) return false;
       if (target.hash && route.hash !== target.hash) return false;
       return ["status", "peran", "focus", "action", "filter", "view", "role"]
         .every((key) => route.searchParams.get(key) === target.searchParams.get(key));
@@ -687,7 +688,7 @@
     });
     const tautanAktif = navigasi.find((item) => item.kunci === aktif) ||
       navigasi.find((item) => (item.submenu || []).some(cocokRoute)) ||
-      navigasi.find((item) => item.href && new URL(item.href, location.origin).pathname === route.pathname);
+      navigasi.find((item) => item.href && norm(new URL(item.href, location.origin).pathname) === norm(route.pathname));
     const childAktif = tautanAktif && (tautanAktif.submenu || []).find(cocokRoute);
     const namaKonteks = childAktif ? childAktif.teks : tautanAktif ? tautanAktif.teks : "";
     const tutup = h("button", { class: "icon-btn side-close", type: "button", "aria-label": "Tutup menu" }, UI.ikon("x"));
@@ -964,7 +965,7 @@
         detail: "Tur sorotan interaktif cepat di Dashboard",
         ikon: "info",
         aksi: () => {
-          if (location.pathname === "/dashboard.html" && window.Tour) {
+          if (norm(location.pathname) === "/dashboard" && window.Tour) {
             window.Tour.mulai({ ...user, peranNavigasi }, { paksa: true });
           } else {
             navigasiDenganWipe("/dashboard.html?tour=1", "Tur Singkat");
@@ -1155,7 +1156,7 @@
     });
     panduanMenu.addEventListener("click", () => {
       aturAkun(false);
-      if (location.pathname === "/dashboard.html" && window.Tour) {
+      if (norm(location.pathname) === "/dashboard" && window.Tour) {
         window.Tour.mulai({ ...user, peranNavigasi }, { paksa: true });
       } else {
         navigasiDenganWipe("/dashboard.html?tour=1", "Tur Singkat");
@@ -1442,7 +1443,7 @@
       }
       if (tujuan.origin !== location.origin) return;
       if (tujuan.pathname.startsWith("/api/")) return;
-      if (tujuan.pathname === location.pathname && tujuan.search === location.search) return;
+      if (norm(tujuan.pathname) === norm(location.pathname) && tujuan.search === location.search) return;
       if (!tujuan.pathname.endsWith(".html") && tujuan.pathname !== "/") return;
 
       // Optimistic active state pada sidebar agar terasa langsung merespons.
@@ -1464,7 +1465,7 @@
   function muatPanduanHalaman(userLengkap) {
     const params = new URLSearchParams(location.search);
     if (!params.has("guide")) return;
-    if (location.pathname === "/dashboard.html") return;
+    if (norm(location.pathname) === "/dashboard") return;
     if (window.Tour && typeof window.Tour.otomatis === "function") {
       window.Tour.otomatis(userLengkap);
       return;

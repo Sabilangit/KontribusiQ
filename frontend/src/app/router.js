@@ -1,7 +1,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import App from "./App.svelte";
 import { app } from "./state.svelte.js";
-import { routeFor } from "./routes.js";
+import { cleanUrl, normalizePath, routeFor } from "./routes.js";
 import { beginScope, endScope } from "./scope.js";
 
 let token = 0;
@@ -97,7 +97,7 @@ export async function navigate(url, { push = true } = {}) {
   }
 
   endScope();
-  if (push) history.pushState(null, "", url.href);
+  if (push) history.pushState(null, "", cleanUrl(url).href);
   swapTo(route, loaded);
   css.commit();
   // ui.js membungkus input password saat dimuat; untuk halaman yang baru dirender, lakukan lagi.
@@ -122,7 +122,7 @@ function shouldHandle(event, link) {
   }
   if (url.origin !== location.origin || !routeFor(url.pathname)) return null;
   // Hanya hash yang berbeda (atau URL sama persis): biarkan browser yang menangani.
-  if (url.pathname === location.pathname && url.search === location.search) return null;
+  if (normalizePath(url.pathname) === normalizePath(location.pathname) && url.search === location.search) return null;
   return url;
 }
 
