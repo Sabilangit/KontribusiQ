@@ -32,8 +32,6 @@
       { kunci: "proyek", teks: "Proyek Saya", href: "/proyek-saya.html", ikon: "folder-kanban" },
       { kunci: "tugas", teks: "Tugas Kelompok", href: "/tugas-saya.html", ikon: "clipboard-check" },
       { kunci: "tugas-individu", teks: "Tugas Individu", href: "/tugas-individu.html", ikon: "check-square" },
-      { kunci: "notifikasi", teks: "Notifikasi", href: "/notifikasi.html", ikon: "bell" },
-      PROFIL,
     ],
     ketua: [
       { ...DASH, teks: "Dashboard" },
@@ -46,8 +44,6 @@
       },
       { kunci: "tugas", teks: "Tugas Kelompok", href: "/tugas-saya.html", ikon: "clipboard-check" },
       { kunci: "tugas-individu", teks: "Tugas Individu", href: "/tugas-individu.html", ikon: "check-square" },
-      { kunci: "notifikasi", teks: "Notifikasi", href: "/notifikasi.html", ikon: "bell" },
-      PROFIL,
     ],
     dosen: [
       { ...DASH, teks: "Dashboard" },
@@ -60,8 +56,6 @@
       },
       { kunci: "mahasiswa", teks: "Daftar Mahasiswa", href: "/daftar-proyek.html?view=mahasiswa", ikon: "users" },
       { kunci: "laporan", teks: "Laporan Kontribusi", href: "/laporan.html", ikon: "file-chart" },
-      { kunci: "notifikasi", teks: "Notifikasi", href: "/notifikasi.html", ikon: "bell" },
-      PROFIL,
     ],
     admin: [
       { ...DASH, teks: "Dashboard Admin" },
@@ -74,8 +68,13 @@
       },
       { kunci: "mata-kuliah", teks: "Kelola Mata Kuliah", href: "/mata-kuliah.html", ikon: "book-open" },
       { kunci: "hak-akses", teks: "Kelola Hak Akses", href: "/hak-akses.html", ikon: "shield" },
-      PROFIL_ADMIN,
     ],
+  };
+  const NOTIF = { kunci: "notifikasi", teks: "Notifikasi", href: "/notifikasi.html", ikon: "bell" };
+  const JENIS_PENGINGAT = {
+    terlambat: ["Terlambat", "badge-error"],
+    segera: ["Segera", "badge-warning"],
+    tanpa_pembaruan: ["Perlu update", ""],
   };
 
   let judulEl = null;
@@ -110,6 +109,37 @@
     } catch {
       return new Set();
     }
+  }
+
+  function tandaiNotifDibaca(userId, daftar) {
+    if (!userId) return;
+    const set = bacaNotifDibaca(userId);
+    daftar.forEach((n) => set.add(notifKey(n)));
+    try {
+      localStorage.setItem(NOTIF_READ_PREFIX + userId, JSON.stringify([...set]));
+    } catch {
+      // Abaikan bila localStorage penuh/diblokir.
+    }
+  }
+
+  // Panel melayang (menu akun, panel pengingat): animasi buka dan tutup lewat atribut data-state.
+  // Saat menutup, elemen baru disembunyikan setelah animasi keluar selesai.
+  function aturMelayang(elemen, tampil) {
+    if (tampil) {
+      elemen.hidden = false;
+      elemen.setAttribute("data-state", "open");
+      return;
+    }
+    if (elemen.hidden || elemen.getAttribute("data-state") === "closing") return;
+    elemen.setAttribute("data-state", "closing");
+    const selesai = () => {
+      if (elemen.getAttribute("data-state") !== "closing") return;
+      elemen.hidden = true;
+      elemen.removeAttribute("data-state");
+    };
+    elemen.addEventListener("animationend", selesai, { once: true });
+    const kurangiGerak = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setTimeout(selesai, kurangiGerak ? 0 : 280);
   }
 
   function hitungBelumDibaca(notifikasi, userId = activeUserId) {
@@ -686,7 +716,11 @@
       }
       return entry;
     });
+    // Profil dan Pengingat tidak ada di sidebar (ada di menu akun dan ikon lonceng), tapi tetap halaman yang sah.
+    const adaPengingat = peranNavigasi === "mahasiswa" || peranNavigasi === "ketua" || user.role === "dosen";
+    const halamanLain = [peranNavigasi === "admin" ? PROFIL_ADMIN : PROFIL, ...(adaPengingat ? [NOTIF] : [])];
     const tautanAktif = navigasi.find((item) => item.kunci === aktif) ||
+      halamanLain.find((item) => item.kunci === aktif) ||
       navigasi.find((item) => (item.submenu || []).some(cocokRoute)) ||
       navigasi.find((item) => item.href && norm(new URL(item.href, location.origin).pathname) === norm(route.pathname));
     const childAktif = tautanAktif && (tautanAktif.submenu || []).find(cocokRoute);
@@ -866,8 +900,90 @@
     belEl = null;
     if (peranNavigasi === "mahasiswa" || peranNavigasi === "ketua" || user.role === "dosen") {
       hitungEl = h("span", { class: "count", hidden: "" }, "0");
-      belEl = h("a", { class: "icon-link", href: "/notifikasi.html", "aria-label": "Pengingat" }, UI.ikon("bell"), hitungEl);
+      belEl = h("button", {
+        class: "icon-link", type: "button", "aria-label": "Pengingat",
+        "aria-haspopup": "dialog", "aria-expanded": "false", "aria-controls": "panelNotif",
+      }, UI.ikon("bell"), hitungEl);
       aksi.append(belEl);
+    }
+
+    // ---------- Panel pengingat: geser dari kanan, menimpa konten tanpa menggesernya ----------
+    let panelNotif = null;
+    let tutupPengingat = () => {};
+    if (belEl) {
+      const npTutup = h("button", { class: "icon-btn", type: "button", "aria-label": "Tutup pengingat" }, UI.ikon("x"));
+      const npSemua = h("button", { class: "btn btn-quiet btn-sm", type: "button" }, "Tandai semua dibaca");
+      const npDaftar = h("div", { class: "np-list", "aria-live": "polite" });
+      panelNotif = h("aside", { class: "notif-panel", id: "panelNotif", role: "dialog", "aria-label": "Pengingat", hidden: "" },
+        h("div", { class: "np-head" }, h("strong", {}, "Pengingat"), h("div", { class: "np-head-aksi" }, npSemua, npTutup)),
+        npDaftar,
+        h("div", { class: "np-foot" }, h("a", { class: "btn btn-secondary btn-sm", href: "/notifikasi.html" }, "Lihat semua pengingat")));
+      let dataNotif = [];
+      const npTerbuka = () => belEl.getAttribute("aria-expanded") === "true";
+      const npPesan = (teks) => npDaftar.replaceChildren(h("p", { class: "np-kosong" }, teks));
+      function npSinkron() {
+        setPengingat(hitungBelumDibaca(dataNotif, user.id));
+      }
+      function npGambar() {
+        const dibaca = bacaNotifDibaca(user.id);
+        npSemua.hidden = !dataNotif.some((n) => !dibaca.has(notifKey(n)));
+        if (!dataNotif.length) {
+          npPesan("Tidak ada pengingat. Semua tugas aman.");
+          return;
+        }
+        npDaftar.replaceChildren(...dataNotif.map((n) => {
+          const sudah = dibaca.has(notifKey(n));
+          const [label, kelas] = JENIS_PENGINGAT[n.jenis] || JENIS_PENGINGAT.tanpa_pembaruan;
+          const href = typeof n.href === "string" && n.href.startsWith("/") && !n.href.startsWith("//")
+            ? n.href
+            : "/proyek.html?id=" + n.project_id;
+          const a = h("a", { class: "np-item" + (sudah ? " is-read" : ""), href },
+            h("span", { class: ("badge " + kelas).trim() }, label),
+            h("span", { class: "np-text" }, n.pesan));
+          a.addEventListener("click", () => {
+            tandaiNotifDibaca(user.id, [n]);
+            npSinkron();
+            npAtur(false);
+          });
+          return a;
+        }));
+      }
+      function npAtur(b) {
+        if (b === npTerbuka()) return;
+        belEl.setAttribute("aria-expanded", String(b));
+        aturMelayang(panelNotif, b);
+        if (!b) return;
+        aturAkun(false);
+        npPesan("Memuat pengingat...");
+        npTutup.focus();
+        dashboard()
+          .then((d) => {
+            dataNotif = Array.isArray(d.notifikasi) ? d.notifikasi : [];
+            npGambar();
+            npSinkron();
+          })
+          .catch(() => npPesan("Pengingat gagal dimuat."));
+      }
+      tutupPengingat = () => npAtur(false);
+      belEl.addEventListener("click", () => npAtur(!npTerbuka()));
+      npTutup.addEventListener("click", () => {
+        npAtur(false);
+        belEl.focus();
+      });
+      npSemua.addEventListener("click", () => {
+        tandaiNotifDibaca(user.id, dataNotif);
+        npGambar();
+        npSinkron();
+      });
+      document.addEventListener("click", (e) => {
+        if (npTerbuka() && !e.target.closest(".notif-panel, [aria-controls=\"panelNotif\"]")) npAtur(false);
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && npTerbuka()) {
+          npAtur(false);
+          belEl.focus();
+        }
+      });
     }
 
     // ---------- Command Palette (Ctrl+K / ⌘K) ----------
@@ -892,7 +1008,7 @@
         h("span", {}, h("kbd", {}, "ESC"), " tutup")));
 
     const itemStatis = [];
-    for (const item of navigasi) {
+    for (const item of [...navigasi, ...halamanLain]) {
       if (item.href) {
         itemStatis.push({
           grup: "Halaman",
@@ -1267,9 +1383,12 @@
       }
     }
     function aturAkun(b) {
-      if (b) posisikanAkun();
+      if (b) {
+        tutupPengingat();
+        posisikanAkun();
+      }
       tombolAkun.setAttribute("aria-expanded", String(b));
-      panelAkun.hidden = !b;
+      aturMelayang(panelAkun, b);
     }
     tombolAkun.addEventListener("click", () => aturAkun(!akunTerbuka()));
     panelAkun.addEventListener("click", (e) => {
@@ -1336,7 +1455,7 @@
     const mobBottomNav = h("nav", { class: "mob-bottom-nav", "aria-label": "Navigasi cepat mobile" }, ...mobItems);
 
     sinkron();
-    return { sidebar, appbar, scrim, searchScrim, mobBottomNav, akunMenu: panelAkun };
+    return { sidebar, appbar, scrim, searchScrim, mobBottomNav, akunMenu: panelAkun, notifPanel: panelNotif };
   }
 
   async function ambilMe() {
@@ -1497,9 +1616,9 @@
     activeUserId = user.id;
     activeUserObj = user;
     document.body.classList.add("app-shell");
-    const { sidebar, appbar, scrim, searchScrim, mobBottomNav, akunMenu } = buat(user, aktif, konteks, peranNavigasi);
+    const { sidebar, appbar, scrim, searchScrim, mobBottomNav, akunMenu, notifPanel } = buat(user, aktif, konteks, peranNavigasi);
     wadahAsli = wadah;
-    shellNodes = [sidebar, appbar, scrim, searchScrim, mobBottomNav, akunMenu].filter(Boolean);
+    shellNodes = [sidebar, appbar, scrim, searchScrim, mobBottomNav, akunMenu, notifPanel].filter(Boolean);
     wadah.replaceWith(...shellNodes);
     pasangWipeNavigasi();
     jalankanRevealWipe();

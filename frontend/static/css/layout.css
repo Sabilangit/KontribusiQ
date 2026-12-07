@@ -13,7 +13,7 @@ body.no-scroll { overflow: hidden; }
 body.app-shell.sidebar-collapsed { grid-template-columns: 4.5rem minmax(0, 1fr); }
 .app-shell > main.page {
   grid-column: 2; grid-row: 2; min-width: 0;
-  width: auto; max-width: 84rem; margin: 0;
+  width: 100%; max-width: 84rem; margin: 0 auto;
   padding: var(--s-5) var(--s-6) var(--s-8);
 }
 
@@ -142,14 +142,46 @@ button.side-user { width: 100%; font: inherit; text-align: left; cursor: pointer
 .side-menu .menu-sep { margin-block: 4px; }
 .menu-item[hidden] { display: none; }
 /* Animasi buka: muncul dari sisi sidebar (desktop) atau naik dari tombol (laci HP). */
-.side-menu:not([hidden]) { animation: menu-akun-masuk 180ms var(--ease-fluid) both; }
+.side-menu[data-state="open"] { animation: menu-akun-masuk 180ms var(--ease-fluid) both; }
+.side-menu[data-state="closing"] { animation: menu-akun-keluar 140ms var(--ease-fluid) both; pointer-events: none; }
+@keyframes menu-akun-keluar { to { opacity: 0; transform: translateX(-8px) scale(0.97); } }
 @keyframes menu-akun-masuk { from { opacity: 0; transform: translateX(-8px) scale(0.97); } }
 @media (max-width: 1023px) {
   .side-menu { width: auto; transform-origin: center bottom; }
-  .side-menu:not([hidden]) { animation-name: menu-akun-masuk-atas; }
+  .side-menu[data-state="open"] { animation-name: menu-akun-masuk-atas; }
+  .side-menu[data-state="closing"] { animation-name: menu-akun-keluar-atas; }
 }
 @keyframes menu-akun-masuk-atas { from { opacity: 0; transform: translateY(8px) scale(0.97); } }
-@media (prefers-reduced-motion: reduce) { .side-menu:not([hidden]) { animation: none; } }
+@keyframes menu-akun-keluar-atas { to { opacity: 0; transform: translateY(8px) scale(0.97); } }
+@media (prefers-reduced-motion: reduce) { .side-menu[data-state], .notif-panel[data-state] { animation: none; } }
+
+/* ---------- Panel pengingat (geser dari kanan, menimpa konten) ---------- */
+.notif-panel {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 90;
+  display: flex; flex-direction: column; width: min(24rem, 100vw);
+  background: var(--surface); border-left: 1px solid var(--border); box-shadow: var(--shadow-pop);
+  transform: translateX(100%);
+}
+.notif-panel[hidden] { display: none; }
+.notif-panel[data-state="open"] { animation: notif-masuk 260ms var(--ease-fluid) both; }
+.notif-panel[data-state="closing"] { animation: notif-keluar 200ms var(--ease-fluid) both; pointer-events: none; }
+@keyframes notif-masuk { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes notif-keluar { from { transform: none; } to { transform: translateX(100%); } }
+.np-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); min-height: 4.25rem; padding: 0 var(--s-4); border-bottom: 1px solid var(--border); }
+.np-head strong { font-size: var(--fs-md, 1rem); }
+.np-head-aksi { display: flex; align-items: center; gap: var(--s-1); }
+.np-list { flex: 1; overflow-y: auto; padding: var(--s-2); }
+.np-item {
+  display: grid; justify-items: start; gap: 6px; padding: var(--s-3); border-radius: var(--r-control);
+  color: var(--text); text-decoration: none;
+}
+.np-item + .np-item { margin-top: 2px; }
+.np-item:hover { background: var(--surface-sunken); }
+.np-item.is-read { opacity: 0.6; }
+.np-text { font-size: var(--fs-sm); line-height: 1.45; }
+.np-kosong { margin: 0; padding: var(--s-6) var(--s-4); text-align: center; font-size: var(--fs-sm); color: var(--text-2); }
+.np-foot { padding: var(--s-3) var(--s-4); border-top: 1px solid var(--border); }
+.np-foot .btn { width: 100%; justify-content: center; }
 .side-menu .menu-info .avatar { flex-shrink: 0; }
 .side-menu .menu-info span { display: block; }
 .side-user .avatar { flex-shrink: 0; }
@@ -290,7 +322,7 @@ body.sidebar-collapsed .side-user > div {
   .app-shell { grid-template-columns: minmax(0, 1fr); }
   body.app-shell.sidebar-collapsed { grid-template-columns: minmax(0, 1fr); }
   .sidebar {
-    position: fixed; top: 0; bottom: 0; left: 0; height: auto;
+    position: fixed; top: 0; bottom: 0; left: 0; align-self: stretch; height: 100vh; height: 100dvh;
     width: min(18rem, 85vw); box-shadow: var(--shadow-pop);
     transform: translateX(-100%);
     transition: transform 320ms var(--ease-fluid);
