@@ -9,9 +9,9 @@
       </div>
       <div class="head-actions">
         <button class="btn btn-secondary" id="btnGabungKode" type="button">Gabung via kode</button>
-        <a class="btn btn-primary" href="/dashboard.html#proyek-baru">
+        <button class="btn btn-primary" id="btnProyekBaru" type="button">
           <svg class="icon" aria-hidden="true"><use href="icons.svg#plus"/></svg>Proyek baru
-        </a>
+        </button>
       </div>
     </div>
 

@@ -97,7 +97,8 @@ export default async function jalankan() {
     tombolPil.forEach(([k, b]) => b.setAttribute("aria-pressed", String(state.peran === k)));
 
     if (!semua.length) {
-      const buat = el("a", { class: "btn btn-primary btn-sm", href: "/dashboard.html#proyek-baru" }, UI.ikon("plus"), "Buat proyek pertama");
+      const buat = el("button", { class: "btn btn-primary btn-sm", type: "button" }, UI.ikon("plus"), "Buat proyek pertama");
+      buat.addEventListener("click", bukaDialogProyek);
       daftar.replaceChildren(kosong("folder", "Belum ada proyek. Buat proyek pertamamu untuk mulai mencatat tugas.", buat));
       hasil.textContent = "";
       return;
@@ -171,77 +172,22 @@ export default async function jalankan() {
     }
   }
 
-  const dlgGabung = $("dlgGabungKode");
-  const formGabung = $("formGabungKode");
-  const inputKode = $("inputKodeGabung");
-  const pesanGabung = $("pesanGabungKode");
   const btnGabung = $("btnGabungKode");
-  const btnTutupGabung = $("tutupGabungKode");
-  const btnBatalGabung = $("batalGabungKode");
+  const btnProyekBaru = $("btnProyekBaru");
 
-  if (dlgGabung && formGabung && btnGabung) {
-    UI.pasangDialog(dlgGabung);
+  function bukaDialogProyek() {
+    window.dispatchEvent(new Event("kontribusiq:buka-dialog-proyek"));
+  }
 
-    function bukaDialogGabung(prefill = "") {
-      UI.bersihkanGalat(formGabung);
-      pesanGabung.replaceChildren();
-      formGabung.reset();
-      if (prefill && inputKode) {
-        inputKode.value = String(prefill).trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
-      }
-      dlgGabung.showModal();
-      if (inputKode) inputKode.focus();
-    }
+  if (btnProyekBaru) btnProyekBaru.addEventListener("click", bukaDialogProyek);
+  if (btnGabung) btnGabung.addEventListener("click", () => window.dispatchEvent(new Event("kontribusiq:buka-dialog-gabung")));
+  window.addEventListener("kontribusiq:proyek-dibuat", () => muat(true));
+  window.addEventListener("kontribusiq:proyek-digabung", () => muat(true));
 
-    function tutupDialogGabung() {
-      UI.bersihkanGalat(formGabung);
-      pesanGabung.replaceChildren();
-      if (dlgGabung.open) dlgGabung.close();
-    }
-
-    btnGabung.addEventListener("click", () => bukaDialogGabung());
-    if (btnTutupGabung) btnTutupGabung.addEventListener("click", tutupDialogGabung);
-    if (btnBatalGabung) btnBatalGabung.addEventListener("click", tutupDialogGabung);
-
-    formGabung.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      UI.bersihkanGalat(formGabung);
-      pesanGabung.replaceChildren();
-
-      const kode = (inputKode ? inputKode.value : "").trim().toUpperCase().replace(/[\s-]+/g, "");
-      if (!/^[A-Z0-9]{6}$/.test(kode)) {
-        UI.tampilGalat(formGabung, { kode: "Kode undangan harus 6 karakter huruf atau angka." });
-        return;
-      }
-
-      const tombol = formGabung.querySelector("button[type=submit]");
-      UI.sibuk(tombol, true);
-      try {
-        const res = await api("/api/projects/join", { method: "POST", body: { kode } });
-        if (typeof Topbar.hapusCacheSesi === "function") Topbar.hapusCacheSesi();
-        tutupDialogGabung();
-        UI.toast(res.message || "Berhasil bergabung ke proyek.", "success");
-        if (res && res.project && res.project.id) {
-          setTimeout(() => {
-            location.href = `/proyek.html?id=${encodeURIComponent(String(res.project.id))}`;
-          }, 450);
-        } else {
-          muat(true);
-        }
-      } catch (err) {
-        pesanGabung.replaceChildren(
-          el("div", { class: "alert alert-error" }, UI.ikon("alert-circle"), el("p", {}, err.message))
-        );
-      } finally {
-        UI.sibuk(tombol, false);
-      }
-    });
-
-    const kodeParam = params.get("kode");
-    if (kodeParam || params.get("gabung") === "1") {
-      bukaDialogGabung(kodeParam || "");
-      history.replaceState({}, "", "/proyek-saya.html");
-    }
+  const kodeParam = params.get("kode");
+  if (kodeParam || params.get("gabung") === "1") {
+    window.dispatchEvent(new CustomEvent("kontribusiq:buka-dialog-gabung", { detail: { code: kodeParam || "" } }));
+    history.replaceState({}, "", "/proyek-saya.html");
   }
 
   muat();

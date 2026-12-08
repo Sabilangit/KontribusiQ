@@ -209,6 +209,15 @@
     return item.data;
   }
 
+  function hapusCacheDashboard() {
+    cacheDash = null;
+    try {
+      sessionStorage.removeItem(DASH_KEY);
+    } catch {
+      // Abaikan bila storage tidak tersedia.
+    }
+  }
+
   function h(tag, attrs = {}, ...anak) {
     const e = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs)) {
@@ -1035,9 +1044,16 @@
         {
           grup: "Aksi cepat",
           label: "Buat proyek baru",
-          detail: "Buka formulir proyek baru di Dashboard",
+          detail: "Buka formulir proyek baru",
           ikon: "plus",
-          href: "/dashboard.html#proyek-baru",
+          aksi: () => window.dispatchEvent(new CustomEvent("kontribusiq:buka-dialog-proyek")),
+        },
+        {
+          grup: "Aksi cepat",
+          label: "Gabung proyek via kode",
+          detail: "Masukkan kode undangan 6 karakter",
+          ikon: "users",
+          aksi: () => window.dispatchEvent(new CustomEvent("kontribusiq:buka-dialog-gabung")),
         },
         {
           grup: "Aksi cepat",
@@ -1247,7 +1263,6 @@
       h("div", {}, h("strong", {}, user.nama), h("span", { class: "peran" }, labelPeran)));
     sidebarBottom.append(tombolAkun);
     const keluarMenu = h("button", { class: "menu-item", type: "button" }, UI.ikon("log-out"), "Keluar");
-    const profilMenu = h("a", { class: "menu-item", href: "/profil.html" }, UI.ikon("user"), "Profil Saya");
     const passwordMenu = h("a", { class: "menu-item", href: "/profil.html#password" }, UI.ikon("settings"), "Pengaturan Akun");
     const panduanLengkapMenu = h("a", { class: "menu-item", href: "/panduan.html" }, UI.ikon("book-open"), "Panduan Lengkap");
     const panduanMenu = h("button", { class: "menu-item", type: "button" }, UI.ikon("info"), "Tur Singkat");
@@ -1321,7 +1336,6 @@
         h("div", {}, h("strong", {}, user.nama), h("span", {}, user.email || labelPeran))),
       panelTampilan,
       h("hr", { class: "menu-sep" }),
-      profilMenu,
       passwordMenu,
       panduanLengkapMenu,
       panduanMenu,
@@ -1688,5 +1702,5 @@
     return { ...user, peranNavigasi };
   }
 
-  window.Topbar = { pasang, setKonteks, setPengingat, setAvatar, notifKey, hitungBelumDibaca, dashboard, dashboardCache, hapusCacheSesi, bukaFeedback: bukaDialogFeedback, lepas };
+  window.Topbar = { pasang, setKonteks, setPengingat, setAvatar, notifKey, hitungBelumDibaca, dashboard, dashboardCache, hapusCacheDashboard, hapusCacheSesi, bukaFeedback: bukaDialogFeedback, lepas };
 })();

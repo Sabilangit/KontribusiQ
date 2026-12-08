@@ -1,4 +1,4 @@
-/* Komponen kecil bersama untuk halaman daftar */
+/* Komponen UI kecil bersama halaman aplikasi */
 window.K = (() => {
   const LABEL_PERAN = { ketua: "Ketua", anggota: "Anggota" };
   const STATUS_TUGAS = {
@@ -20,7 +20,7 @@ window.K = (() => {
       ? new Date(s + "T00:00:00Z").toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" })
       : "Tanpa deadline";
 
-  function progres(persen, nama) {
+  function progres(persen, nama, satuan = "%") {
     const p = Math.max(0, Math.min(100, Number(persen) || 0));
     const fill = el("span", { class: "progress-fill" + (p >= 100 ? " done" : "") });
     fill.style.width = p + "%";
@@ -29,7 +29,7 @@ window.K = (() => {
         class: "progress-track", role: "progressbar", "aria-label": "Progres " + nama,
         "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(p),
       }, fill),
-      el("span", { class: "progress-val" }, p + "%"));
+      el("span", { class: "progress-val" }, p + satuan));
   }
 
   function skeleton(jumlah) {

@@ -10,6 +10,7 @@ export default async function jalankan() {
   const statusMuat = $("statusMuat");
   const dashOnboarding = $("dashOnboarding");
   const btnOnboardProyek = $("btnOnboardProyek");
+  const btnOnboardGabungKode = $("btnOnboardGabungKode");
   const kpis = $("kpis");
   const dashCols = $("dashCols");
   const filterFokus = $("filterFokus");
@@ -20,9 +21,7 @@ export default async function jalankan() {
   const daftarProyek = $("daftarProyek");
   const btnProyekBaru = $("btnProyekBaru");
   const btnGabungKodeDash = $("btnGabungKodeDash");
-  const dlg = $("dlgProyek");
-  const formProyek = $("formProyek");
-  const pesanProyek = $("pesanProyek");
+  const { JENIS_NOTIF, badge, tgl, progres, skeleton, kosong, alertGalat } = K;
 
   const BATAS_FOKUS = 6;
   const BATAS_PROYEK = 4;
@@ -32,17 +31,6 @@ export default async function jalankan() {
     sedang_dikerjakan: { label: "Sedang dikerjakan", kelas: "badge-info" },
     selesai: { label: "Selesai", kelas: "badge-success" },
   };
-  const JENIS_NOTIF = {
-    terlambat: { label: "Terlambat", kelas: "badge-error", ikon: "alert-triangle" },
-    segera: { label: "Segera", kelas: "badge-warning", ikon: "clock" },
-    tanpa_pembaruan: { label: "Perlu update", kelas: "", ikon: "info" },
-  };
-  const PETA_GALAT_PROYEK = {
-    "Nama proyek wajib diisi.": "nama",
-    "Nama proyek maksimal 100 karakter.": "nama",
-    "Deadline harus berformat YYYY-MM-DD.": "deadline",
-  };
-
   // ---------- Judul halaman ----------
   const namaDepan = String(user.nama || "Teman").trim().split(/\s+/)[0];
   const jam = new Date().getHours();
@@ -52,42 +40,7 @@ export default async function jalankan() {
   if (btnProyekBaru) btnProyekBaru.hidden = false;
   if (btnGabungKodeDash) btnGabungKodeDash.hidden = false;
 
-  // ---------- Komponen kecil ----------
-  const badge = (label, kelas, namaIkon) =>
-    el("span", { class: ("badge " + (kelas || "")).trim() }, namaIkon ? UI.ikon(namaIkon) : null, label);
-
-  const tgl = (s) =>
-    s
-      ? new Date(s + "T00:00:00Z").toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" })
-      : "Tanpa deadline";
-
-  function progres(persen, nama) {
-    const p = Math.max(0, Math.min(100, Number(persen) || 0));
-    const fill = el("span", { class: "progress-fill" + (p >= 100 ? " done" : "") });
-    fill.style.width = p + "%";
-    return el("div", { class: "progress" },
-      el("div", {
-        class: "progress-track", role: "progressbar", "aria-label": "Progres " + nama,
-        "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(p),
-      }, fill),
-      el("span", { class: "progress-val" }, p + "%"));
-  }
-
-  function skeleton(jumlah) {
-    return el("div", { class: "skeleton-list", "aria-hidden": "true" },
-      ...Array.from({ length: jumlah }, () => el("span", { class: "skeleton" })));
-  }
-
-  function kosong(namaIkon, teks, aksi) {
-    return el("div", { class: "empty" }, UI.ikon(namaIkon), el("p", {}, teks), aksi || null);
-  }
-
-  function tampilAlert(wadah, teks, aksi) {
-    const kotak = el("div", { class: "alert alert-error" }, UI.ikon("alert-circle"), el("p", {}, teks));
-    if (aksi) kotak.append(aksi);
-    wadah.replaceChildren(kotak);
-  }
-
+  // ---------- Komponen kecil halaman ----------
   function isiLipat(wadah, items, buatBaris, batas = BATAS_FOKUS) {
     let terbuka = false;
     function gambar() {
@@ -399,7 +352,7 @@ export default async function jalankan() {
     const daftar = Array.isArray(proyek) ? proyek : [];
     if (!daftar.length) {
       const aksi = el("button", { type: "button", class: "btn btn-primary btn-sm" }, UI.ikon("plus"), "Buat proyek pertama");
-      aksi.addEventListener("click", bukaDialog);
+      aksi.addEventListener("click", () => window.dispatchEvent(new Event("kontribusiq:buka-dialog-proyek")));
       daftarProyek.replaceChildren(
         kosong("folder", "Belum ada proyek kelompok.", aksi));
       return;
@@ -490,7 +443,7 @@ export default async function jalankan() {
         tampilMuat();
         muat(true);
       });
-      tampilAlert(statusMuat, "Dashboard gagal dimuat: " + e.message, ulang);
+      statusMuat.replaceChildren(alertGalat("Dashboard gagal dimuat: " + e.message, ulang));
       kpis.replaceChildren();
       daftarTugasSaya.replaceChildren();
       daftarPerhatian.replaceChildren();
@@ -499,69 +452,22 @@ export default async function jalankan() {
     }
   }
 
-  // ---------- Dialog proyek baru ----------
-  async function muatOpsiMataKuliah() {
-    const select = $("proyekCourse");
-    if (!select) return;
-    try {
-      const { courses } = await api("/api/projects/courses");
-      select.replaceChildren(
-        el("option", { value: "" }, "Belum dipilih"),
-        ...courses.map((c) => el("option", { value: String(c.id) }, `${c.kode} — ${c.nama}`))
-      );
-    } catch {
-      // Tetap biarkan pilihan default bila daftar mata kuliah gagal dimuat.
-    }
-  }
-
-  function bukaDialog() {
-    formProyek.reset();
-    UI.bersihkanGalat(formProyek);
-    pesanProyek.replaceChildren();
-    muatOpsiMataKuliah();
-    dlg.showModal();
-    formProyek.elements.nama.focus();
-  }
-
-  UI.pasangDialog(dlg);
-  if (btnProyekBaru) btnProyekBaru.addEventListener("click", bukaDialog);
-  if (btnOnboardProyek) btnOnboardProyek.addEventListener("click", bukaDialog);
-  $("batalProyek").addEventListener("click", () => dlg.close());
-  $("tutupProyek").addEventListener("click", () => dlg.close());
-
-  formProyek.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    UI.bersihkanGalat(formProyek);
-    pesanProyek.replaceChildren();
-
-    const data = Object.fromEntries(new FormData(formProyek));
-    if (!data.nama.trim()) {
-      UI.tampilGalat(formProyek, { nama: "Nama proyek wajib diisi." });
+  // ---------- Dialog proyek dan gabung bersama ----------
+  const bukaDialogProyek = () => window.dispatchEvent(new Event("kontribusiq:buka-dialog-proyek"));
+  const bukaDialogGabung = () => window.dispatchEvent(new Event("kontribusiq:buka-dialog-gabung"));
+  if (btnProyekBaru) btnProyekBaru.addEventListener("click", bukaDialogProyek);
+  if (btnOnboardProyek) btnOnboardProyek.addEventListener("click", bukaDialogProyek);
+  if (btnGabungKodeDash) btnGabungKodeDash.addEventListener("click", bukaDialogGabung);
+  if (btnOnboardGabungKode) btnOnboardGabungKode.addEventListener("click", bukaDialogGabung);
+  window.addEventListener("kontribusiq:proyek-digabung", () => muat(true));
+  window.addEventListener("kontribusiq:proyek-dibuat", () => {
+    if (user.role === "mahasiswa" && user.peranNavigasi !== "ketua") {
+      setTimeout(() => location.reload(), 600);
       return;
     }
-
-    const kirim = formProyek.querySelector("button[type=submit]");
-    UI.sibuk(kirim, true);
-    try {
-      const hasil = await api("/api/projects", { method: "POST", body: data });
-      dlg.close();
-      formProyek.reset();
-      UI.toast(`Proyek "${hasil.project.nama}" berhasil dibuat.`, "success");
-      if (user.role === "mahasiswa" && user.peranNavigasi !== "ketua") {
-        setTimeout(() => location.reload(), 600);
-        return;
-      }
-      await muat(true);
-    } catch (err) {
-      const kolom = PETA_GALAT_PROYEK[err.message];
-      if (kolom) UI.tampilGalat(formProyek, { [kolom]: err.message });
-      else tampilAlert(pesanProyek, err.message);
-    } finally {
-      UI.sibuk(kirim, false);
-    }
+    muat(true);
   });
-
-  if (location.hash === "#proyek-baru") bukaDialog();
+  if (location.hash === "#proyek-baru") bukaDialogProyek();
 
   if (!Topbar.dashboardCache || !Topbar.dashboardCache()) tampilMuat();
   muat();

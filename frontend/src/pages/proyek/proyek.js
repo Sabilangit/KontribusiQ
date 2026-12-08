@@ -5,35 +5,7 @@ export default async function jalankan() {
 
 // Komponen bersama (juga dipakai proyek-laporan.js). Dibuat sebelum await pertama.
 window.Proyek = (() => {
-  const badge = (label, kelas, namaIkon) =>
-    el("span", { class: ("badge " + (kelas || "")).trim() }, namaIkon ? UI.ikon(namaIkon) : null, label);
-
-  function progres(persen, nama, satuan = "%") {
-    const p = Math.max(0, Math.min(100, Number(persen) || 0));
-    const fill = el("span", { class: "progress-fill" + (p >= 100 ? " done" : "") });
-    fill.style.width = p + "%";
-    return el("div", { class: "progress" },
-      el("div", {
-        class: "progress-track", role: "progressbar", "aria-label": "Progres " + nama,
-        "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(p),
-      }, fill),
-      el("span", { class: "progress-val" }, p + satuan));
-  }
-
-  function skeleton(jumlah) {
-    return el("div", { class: "skeleton-list", "aria-hidden": "true" },
-      ...Array.from({ length: jumlah }, () => el("span", { class: "skeleton" })));
-  }
-
-  function kosong(namaIkon, teks, aksi) {
-    return el("div", { class: "empty" }, UI.ikon(namaIkon), el("p", {}, teks), aksi || null);
-  }
-
-  function alertGalat(teks, aksi) {
-    const k = el("div", { class: "alert alert-error" }, UI.ikon("alert-circle"), el("p", {}, teks));
-    if (aksi) k.append(aksi);
-    return k;
-  }
+  const { badge, progres, skeleton, kosong, alertGalat } = K;
 
   function formatWaktu(s) {
     return new Date(s.replace(" ", "T") + "Z").toLocaleString("id-ID");

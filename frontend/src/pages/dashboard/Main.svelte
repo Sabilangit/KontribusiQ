@@ -5,7 +5,7 @@
         <p class="dash-lead" id="sapaan"></p>
       </div>
       <div class="dash-head-actions">
-        <a class="btn btn-secondary" id="btnGabungKodeDash" href="/proyek-saya.html?gabung=1" hidden>Gabung kode</a>
+        <button class="btn btn-secondary" id="btnGabungKodeDash" type="button" hidden>Gabung kode</button>
         <button class="btn btn-primary" id="btnProyekBaru" type="button" hidden>
           <svg class="icon" aria-hidden="true"><use href="icons.svg#plus"/></svg>Proyek baru
         </button>
@@ -26,11 +26,11 @@
           <strong>Buat Proyek Kelompok</strong>
           <span>Jadi ketua, undang teman lewat kode 6 karakter, dan bagi tugas berbobot.</span>
         </button>
-        <a class="onboard-item" href="/proyek-saya.html?gabung=1">
+        <button class="onboard-item" id="btnOnboardGabungKode" type="button">
           <span class="onboard-ico" aria-hidden="true"><svg class="icon"><use href="icons.svg#users"/></svg></span>
           <strong>Gabung via Kode Undangan</strong>
           <span>Masukkan kode 6 karakter dari ketua kelompok untuk langsung bergabung.</span>
-        </a>
+        </button>
         <a class="onboard-item" href="/tugas-individu.html?action=add">
           <span class="onboard-ico" aria-hidden="true"><svg class="icon"><use href="icons.svg#check-square"/></svg></span>
           <strong>Catat Tugas Individu</strong>
