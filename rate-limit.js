@@ -334,6 +334,13 @@ function createAppLimiters({ store, failClosed = true } = {}) {
       keyGenerator: userOrIpKey,
       ...opts,
     }),
+    projectListUser: createRateLimiter({
+      name: "project_list",
+      windowMs: 60 * 1000,
+      max: 60,
+      keyGenerator: userOrIpKey,
+      ...opts,
+    }),
     reportViewUser: createRateLimiter({
       name: "report_view",
       windowMs: 5 * 60 * 1000,

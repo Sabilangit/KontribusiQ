@@ -5,6 +5,16 @@ async function getProjectAccess(projectId, user, deps = store) {
   const validateId = typeof deps.validId === "function" ? deps.validId : store.validId;
   const id = validateId(projectId);
   if (!id) return null;
+
+  if (user.role === "mahasiswa") {
+    const [project, anggota] = await Promise.all([
+      deps.get("projects", id),
+      deps.getMember(id, user.id),
+    ]);
+    if (!project || !anggota) return null;
+    return { project, peranProyek: anggota.peran_proyek };
+  }
+
   const project = await deps.get("projects", id);
   if (!project) return null;
 
@@ -18,13 +28,10 @@ async function getProjectAccess(projectId, user, deps = store) {
     }
     const course = await deps.get("courses", project.course_id);
     if (!course || course.dosen_id !== user.id) return null;
-    return { project, peranProyek: null };
+    return { project, peranProyek: null, course };
   }
 
-  if (user.role !== "mahasiswa") return null;
-  const anggota = await deps.getMember(id, user.id);
-  if (!anggota) return null;
-  return { project, peranProyek: anggota.peran_proyek };
+  return null;
 }
 
 async function getAccessibleProjects(user, deps = store) {

@@ -78,6 +78,7 @@ function createRouter({
   getMany = store.getMany,
   list = store.list,
   listIn = store.listIn,
+  collection,
   validId = store.validId,
   getMember = store.getMember,
   todayDate = store.todayDate,
@@ -86,7 +87,8 @@ function createRouter({
   requireLogin = createRequireLogin({ get }),
   limiters = createAppLimiters(),
 } = {}) {
-  const deps = { get, getMany, list, listIn, validId, getMember };
+  const effectiveCollection = collection !== undefined ? collection : list === store.list ? store.collection : undefined;
+  const deps = { get, getMany, list, listIn, collection: effectiveCollection, validId, getMember };
   const router = express.Router();
   router.use(requireLogin);
 
@@ -94,18 +96,23 @@ function createRouter({
     const user = req.user;
     const lihatSemua = user.role === "dosen" || user.role === "admin";
     const hariIni = todayDate();
+    const rawIndividualTasksPromise =
+      user.role === "mahasiswa"
+        ? list("individual_tasks", [["user_id", "==", user.id]])
+        : Promise.resolve([]);
+    const notifDataPromise =
+      !lihatSemua || user.role === "dosen"
+        ? loadUserNotificationData(user.id, deps)
+        : Promise.resolve({ readKeys: [], events: [] });
+
     const projects = await getAccessibleProjects(user, deps);
     const projectIds = projects.map((p) => p.id);
 
     const [allMemberships, projectTasks, rawIndividualTasks, notifData] = await Promise.all([
       projectIds.length ? listIn("project_members", "project_id", projectIds) : Promise.resolve([]),
       projectIds.length ? listIn("tasks", "project_id", projectIds) : Promise.resolve([]),
-      user.role === "mahasiswa"
-        ? list("individual_tasks", [["user_id", "==", user.id]])
-        : Promise.resolve([]),
-      !lihatSemua || user.role === "dosen"
-        ? loadUserNotificationData(user.id, deps)
-        : Promise.resolve({ readKeys: [], events: [] }),
+      rawIndividualTasksPromise,
+      notifDataPromise,
     ]);
 
     const jumlahAnggota = new Map();
@@ -116,10 +123,12 @@ function createRouter({
     const legacyTaskIds = projectTasks
       .filter((t) => typeof t.persen !== "number" || t.aktivitas_terakhir === undefined)
       .map((t) => t.id);
+    const otherPicIds = projectTasks.map((t) => t.pic_id).filter((picId) => picId !== user.id);
     const [allLogs, userMap] = await Promise.all([
       legacyTaskIds.length ? listIn("progress_logs", "task_id", legacyTaskIds) : Promise.resolve([]),
-      getMany("users", projectTasks.map((t) => t.pic_id)),
+      otherPicIds.length ? getMany("users", otherPicIds) : Promise.resolve(new Map()),
     ]);
+    userMap.set(user.id, user);
 
     const latestLogByTask = new Map();
     for (const log of allLogs) {

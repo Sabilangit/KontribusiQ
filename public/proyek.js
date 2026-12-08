@@ -51,12 +51,19 @@ window.Proyek = (() => {
 (async () => {
   const P = window.Proyek;
   const { badge, progres, skeleton, kosong, alertGalat, formatWaktu } = P.komponen;
+  const $ = (i) => document.getElementById(i);
+  const params = new URLSearchParams(location.search);
+  const rawId = params.get("id");
+  const id = rawId && /^[1-9]\d*$/.test(rawId) ? Number(rawId) : null;
+  const statusMuat = $("statusMuat");
+  if (id && statusMuat) statusMuat.replaceChildren(skeleton(4));
+  let initialLoadPromise = id
+    ? Promise.all([api("/api/projects/" + id), api("/api/projects/" + id + "/tasks")])
+        .then((data) => ({ ok: true, data }))
+        .catch((error) => ({ ok: false, error }))
+    : null;
   const user = await Topbar.pasang({ aktif: "proyek" });
 
-  const $ = (i) => document.getElementById(i);
-  const rawId = new URLSearchParams(location.search).get("id");
-  const id = rawId && /^[1-9]\d*$/.test(rawId) ? Number(rawId) : null;
-  const params = new URLSearchParams(location.search);
   const rawTaskParam = params.get("task");
   const focusTaskId = rawTaskParam && /^[1-9]\d*$/.test(rawTaskParam) ? Number(rawTaskParam) : null;
   const action = ["progress", "logs", "resources", "history", "invite", "add-task"].includes(params.get("action"))
@@ -65,7 +72,6 @@ window.Proyek = (() => {
   let filterTugas = ["belum_dimulai", "sedang_dikerjakan", "selesai", "terlambat"].includes(params.get("filter"))
     ? params.get("filter")
     : "semua";
-  const statusMuat = $("statusMuat");
   const projHead = $("projHead");
   const tabsWrap = $("tabsWrap");
   const tablist = $("tablist");
@@ -1824,10 +1830,19 @@ window.Proyek = (() => {
 
   // ---------- Muat data ----------
   async function muatUtama() {
-    const [{ project, anggota }, { tugas }] = await Promise.all([
-      api("/api/projects/" + id),
-      api("/api/projects/" + id + "/tasks"),
-    ]);
+    let hasil;
+    if (initialLoadPromise) {
+      const prefetched = await initialLoadPromise;
+      initialLoadPromise = null;
+      if (!prefetched.ok) throw prefetched.error;
+      hasil = prefetched.data;
+    } else {
+      hasil = await Promise.all([
+        api("/api/projects/" + id),
+        api("/api/projects/" + id + "/tasks"),
+      ]);
+    }
+    const [{ project, anggota }, { tugas }] = hasil;
     ctx.project = project;
     ctx.anggota = anggota;
     ctx.tugas = tugas;
@@ -3504,6 +3519,7 @@ window.Proyek = (() => {
     }
     try {
       await muatUtama();
+      statusMuat.replaceChildren();
       lastSyncAt = Date.now();
     } catch (e) {
       const ulang = el("button", { type: "button", class: "btn btn-secondary btn-sm" }, "Coba lagi");

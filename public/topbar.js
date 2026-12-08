@@ -1562,9 +1562,14 @@
       setPengingat(notifCount);
     }
     if (peranNavigasi === "mahasiswa" || peranNavigasi === "ketua" || user.role === "dosen") {
-      dashboard().then((d) => setPengingat(hitungBelumDibaca(d.notifikasi, user.id))).catch((error) => {
-        console.error("Pengingat gagal dimuat.", error);
-      });
+      const dashCached = dashboardCache();
+      if (dashCached && Array.isArray(dashCached.notifikasi)) {
+        setPengingat(hitungBelumDibaca(dashCached.notifikasi, user.id));
+      } else {
+        dashboard().then((d) => setPengingat(hitungBelumDibaca(d.notifikasi, user.id))).catch((error) => {
+          console.error("Pengingat gagal dimuat.", error);
+        });
+      }
     }
   }
 

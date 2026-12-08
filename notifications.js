@@ -153,13 +153,16 @@ async function recordNotificationEvent(
   return created;
 }
 
+const MISSING_INDEX_COOLDOWN_MS = 5 * 60 * 1000;
+const notifIndexSkipUntil = new WeakMap();
+
 async function loadUserNotificationData(userId, deps = store) {
   const getFn = deps && typeof deps.get === "function" ? deps.get : null;
   const listFn = deps && typeof deps.list === "function" ? deps.list : null;
   const colFn = deps && typeof deps.collection === "function" ? deps.collection : null;
 
   async function loadEvents() {
-    if (colFn) {
+    if (colFn && (notifIndexSkipUntil.get(colFn) || 0) <= Date.now()) {
       try {
         const snap = await colFn("notification_events")
           .where("user_id", "==", userId)
@@ -167,7 +170,10 @@ async function loadUserNotificationData(userId, deps = store) {
           .limit(MAX_EVENTS_PER_USER_LIST)
           .get();
         return snap.docs.map((d) => d.data());
-      } catch {
+      } catch (err) {
+        if (err && (err.code === 9 || err.code === "failed-precondition" || /index/i.test(String(err.message || "")))) {
+          notifIndexSkipUntil.set(colFn, Date.now() + MISSING_INDEX_COOLDOWN_MS);
+        }
         // Fallback jika index belum tersedia di lingkungan pengembangan/mock.
       }
     }

@@ -229,7 +229,7 @@ function createRouter({
     }
   });
 
-  const projectListLimiter = limiters.dashboardUser || ((_req, _res, next) => next());
+  const projectListLimiter = limiters.projectListUser || limiters.dashboardUser || ((_req, _res, next) => next());
   router.get("/", projectListLimiter, async (req, res) => {
     const daftar = await getAccessibleProjects(req.user, deps);
     const projectIds = daftar.map((p) => p.id);
@@ -357,7 +357,11 @@ function createRouter({
 
     const [memberships, course] = await Promise.all([
       list("project_members", [["project_id", "==", akses.project.id]]),
-      akses.project.course_id ? get("courses", akses.project.course_id) : Promise.resolve(null),
+      akses.course
+        ? Promise.resolve(akses.course)
+        : akses.project.course_id
+          ? get("courses", akses.project.course_id)
+          : Promise.resolve(null),
     ]);
     const userMap = await getMany("users", memberships.map((m) => m.user_id));
     const anggota = memberships

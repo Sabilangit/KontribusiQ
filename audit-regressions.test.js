@@ -611,3 +611,90 @@ test("Audit Wave 1-4: SEC-M8 AI XML delimiter sanitization, BUG-H2 timeout late 
   const pubRes = await fetch(`${baseUrl}/public-text`, { headers: { "Accept-Encoding": "gzip" } });
   assert.equal(pubRes.headers.get("content-encoding"), "gzip", "public text still compresses normally");
 });
+
+test("Workspace performance fixes: sin1 region, parallel project access, isolated projectListUser limiter, and missing-index cooldown", async (t) => {
+  const { getProjectAccess } = require("./access");
+  const { loadUserNotificationData } = require("./notifications");
+
+  // 1. vercel.json pins Singapore region (sin1) for low-latency Indonesia/Asia execution
+  const vercelCfg = JSON.parse(fs.readFileSync(path.join(__dirname, "vercel.json"), "utf8"));
+  assert.deepEqual(vercelCfg.regions, ["sin1"]);
+
+  // 2. getProjectAccess runs project + membership lookups concurrently for mahasiswa
+  let inFlight = 0;
+  let maxInFlight = 0;
+  const studentAccess = await getProjectAccess(
+    7,
+    { id: 11, role: "mahasiswa" },
+    {
+      validId: (v) => Number(v),
+      async get(col, id) {
+        inFlight++;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        await new Promise((r) => setTimeout(r, 15));
+        inFlight--;
+        return col === "projects" ? { id, nama: "Proyek A" } : null;
+      },
+      async getMember(pid, uid) {
+        inFlight++;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        await new Promise((r) => setTimeout(r, 15));
+        inFlight--;
+        return { project_id: pid, user_id: uid, peran_proyek: "ketua" };
+      },
+    }
+  );
+  assert.equal(maxInFlight, 2, "mahasiswa project + membership reads should execute in parallel");
+  assert.equal(studentAccess.peranProyek, "ketua");
+
+  // 3. GET /api/projects/:id reuses course from getProjectAccess for dosen (no duplicate course read)
+  const store = createMockStore();
+  const dosen = await store.create("users", { nama: "Bu Dosen", email: "dosen@kampus.ac.id", role: "dosen", status: "aktif" });
+  const course = await store.create("courses", { kode: "IF301", nama: "RPL", dosen_id: dosen.id, aktif: true });
+  const proj = await store.create("projects", { nama: "Web Tim", course_id: course.id, created_by: 99, created_at: store.now() });
+  let courseReads = 0;
+  const countedGet = async (col, id) => {
+    if (col === "courses") courseReads++;
+    return store.get(col, id);
+  };
+  const limiters = createAppLimiters({ store: createMemoryRateLimitStore() });
+  assert.equal(typeof limiters.projectListUser, "function");
+  const app = createMemoryApp((a) => {
+    a.use("/api/projects", projectsRouter.createRouter({ ...store, get: countedGet, requireLogin: makeRequireLogin(store), limiters }));
+  });
+  const baseUrl = await listen(t, app);
+  const projRes = await fetch(`${baseUrl}/api/projects/${proj.id}`, { headers: { "x-user-id": String(dosen.id) } });
+  assert.equal(projRes.status, 200);
+  const projBody = await projRes.json();
+  assert.equal(projBody.project.course_kode, "IF301");
+  assert.equal(courseReads, 1, "dosen GET /api/projects/:id must read courses once");
+
+  // 4. loadUserNotificationData caches missing-index fallback so subsequent calls skip failing indexed query
+  let indexedAttempts = 0;
+  let fallbackAttempts = 0;
+  const fakeCollection = () => ({
+    where() { return this; },
+    orderBy() { return this; },
+    limit() { return this; },
+    async get() {
+      indexedAttempts++;
+      const err = new Error("The query requires an index");
+      err.code = 9;
+      throw err;
+    },
+  });
+  const fakeNotifDeps = {
+    get: async () => ({ read_keys: [] }),
+    collection: fakeCollection,
+    list: async () => {
+      fallbackAttempts++;
+      return [{ id: 1, user_id: 5, jenis: "komentar", pesan: "Halo" }];
+    },
+  };
+  const first = await loadUserNotificationData(5, fakeNotifDeps);
+  const second = await loadUserNotificationData(5, fakeNotifDeps);
+  assert.equal(first.events.length, 1);
+  assert.equal(second.events.length, 1);
+  assert.equal(indexedAttempts, 1, "missing index should only fail once during cooldown");
+  assert.equal(fallbackAttempts, 2);
+});
