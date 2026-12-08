@@ -16,10 +16,7 @@
     { "source": "/namafile.txt", "destination": "/server.js" },
     { "source": "/masuk.htm", "destination": "/server.js" },
     { "source": "/README.md", "destination": "/server.js" },
-    { "source": "/readme.md", "destination": "/server.js" },
-    { "source": "/admin.html", "destination": "/server.js" },
-    { "source": "/mata-kuliah.html", "destination": "/server.js" },
-    { "source": "/hak-akses.html", "destination": "/server.js" }
+    { "source": "/readme.md", "destination": "/server.js" }
   ],
   "headers": [
     {
