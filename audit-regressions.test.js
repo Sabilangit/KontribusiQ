@@ -699,7 +699,124 @@ test("Workspace performance fixes: sin1 region, parallel project access, isolate
   assert.equal(fallbackAttempts, 2);
 
   // 5. public/topbar.js navbar link click must pass relative path and navigate instead of silently dropping full same-origin URLs
+  const vm = require("node:vm");
   const topbarSrc = fs.readFileSync(path.join(__dirname, "public", "topbar.js"), "utf8");
   assert.match(topbarSrc, /navigasiDenganWipe\(tujuan\.pathname \+ tujuan\.search \+ tujuan\.hash,\s*rawLabel\)/);
   assert.doesNotMatch(topbarSrc, /navigasiDenganWipe\(tujuan\.href,\s*rawLabel\)/);
+
+  // Runtime test: simulate clicking a sidebar link on https://kontribusi-q.vercel.app/dashboard.html
+  const docListeners = {};
+  const winListeners = {};
+  const timers = [];
+  const loc = {
+    origin: "https://kontribusi-q.vercel.app",
+    pathname: "/dashboard.html",
+    search: "",
+    hash: "",
+    href: "https://kontribusi-q.vercel.app/dashboard.html",
+  };
+  const makeFakeEl = (tag, attrs = {}) => {
+    const node = {
+      tagName: String(tag || "DIV").toUpperCase(),
+      attrs: { ...attrs },
+      className: attrs.class || "",
+      classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+      isConnected: true,
+      offsetWidth: 0,
+      textContent: "",
+      value: "",
+      children: [],
+      setAttribute(k, v) { this.attrs[k] = String(v); },
+      getAttribute(k) { return this.attrs[k] ?? null; },
+      removeAttribute(k) { delete this.attrs[k]; },
+      hasAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k); },
+      addEventListener() {},
+      append(...xs) { this.children.push(...xs.flat().filter(Boolean)); },
+      replaceChildren(...xs) { this.children = [...xs.flat().filter(Boolean)]; },
+      replaceWith() {},
+      querySelector(sel) {
+        const walk = (n) => {
+          if (!n || typeof n !== "object") return null;
+          if (sel.startsWith("#") && n.attrs && n.attrs.id === sel.slice(1)) return n;
+          if (sel.startsWith(".") && typeof n.className === "string" && n.className.split(/\s+/).includes(sel.slice(1))) return n;
+          if (n.tagName === sel.toUpperCase()) return n;
+          for (const c of n.children || []) {
+            const hit = walk(c);
+            if (hit) return hit;
+          }
+          return null;
+        };
+        for (const c of this.children) {
+          const hit = walk(c);
+          if (hit) return hit;
+        }
+        return null;
+      },
+      querySelectorAll: () => [],
+      closest: () => null,
+    };
+    return node;
+  };
+  const topbarMount = makeFakeEl("div", { id: "topbar" });
+  const bodyEl = makeFakeEl("body");
+  const storageMap = new Map();
+  const fakeWindow = {
+    addEventListener(evt, fn) { (winListeners[evt] ||= []).push(fn); },
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
+    UI: { ikon: () => makeFakeEl("svg"), hasDirtyForm: () => false, toast() {}, sibuk() {} },
+    location: loc,
+  };
+  const ctx = {
+    window: fakeWindow,
+    self: fakeWindow,
+    location: loc,
+    URL,
+    URLSearchParams,
+    console,
+    navigator: { userAgent: "" },
+    UI: fakeWindow.UI,
+    sessionStorage: {
+      getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
+      setItem: (k, v) => storageMap.set(k, String(v)),
+      removeItem: (k) => storageMap.delete(k),
+    },
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    document: {
+      body: bodyEl,
+      documentElement: makeFakeEl("html"),
+      getElementById: (id) => (id === "topbar" ? topbarMount : null),
+      createElement: (tag) => makeFakeEl(tag),
+      createTextNode: (t) => ({ textContent: t }),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener(evt, fn) { (docListeners[evt] ||= []).push(fn); },
+    },
+    fetch: async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ user: { id: 1, nama: "Budi", email: "budi@kampus.ac.id", role: "mahasiswa" }, notifikasi: [] }),
+    }),
+    setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+    clearTimeout() {},
+    requestAnimationFrame: (fn) => fn(),
+  };
+  vm.runInNewContext(topbarSrc, ctx);
+  await fakeWindow.Topbar.pasang({ aktif: "dashboard" });
+  assert.ok(Array.isArray(docListeners.click) && docListeners.click.length > 0, "click handler must be attached");
+  const navLink = makeFakeEl("a", { href: "/proyek-saya.html", title: "Proyek Saya" });
+  navLink.href = "https://kontribusi-q.vercel.app/proyek-saya.html";
+  navLink.closest = (sel) => (sel === "a[href]" ? navLink : null);
+  let prevented = false;
+  const clickEvt = {
+    defaultPrevented: false,
+    button: 0,
+    target: navLink,
+    preventDefault() { prevented = true; this.defaultPrevented = true; },
+  };
+  for (const fn of docListeners.click) fn(clickEvt);
+  assert.equal(prevented, true, "wipe navigation intercepts internal html link");
+  const navTimer = timers.find((item) => item.ms === 150);
+  assert.ok(navTimer, "navigasiDenganWipe must schedule navigation timer");
+  navTimer.fn();
+  assert.equal(loc.href, "/proyek-saya.html", "clicking navbar link must actually update location.href");
 });

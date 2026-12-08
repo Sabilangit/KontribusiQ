@@ -52,7 +52,8 @@ const ADMIN_PAGE_FILES = new Map([
   ["/mata-kuliah.html", "mata-kuliah.html"],
   ["/hak-akses.html", "hak-akses.html"],
 ]);
-const CACHEABLE_ASSET_EXTS = new Set([".css", ".js", ".svg", ".png", ".jpg", ".jpeg", ".webp", ".woff2", ".ico"]);
+const CODE_ASSET_EXTS = new Set([".css", ".js"]);
+const CACHEABLE_MEDIA_EXTS = new Set([".svg", ".png", ".jpg", ".jpeg", ".webp", ".woff2", ".ico"]);
 
 const staticFiles = express.static(PUBLIC_DIR, {
   etag: true,
@@ -75,7 +76,9 @@ const staticFiles = express.static(PUBLIC_DIR, {
       res.setHeader("Cache-Control", "public, max-age=3600");
     } else if (path.basename(filePath).toLowerCase() === "sw.js") {
       res.setHeader("Cache-Control", "no-cache");
-    } else if (CACHEABLE_ASSET_EXTS.has(ext)) {
+    } else if (CODE_ASSET_EXTS.has(ext)) {
+      res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
+    } else if (CACHEABLE_MEDIA_EXTS.has(ext)) {
       res.setHeader("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
     }
   },

@@ -122,8 +122,9 @@ test("CSP headers stay synced across security.js, vercel.json, and netlify.toml;
   }
 
   const sw = fs.readFileSync(path.join(__dirname, "public", "sw.js"), "utf8");
-  assert.match(sw, /kontribusiq-static-v4/);
+  assert.match(sw, /kontribusiq-static-v5/);
   assert.match(sw, /CODE_ASSET_RE/);
+  assert.match(sw, /cache:\s*"no-cache"/);
 
   // Quick wins static verification
   const daftarProyekJs = fs.readFileSync(path.join(__dirname, "public", "daftar-proyek.js"), "utf8");

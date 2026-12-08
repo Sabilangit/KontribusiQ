@@ -4,7 +4,7 @@
    - Navigasi HTML: Network-First -> fallback /offline.html.
    - Aset kode (.js/.css): Network-First dengan fallback cache agar deploy baru selalu menyajikan pasangan JS & CSS yang sinkron.
    - Aset media/ikon/font: Stale-While-Revalidate untuk kecepatan render. */
-const CACHE_NAME = "kontribusiq-static-v4";
+const CACHE_NAME = "kontribusiq-static-v5";
 const PRECACHE_ASSETS = [
   "/offline.html",
   "/design.css",
@@ -28,7 +28,15 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_ASSETS))
+      .then((cache) =>
+        Promise.all(
+          PRECACHE_ASSETS.map((asset) =>
+            fetch(new Request(asset, { cache: "no-cache" }))
+              .then((res) => (res && res.ok ? cache.put(asset, res) : null))
+              .catch(() => null)
+          )
+        )
+      )
       .then(() => self.skipWaiting())
   );
 });
@@ -60,11 +68,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Aset kode (.js / .css): Network-First agar versi JS & CSS selalu selaras pasca deploy.
+  // Aset kode (.js / .css): Network-First dengan bypass HTTP cache stale agar versi JS & CSS selalu selaras pasca deploy.
   if (CODE_ASSET_RE.test(url.pathname) && url.pathname !== "/sw.js") {
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) =>
-        fetch(req)
+        fetch(new Request(req, { cache: "no-cache" }))
           .then((res) => {
             if (res && res.ok && res.type === "basic") {
               cache.put(req, res.clone());
