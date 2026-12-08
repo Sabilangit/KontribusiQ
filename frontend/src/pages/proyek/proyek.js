@@ -23,9 +23,21 @@ window.Proyek = (() => {
 (async () => {
   const P = window.Proyek;
   const { badge, progres, skeleton, kosong, alertGalat, formatWaktu } = P.komponen;
-  const user = await Topbar.pasang({ aktif: "proyek" });
-
   const $ = (i) => document.getElementById(i);
+  const statusMuat = $("statusMuat");
+  statusMuat.replaceChildren(
+    el("p", { class: "panel-sub" }, "Memuat detail proyek..."),
+    skeleton(4)
+  );
+
+  let user;
+  try {
+    user = await Topbar.pasang({ aktif: "proyek" });
+  } catch (error) {
+    statusMuat.replaceChildren(alertGalat("Gagal memuat sesi: " + error.message));
+    return;
+  }
+
   const rawId = new URLSearchParams(location.search).get("id");
   const id = rawId && /^[1-9]\d*$/.test(rawId) ? Number(rawId) : null;
   const params = new URLSearchParams(location.search);
@@ -35,7 +47,6 @@ window.Proyek = (() => {
   let filterTugas = ["belum_dimulai", "sedang_dikerjakan", "selesai", "terlambat"].includes(params.get("filter"))
     ? params.get("filter")
     : "semua";
-  const statusMuat = $("statusMuat");
   const projHead = $("projHead");
   const tabsWrap = $("tabsWrap");
   const tablist = $("tablist");
@@ -2297,6 +2308,7 @@ window.Proyek = (() => {
     ctx.anggota = anggota;
     ctx.tugas = tugas;
     if (project.hari_ini) ctx.hariIni = project.hari_ini;
+    statusMuat.replaceChildren();
     tampilHeader();
     tandaiKotor(["tugas", "anggota", "penilaian", "kontribusi", "aktivitas"]);
   }
