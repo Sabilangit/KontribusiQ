@@ -697,4 +697,9 @@ test("Workspace performance fixes: sin1 region, parallel project access, isolate
   assert.equal(second.events.length, 1);
   assert.equal(indexedAttempts, 1, "missing index should only fail once during cooldown");
   assert.equal(fallbackAttempts, 2);
+
+  // 5. public/topbar.js navbar link click must pass relative path and navigate instead of silently dropping full same-origin URLs
+  const topbarSrc = fs.readFileSync(path.join(__dirname, "public", "topbar.js"), "utf8");
+  assert.match(topbarSrc, /navigasiDenganWipe\(tujuan\.pathname \+ tujuan\.search \+ tujuan\.hash,\s*rawLabel\)/);
+  assert.doesNotMatch(topbarSrc, /navigasiDenganWipe\(tujuan\.href,\s*rawLabel\)/);
 });

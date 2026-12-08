@@ -1455,11 +1455,21 @@
   }
 
   function navigasiDenganWipe(href, labelTeks) {
-    if (!isSafeInternalPath(href)) return;
+    let target = typeof href === "string" ? href : "";
+    if (/^https?:\/\//i.test(target)) {
+      try {
+        const parsed = new URL(target);
+        if (parsed.origin !== location.origin) return;
+        target = parsed.pathname + parsed.search + parsed.hash;
+      } catch {
+        return;
+      }
+    }
+    if (!isSafeInternalPath(target)) return;
     const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const hasDirty = window.UI && typeof UI.hasDirtyForm === "function" && UI.hasDirtyForm();
     if (reduced || wipeNavigating || hasDirty) {
-      location.href = href;
+      location.href = target;
       return;
     }
     wipeNavigating = true;
@@ -1474,7 +1484,7 @@
     elWipe.setAttribute("data-phase", "in");
 
     setTimeout(() => {
-      location.href = href;
+      location.href = target;
     }, 150);
     // Pemulihan otomatis bila navigasi dibatalkan user (mis. dialog beforeunload).
     setTimeout(() => {
@@ -1527,7 +1537,7 @@
 
       event.preventDefault();
       const rawLabel = (link.getAttribute("title") || link.textContent || "").replace(/\s+/g, " ").trim();
-      navigasiDenganWipe(tujuan.href, rawLabel);
+      navigasiDenganWipe(tujuan.pathname + tujuan.search + tujuan.hash, rawLabel);
     });
   }
 
