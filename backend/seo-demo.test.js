@@ -15,6 +15,7 @@ const PUB = path.join(FRONTEND, "dist");
 test("SEO metadata, absolute Open Graph URLs, sitemap.xml, robots.txt, and CSP-safe JSON-LD", () => {
   const indexHtml = readFrontend("index.html");
   const demoHtml = readFrontend("demo.html");
+  const indexSource = fs.readFileSync(path.join(FRONTEND, "index.html"), "utf8");
   const sitemapXml = readFrontend("sitemap.xml");
   const robotsTxt = readFrontend("robots.txt");
   const seoSchemaJs = readFrontend("seo-schema.js");
@@ -42,8 +43,9 @@ test("SEO metadata, absolute Open Graph URLs, sitemap.xml, robots.txt, and CSP-s
 
   // Landing page links to demo.html and loads CSP-safe seo-schema.js
   assert.match(indexHtml, /href="demo\.html"/);
-  assert.match(readFrontend("index.html"), /<script type="module" src="\/src\/pages\/index\/main\.js"><\/script>/);
-  assert.match(fs.readFileSync(path.join(FRONTEND, "src", "pages", "index", "main.js"), "utf8"), /seo-schema\.js/);
+  assert.match(indexSource, /<script type="module" src="\/src\/app\/main\.js"><\/script>/);
+  assert.deepEqual(fs.readdirSync(FRONTEND).filter((file) => file.endsWith(".html")), ["index.html"]);
+  assert.match(fs.readFileSync(path.join(FRONTEND, "src", "app", "routes.js"), "utf8"), /pages\/index\/seo-schema\.js/);
   assert.match(seoSchemaJs, /application\/ld\+json/);
   assert.match(seoSchemaJs, /SoftwareApplication/);
   assert.match(seoSchemaJs, /FAQPage/);

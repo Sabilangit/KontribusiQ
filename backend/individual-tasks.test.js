@@ -506,6 +506,7 @@ test("Tugas Individu static page and topbar navigation wiring stay role-scoped",
   const html = readFrontend("tugas-individu.html");
   const dashHtml = readFrontend("dashboard.html");
   const notifHtml = readFrontend("notifikasi.html");
+  const indexSource = fs.readFileSync(path.join(FRONTEND, "index.html"), "utf8");
   const topbar = readFrontend("topbar.js");
   const panduan = readFrontend("panduan.js");
   const tour = readFrontend("tour.js");
@@ -519,7 +520,7 @@ test("Tugas Individu static page and topbar navigation wiring stay role-scoped",
   assert.match(html, /id="inputSubtugasBaru"/);
   assert.match(html, /id="filterPrioritas"/);
   assert.match(html, /id="urutkan"/);
-  assert.match(html, /<script type="module" src="\/src\/app\/main\.js"><\/script>/);
+  assert.match(indexSource, /<script type="module" src="\/src\/app\/main\.js"><\/script>/);
   assert.match(fs.readFileSync(path.join(FRONTEND, "src", "app", "routes.js"), "utf8"), /pages\/tugas-individu\/tugas-individu\.js/);
 
   assert.match(dashHtml, /id="daftarIndividuDash"/);

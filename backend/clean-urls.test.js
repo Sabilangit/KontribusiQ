@@ -11,7 +11,10 @@ const { FRONTEND } = require("./test-support/frontend-source");
 test("SPA clean URLs: server list matches frontend routes, /dashboard serves the page, guarded admin pages stay guarded", async (t) => {
   const app = require("./server");
   const routesSource = fs.readFileSync(path.join(FRONTEND, "src", "app", "routes.js"), "utf8");
-  const frontendPages = [...routesSource.matchAll(/^ {2}"(\/[\w-]+)\.html": \{/gm)].map((m) => m[1]).sort();
+  const frontendPages = [...routesSource.matchAll(/^ {2}"(\/[\w-]+)\.html": \{([\s\S]*?)^  \},/gm)]
+    .filter((match) => /^    spa: true,/m.test(match[2]))
+    .map((match) => match[1].replace(/\.html$/, ""))
+    .sort();
   assert.ok(frontendPages.length >= 10);
   assert.deepEqual([...app.SPA_CLEAN_PAGES].sort(), frontendPages);
 
@@ -25,7 +28,7 @@ test("SPA clean URLs: server list matches frontend routes, /dashboard serves the
   const withQuery = await fetch(`${baseUrl}/proyek?id=3`);
   assert.equal(withQuery.status, 200);
 
-  // Halaman publik non-SPA: daftar eksplisit, dan alamat bersih /masuk menyajikan masuk.html.
+  // Halaman publik non-SPA: daftar eksplisit, dan alamat bersih /masuk menyajikan hasil prerender.
   assert.deepEqual([...app.PUBLIC_CLEAN_PAGES].sort(), ["/daftar", "/demo", "/lupa-password", "/masuk", "/reset-password"]);
   const publicClean = await fetch(`${baseUrl}/masuk`);
   assert.equal(publicClean.status, 200);

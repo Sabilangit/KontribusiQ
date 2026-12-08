@@ -1,23 +1,19 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig } from "vite";
 
-// Setiap file *.html di frontend/ adalah satu halaman (multi-page app), sama seperti struktur lama.
-const pages = readdirSync(import.meta.dirname).filter((f) => f.endsWith(".html"));
-
-// Dev server: alamat bersih halaman SPA (/dashboard) dilayani dari file .html-nya, seperti di server produksi.
-// Daftar diambil dari teks routes.js (bukan di-import: file itu memuat modul .svelte yang tidak bisa dibundel config).
+// Dev server: semua rute menggunakan satu entry HTML, seperti hasil build.
 const routesSource = readFileSync(resolve(import.meta.dirname, "src/app/routes.js"), "utf8");
-const spaPages = new Set([...routesSource.matchAll(/^ {2}"(\/[\w-]+)\.html": \{/gm)].map((m) => m[1]));
-// Halaman publik non-SPA; daftar yang sama dengan PUBLIC_CLEAN_PAGES di backend/server.js.
-const publicCleanPages = new Set(["/masuk", "/daftar", "/lupa-password", "/reset-password", "/demo"]);
+const pagePaths = new Set(
+  [...routesSource.matchAll(/^ {2}"(\/[\w-]+\.html)": \{/gm)].flatMap((m) => [m[1], m[1].replace(/\.html$/, "")])
+);
 const cleanUrlsDev = {
   name: "kq-clean-urls",
   configureServer(server) {
     server.middlewares.use((req, _res, next) => {
       const [path, query] = (req.url || "").split("?");
-      if (spaPages.has(path) || publicCleanPages.has(path)) req.url = `${path}.html${query ? `?${query}` : ""}`;
+      if (pagePaths.has(path)) req.url = `/index.html${query ? `?${query}` : ""}`;
       next();
     });
   },
@@ -44,7 +40,7 @@ export default defineConfig({
     manifest: true, // dipakai scripts/prerender.mjs untuk modulepreload potongan halaman
     emptyOutDir: true,
     rollupOptions: {
-      input: Object.fromEntries(pages.map((f) => [f.replace(/\.html$/, ""), resolve(import.meta.dirname, f)])),
+      input: resolve(import.meta.dirname, "index.html"),
     },
   },
   server: {

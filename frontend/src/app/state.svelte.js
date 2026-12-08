@@ -1,2 +1,2 @@
-// Komponen halaman yang sedang tampil di dalam kerangka bersama (diisi router).
-export const app = $state({ Main: null, Dialogs: null });
+// Komponen halaman yang sedang tampil (diisi router).
+export const app = $state({ Main: null, Dialogs: null, Page: null });
