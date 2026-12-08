@@ -17,7 +17,7 @@ export default async function jalankan() {
     const angka = Number.isInteger(Number(s)) ? String(s) : Number(s).toFixed(2);
     return `Rata-rata ${angka}/5 (${LABEL_SKOR[rounded]})`;
   };
-  const toolbar = (judul, aksi) => el("div", { class: "panel-toolbar" }, el("h2", {}, judul), aksi || null);
+  const toolbar = (aksi) => el("div", { class: "panel-toolbar proj-report-toolbar" }, aksi || null);
 
   function tombolUlang(label, fungsi) {
     const t = el("button", { type: "button", class: "btn btn-secondary btn-sm" }, label);
@@ -160,7 +160,6 @@ export default async function jalankan() {
   async function renderPenilaian(panel, ctx) {
     const arsip = Boolean(ctx.project && ctx.project.status === "arsip");
     const kepala = [
-      toolbar("Nilai rekan kelompok"),
       el("p", { class: "panel-intro" },
         arsip
           ? "Proyek ini sudah diarsipkan sehingga penilaian rekan bersifat hanya-baca."
@@ -442,8 +441,7 @@ export default async function jalankan() {
     const aksi = el("div", { class: "aksi" },
       tombolUlang("Hitung ulang", () => renderKontribusi(panel, ctx)),
       mahasiswa ? null : unduh(ctx.id));
-    const judul = mahasiswa ? "Ringkasan kontribusi saya" : "Laporan kontribusi";
-    const kepala = toolbar(judul, aksi);
+    const kepala = toolbar(aksi);
     panel.replaceChildren(kepala, skeleton(4));
     try {
       const data = await api(`/api/projects/${ctx.id}/contribution`);
@@ -468,7 +466,7 @@ export default async function jalankan() {
 
   async function renderAktivitas(panel, ctx) {
     const kepala = [
-      toolbar("Riwayat aktivitas", unduh(ctx.id)),
+      toolbar(unduh(ctx.id)),
       el("p", { class: "panel-intro" },
         "Mencatat progres yang dikirim, perubahan tugas, dan anggota yang bergabung. Penilaian rekan tidak dicatat per orang."),
     ];
@@ -510,15 +508,18 @@ export default async function jalankan() {
     }
   }
 
+  const anggotaProyek = (ctx) =>
+    Boolean(ctx.project && ["ketua", "anggota"].includes(ctx.project.peran_proyek));
   const bolehLaporan = (ctx) =>
-    ctx.project.peran_proyek === "ketua" || ctx.user.role === "dosen" || ctx.user.role === "admin";
+    Boolean(ctx.project && ctx.project.peran_proyek === "ketua") || ctx.user.role === "dosen" || ctx.user.role === "admin";
 
-  P.tabs.penilaian = { boleh: (ctx) => ctx.project.peran_proyek !== null, render: renderPenilaian };
+  P.tabs.penilaian = { boleh: anggotaProyek, render: renderPenilaian };
   P.tabs.kontribusi = {
-    boleh: (ctx) => ctx.project.peran_proyek !== null || ctx.user.role === "dosen" || ctx.user.role === "admin",
+    boleh: (ctx) => anggotaProyek(ctx) || ctx.user.role === "dosen" || ctx.user.role === "admin",
     render: renderKontribusi,
   };
   P.tabs.aktivitas = { boleh: bolehLaporan, render: renderAktivitas };
+  P.tandaiTabsSiap();
 })();
 }
 // @kq-page-end

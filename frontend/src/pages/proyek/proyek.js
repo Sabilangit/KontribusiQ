@@ -1,11 +1,15 @@
 // @kq-page-start
 export default async function jalankan() {
-/* Halaman detail proyek: kerangka, header, tab, tab Tugas dan Anggota.
+/* Halaman detail proyek: kerangka, header, tab Tugas, Anggota, dan Pengaturan.
    Tab Penilaian, Kontribusi, dan Aktivitas ada di proyek-laporan.js. */
 
 // Komponen bersama (juga dipakai proyek-laporan.js). Dibuat sebelum await pertama.
 window.Proyek = (() => {
   const { badge, progres, skeleton, kosong, alertGalat } = K;
+  let tandaiTabsSiap;
+  const tabsSiap = new Promise((resolve) => {
+    tandaiTabsSiap = resolve;
+  });
 
   function formatWaktu(s) {
     return new Date(s.replace(" ", "T") + "Z").toLocaleString("id-ID");
@@ -17,7 +21,13 @@ window.Proyek = (() => {
       el("a", { class: "btn btn-secondary btn-sm", href: `/api/projects/${id}/report/excel` }, UI.ikon("download"), "Unduh Excel"));
   }
 
-  return { tabs: {}, ctx: null, komponen: { badge, progres, skeleton, kosong, alertGalat, formatWaktu, unduh } };
+  return {
+    tabs: {},
+    tabsSiap,
+    tandaiTabsSiap: () => tandaiTabsSiap(),
+    ctx: null,
+    komponen: { badge, progres, skeleton, kosong, alertGalat, formatWaktu, unduh },
+  };
 })();
 
 (async () => {
@@ -47,13 +57,15 @@ window.Proyek = (() => {
   let filterTugas = ["belum_dimulai", "sedang_dikerjakan", "selesai", "terlambat"].includes(params.get("filter"))
     ? params.get("filter")
     : "semua";
+  let queryTugas = "";
+  let cleanupFilterTugas = null;
   const projHead = $("projHead");
   const tabsWrap = $("tabsWrap");
   const tablist = $("tablist");
   const tabpanels = $("tabpanels");
 
-  const URUTAN = ["tugas", "anggota", "penilaian", "kontribusi", "aktivitas"];
-  const LABEL_TAB = { tugas: "Tugas", anggota: "Anggota", penilaian: "Penilaian", kontribusi: "Kontribusi", aktivitas: "Aktivitas" };
+  const URUTAN = ["tugas", "anggota", "penilaian", "kontribusi", "aktivitas", "pengaturan"];
+  const LABEL_TAB = { tugas: "Tugas", anggota: "Anggota", penilaian: "Penilaian", kontribusi: "Kontribusi", aktivitas: "Aktivitas", pengaturan: "Pengaturan" };
   const LABEL_PERAN = { ketua: "Ketua", anggota: "Anggota" };
   const STATUS_TUGAS = {
     belum_dimulai: { label: "Belum dimulai", kelas: "", ikon: null },
@@ -861,8 +873,6 @@ window.Proyek = (() => {
     const secProgres = el("section", { id: "dp-" + t.id, hidden: "" }, el("h3", {}, "Log progres"), isiProgres);
     const secDiskusi = el("section", { id: "dd-" + t.id, hidden: "" }, el("h3", {}, "Diskusi tugas"), isiDiskusi);
     const secRiwayat = el("section", { id: "dr-" + t.id, hidden: "" }, el("h3", {}, "Riwayat perubahan tugas"), isiRiwayat);
-    const detail = el("tr", { class: "detail-row", hidden: "" },
-      el("td", { colspan: "7" }, el("div", { class: "detail" }, subtaskCard, panduanCard, secProgres, secDiskusi, secRiwayat)));
 
     async function muatProgres() {
       isiProgres.replaceChildren(skeleton(3));
@@ -1007,37 +1017,28 @@ window.Proyek = (() => {
     }
 
     function toggle(tombol, sec, kunci, muat) {
-      tombol.addEventListener("click", async () => {
-        const buka = sec.hidden;
-        sec.hidden = !buka;
-        if (tombol.getAttribute("role") === "menuitem") {
-          if (tombol.dataset) tombol.dataset.open = String(buka);
-          const lbl = tombol.querySelector ? tombol.querySelector(".action-menu-lbl") : null;
-          if (lbl) lbl.textContent = buka ? "Tutup riwayat" : "Riwayat";
-        } else {
-          tombol.setAttribute("aria-expanded", String(buka));
-        }
-        detail.hidden = secProgres.hidden && secRiwayat.hidden && secDiskusi.hidden;
-        const s2 = terbuka.get(t.id) || new Set();
-        if (buka) s2.add(kunci);
-        else s2.delete(kunci);
-        terbuka.set(t.id, s2);
-        if (buka) await muat();
+      tombol.addEventListener("click", () => {
+        terbuka.set(t.id, new Set([kunci]));
+        secProgres.hidden = sec !== secProgres;
+        secDiskusi.hidden = sec !== secDiskusi;
+        secRiwayat.hidden = sec !== secRiwayat;
+        judulDlgDetailTugas.textContent = `${kunci[0].toUpperCase() + kunci.slice(1)} · ${t.judul}`;
+        isiDetailTugas.replaceChildren(el("div", { class: "detail" }, subtaskCard, panduanCard, sec));
+        tombolAksiPemicu = btnMenu;
+        if (!dlgDetailTugas.open) dlgDetailTugas.showModal();
+        muat();
       });
     }
 
     const bProgres = el("button", {
-      type: "button", class: "btn btn-quiet btn-sm toggle-btn", "aria-expanded": "false",
-      "aria-controls": "dp-" + t.id, "aria-label": "Progres tugas " + t.judul,
-    }, "Progres", UI.ikon("chevron-down"));
+      type: "button", "aria-label": "Progres tugas " + t.judul,
+    }, "Progres");
     const bDiskusi = el("button", {
-      type: "button", class: "btn btn-quiet btn-sm toggle-btn", "aria-expanded": "false",
-      "aria-controls": "dd-" + t.id, "aria-label": "Diskusi tugas " + t.judul,
-    }, "Diskusi", UI.ikon("chevron-down"));
+      type: "button", "aria-label": "Diskusi tugas " + t.judul,
+    }, "Diskusi");
     const bRiwayat = el("button", {
-      type: "button", class: "btn btn-quiet btn-sm toggle-btn", "aria-expanded": "false",
-      "aria-controls": "dr-" + t.id, "aria-label": "Riwayat tugas " + t.judul,
-    }, "Riwayat", UI.ikon("chevron-down"));
+      type: "button", "aria-label": "Riwayat tugas " + t.judul,
+    }, "Riwayat");
     toggle(bProgres, secProgres, "progres", muatProgres);
     toggle(bDiskusi, secDiskusi, "diskusi", muatDiskusi);
     toggle(bRiwayat, secRiwayat, "riwayat", muatRiwayat);
@@ -1070,66 +1071,56 @@ window.Proyek = (() => {
       }
     }
 
-    const aksiSekunder = [bRiwayat, bUbah, bHapus].filter(Boolean);
-    let blokSekunder = aksiSekunder[0] || null;
-    if (aksiSekunder.length >= 2) {
-      const popId = "task-act-menu-" + t.id;
-      const btnMenu = el("button", {
-        type: "button",
-        class: "btn btn-quiet btn-sm action-menu-btn",
-        "aria-haspopup": "menu",
-        "aria-expanded": "false",
-        "aria-controls": popId,
-        "aria-label": "Aksi lainnya untuk " + t.judul,
-      }, "Lainnya", UI.ikon("chevron-down"));
-
-      const menuItems = aksiSekunder.map((item) => {
-        const isDanger = item === bHapus;
-        item.className = "action-menu-item" + (isDanger ? " is-danger" : "");
-        item.setAttribute("role", "menuitem");
-        if (item === bRiwayat) {
-          if (typeof item.removeAttribute === "function") item.removeAttribute("aria-expanded");
-          else if (item.attrs) delete item.attrs["aria-expanded"];
-          item.replaceChildren(UI.ikon("history"), el("span", { class: "action-menu-lbl" }, "Riwayat"));
-        } else if (item === bUbah) {
-          item.replaceChildren(UI.ikon("settings"), el("span", { class: "action-menu-lbl" }, "Ubah tugas"));
-        } else if (item === bHapus) {
-          item.replaceChildren(UI.ikon("x"), el("span", { class: "action-menu-lbl" }, "Hapus tugas"));
-        }
-        item.addEventListener("click", () => {
-          popMenu.hidden = true;
-          btnMenu.setAttribute("aria-expanded", "false");
-        });
-        return item;
-      });
-
-      const popMenu = el("div", { class: "action-menu-pop", id: popId, role: "menu", hidden: "" }, ...menuItems);
-      blokSekunder = el("div", { class: "action-menu" }, btnMenu, popMenu);
-      pasangActionMenu(blokSekunder, btnMenu, popMenu);
-    }
-
-    // Pulihkan bagian yang sedang terbuka setelah data dimuat ulang.
+    const aksiTugas = [
+      [bProgres, "clock", "Progres"],
+      [bDiskusi, "message-square", "Diskusi"],
+      [bRiwayat, "history", "Riwayat"],
+      [bUbah, "settings", "Ubah tugas"],
+      [bHapus, "x", "Hapus tugas"],
+    ].filter(([item]) => item);
+    const btnMenu = el("button", {
+      type: "button",
+      id: "task-action-trigger-" + t.id,
+      class: "task-action-trigger",
+      "aria-haspopup": "menu",
+      "aria-expanded": "false",
+      "aria-controls": "task-actions-" + t.id,
+      "aria-label": "Aksi tugas " + t.judul,
+    }, UI.ikon("more-vertical"));
+    const menuItems = aksiTugas.map(([item, ikon, label]) => {
+      const isDanger = item === bHapus;
+      item.className = "action-menu-item" + (isDanger ? " is-danger" : "");
+      item.setAttribute("type", "button");
+      item.setAttribute("role", "menuitem");
+      item.removeAttribute("aria-expanded");
+      item.removeAttribute("aria-controls");
+      item.replaceChildren(UI.ikon(ikon), el("span", { class: "action-menu-lbl" }, label));
+      item.addEventListener("click", () => {
+        tutupSemuaActionMenu();
+      }, { capture: true });
+      return item;
+    });
+    const menuPop = el("div", {
+      class: "action-menu-pop",
+      id: "task-actions-" + t.id,
+      role: "menu",
+      "aria-labelledby": btnMenu.id,
+      hidden: "",
+    }, ...menuItems);
+    const blokAksi = el("div", { class: "action-menu proj-task-action-menu" }, btnMenu, menuPop);
+    pasangActionMenu(blokAksi, btnMenu, menuPop);
+    // Muat ulang konten detail yang sebelumnya dipilih.
     if (set.has("progres") || ["progress", "logs", "resources"].includes(action)) {
-      secProgres.hidden = false;
-      detail.hidden = false;
-      bProgres.setAttribute("aria-expanded", "true");
+      set.add("progres");
+      terbuka.set(t.id, set);
       muatProgres();
     }
     if (set.has("diskusi")) {
-      secDiskusi.hidden = false;
-      detail.hidden = false;
-      bDiskusi.setAttribute("aria-expanded", "true");
       muatDiskusi();
     }
     if (set.has("riwayat") || action === "history") {
-      secRiwayat.hidden = false;
-      detail.hidden = false;
-      if (bRiwayat.getAttribute("role") === "menuitem") {
-        const lbl = bRiwayat.querySelector ? bRiwayat.querySelector(".action-menu-lbl") : null;
-        if (lbl) lbl.textContent = "Tutup riwayat";
-      } else {
-        bRiwayat.setAttribute("aria-expanded", "true");
-      }
+      set.add("riwayat");
+      terbuka.set(t.id, set);
       muatRiwayat();
     }
 
@@ -1161,9 +1152,9 @@ window.Proyek = (() => {
         t.tanggal_mulai ? el("small", { class: "task-start-sub" }, "Mulai " + formatTanggalPendek(t.tanggal_mulai)) : null),
       el("td", { "data-label": "Progres" }, progres(t.persen, t.judul)),
       el("td", { "data-label": "Status" }, badge(s.label, s.kelas, s.ikon)),
-      el("td", { class: "aksi-sel", "data-label": "Aksi" }, bProgres, bDiskusi, blokSekunder));
+      el("td", { class: "aksi-sel", "aria-label": `Aksi untuk ${t.judul}` }, blokAksi));
 
-    return [ringkas, detail];
+    return [ringkas];
   }
 
   function th(teks, kelas) {
@@ -2011,41 +2002,150 @@ window.Proyek = (() => {
   const tabTugas = {
     boleh: () => true,
     render(panel) {
+      if (cleanupFilterTugas) cleanupFilterTugas();
+      let filterCloseTimer = null;
+      let filterOpen = false;
       const ketua = ctx.project.peran_proyek === "ketua";
       const btnTabel = el("button", { type: "button", class: "view-seg-btn", "aria-pressed": String(viewTugas === "tabel") }, "Tabel");
       const btnKanban = el("button", { type: "button", class: "view-seg-btn", "aria-pressed": String(viewTugas === "kanban") }, "Kanban");
       const btnRoadmap = el("button", { type: "button", class: "view-seg-btn", "aria-pressed": String(viewTugas === "roadmap") }, "Roadmap");
-      btnTabel.addEventListener("click", () => {
-        if (viewTugas === "tabel") return;
-        viewTugas = "tabel";
-        simpanViewTugas("tabel");
-        tabTugas.render(panel);
-      });
-      btnKanban.addEventListener("click", () => {
-        if (viewTugas === "kanban") return;
-        viewTugas = "kanban";
-        simpanViewTugas("kanban");
-        tabTugas.render(panel);
-      });
-      btnRoadmap.addEventListener("click", () => {
-        if (viewTugas === "roadmap") return;
-        viewTugas = "roadmap";
-        simpanViewTugas("roadmap");
-        tabTugas.render(panel);
-      });
+      const tombolTampilan = [btnTabel, btnKanban, btnRoadmap];
+      const aturTampilan = (tampilan) => {
+        if (viewTugas === tampilan) return;
+        viewTugas = tampilan;
+        simpanViewTugas(tampilan);
+        tombolTampilan.forEach((tombol, index) => {
+          tombol.setAttribute("aria-pressed", String(["tabel", "kanban", "roadmap"][index] === tampilan));
+        });
+        gambarDaftar();
+      };
+      btnTabel.addEventListener("click", () => aturTampilan("tabel"));
+      btnKanban.addEventListener("click", () => aturTampilan("kanban"));
+      btnRoadmap.addEventListener("click", () => aturTampilan("roadmap"));
       const switcher = el("div", { class: "view-seg", role: "group", "aria-label": "Mode tampilan tugas" }, btnTabel, btnKanban, btnRoadmap);
 
-      const filter = el("select", { class: "input", "aria-label": "Filter status tugas" },
+      const filter = el("select", { class: "input", id: "filterTugasProyekStatus", "aria-label": "Filter status tugas" },
         el("option", { value: "semua" }, "Semua tugas"),
         el("option", { value: "belum_dimulai" }, "Belum dikerjakan"),
         el("option", { value: "sedang_dikerjakan" }, "Sedang dikerjakan"),
         el("option", { value: "selesai" }, "Selesai"),
         el("option", { value: "terlambat" }, "Terlambat"));
       filter.value = filterTugas;
+      const tombolFilter = el("button", {
+        type: "button",
+        class: "icon-btn project-filter-trigger",
+        "aria-label": "Buka filter tugas",
+        "aria-expanded": "false",
+        "aria-controls": "filterTugasProyek",
+      }, UI.ikon("filter"));
+      tombolFilter.classList.toggle("is-active", filterTugas !== "semua");
+      const panelFilter = el("div", {
+        class: "project-filter-panel proj-task-filter-panel",
+        id: "filterTugasProyek",
+        role: "group",
+        "aria-label": "Filter tugas proyek",
+        "aria-hidden": "true",
+        "data-open": "false",
+        hidden: "",
+        inert: "",
+      }, el("div", { class: "filter-field" }, el("label", { for: "filterTugasProyekStatus" }, "Status"), filter));
+      const pembungkusFilter = el("div", { class: "project-filter" }, tombolFilter, panelFilter);
+      const inputCari = el("input", {
+        class: "input",
+        type: "search",
+        value: queryTugas,
+        placeholder: "Cari tugas atau PIC...",
+        autocomplete: "off",
+        "aria-label": "Cari tugas atau PIC",
+      });
+      const kolomCari = el("div", { class: "search proj-task-search" },
+        UI.ikon("search"),
+        inputCari);
+      const daftar = el("div", { class: "proj-task-results" });
+
+      function cocokFilter(t) {
+        const statusCocok = filterTugas === "semua" ||
+          (filterTugas === "terlambat" ? terlambat(t) : t.status === filterTugas);
+        if (!statusCocok) return false;
+        if (!queryTugas) return true;
+        return [t.judul, t.deskripsi, t.pic_nama]
+          .some((nilai) => String(nilai || "").toLocaleLowerCase("id").includes(queryTugas));
+      }
+
+      function gambarDaftar() {
+        const tugasTampil = ctx.tugas.filter(cocokFilter);
+        const isi = tugasTampil.length
+          ? viewTugas === "roadmap"
+            ? tampilanRoadmap(tugasTampil, panel)
+            : viewTugas === "kanban"
+              ? papanKanban(tugasTampil, panel)
+              : el("div", { class: "panel table-panel table-panel-tugas" },
+                  el("table", { class: "table tugas-table" },
+                    el("thead", {}, el("tr", {},
+                      th("Tugas"), th("PIC"), th("Bobot"), th("Deadline"), th("Progres", "col-progres"), th("Status"), el("th", { scope: "col", "aria-label": "Aksi" }))),
+                    el("tbody", {}, ...tugasTampil.flatMap(barisTugas))))
+          : el("div", { class: "panel" },
+              kosong(ctx.tugas.length
+                ? "search" : "file-text",
+                ctx.tugas.length
+                  ? "Tidak ada tugas yang cocok dengan pencarian dan filter ini."
+                  : ketua ? "Belum ada tugas. Tambahkan tugas pertama untuk membagi pekerjaan." : "Belum ada tugas."));
+        daftar.replaceChildren(isi);
+      }
+
+      function tutupFilter(kembalikanFokus = false) {
+        clearTimeout(filterCloseTimer);
+        if (!panelFilter.hidden) {
+          panelFilter.dataset.open = "false";
+          panelFilter.setAttribute("aria-hidden", "true");
+          panelFilter.inert = true;
+          filterCloseTimer = setTimeout(() => {
+            if (panelFilter.dataset.open !== "true") panelFilter.hidden = true;
+          }, 180);
+        }
+        filterOpen = false;
+        tombolFilter.setAttribute("aria-expanded", "false");
+        if (kembalikanFokus) tombolFilter.focus();
+      }
+
+      tombolFilter.addEventListener("click", () => {
+        if (filterOpen) {
+          tutupFilter();
+          return;
+        }
+        clearTimeout(filterCloseTimer);
+        panelFilter.hidden = false;
+        panelFilter.inert = false;
+        panelFilter.setAttribute("aria-hidden", "false");
+        panelFilter.dataset.open = "false";
+        requestAnimationFrame(() => {
+          if (!panelFilter.hidden) panelFilter.dataset.open = "true";
+        });
+        filterOpen = true;
+        tombolFilter.setAttribute("aria-expanded", "true");
+        requestAnimationFrame(() => filter.focus());
+      });
       filter.addEventListener("change", () => {
         filterTugas = filter.value;
-        tabTugas.render(panel);
+        tombolFilter.classList.toggle("is-active", filterTugas !== "semua");
+        gambarDaftar();
       });
+      inputCari.addEventListener("input", () => {
+        queryTugas = inputCari.value.trim().toLocaleLowerCase("id");
+        gambarDaftar();
+      });
+      panelFilter.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") tutupFilter(true);
+      });
+      const tutupDiLuar = (event) => {
+        if (!pembungkusFilter.contains(event.target)) tutupFilter();
+      };
+      document.addEventListener("click", tutupDiLuar);
+      cleanupFilterTugas = () => {
+        clearTimeout(filterCloseTimer);
+        document.removeEventListener("click", tutupDiLuar);
+      };
+
       let tombolTambah = null;
       let tombolBantuAi = null;
       if (ketua && !isArchived()) {
@@ -2054,28 +2154,14 @@ window.Proyek = (() => {
         tombolTambah = el("button", { type: "button", class: "btn btn-primary btn-sm" }, UI.ikon("plus"), "Tambah tugas");
         tombolTambah.addEventListener("click", () => bukaDialogTugas(null));
       }
-      const cocokFilter = (t) => filterTugas === "semua" ||
-        (filterTugas === "terlambat" ? terlambat(t) : t.status === filterTugas);
-      const tugasTampil = ctx.tugas.filter(cocokFilter);
-      const isi = tugasTampil.length
-        ? viewTugas === "roadmap"
-          ? tampilanRoadmap(tugasTampil, panel)
-          : viewTugas === "kanban"
-            ? papanKanban(tugasTampil, panel)
-            : el("div", { class: "panel table-panel table-panel-tugas" },
-                el("table", { class: "table tugas-table" },
-                  el("thead", {}, el("tr", {},
-                    th("Tugas"), th("PIC"), th("Bobot"), th("Deadline"), th("Progres", "col-progres"), th("Status"), th("Aksi"))),
-                  el("tbody", {}, ...tugasTampil.flatMap(barisTugas))))
-        : el("div", { class: "panel" },
-            kosong("file-text", ctx.tugas.length
-              ? "Tidak ada tugas yang cocok dengan filter ini."
-              : ketua ? "Belum ada tugas. Tambahkan tugas pertama untuk membagi pekerjaan." : "Belum ada tugas."));
+      gambarDaftar();
       panel.replaceChildren(
-        el("div", { class: "panel-toolbar" },
-          el("h2", {}, `Tugas (${tugasTampil.length} dari ${ctx.tugas.length})`),
-          el("div", { class: "aksi" }, switcher, filter, tombolBantuAi, tombolTambah)),
-        isi);
+        el("div", { class: "panel-toolbar proj-task-toolbar" },
+          el("div", { class: "proj-task-controls" },
+            el("div", { class: "proj-task-search-tools" }, pembungkusFilter, kolomCari),
+            switcher),
+          el("div", { class: "proj-task-actions" }, tombolBantuAi, tombolTambah)),
+        daftar);
     },
   };
 
@@ -2212,18 +2298,49 @@ window.Proyek = (() => {
           badge(LABEL_PERAN[a.peran_proyek] || a.peran_proyek, a.peran_proyek === "ketua" ? "badge-primary" : ""),
           aksiAnggota.length ? el("div", { class: "member-actions" }, ...aksiAnggota) : null);
       });
-      const anak = [
-        el("div", { class: "panel-toolbar" },
-          el("h2", {}, `Anggota (${ctx.anggota.length})`),
-          (tombolAlihKetua || tombolTambah) ? el("div", { class: "aksi" }, tombolAlihKetua, tombolTambah) : null),
-      ];
+      const anak = [];
+      if (tombolAlihKetua || tombolTambah) {
+        anak.push(el("div", { class: "panel-toolbar proj-member-toolbar" },
+          el("div", { class: "aksi" }, tombolAlihKetua, tombolTambah)));
+      }
       if (ketua) anak.push(kartuUndanganKetua(panel));
       anak.push(el("div", { class: "member-list" }, ...baris));
       panel.replaceChildren(...anak);
     },
   };
 
-  const TAB = Object.assign({ tugas: tabTugas, anggota: tabAnggota }, P.tabs);
+  const tabPengaturan = {
+    boleh: () => true,
+    render(panel) {
+      const kartu = [];
+      const tombolEdit = $("btnEditProyek");
+      const tombolLainnya = $("projOverflowWrap");
+      if (tombolEdit && !tombolEdit.hidden) {
+        kartu.push(el("article", { class: "proj-setting-card" },
+          el("span", { class: "proj-setting-icon", "aria-hidden": "true" }, UI.ikon("file-text")),
+          el("div", { class: "proj-setting-copy" },
+            el("strong", {}, "Detail proyek"),
+            el("p", {}, "Ubah nama, deskripsi, tenggat, dan mata kuliah proyek.")),
+          tombolEdit));
+      }
+      if (tombolLainnya && !tombolLainnya.hidden) {
+        kartu.push(el("article", { class: "proj-setting-card" },
+          el("span", { class: "proj-setting-icon", "aria-hidden": "true" }, UI.ikon("more-horizontal")),
+          el("div", { class: "proj-setting-copy" },
+            el("strong", {}, "Tindakan lainnya"),
+            el("p", {}, "Ekspor kalender, arsipkan proyek, atau keluar dari proyek.")),
+          tombolLainnya));
+      }
+      if (!kartu.length) {
+        kartu.push(el("div", { class: "proj-settings-empty" },
+          UI.ikon("check-circle"), el("p", {}, "Tidak ada tindakan tambahan untuk peran akun ini.")));
+      }
+      panel.replaceChildren(el("div", { class: "proj-settings-grid" }, ...kartu));
+    },
+  };
+
+  await P.tabsSiap;
+  const TAB = Object.assign({ tugas: tabTugas, anggota: tabAnggota, pengaturan: tabPengaturan }, P.tabs);
 
   // ---------- Tab: kerangka ----------
   function tandaiKotor(kunci) {
@@ -2236,13 +2353,20 @@ window.Proyek = (() => {
     return URUTAN.includes(k) && document.getElementById("tab-" + k) ? k : "tugas";
   }
 
+  function simpanHashTab(kunci) {
+    const url = new URL(location.href);
+    if (url.hash !== "#" + kunci) {
+      url.hash = kunci;
+      history.replaceState(history.state, "", url);
+    }
+  }
+
   async function aktifkan(kunci) {
     tabAktif = kunci;
     tablist.querySelectorAll("[role=tab]").forEach((tab) => {
       const aktif = tab.id === "tab-" + kunci;
       tab.setAttribute("aria-selected", String(aktif));
       tab.tabIndex = aktif ? 0 : -1;
-      if (aktif) tab.scrollIntoView({ inline: "nearest", block: "nearest" });
     });
     tabpanels.querySelectorAll("[role=tabpanel]").forEach((p) => {
       p.hidden = p.id !== "panel-" + kunci;
@@ -2253,13 +2377,22 @@ window.Proyek = (() => {
     }
   }
 
+  function pilihTab(kunci) {
+    simpanHashTab(kunci);
+    aktifkan(kunci);
+  }
+
+  function daftarTabTersedia() {
+    return URUTAN.filter((k) => TAB[k] && TAB[k].boleh(ctx));
+  }
+
   function perbaruiJumlahTab() {
     if (tabBadges.has("tugas")) tabBadges.get("tugas").textContent = String(ctx.tugas.length);
     if (tabBadges.has("anggota")) tabBadges.get("anggota").textContent = String(ctx.anggota.length);
   }
 
   function bangunTabs() {
-    const tersedia = URUTAN.filter((k) => TAB[k] && TAB[k].boleh(ctx));
+    const tersedia = daftarTabTersedia();
     tabBadges.clear();
     tablist.replaceChildren(...tersedia.map((k) => {
       const jumlah = (k === "tugas" || k === "anggota")
@@ -2271,28 +2404,34 @@ window.Proyek = (() => {
         "aria-controls": "panel-" + k, "aria-selected": "false", tabindex: "-1",
       }, LABEL_TAB[k], jumlah);
       tab.addEventListener("click", () => {
-        location.hash = k;
+        pilihTab(k);
       });
       return tab;
     }));
     tabpanels.replaceChildren(...tersedia.map((k) =>
       el("div", { role: "tabpanel", id: "panel-" + k, class: "tabpanel", "aria-labelledby": "tab-" + k, tabindex: "0", hidden: "" })));
 
-    tablist.addEventListener("keydown", (e) => {
-      const tabs = [...tablist.querySelectorAll("[role=tab]")];
-      const i = tabs.indexOf(document.activeElement);
-      if (i < 0) return;
-      let j = null;
-      if (e.key === "ArrowRight") j = (i + 1) % tabs.length;
-      else if (e.key === "ArrowLeft") j = (i - 1 + tabs.length) % tabs.length;
-      else if (e.key === "Home") j = 0;
-      else if (e.key === "End") j = tabs.length - 1;
-      if (j === null) return;
-      e.preventDefault();
-      tabs[j].focus();
-      location.hash = tabs[j].id.replace("tab-", "");
-    });
-    window.addEventListener("hashchange", () => aktifkan(dariHash()));
+    if (!dibangun) {
+      tablist.addEventListener("keydown", (e) => {
+        const tabs = [...tablist.querySelectorAll("[role=tab]")];
+        const i = tabs.indexOf(document.activeElement);
+        if (i < 0) return;
+        let j = null;
+        if (e.key === "ArrowRight") j = (i + 1) % tabs.length;
+        else if (e.key === "ArrowLeft") j = (i - 1 + tabs.length) % tabs.length;
+        else if (e.key === "Home") j = 0;
+        else if (e.key === "End") j = tabs.length - 1;
+        if (j === null) return;
+        e.preventDefault();
+        tabs[j].focus();
+        pilihTab(tabs[j].id.replace("tab-", ""));
+      });
+      window.addEventListener("hashchange", () => {
+        const kunci = dariHash();
+        simpanHashTab(kunci);
+        aktifkan(kunci);
+      });
+    }
 
     tabsWrap.hidden = false;
     dibangun = true;
@@ -2310,11 +2449,32 @@ window.Proyek = (() => {
     if (project.hari_ini) ctx.hariIni = project.hari_ini;
     statusMuat.replaceChildren();
     tampilHeader();
-    tandaiKotor(["tugas", "anggota", "penilaian", "kontribusi", "aktivitas"]);
+    if (dibangun) {
+      const tersedia = daftarTabTersedia();
+      const terpasang = [...tablist.querySelectorAll("[role=tab]")].map((tab) => tab.id.replace("tab-", ""));
+      if (tersedia.length !== terpasang.length || tersedia.some((k, i) => k !== terpasang[i])) {
+        bangunTabs();
+        tersedia.forEach((k) => kotor.add(k));
+        tabAktif = dariHash();
+        simpanHashTab(tabAktif);
+      }
+    }
+    tandaiKotor(["tugas", "anggota", "penilaian", "kontribusi", "aktivitas", "pengaturan"]);
   }
 
   // ---------- Dialog tugas ----------
   const dlgTugas = $("dlgTugas");
+  const dlgDetailTugas = $("dlgDetailTugas");
+  const judulDlgDetailTugas = $("judulDlgDetailTugas");
+  const isiDetailTugas = $("isiDetailTugas");
+  let tombolAksiPemicu = null;
+  UI.pasangDialog(dlgDetailTugas);
+  $("tutupDetailTugas").addEventListener("click", () => dlgDetailTugas.close());
+  dlgDetailTugas.addEventListener("close", () => {
+    isiDetailTugas.replaceChildren();
+    if (tombolAksiPemicu && tombolAksiPemicu.isConnected) tombolAksiPemicu.focus();
+    tombolAksiPemicu = null;
+  });
   const formTugas = $("formTugas");
   const pesanTugas = $("pesanTugas");
   const simpanTugas = $("simpanTugas");
@@ -3828,7 +3988,9 @@ window.Proyek = (() => {
       return;
     }
     bangunTabs();
-    aktifkan(dariHash());
+    const tabAwal = dariHash();
+    simpanHashTab(tabAwal);
+    aktifkan(tabAwal);
     if (ctx.project.peran_proyek === "ketua" && action === "add-task") bukaDialogTugas(null);
     if (ctx.project.peran_proyek === "ketua" && action === "invite") bukaDialogAnggota();
   }

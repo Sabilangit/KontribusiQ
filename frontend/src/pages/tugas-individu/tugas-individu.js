@@ -24,6 +24,8 @@ export default async function jalankan() {
   const cariInput = $("cari");
   const filterPrioritas = $("filterPrioritas");
   const urutkanSelect = $("urutkan");
+  const btnFilter = $("btnFilter");
+  const panelFilter = $("panelFilter");
   const btnTambah = $("btnTambahTugas");
   const btnEksporIcs = $("btnEksporIcs");
   const btnViewTabel = $("btnViewTabel");
@@ -115,6 +117,54 @@ export default async function jalankan() {
   let kpiSudahAnimasi = false;
   let hariIniServer = null;
   let formSubtugas = [];
+  let filterCloseTimer = null;
+
+  function sinkronTombolFilter() {
+    const aktif = state.status !== "semua" || state.prioritas !== "semua" || state.urut !== "deadline_asc";
+    btnFilter.classList.toggle("is-active", aktif);
+    btnFilter.setAttribute("aria-label", aktif ? "Filter tugas aktif" : "Buka filter tugas");
+  }
+
+  function tutupFilter(kembalikanFokus = false) {
+    clearTimeout(filterCloseTimer);
+    if (!panelFilter.hidden) {
+      panelFilter.dataset.open = "false";
+      panelFilter.setAttribute("aria-hidden", "true");
+      panelFilter.inert = true;
+      filterCloseTimer = setTimeout(() => {
+        if (panelFilter.dataset.open !== "true") panelFilter.hidden = true;
+      }, 180);
+    }
+    btnFilter.setAttribute("aria-expanded", "false");
+    if (kembalikanFokus) btnFilter.focus();
+  }
+
+  btnFilter.addEventListener("click", () => {
+    const buka = btnFilter.getAttribute("aria-expanded") !== "true";
+    if (buka) {
+      clearTimeout(filterCloseTimer);
+      panelFilter.hidden = false;
+      panelFilter.inert = false;
+      panelFilter.setAttribute("aria-hidden", "false");
+      panelFilter.dataset.open = "false";
+      requestAnimationFrame(() => {
+        if (!panelFilter.hidden) panelFilter.dataset.open = "true";
+      });
+      btnFilter.setAttribute("aria-expanded", "true");
+      requestAnimationFrame(() => {
+        const pilihanStatus = panelFilter.querySelector("#pillsStatus button[aria-pressed='true']");
+        (pilihanStatus || filterPrioritas).focus();
+      });
+    } else {
+      tutupFilter();
+    }
+  });
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest(".project-filter")) tutupFilter();
+  });
+  panelFilter.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") tutupFilter(true);
+  });
 
   const nowDate = new Date();
   const calState = {
@@ -349,9 +399,16 @@ export default async function jalankan() {
 
   function bangunPil() {
     tombolPil = FILTER.map(([k, label, uji]) => {
-      const b = pill(`${label} (${semua.filter(uji).length})`, state.status === k);
+      const jumlah = semua.filter(uji).length;
+      const b = pill(`${label} (${jumlah})`, state.status === k);
+      b.classList.add("filter-choice");
+      b.replaceChildren(
+        el("span", { class: "filter-choice-label" }, label),
+        el("span", { class: "filter-choice-count" }, String(jumlah)),
+      );
       b.addEventListener("click", () => {
         state.status = k;
+        sinkronTombolFilter();
         render();
       });
       return [k, b];
@@ -466,6 +523,76 @@ export default async function jalankan() {
     }
   }
 
+  function tutupMenuAksi(wadah, kembalikanFokus = false) {
+    const tombol = wadah.querySelector(".task-action-trigger");
+    const panel = wadah.querySelector(".task-action-popover");
+    clearTimeout(wadah.closeTimer);
+    panel.dataset.open = "false";
+    panel.setAttribute("aria-hidden", "true");
+    panel.inert = true;
+    wadah.closeTimer = setTimeout(() => {
+      if (panel.dataset.open !== "true") panel.hidden = true;
+    }, 160);
+    tombol.setAttribute("aria-expanded", "false");
+    if (kembalikanFokus) tombol.focus();
+  }
+
+  document.addEventListener("click", (event) => {
+    if (event.target.closest(".task-action-menu")) return;
+    document.querySelectorAll(".task-action-menu[data-open='true']").forEach((wadah) => tutupMenuAksi(wadah));
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    const wadah = document.querySelector(".task-action-menu[data-open='true']");
+    if (wadah) tutupMenuAksi(wadah, true);
+  });
+
+  function buatMenuAksi(tugas, aksi) {
+    const id = `task-actions-${tugas.id}`;
+    const tombol = el("button", {
+      type: "button",
+      class: "icon-btn task-action-trigger",
+      "aria-label": `Aksi tugas ${tugas.judul}`,
+      "aria-haspopup": "true",
+      "aria-expanded": "false",
+      "aria-controls": id,
+    }, UI.ikon("more-horizontal"));
+    const panel = el("div", {
+      id,
+      class: "task-action-popover",
+      role: "group",
+      "aria-label": `Aksi untuk ${tugas.judul}`,
+      "aria-hidden": "true",
+      "data-open": "false",
+      hidden: "",
+      inert: "",
+    }, ...aksi);
+    const wadah = el("div", { class: "task-action-menu" }, tombol, panel);
+
+    tombol.addEventListener("click", () => {
+      const buka = tombol.getAttribute("aria-expanded") !== "true";
+      if (!buka) {
+        tutupMenuAksi(wadah);
+        return;
+      }
+      document.querySelectorAll(".task-action-menu[data-open='true']").forEach((lain) => {
+        if (lain !== wadah) tutupMenuAksi(lain);
+      });
+      clearTimeout(wadah.closeTimer);
+      panel.hidden = false;
+      panel.inert = false;
+      panel.setAttribute("aria-hidden", "false");
+      panel.dataset.open = "false";
+      tombol.setAttribute("aria-expanded", "true");
+      requestAnimationFrame(() => {
+        if (!panel.hidden) panel.dataset.open = "true";
+      });
+      requestAnimationFrame(() => aksi[0]?.focus());
+    });
+    aksi.forEach((tombolAksi) => tombolAksi.addEventListener("click", () => tutupMenuAksi(wadah)));
+    return wadah;
+  }
+
   function buatTabel(items) {
     const baris = items.map((t) => {
       const prio = LABEL_PRIORITAS[t.prioritas] || LABEL_PRIORITAS.sedang;
@@ -557,8 +684,8 @@ export default async function jalankan() {
             el("span", { class: ("due " + cd.kelas).trim() }, UI.ikon(cd.ikon), cd.teks))),
         el("td", { "data-label": "Prioritas" }, badge(prio.label, prio.kelas)),
         el("td", { "data-label": "Status" }, statusCell),
-        el("td", { "data-label": "Aksi", class: "cell-aksi" },
-          el("div", { class: "table-actions" }, btnToggle, btnUbah, btnHapus))
+        el("td", { class: "cell-aksi" },
+          buatMenuAksi(t, [btnToggle, btnUbah, btnHapus]))
       );
     });
 
@@ -568,7 +695,7 @@ export default async function jalankan() {
         el("th", { scope: "col" }, "Deadline"),
         el("th", { scope: "col" }, "Prioritas"),
         el("th", { scope: "col" }, "Status"),
-        el("th", { scope: "col" }, "Aksi"))),
+        el("th", { scope: "col", "aria-label": "Tindakan" }))),
       el("tbody", {}, ...baris));
   }
 
@@ -676,6 +803,7 @@ export default async function jalankan() {
 
   function render() {
     tombolPil.forEach(([k, b]) => b.setAttribute("aria-pressed", String(state.status === k)));
+    sinkronTombolFilter();
     if (btnViewTabel) btnViewTabel.setAttribute("aria-pressed", String(state.view === "tabel"));
     if (btnViewKanban) btnViewKanban.setAttribute("aria-pressed", String(state.view === "kanban"));
 
@@ -997,10 +1125,12 @@ export default async function jalankan() {
   });
   filterPrioritas.addEventListener("change", (e) => {
     state.prioritas = e.target.value;
+    sinkronTombolFilter();
     render();
   });
   urutkanSelect.addEventListener("change", (e) => {
     state.urut = e.target.value;
+    sinkronTombolFilter();
     render();
   });
 

@@ -13,11 +13,11 @@
           <h1 id="projNama"></h1>
           <div class="proj-badges" id="projBadges"></div>
         </div>
-        <div class="proj-head-actions">
+        <div id="projSettingsStash" hidden>
           <button class="btn btn-secondary btn-sm" id="btnEditProyek" type="button" hidden>Edit proyek</button>
           <div class="action-menu" id="projOverflowWrap" hidden>
-            <button class="btn btn-secondary btn-sm action-menu-btn" id="btnProjOverflow" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="projOverflowMenu">
-              Lainnya
+            <button class="btn btn-secondary btn-sm action-menu-btn" id="btnProjOverflow" type="button" aria-label="Buka tindakan proyek" aria-haspopup="menu" aria-expanded="false" aria-controls="projOverflowMenu">
+              Tindakan proyek
               <svg class="icon" aria-hidden="true"><use href="icons.svg#chevron-down"/></svg>
             </button>
             <div class="action-menu-pop" id="projOverflowMenu" role="menu" aria-labelledby="btnProjOverflow" hidden>
@@ -47,4 +47,16 @@
       <div class="tablist" role="tablist" aria-label="Bagian proyek" id="tablist"></div>
       <div id="tabpanels"></div>
     </div>
+
+    <dialog class="dialog proj-task-detail-dialog" id="dlgDetailTugas" aria-labelledby="judulDlgDetailTugas" aria-modal="true">
+      <div class="dialog-head">
+        <h2 id="judulDlgDetailTugas">Detail tugas</h2>
+        <button class="icon-btn" id="tutupDetailTugas" type="button" aria-label="Tutup detail tugas">
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg>
+        </button>
+      </div>
+      <div class="dialog-body">
+        <div id="isiDetailTugas"></div>
+      </div>
+    </dialog>
   

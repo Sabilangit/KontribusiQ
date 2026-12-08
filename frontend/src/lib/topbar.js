@@ -35,13 +35,7 @@
     ],
     ketua: [
       { ...DASH, teks: "Dashboard" },
-      {
-        kunci: "proyek", teks: "Proyek Saya", href: "/proyek-saya.html", ikon: "folder-kanban",
-        submenu: [
-          { teks: "Semua Proyek", href: "/proyek-saya.html" },
-          { teks: "Proyek yang Dikelola", href: "/proyek-saya.html?peran=ketua", query: ["peran", "ketua"] },
-        ],
-      },
+      { kunci: "proyek", teks: "Proyek Saya", href: "/proyek-saya.html", ikon: "folder-kanban" },
       { kunci: "tugas", teks: "Tugas Kelompok", href: "/tugas-saya.html", ikon: "clipboard-check" },
       { kunci: "tugas-individu", teks: "Tugas Individu", href: "/tugas-individu.html", ikon: "check-square" },
     ],
@@ -742,7 +736,7 @@
 
     const sidebar = h("aside", { class: "sidebar", id: "sidebar", "aria-label": "Menu utama" },
       h("div", { class: "sidebar-top" }, brand, h("div", { class: "sidebar-top-actions" }, tombolCollapse, tutup)),
-      h("p", { class: "sidebar-label" }, LABEL_RUANG[peranNavigasi] || LABEL_RUANG[user.role] || ""),
+      peranNavigasi === "ketua" ? null : h("p", { class: "sidebar-label" }, LABEL_RUANG[peranNavigasi] || LABEL_RUANG[user.role] || ""),
       h("nav", { class: "side-nav", "aria-label": "Navigasi utama" }, ...navItems),
       sidebarBottom);
 
@@ -884,26 +878,6 @@
       if (!event.target.closest(".app-search")) tutupCari();
     });
     aksi.append(pencarian);
-
-    // Tombol ganti tema (Terang -> Warm Paper -> Editorial Night)
-    const tombolTema = h("button", {
-      class: "icon-link theme-toggle",
-      type: "button",
-      "aria-label": "Ganti nuansa tema",
-    });
-    const LABEL_TEMA = { light: "Terang", warm: "Warm Paper", dark: "Gelap" };
-    function sinkronTema() {
-      const mode = typeof UI.getTheme === "function" ? UI.getTheme() : "light";
-      tombolTema.replaceChildren(UI.ikon(mode === "dark" ? "sun" : "moon"));
-      tombolTema.setAttribute("aria-pressed", String(mode !== "light"));
-      tombolTema.title = `Tema: ${LABEL_TEMA[mode] || "Terang"} (klik untuk ganti)`;
-    }
-    sinkronTema();
-    tombolTema.addEventListener("click", () => {
-      if (typeof UI.toggleTheme === "function") UI.toggleTheme();
-    });
-    window.addEventListener("kontribusiq:theme", sinkronTema);
-    aksi.append(tombolTema);
 
     hitungEl = null;
     belEl = null;

@@ -19,12 +19,15 @@ export default async function jalankan() {
   const statusMuat = $("statusMuat");
   const filterSumber = $("filterSumber");
   const filterBaca = $("filterBaca");
+  const filterSumberField = $("filterSumberField");
+  const btnFilter = $("btnFilter");
+  const panelFilter = $("panelFilter");
   const btnTandaiSemua = $("btnTandaiSemua");
   const btnBrowserNotif = $("btnBrowserNotif");
   const btnEmailDigest = $("btnEmailDigest");
 
-  if (user.role === "mahasiswa" && filterSumber) {
-    filterSumber.hidden = false;
+  if (user.role === "mahasiswa" && filterSumberField) {
+    filterSumberField.hidden = false;
   }
 
   const BROWSER_NOTIF_KEY = `kontribusiq-browser-notif-v1-${user.id}`;
@@ -157,6 +160,12 @@ export default async function jalankan() {
   let semua = [];
   let tombolPil = [];
 
+  function sinkronTombolFilter() {
+    const aktif = state.filter !== "semua" || state.sumber !== "semua" || state.baca !== "semua";
+    btnFilter.classList.toggle("is-active", aktif);
+    btnFilter.setAttribute("aria-label", aktif ? "Filter notifikasi aktif" : "Buka filter notifikasi");
+  }
+
   function sumberOf(n) {
     return n.sumber === "tugas_individu" ? "tugas_individu" : "proyek";
   }
@@ -226,6 +235,7 @@ export default async function jalankan() {
 
   function render() {
     tombolPil.forEach(([k, b]) => b.setAttribute("aria-pressed", String(state.filter === k)));
+    sinkronTombolFilter();
 
     if (!semua.length) {
       daftar.replaceChildren(kosong("check-circle", "Tidak ada pengingat. Semua tugas aman."));
@@ -264,6 +274,11 @@ export default async function jalankan() {
     tombolPil = FILTER.map(([k, label]) => {
       const jumlah = k === "semua" ? semua.length : semua.filter((n) => n.jenis === k).length;
       const b = pill(`${label} (${jumlah})`, state.filter === k);
+      b.classList.add("filter-choice");
+      b.replaceChildren(
+        el("span", { class: "filter-choice-label" }, label),
+        el("span", { class: "filter-choice-count" }, String(jumlah)),
+      );
       b.addEventListener("click", () => {
         state.filter = k;
         render();
@@ -285,6 +300,46 @@ export default async function jalankan() {
       render();
     });
   }
+  let filterCloseTimer = null;
+  function tutupFilter(kembalikanFokus = false) {
+    clearTimeout(filterCloseTimer);
+    if (!panelFilter.hidden) {
+      panelFilter.dataset.open = "false";
+      panelFilter.setAttribute("aria-hidden", "true");
+      panelFilter.inert = true;
+      filterCloseTimer = setTimeout(() => {
+        if (panelFilter.dataset.open !== "true") panelFilter.hidden = true;
+      }, 180);
+    }
+    btnFilter.setAttribute("aria-expanded", "false");
+    if (kembalikanFokus) btnFilter.focus();
+  }
+  btnFilter.addEventListener("click", () => {
+    const buka = btnFilter.getAttribute("aria-expanded") !== "true";
+    if (buka) {
+      clearTimeout(filterCloseTimer);
+      panelFilter.hidden = false;
+      panelFilter.inert = false;
+      panelFilter.setAttribute("aria-hidden", "false");
+      panelFilter.dataset.open = "false";
+      requestAnimationFrame(() => {
+        if (!panelFilter.hidden) panelFilter.dataset.open = "true";
+      });
+      btnFilter.setAttribute("aria-expanded", "true");
+      requestAnimationFrame(() => {
+        const pilihanJenis = panelFilter.querySelector("#pillsJenis button[aria-pressed='true']");
+        (pilihanJenis || filterBaca).focus();
+      });
+    } else {
+      tutupFilter();
+    }
+  });
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest(".project-filter")) tutupFilter();
+  });
+  panelFilter.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") tutupFilter(true);
+  });
   if (btnTandaiSemua) {
     btnTandaiSemua.addEventListener("click", () => {
       semua.forEach((n) => readSet.add(keyOf(n)));

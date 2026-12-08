@@ -413,6 +413,36 @@ button.cal-task {
   border-color: var(--primary);
 }
 
+.individual-task-panel { overflow: visible; }
+.task-action-menu { position: relative; display: inline-flex; }
+.task-action-trigger {
+  width: 2.5rem; height: 2.5rem; margin: 0;
+  border: 1px solid var(--border); background: var(--surface);
+  color: var(--text-2); box-shadow: 0 1px 2px rgb(12 21 38 / 0.06);
+}
+.task-action-trigger:hover,
+.task-action-trigger[aria-expanded="true"] {
+  border-color: var(--primary); background: var(--primary-soft); color: var(--primary);
+}
+.task-action-trigger .icon { width: 1.2rem; height: 1.2rem; }
+.task-action-popover {
+  position: absolute; z-index: 25; top: calc(100% + 0.35rem); right: 0;
+  display: grid; gap: 3px; width: 12rem; padding: 0.4rem;
+  border: 1px solid var(--border); border-radius: var(--r-panel);
+  background: var(--surface); box-shadow: 0 12px 30px rgb(12 21 38 / 0.16);
+  opacity: 0; pointer-events: none; transform: translateY(-0.4rem) scale(0.98);
+  transform-origin: top right; transition: opacity 160ms ease, transform 160ms ease;
+}
+.task-action-popover[hidden] { display: none; }
+.task-action-popover[data-open="true"] { opacity: 1; pointer-events: auto; transform: translateY(0) scale(1); }
+.task-action-popover .btn {
+  display: flex; align-items: center; justify-content: flex-start; gap: var(--s-2);
+  width: 100%; min-height: 2.5rem; padding-inline: var(--s-3); text-align: left;
+}
+@media (prefers-reduced-motion: reduce) {
+  .task-action-popover { transition-duration: 0.01ms; }
+}
+
 @media (max-width: 767px) {
   .status-stack {
     align-items: flex-end;

@@ -11,7 +11,7 @@ export default async function jalankan() {
   }
 
   const $ = (id) => document.getElementById(id);
-  const { STATUS_TUGAS, badge, tgl, progres, skeleton, kosong, alertGalat, terlambatSaya, pill } = K;
+  const { STATUS_TUGAS, badge, tgl, progres, skeleton, kosong, alertGalat, terlambatSaya } = K;
   const daftar = $("daftar");
   const hasil = $("hasil");
   const statusMuat = $("statusMuat");
@@ -170,9 +170,9 @@ export default async function jalankan() {
     ["terlambat", "Terlambat", terlambatSaya],
   ];
   const filterAwal = new URLSearchParams(location.search).get("filter");
-  const state = { filter: FILTER.some(([key]) => key === filterAwal) ? filterAwal : "semua", q: "" };
+  const PAGE_SIZE = 10;
+  const state = { filter: FILTER.some(([key]) => key === filterAwal) ? filterAwal : "semua", q: "", halaman: 1 };
   let semua = [];
-  let tombolPil = [];
 
   function tabel(items) {
     const baris = items.map((t) => {
@@ -208,15 +208,26 @@ export default async function jalankan() {
   function reset() {
     state.filter = "semua";
     state.q = "";
+    state.halaman = 1;
     $("cari").value = "";
+    $("filterStatus").value = "semua";
     render();
   }
 
+  function sinkronTombolFilter() {
+    const aktif = state.filter !== "semua";
+    $("btnFilter").classList.toggle("is-active", aktif);
+    $("btnFilter").setAttribute("aria-label", aktif ? "Filter tugas aktif" : "Buka filter tugas");
+  }
+
   function render() {
-    tombolPil.forEach(([k, b]) => b.setAttribute("aria-pressed", String(state.filter === k)));
+    sinkronTombolFilter();
+    const pagination = $("pagination");
 
     if (!semua.length) {
       daftar.replaceChildren(kosong("file-text", "Belum ada tugas yang diberikan kepadamu."));
+      pagination.hidden = true;
+      pagination.replaceChildren();
       hasil.textContent = "";
       return;
     }
@@ -227,30 +238,134 @@ export default async function jalankan() {
       uji(t) && (!q || t.judul.toLowerCase().includes(q) || t.project_nama.toLowerCase().includes(q)));
 
     if (!items.length) {
+      state.halaman = 1;
       const ulang = el("button", { type: "button", class: "btn btn-secondary btn-sm" }, "Reset filter");
       ulang.addEventListener("click", reset);
       daftar.replaceChildren(kosong("search", "Tidak ada tugas yang cocok dengan filter atau kata kunci.", ulang));
+      pagination.hidden = true;
+      pagination.replaceChildren();
+      hasil.textContent = "Menampilkan 0 tugas";
     } else {
-      daftar.replaceChildren(tabel(items));
+      const jumlahHalaman = Math.ceil(items.length / PAGE_SIZE);
+      state.halaman = Math.min(state.halaman, jumlahHalaman);
+      const mulai = (state.halaman - 1) * PAGE_SIZE;
+      const tampil = items.slice(mulai, mulai + PAGE_SIZE);
+      daftar.replaceChildren(tabel(tampil));
+      hasil.textContent = `Menampilkan ${mulai + 1}–${mulai + tampil.length} dari ${items.length} tugas`;
+      gambarPagination(jumlahHalaman);
     }
-    hasil.textContent = `Menampilkan ${items.length} dari ${semua.length} tugas`;
   }
 
-  function bangunPil() {
-    tombolPil = FILTER.map(([k, label, uji]) => {
-      const b = pill(`${label} (${semua.filter(uji).length})`, state.filter === k);
-      b.addEventListener("click", () => {
-        state.filter = k;
-        render();
-      });
-      return [k, b];
-    });
-    $("pillsStatus").replaceChildren(...tombolPil.map(([, b]) => b));
+  function gambarPagination(jumlahHalaman) {
+    const pagination = $("pagination");
+    if (jumlahHalaman < 2) {
+      pagination.hidden = true;
+      pagination.replaceChildren();
+      return;
+    }
+
+    const sebelumnya = el("button", {
+      id: "btnHalamanSebelumnya",
+      type: "button",
+      class: "btn btn-secondary btn-sm",
+      "aria-label": "Halaman sebelumnya",
+    }, UI.ikon("chevron-left"));
+    sebelumnya.disabled = state.halaman === 1;
+    sebelumnya.addEventListener("click", () => pindahHalaman(state.halaman - 1));
+
+    const berikutnya = el("button", {
+      id: "btnHalamanBerikutnya",
+      type: "button",
+      class: "btn btn-secondary btn-sm",
+      "aria-label": "Halaman berikutnya",
+    }, UI.ikon("chevron-right"));
+    berikutnya.disabled = state.halaman === jumlahHalaman;
+    berikutnya.addEventListener("click", () => pindahHalaman(state.halaman + 1));
+
+    const halaman = new Set([1, jumlahHalaman]);
+    for (let nomor = Math.max(2, state.halaman - 1); nomor <= Math.min(jumlahHalaman - 1, state.halaman + 1); nomor++) {
+      halaman.add(nomor);
+    }
+    const nomorHalaman = [...halaman].sort((a, b) => a - b);
+    const kontrolHalaman = [];
+    let sebelumnyaNomor = 0;
+    for (const nomor of nomorHalaman) {
+      if (nomor - sebelumnyaNomor > 1) {
+        kontrolHalaman.push(el("span", { class: "page-ellipsis", "aria-hidden": "true" }, "…"));
+      }
+      const tombol = el("button", {
+        id: `btnHalaman${nomor}`,
+        type: "button",
+        class: `btn btn-sm pagination-page${nomor === state.halaman ? " btn-primary" : " btn-secondary"}`,
+        "aria-label": `Halaman ${nomor}`,
+        ...(nomor === state.halaman ? { "aria-current": "page" } : {}),
+      }, String(nomor));
+      tombol.addEventListener("click", () => pindahHalaman(nomor));
+      kontrolHalaman.push(tombol);
+      sebelumnyaNomor = nomor;
+    }
+
+    pagination.hidden = false;
+    pagination.replaceChildren(sebelumnya, ...kontrolHalaman, berikutnya);
+  }
+
+  function pindahHalaman(halaman) {
+    state.halaman = halaman;
+    render();
+    $(`btnHalaman${halaman}`).focus();
   }
 
   $("cari").addEventListener("input", (e) => {
     state.q = e.target.value.trim().toLowerCase();
+    state.halaman = 1;
     render();
+  });
+
+  $("filterStatus").value = state.filter;
+  $("filterStatus").addEventListener("change", (e) => {
+    state.filter = e.target.value;
+    state.halaman = 1;
+    render();
+  });
+
+  const btnFilter = $("btnFilter");
+  const panelFilter = $("panelFilter");
+  let filterCloseTimer = null;
+  function tutupFilter(kembalikanFokus = false) {
+    clearTimeout(filterCloseTimer);
+    if (!panelFilter.hidden) {
+      panelFilter.dataset.open = "false";
+      panelFilter.setAttribute("aria-hidden", "true");
+      panelFilter.inert = true;
+      filterCloseTimer = setTimeout(() => {
+        if (panelFilter.dataset.open !== "true") panelFilter.hidden = true;
+      }, 180);
+    }
+    btnFilter.setAttribute("aria-expanded", "false");
+    if (kembalikanFokus) btnFilter.focus();
+  }
+  btnFilter.addEventListener("click", () => {
+    const buka = btnFilter.getAttribute("aria-expanded") !== "true";
+    if (buka) {
+      clearTimeout(filterCloseTimer);
+      panelFilter.hidden = false;
+      panelFilter.inert = false;
+      panelFilter.setAttribute("aria-hidden", "false");
+      panelFilter.dataset.open = "false";
+      requestAnimationFrame(() => {
+        if (!panelFilter.hidden) panelFilter.dataset.open = "true";
+      });
+      btnFilter.setAttribute("aria-expanded", "true");
+      requestAnimationFrame(() => $("filterStatus").focus());
+    } else {
+      tutupFilter();
+    }
+  });
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest(".project-filter")) tutupFilter();
+  });
+  panelFilter.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") tutupFilter(true);
   });
 
   const btnEksporIcsSaya = $("btnEksporIcsSaya");
@@ -280,7 +395,6 @@ export default async function jalankan() {
     if (cached && Array.isArray(cached.tugas_saya)) {
       semua = cached.tugas_saya;
       renderKalender();
-      bangunPil();
       render();
     } else {
       daftar.replaceChildren(el("div", { class: "panel-body" }, skeleton(4)));
@@ -289,7 +403,6 @@ export default async function jalankan() {
       const d = await Topbar.dashboard(paksa);
       semua = d.tugas_saya;
       renderKalender();
-      bangunPil();
       render();
     } catch (e) {
       if (cached) return;

@@ -290,9 +290,9 @@
       },
       {
         badge: "Simulasi · Filter",
-        target: "#pillsStatus",
+        target: "#btnFilter",
         judul: "2. Filter Status Cepat",
-        isi: "Gunakan tombol filter ini untuk langsung menyaring tugas yang belum dimulai, sedang dikerjakan, selesai, atau terlambat.",
+        isi: "Buka filter untuk menyaring status tugas, mengatur prioritas, atau mengubah urutan deadline.",
       },
       {
         badge: "Simulasi · Pencarian",
