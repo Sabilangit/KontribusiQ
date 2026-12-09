@@ -19,7 +19,7 @@
         <a class="brand auth-brand-mobile" href="/" aria-label="KontribusiQ, kembali ke beranda">
           <span class="brand-mark" aria-hidden="true">Q</span><span>Kontribusi<span class="brand-q">Q</span></span>
         </a>
-        <a class="btn btn-quiet btn-sm" href="masuk.html"><svg class="icon" aria-hidden="true"><use href="icons.svg#arrow-left"/></svg>Kembali masuk</a>
+        <a class="btn btn-quiet btn-sm" href="masuk.html"><svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-left"/></svg>Kembali masuk</a>
       </div>
 
       <div class="auth-card">

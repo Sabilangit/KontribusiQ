@@ -99,7 +99,7 @@
   <div class="dialog-head">
     <h2 id="judulDlgProyek">Proyek baru</h2>
     <button class="icon-btn" id="tutupProyek" type="button" aria-label="Tutup">
-      <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg>
+      <svg class="icon" aria-hidden="true"><use href="/icons.svg#x"/></svg>
     </button>
   </div>
   <form id="formProyek" novalidate>

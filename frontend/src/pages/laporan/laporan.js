@@ -29,14 +29,14 @@ export default async function jalankan() {
       const s = statusProyek(p);
       return el("tr", {},
         el("th", { scope: "row", class: "cell-nama" },
-          el("a", { href: "/proyek.html?id=" + p.id }, p.nama),
+          el("a", { href: "/proyek/" + p.id }, p.nama),
           el("small", {}, `${p.jumlah_anggota} anggota · ${p.jumlah_tugas} tugas`)),
         el("td", { "data-label": "Progres" },
           p.progres_persen === null ? el("span", { class: "muted" }, "Belum ada tugas") : progres(p.progres_persen, p.nama)),
         el("td", { "data-label": "Status" }, badge(s.label, s.kelas, s.ikon)),
         el("td", { "data-label": "Unduh" }, el("div", { class: "aksi-unduh" }, unduh(p, "pdf", "PDF"), unduh(p, "excel", "Excel"))),
         el("td", { "data-label": "Skor" },
-          el("a", { class: "btn btn-quiet btn-sm", href: `/proyek.html?id=${p.id}#kontribusi`, "aria-label": "Lihat skor proyek " + p.nama },
+          el("a", { class: "btn btn-quiet btn-sm", href: `/proyek/${p.id}#kontribusi`, "aria-label": "Lihat skor proyek " + p.nama },
             "Lihat skor", UI.ikon("arrow-right"))));
     });
     return el("table", { class: "table" },

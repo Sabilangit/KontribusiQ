@@ -133,7 +133,7 @@ export default async function jalankan() {
         nilai: aktif,
         sub: `${proyek.length} total proyek`,
         ikon: "folder",
-        href: "/proyek-saya.html?status=berjalan",
+        href: "/proyek?status=berjalan",
       }),
       kpiLink({
         label: "Tugas kelompok",
@@ -163,7 +163,7 @@ export default async function jalankan() {
     return {
       sumber: "kelompok",
       judul: t.judul,
-      href: `/proyek.html?id=${t.project_id}#tugas`,
+      href: `/proyek/${t.project_id}#tugas`,
       sourceLabel: t.project_nama || "Proyek kelompok",
       metaExtra: t.persen >= 100 ? "Selesai" : `${s.label} · ${t.persen}%`,
       deadlineStr: t.deadline || "",
@@ -313,7 +313,7 @@ export default async function jalankan() {
     const href =
       typeof n.href === "string" && n.href.startsWith("/") && !n.href.startsWith("//")
         ? n.href
-        : "/proyek.html?id=" + n.project_id;
+        : "/proyek/" + n.project_id;
     return el("a", { class: "rem-item rem-" + (n.jenis || "tanpa_pembaruan"), href },
       badge(j.label, j.kelas, j.ikon),
       el("span", { class: "rem-text" }, n.pesan));
@@ -361,7 +361,7 @@ export default async function jalankan() {
     const urut = [...daftar].sort((a, b) => statusProyek(a).skorUrut - statusProyek(b).skorUrut);
     const kartu = urut.slice(0, BATAS_PROYEK).map((p) => {
       const s = statusProyek(p);
-      return el("a", { class: "proj-card" + (p.status === "arsip" ? " is-archived" : ""), href: "/proyek.html?id=" + p.id },
+      return el("a", { class: "proj-card" + (p.status === "arsip" ? " is-archived" : ""), href: "/proyek/" + p.id },
         el("div", { class: "proj-card-top" },
           el("strong", {}, p.nama),
           el("div", { class: "proj-card-badges" },
@@ -376,7 +376,7 @@ export default async function jalankan() {
     });
 
     if (daftar.length > BATAS_PROYEK) {
-      kartu.push(el("a", { class: "btn btn-quiet btn-sm lipat", href: "/proyek-saya.html" }, `Lihat semua (${daftar.length} proyek)`));
+      kartu.push(el("a", { class: "btn btn-quiet btn-sm lipat", href: "/proyek" }, `Lihat semua (${daftar.length} proyek)`));
     }
     daftarProyek.replaceChildren(...kartu);
   }

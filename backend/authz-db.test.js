@@ -1028,8 +1028,8 @@ test("public/daftar-proyek.js admin course mapping UI, navigation context, filte
   });
   await focusH.flush();
   const focusLink = focusH.byId.get("daftar").querySelectorAll("a")
-    .find((link) => link.attrs.href.startsWith("/proyek.html?id=102"));
-  assert.equal(focusLink.attrs.href, "/proyek.html?id=102&action=history&filter=terlambat#tugas");
+    .find((link) => link.attrs.href.startsWith("/proyek/102"));
+  assert.equal(focusLink.attrs.href, "/proyek/102?action=history&filter=terlambat#tugas");
 
   // 2. Admin UI renders "Belum dipetakan", course dropdowns, disabled inactive option only for existing legacy value,
   // preserves filter/search/sort across mapping, prompts extra confirmation for no-dosen MK, and rolls back on error/cancel

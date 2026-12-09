@@ -40,7 +40,7 @@
         <a class="brand auth-brand-mobile" href="/" aria-label="KontribusiQ, kembali ke beranda">
           <span class="brand-mark" aria-hidden="true">Q</span><span>Kontribusi<span class="brand-q">Q</span></span>
         </a>
-        <a class="btn btn-quiet btn-sm" href="/"><svg class="icon" aria-hidden="true"><use href="icons.svg#arrow-left"/></svg>Beranda</a>
+        <a class="btn btn-quiet btn-sm" href="/"><svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-left"/></svg>Beranda</a>
       </div>
 
       <div class="auth-card">
@@ -48,7 +48,7 @@
         <p class="auth-lead">Daftar untuk mulai mencatat tugas dan kontribusi kelompokmu.</p>
 
         <div class="auth-role-note">
-          <svg class="icon" aria-hidden="true"><use href="icons.svg#info"/></svg>
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#info"/></svg>
           <span>Khusus pendaftaran mahasiswa. Akun dosen dibuat oleh admin.</span>
         </div>
 

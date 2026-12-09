@@ -80,7 +80,6 @@ app.use(securityHeadersMiddleware);
 // Harus sama dengan kunci di frontend/src/app/routes.js (dicek oleh tes).
 const SPA_CLEAN_PAGES = new Set([
   "/dashboard",
-  "/proyek-saya",
   "/proyek",
   "/tugas-individu",
   "/tugas-saya",
@@ -96,6 +95,31 @@ app.SPA_CLEAN_PAGES = SPA_CLEAN_PAGES;
 // eksplisit agar halaman admin yang dijaga sesi tidak ikut terbuka tanpa penjaga.
 const PUBLIC_CLEAN_PAGES = new Set(["/masuk", "/daftar", "/lupa-password", "/reset-password", "/demo"]);
 app.PUBLIC_CLEAN_PAGES = PUBLIC_CLEAN_PAGES;
+
+// Alamat proyek: daftar di /proyek, detail di /proyek/{id}. Detail dilayani dari proyek-detail.html.
+// Alamat lama (/proyek-saya, /proyek.html?id=5) dialihkan permanen ke bentuk barunya.
+const PROJECT_DETAIL_PATH = /^\/proyek\/[1-9]\d*\/?$/;
+app.use((req, res, next) => {
+  if (req.method !== "GET" && req.method !== "HEAD") return next();
+  const queryAt = req.url.indexOf("?");
+  const search = queryAt >= 0 ? req.url.slice(queryAt) : "";
+  if (req.path === "/proyek-saya" || req.path === "/proyek-saya.html") {
+    return res.redirect(301, `/proyek${search}`);
+  }
+  if (req.path === "/proyek" || req.path === "/proyek.html") {
+    const query = new URLSearchParams(search);
+    const id = query.get("id");
+    if (id && /^[1-9]\d*$/.test(id)) {
+      query.delete("id");
+      const rest = query.toString();
+      return res.redirect(301, `/proyek/${id}${rest ? `?${rest}` : ""}`);
+    }
+  }
+  if (PROJECT_DETAIL_PATH.test(req.path)) {
+    req.url = `/proyek-detail.html${search}`;
+  }
+  next();
+});
 
 app.use((req, res, next) => {
   if (

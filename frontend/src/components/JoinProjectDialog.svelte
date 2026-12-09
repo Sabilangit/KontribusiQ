@@ -54,7 +54,7 @@
         UI.toast(result.message || "Berhasil bergabung ke proyek.", "success");
         if (result.project?.id) {
           setTimeout(() => {
-            location.href = `/proyek.html?id=${encodeURIComponent(String(result.project.id))}`;
+            location.href = `/proyek/${encodeURIComponent(String(result.project.id))}`;
           }, 450);
         } else {
           window.dispatchEvent(new CustomEvent("kontribusiq:proyek-digabung", { detail: result.project }));
@@ -86,7 +86,7 @@
   <div class="dialog-head">
     <h2 id="judulGabungKode">Gabung proyek via kode</h2>
     <button class="icon-btn" id="tutupGabungKode" type="button" aria-label="Tutup">
-      <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg>
+      <svg class="icon" aria-hidden="true"><use href="/icons.svg#x"/></svg>
     </button>
   </div>
   <form id="formGabungKode" novalidate>

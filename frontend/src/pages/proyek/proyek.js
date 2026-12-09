@@ -48,7 +48,9 @@ window.Proyek = (() => {
     return;
   }
 
-  const rawId = new URLSearchParams(location.search).get("id");
+  // Alamat halaman: /proyek/{id}. Parameter ?id= hanya dipertahankan sebagai cadangan untuk tautan lama.
+  const idDariPath = /^\/proyek\/([1-9]\d*)\/?$/.exec(location.pathname);
+  const rawId = idDariPath ? idDariPath[1] : new URLSearchParams(location.search).get("id");
   const id = rawId && /^[1-9]\d*$/.test(rawId) ? Number(rawId) : null;
   const params = new URLSearchParams(location.search);
   const action = ["progress", "logs", "resources", "history", "invite", "add-task"].includes(params.get("action"))
@@ -245,6 +247,48 @@ window.Proyek = (() => {
     return { label: "Berjalan", kelas: "badge-info", ikon: null };
   }
 
+  // Isi tab Pengaturan dipegang lewat referensi, bukan getElementById: node-nya berpindah antara
+  // wadah tersembunyi dan panel tab, jadi pencarian lewat id tidak selalu menemukannya.
+  const pengaturan = {
+    root: $("projSettingsRoot"),
+    form: $("formEditProyek"),
+    pesan: $("pesanEditProyek"),
+    actions: $("projActions"),
+    rowIcs: $("rowEksporIcsProyek"),
+    rowArsip: $("rowArsipProyek"),
+    rowKeluar: $("rowKeluarProyek"),
+    danger: $("projDangerZone"),
+    kosong: $("projSettingsKosong"),
+    judulArsip: $("judulArsipProyek"),
+    infoArsip: $("infoArsipProyek"),
+    labelArsip: $("labelArsipProyek"),
+  };
+
+  // Menampilkan hanya bagian pengaturan yang boleh dipakai peran akun ini.
+  function terapkanPengaturan() {
+    const p = ctx.project;
+    const arsip = isArchived();
+    const ketua = user.role === "mahasiswa" && p.peran_proyek === "ketua";
+    const bolehEdit = ketua && !arsip;
+    const bolehArsip = ketua || user.role === "admin";
+    const bolehKeluar = !arsip && user.role === "mahasiswa" && p.peran_proyek === "anggota";
+    const adaDeadline = Boolean(p.deadline) || ctx.tugas.some((t) => Boolean(t.deadline));
+
+    pengaturan.form.hidden = !bolehEdit;
+    pengaturan.danger.hidden = !bolehEdit;
+    pengaturan.rowIcs.hidden = !adaDeadline;
+    pengaturan.rowArsip.hidden = !bolehArsip;
+    pengaturan.rowKeluar.hidden = !bolehKeluar;
+    pengaturan.actions.hidden = pengaturan.rowIcs.hidden && pengaturan.rowArsip.hidden && pengaturan.rowKeluar.hidden;
+    pengaturan.kosong.hidden = !(pengaturan.form.hidden && pengaturan.danger.hidden && pengaturan.actions.hidden);
+
+    pengaturan.labelArsip.textContent = arsip ? "Buka kembali arsip" : "Arsipkan proyek";
+    pengaturan.judulArsip.textContent = arsip ? "Buka kembali arsip" : "Arsipkan proyek";
+    pengaturan.infoArsip.textContent = arsip
+      ? "Proyek aktif lagi dan bisa diubah."
+      : "Proyek jadi hanya-baca. Data dan nilai tetap tersimpan.";
+  }
+
   function tampilHeader() {
     const p = ctx.project;
     document.title = p.nama + " — KontribusiQ";
@@ -263,41 +307,7 @@ window.Proyek = (() => {
     const bannerArsip = $("projArchiveBanner");
     if (bannerArsip) bannerArsip.hidden = !arsip;
 
-    const btnEditProyek = $("btnEditProyek");
-    if (btnEditProyek) {
-      btnEditProyek.hidden = arsip || !(user.role === "mahasiswa" && p.peran_proyek === "ketua");
-    }
-
-    const btnArsipProyek = $("btnArsipProyek");
-    const bolehArsip = (user.role === "mahasiswa" && p.peran_proyek === "ketua") || user.role === "admin";
-    if (btnArsipProyek) {
-      btnArsipProyek.hidden = !bolehArsip;
-      const labelArsip = $("labelArsipProyek");
-      const teksArsip = arsip ? "Buka kembali arsip" : "Arsipkan proyek";
-      if (labelArsip) labelArsip.textContent = teksArsip;
-      else btnArsipProyek.textContent = teksArsip;
-    }
-
-    const btnKeluarProyek = $("btnKeluarProyek");
-    const bolehKeluar = !arsip && user.role === "mahasiswa" && p.peran_proyek === "anggota";
-    if (btnKeluarProyek) {
-      btnKeluarProyek.hidden = !bolehKeluar;
-    }
-
-    const btnEksporIcsProyek = $("btnEksporIcsProyek");
-    const adaDeadline = Boolean(p.deadline) || ctx.tugas.some((t) => Boolean(t.deadline));
-    if (btnEksporIcsProyek) {
-      btnEksporIcsProyek.hidden = !adaDeadline;
-    }
-
-    const projOverflowWrap = $("projOverflowWrap");
-    const projOverflowMenu = $("projOverflowMenu");
-    const btnProjOverflow = $("btnProjOverflow");
-    if (projOverflowWrap) {
-      projOverflowWrap.hidden = !(bolehArsip || bolehKeluar || adaDeadline);
-    }
-    if (projOverflowMenu) projOverflowMenu.hidden = true;
-    if (btnProjOverflow) btnProjOverflow.setAttribute("aria-expanded", "false");
+    terapkanPengaturan();
 
     const desk = $("projDeskripsi");
     desk.textContent = p.deskripsi || "";
@@ -2213,7 +2223,7 @@ window.Proyek = (() => {
         el("div", { class: "invite-card-actions" }, btnBuat));
     }
 
-    const tautan = `${location.origin}/proyek-saya.html?kode=${encodeURIComponent(kode)}`;
+    const tautan = `${location.origin}/proyek?kode=${encodeURIComponent(kode)}`;
     const btnSalinKode = el("button", { type: "button", class: "btn btn-primary btn-sm" }, "Salin kode");
     btnSalinKode.addEventListener("click", () => salinTeks(kode, `Kode ${kode} disalin.`));
 
@@ -2311,31 +2321,18 @@ window.Proyek = (() => {
 
   const tabPengaturan = {
     boleh: () => true,
-    render(panel) {
-      const kartu = [];
-      const tombolEdit = $("btnEditProyek");
-      const tombolLainnya = $("projOverflowWrap");
-      if (tombolEdit && !tombolEdit.hidden) {
-        kartu.push(el("article", { class: "proj-setting-card" },
-          el("span", { class: "proj-setting-icon", "aria-hidden": "true" }, UI.ikon("file-text")),
-          el("div", { class: "proj-setting-copy" },
-            el("strong", {}, "Detail proyek"),
-            el("p", {}, "Ubah nama, deskripsi, tenggat, dan mata kuliah proyek.")),
-          tombolEdit));
+    async render(panel) {
+      terapkanPengaturan();
+      const p = ctx.project;
+      if (!pengaturan.form.hidden) {
+        UI.bersihkanGalat(pengaturan.form);
+        pengaturan.pesan.replaceChildren();
+        pengaturan.form.elements.nama.value = p.nama || "";
+        pengaturan.form.elements.deskripsi.value = p.deskripsi || "";
+        pengaturan.form.elements.deadline.value = p.deadline || "";
       }
-      if (tombolLainnya && !tombolLainnya.hidden) {
-        kartu.push(el("article", { class: "proj-setting-card" },
-          el("span", { class: "proj-setting-icon", "aria-hidden": "true" }, UI.ikon("more-horizontal")),
-          el("div", { class: "proj-setting-copy" },
-            el("strong", {}, "Tindakan lainnya"),
-            el("p", {}, "Ekspor kalender, arsipkan proyek, atau keluar dari proyek.")),
-          tombolLainnya));
-      }
-      if (!kartu.length) {
-        kartu.push(el("div", { class: "proj-settings-empty" },
-          UI.ikon("check-circle"), el("p", {}, "Tidak ada tindakan tambahan untuk peran akun ini.")));
-      }
-      panel.replaceChildren(el("div", { class: "proj-settings-grid" }, ...kartu));
+      panel.replaceChildren(pengaturan.root);
+      if (!pengaturan.form.hidden) await muatOpsiMatkulEdit(p.course_id, p.course_kode, p.course_nama);
     },
   };
 
@@ -3500,12 +3497,10 @@ window.Proyek = (() => {
     }
   }
 
-  // ---------- Dialog edit proyek ----------
-  const dlgEditProyek = $("dlgEditProyek");
-  const formEditProyek = $("formEditProyek");
-  const pesanEditProyek = $("pesanEditProyek");
+  // ---------- Form detail proyek (tab Pengaturan) ----------
+  const formEditProyek = pengaturan.form;
+  const pesanEditProyek = pengaturan.pesan;
   const simpanEditProyek = $("simpanEditProyek");
-  const btnEditProyekEl = $("btnEditProyek");
 
   async function muatOpsiMatkulEdit(currentCourseId, currentKode, currentNama) {
     const sel = formEditProyek && formEditProyek.elements.course_id;
@@ -3531,29 +3526,7 @@ window.Proyek = (() => {
     sel.value = currentCourseId ? String(currentCourseId) : "";
   }
 
-  async function bukaDialogEditProyek() {
-    if (!dlgEditProyek || !formEditProyek || !ctx.project) return;
-    formEditProyek.reset();
-    UI.bersihkanGalat(formEditProyek);
-    pesanEditProyek.replaceChildren();
-    formEditProyek.elements.nama.value = ctx.project.nama || "";
-    formEditProyek.elements.deskripsi.value = ctx.project.deskripsi || "";
-    formEditProyek.elements.deadline.value = ctx.project.deadline || "";
-    dlgEditProyek.showModal();
-    formEditProyek.elements.nama.focus();
-    await muatOpsiMatkulEdit(ctx.project.course_id, ctx.project.course_kode, ctx.project.course_nama);
-  }
-
-  if (dlgEditProyek && formEditProyek) {
-    UI.pasangDialog(dlgEditProyek);
-    $("batalEditProyek").addEventListener("click", () => dlgEditProyek.close());
-    $("tutupEditProyek").addEventListener("click", () => dlgEditProyek.close());
-    if (btnEditProyekEl) {
-      btnEditProyekEl.addEventListener("click", () => {
-        bukaDialogEditProyek();
-      });
-    }
-
+  if (formEditProyek) {
     formEditProyek.addEventListener("submit", async (e) => {
       e.preventDefault();
       UI.bersihkanGalat(formEditProyek);
@@ -3587,7 +3560,6 @@ window.Proyek = (() => {
             course_id: courseRaw ? Number(courseRaw) : null,
           },
         });
-        dlgEditProyek.close();
         UI.toast("Perubahan proyek disimpan.", "success");
         await muatUtama();
         if (typeof Topbar.dashboard === "function") {
@@ -3629,7 +3601,6 @@ window.Proyek = (() => {
 
   function bukaDialogHapusProyek() {
     if (!dlgHapusProyek || !formHapusProyek || !ctx.project) return;
-    if (dlgEditProyek && dlgEditProyek.open) dlgEditProyek.close();
     formHapusProyek.reset();
     pesanHapusProyek.replaceChildren();
 
@@ -3692,7 +3663,7 @@ window.Proyek = (() => {
           // Abaikan jika sessionStorage tidak tersedia.
         }
         UI.toast("Proyek berhasil dihapus.", "success");
-        location.replace("/proyek-saya.html");
+        location.replace("/proyek");
       } catch (err) {
         alertDi(pesanHapusProyek, err.message);
         UI.sibuk(btnKonfirmasiHapus, false);
@@ -3746,12 +3717,9 @@ window.Proyek = (() => {
   });
 
   // ---------- Arsip, Keluar Proyek, Ekspor .ics, Keluarkan Anggota, Alih Ketua ----------
-  pasangActionMenu($("projOverflowWrap"), $("btnProjOverflow"), $("projOverflowMenu"));
-
   const btnArsipProyekEl = $("btnArsipProyek");
   if (btnArsipProyekEl) {
     btnArsipProyekEl.addEventListener("click", async () => {
-      tutupSemuaActionMenu();
       const arsip = isArchived();
       const ok = await UI.konfirmasi({
         judul: arsip ? "Buka kembali arsip proyek?" : "Arsipkan proyek ini?",
@@ -3782,7 +3750,6 @@ window.Proyek = (() => {
   const btnKeluarProyekEl = $("btnKeluarProyek");
   if (btnKeluarProyekEl) {
     btnKeluarProyekEl.addEventListener("click", async () => {
-      tutupSemuaActionMenu();
       const tugasAktifSaya = ctx.tugas.filter((t) => t.pic_id === user.id && t.status !== "selesai");
       if (tugasAktifSaya.length > 0) {
         UI.toast(
@@ -3803,7 +3770,7 @@ window.Proyek = (() => {
         await api(`/api/projects/${id}/members/me`, { method: "DELETE" });
         try { sessionStorage.removeItem("kontribusiq-dashboard-cache"); } catch {}
         UI.toast("Berhasil keluar dari proyek.", "success");
-        location.replace("/proyek-saya.html");
+        location.replace("/proyek");
       } catch (err) {
         UI.toast(err.message || "Gagal keluar dari proyek.", "error");
         UI.sibuk(btnKeluarProyekEl, false);
@@ -3814,7 +3781,6 @@ window.Proyek = (() => {
   const btnEksporIcsProyekEl = $("btnEksporIcsProyek");
   if (btnEksporIcsProyekEl) {
     btnEksporIcsProyekEl.addEventListener("click", () => {
-      tutupSemuaActionMenu();
       if (!window.K || typeof K.eksporIcs !== "function") {
         UI.toast("Fitur ekspor kalender tidak tersedia.", "error");
         return;

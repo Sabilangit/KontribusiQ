@@ -14,8 +14,10 @@ test("SPA clean URLs: server list matches frontend routes, /dashboard serves the
   const frontendPages = [...routesSource.matchAll(/^ {2}"(\/[\w-]+)\.html": \{([\s\S]*?)^  \},/gm)]
     .filter((match) => /^    spa: true,/m.test(match[2]))
     .map((match) => match[1].replace(/\.html$/, ""))
+    // proyek-detail.html hanyalah templat untuk alamat /proyek/{id}, bukan alamat bersih sendiri.
+    .filter((page) => page !== "/proyek-detail")
     .sort();
-  assert.ok(frontendPages.length >= 10);
+  assert.ok(frontendPages.length >= 9);
   assert.deepEqual([...app.SPA_CLEAN_PAGES].sort(), frontendPages);
 
   const baseUrl = await listen(t, app);
@@ -25,8 +27,22 @@ test("SPA clean URLs: server list matches frontend routes, /dashboard serves the
   assert.match(clean.headers.get("content-type") || "", /text\/html/);
   assert.match(await clean.text(), /<title>Dashboard — KontribusiQ<\/title>/);
 
-  const withQuery = await fetch(`${baseUrl}/proyek?id=3`);
+  const withQuery = await fetch(`${baseUrl}/proyek?status=berjalan`);
   assert.equal(withQuery.status, 200);
+  assert.match(await withQuery.text(), /<title>Proyek Saya — KontribusiQ<\/title>/);
+
+  // Detail proyek: /proyek/{id} dilayani dari templat detail; alamat lama dialihkan permanen.
+  const detail = await fetch(`${baseUrl}/proyek/3?action=invite`);
+  assert.equal(detail.status, 200);
+  assert.match(await detail.text(), /<title>Detail Proyek — KontribusiQ<\/title>/);
+  const bukanId = await fetch(`${baseUrl}/proyek/abc`, { redirect: "manual" });
+  assert.notEqual(bukanId.status, 200);
+  const lamaDaftar = await fetch(`${baseUrl}/proyek-saya.html?status=telat`, { redirect: "manual" });
+  assert.equal(lamaDaftar.status, 301);
+  assert.equal(lamaDaftar.headers.get("location"), "/proyek?status=telat");
+  const lamaDetail = await fetch(`${baseUrl}/proyek.html?id=3&action=invite`, { redirect: "manual" });
+  assert.equal(lamaDetail.status, 301);
+  assert.equal(lamaDetail.headers.get("location"), "/proyek/3?action=invite");
 
   // Halaman publik non-SPA: daftar eksplisit, dan alamat bersih /masuk menyajikan hasil prerender.
   assert.deepEqual([...app.PUBLIC_CLEAN_PAGES].sort(), ["/daftar", "/demo", "/lupa-password", "/masuk", "/reset-password"]);

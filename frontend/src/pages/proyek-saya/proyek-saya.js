@@ -37,10 +37,11 @@ export default async function jalankan() {
   let tombolPil = [];
 
   function detailHref(projectId) {
-    const query = new URLSearchParams({ id: String(projectId) });
+    const query = new URLSearchParams();
     if (action) query.set("action", action);
     if (filterTugas) query.set("filter", filterTugas);
-    return `/proyek.html?${query.toString()}${fokus ? "#" + fokus : ""}`;
+    const qs = query.toString();
+    return `/proyek/${projectId}${qs ? "?" + qs : ""}${fokus ? "#" + fokus : ""}`;
   }
 
   function urutkan(a) {
@@ -329,7 +330,7 @@ export default async function jalankan() {
   const kodeParam = params.get("kode");
   if (kodeParam || params.get("gabung") === "1") {
     window.dispatchEvent(new CustomEvent("kontribusiq:buka-dialog-gabung", { detail: { code: kodeParam || "" } }));
-    history.replaceState({}, "", "/proyek-saya.html");
+    history.replaceState({}, "", "/proyek");
   }
 
   muat();

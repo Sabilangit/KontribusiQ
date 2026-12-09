@@ -8,7 +8,7 @@
         <p class="dash-lead">Semua tugas proyek kelompok yang kamu pegang sebagai penanggung jawab (PIC).</p>
       </div>
       <button class="btn btn-secondary btn-sm" id="btnEksporIcsSaya" type="button">
-        <svg class="icon" aria-hidden="true"><use href="icons.svg#download"/></svg>Ekspor .ics
+        <svg class="icon" aria-hidden="true"><use href="/icons.svg#download"/></svg>Ekspor .ics
       </button>
     </div>
 
@@ -19,7 +19,7 @@
     <div class="toolbar">
       <div class="project-filter">
         <button class="icon-btn project-filter-trigger" id="btnFilter" type="button" aria-label="Buka filter tugas" aria-expanded="false" aria-controls="panelFilter">
-          <svg class="icon" aria-hidden="true"><use href="icons.svg#filter"/></svg>
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#filter"/></svg>
         </button>
         <div class="project-filter-panel" id="panelFilter" role="group" aria-label="Filter tugas kelompok" aria-hidden="true" data-open="false" hidden inert>
           <div class="filter-field">
@@ -36,7 +36,7 @@
       </div>
       <div class="search">
         <label class="sr-only" for="cari">Cari tugas</label>
-        <svg class="icon" aria-hidden="true"><use href="icons.svg#search"/></svg>
+        <svg class="icon" aria-hidden="true"><use href="/icons.svg#search"/></svg>
         <input class="input" id="cari" type="search" placeholder="Cari tugas atau proyek..." autocomplete="off">
       </div>
     </div>

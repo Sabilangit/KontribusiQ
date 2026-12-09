@@ -90,7 +90,7 @@ window.DashboardAdmin = async (user) => {
       ringkasan,
       el("h3", { class: "mt-4" }, `${bermasalah.length} proyek bermasalah`),
       ...bermasalah.slice(0, 5).map((p) =>
-        el("a", { class: "task-row", href: "/proyek.html?id=" + p.id },
+        el("a", { class: "task-row", href: "/proyek/" + p.id },
           el("div", { class: "task-top" },
             el("strong", {}, p.nama),
             el("span", { class: "badge badge-error" }, `${p.tugas_terlambat} terlambat`)))));

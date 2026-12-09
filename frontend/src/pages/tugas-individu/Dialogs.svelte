@@ -2,7 +2,7 @@
     <div class="dialog-head">
       <h2 id="judulDlgTugas">Tambah tugas individu</h2>
       <button class="icon-btn" id="tutupDlgTugas" type="button" aria-label="Tutup">
-        <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg>
+        <svg class="icon" aria-hidden="true"><use href="/icons.svg#x"/></svg>
       </button>
     </div>
     <form id="formTugas" novalidate>

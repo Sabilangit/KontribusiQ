@@ -620,7 +620,7 @@ test("UI contracts: proyek, proyek-saya, and daftar-proyek expose new dialogs, a
   const iconsSvg = readFrontend("icons.svg");
   const validIcons = new Set([...iconsSvg.matchAll(/id="([^"]+)"/g)].map((m) => m[1]));
 
-  const htmlFiles = ["proyek.html", "proyek-saya.html", "daftar-proyek.html"];
+  const htmlFiles = ["proyek-detail.html", "proyek.html", "daftar-proyek.html"];
   for (const name of htmlFiles) {
     const content = readFrontend(name);
     for (const m of content.matchAll(/icons\.svg#([^"]+)/g)) {
@@ -628,13 +628,14 @@ test("UI contracts: proyek, proyek-saya, and daftar-proyek expose new dialogs, a
     }
   }
 
-  const proyekHtml = readFrontend("proyek.html");
+  const proyekHtml = readFrontend("proyek-detail.html");
   assert.match(proyekHtml, /id="btnEksporIcsProyek"/);
   assert.match(proyekHtml, /id="btnArsipProyek"/);
   assert.match(proyekHtml, /id="btnKeluarProyek"/);
-  assert.match(proyekHtml, /id="projOverflowWrap"/);
-  assert.match(proyekHtml, /id="btnProjOverflow"/);
-  assert.match(proyekHtml, /id="projOverflowMenu"/);
+  // Pengaturan proyek tampil langsung di tab (tanpa tombol Edit proyek atau menu Tindakan proyek).
+  assert.match(proyekHtml, /id="formEditProyek"/);
+  assert.doesNotMatch(proyekHtml, /id="btnEditProyek"/);
+  assert.doesNotMatch(proyekHtml, /id="projOverflowWrap"/);
   assert.match(proyekHtml, /id="labelArsipProyek"/);
   assert.match(proyekHtml, /id="projArchiveBanner"/);
   assert.match(proyekHtml, /id="tugasSubtaskInput"/);
@@ -644,7 +645,7 @@ test("UI contracts: proyek, proyek-saya, and daftar-proyek expose new dialogs, a
   const daftarHtml = readFrontend("daftar-proyek.html");
   assert.match(daftarHtml, /id="dlgAdminAlihKetua"/);
 
-  const proyekSayaHtml = readFrontend("proyek-saya.html");
+  const proyekSayaHtml = readFrontend("proyek.html");
   assert.match(proyekSayaHtml, /value="arsip"/);
 
   const designCss = readFrontend("design.css");

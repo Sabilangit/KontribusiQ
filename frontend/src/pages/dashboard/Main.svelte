@@ -7,7 +7,7 @@
       <div class="dash-head-actions">
         <button class="btn btn-secondary" id="btnGabungKodeDash" type="button" hidden>Gabung kode</button>
         <button class="btn btn-primary" id="btnProyekBaru" type="button" hidden>
-          <svg class="icon" aria-hidden="true"><use href="icons.svg#plus"/></svg>Proyek baru
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#plus"/></svg>Proyek baru
         </button>
       </div>
     </div>
@@ -22,17 +22,17 @@
       </div>
       <div class="onboard-grid">
         <button type="button" class="onboard-item onboard-item-primary" id="btnOnboardProyek">
-          <span class="onboard-ico" aria-hidden="true"><svg class="icon"><use href="icons.svg#plus"/></svg></span>
+          <span class="onboard-ico" aria-hidden="true"><svg class="icon"><use href="/icons.svg#plus"/></svg></span>
           <strong>Buat Proyek Kelompok</strong>
           <span>Jadi ketua, undang teman lewat kode 6 karakter, dan bagi tugas berbobot.</span>
         </button>
         <button class="onboard-item" id="btnOnboardGabungKode" type="button">
-          <span class="onboard-ico" aria-hidden="true"><svg class="icon"><use href="icons.svg#users"/></svg></span>
+          <span class="onboard-ico" aria-hidden="true"><svg class="icon"><use href="/icons.svg#users"/></svg></span>
           <strong>Gabung via Kode Undangan</strong>
           <span>Masukkan kode 6 karakter dari ketua kelompok untuk langsung bergabung.</span>
         </button>
         <a class="onboard-item" href="/tugas-individu.html?action=add">
-          <span class="onboard-ico" aria-hidden="true"><svg class="icon"><use href="icons.svg#check-square"/></svg></span>
+          <span class="onboard-ico" aria-hidden="true"><svg class="icon"><use href="/icons.svg#check-square"/></svg></span>
           <strong>Catat Tugas Individu</strong>
           <span>Kelola tugas kuliah pribadi dengan sub-tugas, Kanban, dan pengingat.</span>
         </a>
@@ -68,7 +68,7 @@
         <section class="panel" id="panelProyekDash" aria-labelledby="hProyek">
           <div class="panel-head">
             <h2 id="hProyek">Proyek kamu</h2>
-            <a class="btn btn-quiet btn-sm" href="/proyek-saya.html">Lihat semua</a>
+            <a class="btn btn-quiet btn-sm" href="/proyek">Lihat semua</a>
           </div>
           <div class="panel-body" id="daftarProyek"></div>
         </section>

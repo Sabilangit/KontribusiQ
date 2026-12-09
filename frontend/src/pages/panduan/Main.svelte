@@ -10,10 +10,10 @@
       </div>
       <div class="guide-hero-actions">
         <a class="btn btn-primary btn-sm" href="/dashboard.html?tour=1">
-          <svg class="icon" aria-hidden="true"><use href="icons.svg#book-open"/></svg>Putar Tur Singkat
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#book-open"/></svg>Putar Tur Singkat
         </a>
         <a class="btn btn-secondary btn-sm" href="/dashboard.html">
-          <svg class="icon" aria-hidden="true"><use href="icons.svg#layout-dashboard"/></svg>Ke Dashboard
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#layout-dashboard"/></svg>Ke Dashboard
         </a>
       </div>
     </div>
@@ -22,7 +22,7 @@
       <div class="guide-tabs" id="guideTabs" role="tablist" aria-label="Pilih peran panduan"></div>
       <div class="guide-search">
         <label class="sr-only" for="cariPanduan">Cari topik panduan</label>
-        <svg class="icon" aria-hidden="true"><use href="icons.svg#search"/></svg>
+        <svg class="icon" aria-hidden="true"><use href="/icons.svg#search"/></svg>
         <input class="input" id="cariPanduan" type="search" placeholder="Cari topik (mis. kode undangan, Kanban, .ics, email, PWA, 40/20/40)..." autocomplete="off">
       </div>
     </div>

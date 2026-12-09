@@ -10,7 +10,7 @@
     <div class="toolbar">
       <div class="search">
         <label class="sr-only" for="cari">Cari proyek</label>
-        <svg class="icon" aria-hidden="true"><use href="icons.svg#search"/></svg>
+        <svg class="icon" aria-hidden="true"><use href="/icons.svg#search"/></svg>
         <input class="input" id="cari" type="search" placeholder="Cari proyek..." autocomplete="off">
       </div>
       <div>

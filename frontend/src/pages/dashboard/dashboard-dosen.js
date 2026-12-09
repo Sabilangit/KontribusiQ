@@ -68,7 +68,7 @@ window.DashboardDosen = async (user) => {
 
   function kartuProyekRingkas(p) {
     const s = statusProyek(p);
-    return el("a", { class: "proj-card" + (p.status === "arsip" ? " is-archived" : ""), href: "/proyek.html?id=" + p.id },
+    return el("a", { class: "proj-card" + (p.status === "arsip" ? " is-archived" : ""), href: "/proyek/" + p.id },
       el("div", { class: "proj-card-top" },
         el("strong", {}, p.nama),
         badge(s.label, s.kelas, s.ikon)),
@@ -118,9 +118,9 @@ window.DashboardDosen = async (user) => {
         ? `${telat[0].judul} melewati deadline · PIC ${telat[0].pic_nama}` + (telat.length > 1 ? ` (dan ${telat.length - 1} tugas lain)` : "")
         : `${p.tugas_terlambat} tugas melewati deadline`;
       return el("div", { class: "grp" },
-        el("h3", {}, el("a", { href: "/proyek.html?id=" + p.id }, p.nama)),
+        el("h3", {}, el("a", { href: "/proyek/" + p.id }, p.nama)),
         el("p", { class: "late-text" }, UI.ikon("alert-triangle"), ket),
-        el("a", { class: "btn btn-secondary btn-sm", href: `/proyek.html?id=${p.id}#kontribusi` }, "Tinjau kelompok"),
+        el("a", { class: "btn btn-secondary btn-sm", href: `/proyek/${p.id}#kontribusi` }, "Tinjau kelompok"),
         el("div", { class: "grp-progres" },
           "Progres kelompok",
           p.progres_persen === null ? el("span", { class: "muted" }, "Belum ada tugas") : progres(p.progres_persen, p.nama)),
@@ -165,7 +165,7 @@ window.DashboardDosen = async (user) => {
 
     isiAktivitas.replaceChildren(
       ...tampil.map((a) =>
-        el("a", { class: "act-item", href: `/proyek.html?id=${a.id}#aktivitas` },
+        el("a", { class: "act-item", href: `/proyek/${a.id}#aktivitas` },
           el("time", {}, waktuPendek(a.waktu)),
           el("span", { class: "act-text" }, a.jenis === "progres" ? `${a.oleh} mengirim progres ${a.ringkas}` : `${a.oleh} ${a.ringkas}`),
           el("span", { class: "act-meta" }, `${a.proyek} · ${a.tugas}`))),

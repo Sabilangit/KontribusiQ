@@ -2,7 +2,7 @@
     <div class="dialog-head">
       <h2 id="judulAdminAlihKetua">Alihkan ketua proyek</h2>
       <button class="icon-btn" id="tutupAdminAlihKetua" type="button" aria-label="Tutup">
-        <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg>
+        <svg class="icon" aria-hidden="true"><use href="/icons.svg#x"/></svg>
       </button>
     </div>
     <form id="formAdminAlihKetua" novalidate>

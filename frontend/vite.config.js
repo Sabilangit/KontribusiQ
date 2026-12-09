@@ -13,7 +13,7 @@ const cleanUrlsDev = {
   configureServer(server) {
     server.middlewares.use((req, _res, next) => {
       const [path, query] = (req.url || "").split("?");
-      if (pagePaths.has(path)) req.url = `/index.html${query ? `?${query}` : ""}`;
+      if (pagePaths.has(path) || /^\/proyek\/[1-9]\d*\/?$/.test(path)) req.url = `/index.html${query ? `?${query}` : ""}`;
       next();
     });
   },

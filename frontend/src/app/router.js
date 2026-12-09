@@ -1,7 +1,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import App from "./App.svelte";
 import { app } from "./state.svelte.js";
-import { cleanUrl, normalizePath, routeFor } from "./routes.js";
+import { cleanUrl, routeFor } from "./routes.js";
 import { beginScope, endScope } from "./scope.js";
 
 let token = 0;
@@ -78,7 +78,9 @@ function swapTo(route, loaded) {
   flushSync();
 }
 
-export async function navigate(url, { push = true } = {}) {
+export async function navigate(rawUrl, { push = true } = {}) {
+  // Bentuk alamat lama (mis. /proyek.html?id=5) diubah ke bentuk barunya sebelum rute dicari.
+  const url = cleanUrl(rawUrl);
   const route = routeFor(url.pathname);
   if (!route?.spa) {
     location.href = url.href;
@@ -101,7 +103,7 @@ export async function navigate(url, { push = true } = {}) {
   }
 
   endScope();
-  if (push) history.pushState(null, "", cleanUrl(url).href);
+  if (push) history.pushState(null, "", url.href);
   swapTo(route, loaded);
   css.commit();
   // ui.js membungkus input password saat dimuat; untuk halaman yang baru dirender, lakukan lagi.
@@ -124,9 +126,12 @@ function shouldHandle(event, link) {
   } catch {
     return null;
   }
-  if (url.origin !== location.origin || !routeFor(url.pathname)?.spa) return null;
+  if (url.origin !== location.origin) return null;
+  const tujuan = cleanUrl(url);
+  if (!routeFor(tujuan.pathname)?.spa) return null;
   // Hanya hash yang berbeda (atau URL sama persis): biarkan browser yang menangani.
-  if (normalizePath(url.pathname) === normalizePath(location.pathname) && url.search === location.search) return null;
+  const sekarang = cleanUrl(new URL(location.href));
+  if (tujuan.pathname === sekarang.pathname && tujuan.search === sekarang.search) return null;
   return url;
 }
 

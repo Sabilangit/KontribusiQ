@@ -413,9 +413,11 @@ test("PATCH /api/projects/:id allows only active Ketua to edit project details a
   assert.equal(body.project.course_id, null);
 
   // Verifikasi statis UI tombol & dialog Edit Proyek serta kepatuhan CSP
-  const proyekHtml = readFrontend("proyek.html");
-  assert.match(proyekHtml, /id="btnEditProyek"/);
-  assert.match(proyekHtml, /id="dlgEditProyek"/);
+  const proyekHtml = readFrontend("proyek-detail.html");
+  assert.match(proyekHtml, /id="formEditProyek"/);
+  assert.match(proyekHtml, /id="simpanEditProyek"/);
+  assert.doesNotMatch(proyekHtml, /id="btnEditProyek"/);
+  assert.doesNotMatch(proyekHtml, /id="dlgEditProyek"/);
   assert.match(proyekHtml, /id="btnBukaHapusProyek"/);
   assert.match(proyekHtml, /id="dlgHapusProyek"/);
   assert.doesNotMatch(proyekHtml, /\bstyle\s*=/i);

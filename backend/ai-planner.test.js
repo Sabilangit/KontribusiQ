@@ -768,7 +768,7 @@ test("Roadmap schedule helpers, local templates, batch/patch validation, and pro
   assert.ok(histBody.riwayat.some((h) => h.field === "tanggal mulai" && h.nilai_baru === "2026-12-06"));
 
   // 4. Verifikasi kontrak HTML/JS halaman proyek (CSP-safe & auto-switch ke Roadmap)
-  const proyekHtml = readFrontend("proyek.html");
+  const proyekHtml = readFrontend("proyek-detail.html");
   const proyekJs = readFrontend("proyek.js");
   assert.match(proyekHtml, /id="btnAiViewRoadmap"/);
   assert.match(proyekHtml, /id="aiStartDate"/);

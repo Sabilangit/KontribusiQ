@@ -4,7 +4,7 @@ export default async function jalankan() {
   const rosterAwal = new URLSearchParams(location.search).get("view") === "mahasiswa";
   const user = await Topbar.pasang({ aktif: rosterAwal ? "mahasiswa" : "proyek" });
   if (user.role === "mahasiswa") {
-    location.href = "/proyek-saya.html";
+    location.href = "/proyek";
     return;
   }
 
@@ -72,10 +72,11 @@ export default async function jalankan() {
   }
 
   function detailHref(projectId) {
-    const query = new URLSearchParams({ id: String(projectId) });
+    const query = new URLSearchParams();
     if (action) query.set("action", action);
     if (filterTugas) query.set("filter", filterTugas);
-    return `/proyek.html?${query.toString()}${fokus ? "#" + fokus : ""}`;
+    const qs = query.toString();
+    return `/proyek/${projectId}${qs ? "?" + qs : ""}${fokus ? "#" + fokus : ""}`;
   }
 
   function cocokFilter(p, k) {
@@ -355,7 +356,7 @@ export default async function jalankan() {
       const proyek = student.proyek.length
         ? el("ul", {}, ...student.proyek.map((project) =>
             el("li", {},
-              el("a", { href: `/proyek.html?id=${project.id}#anggota` }, project.nama),
+              el("a", { href: `/proyek/${project.id}#anggota` }, project.nama),
               ` · ${project.peran_proyek === "ketua" ? "Ketua" : "Anggota"}`)))
         : el("p", { class: "muted" }, "Tidak ada proyek dalam lingkup pengampuan.");
       daftar.replaceChildren(
@@ -394,7 +395,7 @@ export default async function jalankan() {
           el("td", { "data-label": "Proyek" },
             ...student.proyek.map((project, index) => [
               index ? el("span", {}, ", ") : null,
-              el("a", { href: `/proyek.html?id=${project.id}#anggota` }, project.nama),
+              el("a", { href: `/proyek/${project.id}#anggota` }, project.nama),
             ]).flat().filter(Boolean)),
           el("td", { "data-label": "Status" },
             badge(student.status === "aktif" ? "Aktif" : "Nonaktif", student.status === "aktif" ? "badge-success" : "badge-error"))));

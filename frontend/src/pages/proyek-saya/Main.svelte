@@ -9,7 +9,7 @@
       <div class="head-actions">
         <button class="btn btn-secondary" id="btnGabungKode" type="button">Gabung via kode</button>
         <button class="btn btn-primary" id="btnProyekBaru" type="button">
-          <svg class="icon" aria-hidden="true"><use href="icons.svg#plus"/></svg>Proyek baru
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#plus"/></svg>Proyek baru
         </button>
       </div>
     </div>
@@ -17,7 +17,7 @@
     <div class="toolbar projects-toolbar">
       <div class="project-filter">
         <button class="icon-btn project-filter-trigger" id="btnFilter" type="button" aria-label="Buka filter proyek" aria-expanded="false" aria-controls="panelFilter">
-          <svg class="icon" aria-hidden="true"><use href="icons.svg#filter"/></svg>
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#filter"/></svg>
         </button>
         <div class="project-filter-panel" id="panelFilter" role="group" aria-label="Filter dan urutan proyek" aria-hidden="true" data-open="false" hidden inert>
           <div class="pills" id="pillsPeran" role="group" aria-label="Filter berdasarkan peran"></div>
@@ -44,7 +44,7 @@
       </div>
       <div class="search">
         <label class="sr-only" for="cari">Cari proyek</label>
-        <svg class="icon" aria-hidden="true"><use href="icons.svg#search"/></svg>
+        <svg class="icon" aria-hidden="true"><use href="/icons.svg#search"/></svg>
         <input class="input" id="cari" type="search" placeholder="Cari proyek saya..." autocomplete="off">
       </div>
     </div>

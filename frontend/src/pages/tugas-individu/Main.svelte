@@ -10,10 +10,10 @@
       </div>
       <div class="head-actions-individu">
         <button class="btn btn-secondary btn-sm" id="btnEksporIcs" type="button">
-          <svg class="icon" aria-hidden="true"><use href="icons.svg#download"/></svg>Ekspor .ics
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#download"/></svg>Ekspor .ics
         </button>
         <button class="btn btn-primary" id="btnTambahTugas" type="button">
-          <svg class="icon" aria-hidden="true"><use href="icons.svg#plus"/></svg>Tambah tugas
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#plus"/></svg>Tambah tugas
         </button>
       </div>
     </div>
@@ -27,7 +27,7 @@
     <div class="toolbar">
       <div class="project-filter">
         <button class="icon-btn project-filter-trigger" id="btnFilter" type="button" aria-label="Buka filter tugas" aria-expanded="false" aria-controls="panelFilter">
-          <svg class="icon" aria-hidden="true"><use href="icons.svg#filter"/></svg>
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#filter"/></svg>
         </button>
         <div class="project-filter-panel" id="panelFilter" role="group" aria-label="Filter tugas individu" aria-hidden="true" data-open="false" hidden inert>
           <div class="filter-pills" id="pillsStatus" role="group" aria-label="Filter berdasarkan status"></div>
@@ -52,7 +52,7 @@
       </div>
       <div class="search">
         <label class="sr-only" for="cari">Cari tugas individu</label>
-        <svg class="icon" aria-hidden="true"><use href="icons.svg#search"/></svg>
+        <svg class="icon" aria-hidden="true"><use href="/icons.svg#search"/></svg>
         <input class="input" id="cari" type="search" placeholder="Cari judul, mata kuliah, atau catatan..." autocomplete="off">
       </div>
       <div class="view-seg" role="group" aria-label="Tampilan daftar tugas">

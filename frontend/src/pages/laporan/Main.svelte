@@ -8,7 +8,7 @@
     <div class="toolbar">
       <div class="search">
         <label class="sr-only" for="cari">Cari proyek</label>
-        <svg class="icon" aria-hidden="true"><use href="icons.svg#search"/></svg>
+        <svg class="icon" aria-hidden="true"><use href="/icons.svg#search"/></svg>
         <input class="input" id="cari" type="search" placeholder="Cari proyek..." autocomplete="off">
       </div>
     </div>
@@ -21,7 +21,7 @@
     <p class="hasil-info" id="hasil" aria-live="polite"></p>
 
     <div class="alert alert-info info-bawah">
-      <svg class="icon" aria-hidden="true"><use href="icons.svg#info"/></svg>
+      <svg class="icon" aria-hidden="true"><use href="/icons.svg#info"/></svg>
       <p>Laporan memuat skor kontribusi, daftar tugas, dan riwayat aktivitas. Penilaian rekan hanya ditampilkan sebagai rata-rata dan jumlah penilai, tanpa identitas penilai. Skor adalah rekomendasi, bukan nilai akhir.</p>
     </div>
   

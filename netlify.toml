@@ -19,12 +19,22 @@
 
 [[redirects]]
   from = "/proyek-saya"
-  to = "/proyek-saya.html"
-  status = 200
+  to = "/proyek"
+  status = 301
+
+[[redirects]]
+  from = "/proyek-saya.html"
+  to = "/proyek"
+  status = 301
 
 [[redirects]]
   from = "/proyek"
   to = "/proyek.html"
+  status = 200
+
+[[redirects]]
+  from = "/proyek/:id"
+  to = "/proyek-detail.html"
   status = 200
 
 [[redirects]]

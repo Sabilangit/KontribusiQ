@@ -12,8 +12,8 @@ export const routes = {
     dialogs: () => import("../pages/dashboard/Dialogs.svelte"),
     logic: [() => import("../pages/dashboard/dashboard-dosen.js"), () => import("../pages/dashboard/dashboard-admin.js"), () => import("../lib/tour.js"), () => import("../pages/dashboard/dashboard.js")],
   },
-  "/proyek-saya.html": {
-    name: "proyek-saya",
+  "/proyek.html": {
+    name: "proyek",
     title: "Proyek Saya — KontribusiQ",
     spa: true,
     clean: true,
@@ -24,8 +24,8 @@ export const routes = {
     dialogs: () => import("../pages/proyek-saya/Dialogs.svelte"),
     logic: [() => import("../pages/proyek-saya/proyek-saya.js")],
   },
-  "/proyek.html": {
-    name: "proyek",
+  "/proyek-detail.html": {
+    name: "proyek-detail",
     title: "Detail Proyek — KontribusiQ",
     spa: true,
     clean: true,
@@ -220,14 +220,30 @@ export function normalizePath(pathname) {
   return String(pathname || "").replace(/\.html$/, "");
 }
 
+// Detail proyek memakai alamat /proyek/{id}; daftar proyek ada di /proyek. Halaman berkas "proyek-detail.html"
+// hanya templat untuk alamat /proyek/{id}, bukan alamat yang dibuka langsung.
+const DETAIL_PROYEK = /^\/proyek\/([1-9]\d*)\/?$/;
+const DAFTAR_PROYEK_LAMA = new Set(["/proyek-saya", "/proyek-saya.html"]);
+
 export function routeFor(pathname) {
   if (pathname === "/") return routes["/index.html"];
+  if (DETAIL_PROYEK.test(pathname)) return routes["/proyek-detail.html"];
+  if (DAFTAR_PROYEK_LAMA.has(pathname)) return routes["/proyek.html"];
+  if (normalizePath(pathname) === "/proyek-detail") return null;
   return routes[`${normalizePath(pathname)}.html`] || null;
 }
 
-// Alamat yang ditampilkan di address bar: tanpa ".html".
+// Alamat yang ditampilkan di address bar: tanpa ".html", daftar proyek di /proyek, detail di /proyek/{id}.
+// Bentuk lama (/proyek-saya.html, /proyek.html?id=5) diarahkan ke bentuk baru.
 export function cleanUrl(url) {
   const clean = new URL(url.href);
-  clean.pathname = normalizePath(clean.pathname);
+  let path = normalizePath(clean.pathname);
+  if (path === "/proyek-saya") path = "/proyek";
+  const id = clean.searchParams.get("id");
+  if (path === "/proyek" && id && /^[1-9]\d*$/.test(id)) {
+    path = `/proyek/${id}`;
+    clean.searchParams.delete("id");
+  }
+  clean.pathname = path;
   return clean;
 }

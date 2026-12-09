@@ -46,7 +46,7 @@ export default async function jalankan() {
           tip: "Tip: Tekan Ctrl+K lalu pilih 'Tambah tugas individu' untuk mencatat tugas baru dari halaman mana saja.",
         },
         {
-          tourUrl: "/proyek-saya.html?guide=mhs-gabung",
+          tourUrl: "/proyek?guide=mhs-gabung",
           judul: "Gabung Proyek via Kode Undangan",
           isi: "Tidak perlu menunggu ketua menambahkan emailmu satu per satu — kamu bisa langsung masuk kelompok dengan kode 6 karakter.",
           poin: [
@@ -56,7 +56,7 @@ export default async function jalankan() {
           tip: "Tip: Setelah bergabung, kamu langsung masuk daftar anggota dan bisa menerima pembagian tugas (PIC).",
         },
         {
-          tourUrl: "/proyek-saya.html?guide=mhs-progres",
+          tourUrl: "/proyek?guide=mhs-progres",
           judul: "Kirim Progres, Bukti & Diskusi per Tugas",
           isi: "Di dalam halaman detail proyek (tab Tugas — tersedia tampilan Tabel & Kanban), klik Detail pada tugasmu untuk memperbarui progres dan berdiskusi.",
           poin: [
@@ -68,7 +68,7 @@ export default async function jalankan() {
           tip: "Catatan: Kirim progres secara berkala agar tercatat aktif dan tidak memicu peringatan 'Perlu update'.",
         },
         {
-          tourUrl: "/proyek-saya.html?guide=mhs-nilai",
+          tourUrl: "/proyek?guide=mhs-nilai",
           judul: "Beri Penilaian Rekan Secara Anonim",
           isi: "Buka tab Penilaian di halaman proyek untuk menilai kontribusi masing-masing teman sekelompokmu dengan skala 1–5 bintang.",
           poin: [
@@ -78,7 +78,7 @@ export default async function jalankan() {
           tip: "Tip: Beri penilaian berdasarkan keterlibatan nyata dan komunikasi tim agar rekomendasi skor akurat.",
         },
         {
-          tourUrl: "/proyek-saya.html?guide=mhs-skor",
+          tourUrl: "/proyek?guide=mhs-skor",
           judul: "Tinjau Ringkasan Kontribusi Saya",
           isi: "Buka tab Kontribusi di halaman proyek untuk melihat grafik Donut 40/20/40 dan rincian komponen milikmu sendiri.",
           poin: [
@@ -107,7 +107,7 @@ export default async function jalankan() {
       judul: "Alur Kerja Ketua Kelompok",
       ringkas: "Sebagai Ketua (sekaligus mahasiswa), kamu mengatur struktur proyek, membagi tugas berbobot, memantau grafik tim, dan mengekspor laporan.",
       aksiLabel: "Buka Proyek Saya",
-      aksiHref: "/proyek-saya.html?peran=ketua",
+      aksiHref: "/proyek?peran=ketua",
       langkah: [
         {
           tourUrl: "/dashboard.html?guide=ketua-proyek",
@@ -120,7 +120,7 @@ export default async function jalankan() {
           tip: "Tip: Kamu juga bisa tekan Ctrl+K lalu pilih 'Buat proyek baru' dari halaman mana saja.",
         },
         {
-          tourUrl: "/proyek-saya.html?peran=ketua&guide=ketua-anggota",
+          tourUrl: "/proyek?peran=ketua&guide=ketua-anggota",
           judul: "Tambahkan Anggota atau Bagikan Kode Undangan",
           isi: "Masuk ke halaman detail proyek lalu buka tab Anggota. Kamu bisa menambah anggota manual lewat email atau membuat Kode Undangan 6 karakter.",
           poin: [
@@ -131,7 +131,7 @@ export default async function jalankan() {
           tip: "Catatan: Hanya akun berstatus Mahasiswa aktif yang bisa bergabung ke proyek.",
         },
         {
-          tourUrl: "/proyek-saya.html?peran=ketua&guide=ketua-tugas",
+          tourUrl: "/proyek?peran=ketua&guide=ketua-tugas",
           judul: "Bagi Tugas Berbobot, Kanban & Diskusi Tim",
           isi: "Di tab Tugas (mendukung mode Tabel & Kanban), klik Tambah tugas untuk membagi pekerjaan secara terukur.",
           poin: [
@@ -142,7 +142,7 @@ export default async function jalankan() {
           tip: "Tip: Pecah pekerjaan besar menjadi beberapa tugas agar progres tim mudah dipantau tiap minggu.",
         },
         {
-          tourUrl: "/proyek-saya.html?peran=ketua&guide=ketua-grafik",
+          tourUrl: "/proyek?peran=ketua&guide=ketua-grafik",
           judul: "Pantau Grafik 40/20/40 & Aktivitas Tim",
           isi: "Gunakan tab Kontribusi dan tab Aktivitas untuk melihat keseimbangan beban kerja kelompok.",
           poin: [
@@ -152,7 +152,7 @@ export default async function jalankan() {
           tip: "Tip: Jika ada anggota yang tertinggal, segera komunikasikan sebelum deadline proyek tiba.",
         },
         {
-          tourUrl: "/proyek-saya.html?peran=ketua&guide=ketua-ekspor",
+          tourUrl: "/proyek?peran=ketua&guide=ketua-ekspor",
           judul: "Unduh Laporan PDF & Excel",
           isi: "Di tab Kontribusi atau tab Aktivitas, kamu bisa mengunduh ringkasan kontribusi kelompok.",
           poin: [

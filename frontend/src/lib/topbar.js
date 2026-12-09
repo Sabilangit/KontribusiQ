@@ -29,13 +29,13 @@
   const MENU = {
     mahasiswa: [
       { ...DASH, teks: "Dashboard" },
-      { kunci: "proyek", teks: "Proyek Saya", href: "/proyek-saya.html", ikon: "folder-kanban" },
+      { kunci: "proyek", teks: "Proyek Saya", href: "/proyek", ikon: "folder-kanban" },
       { kunci: "tugas", teks: "Tugas Kelompok", href: "/tugas-saya.html", ikon: "clipboard-check" },
       { kunci: "tugas-individu", teks: "Tugas Individu", href: "/tugas-individu.html", ikon: "check-square" },
     ],
     ketua: [
       { ...DASH, teks: "Dashboard" },
-      { kunci: "proyek", teks: "Proyek Saya", href: "/proyek-saya.html", ikon: "folder-kanban" },
+      { kunci: "proyek", teks: "Proyek Saya", href: "/proyek", ikon: "folder-kanban" },
       { kunci: "tugas", teks: "Tugas Kelompok", href: "/tugas-saya.html", ikon: "clipboard-check" },
       { kunci: "tugas-individu", teks: "Tugas Individu", href: "/tugas-individu.html", ikon: "check-square" },
     ],
@@ -609,8 +609,8 @@
       if (!item.href) return false;
       const target = new URL(item.href, location.origin);
       if (
-        norm(route.pathname) === "/proyek" &&
-        ["/proyek-saya", "/daftar-proyek"].includes(norm(target.pathname)) &&
+        /^\/proyek\/\d+\/?$/.test(route.pathname) &&
+        ["/proyek", "/daftar-proyek"].includes(norm(target.pathname)) &&
         (target.searchParams.has("focus") || target.searchParams.has("action"))
       ) {
         const focus = target.searchParams.get("focus");
@@ -919,7 +919,7 @@
           const [label, kelas] = JENIS_PENGINGAT[n.jenis] || JENIS_PENGINGAT.tanpa_pembaruan;
           const href = typeof n.href === "string" && n.href.startsWith("/") && !n.href.startsWith("//")
             ? n.href
-            : "/proyek.html?id=" + n.project_id;
+            : "/proyek/" + n.project_id;
           const a = h("a", { class: "np-item" + (sudah ? " is-read" : ""), href },
             h("span", { class: ("badge " + kelas).trim() }, label),
             h("span", { class: "np-text" }, n.pesan));
@@ -1567,7 +1567,7 @@
       if (tujuan.origin !== location.origin) return;
       if (tujuan.pathname.startsWith("/api/")) return;
       if (norm(tujuan.pathname) === norm(location.pathname) && tujuan.search === location.search) return;
-      if (!tujuan.pathname.endsWith(".html") && tujuan.pathname !== "/") return;
+      if (!tujuan.pathname.endsWith(".html") && tujuan.pathname !== "/" && !/^\/proyek(\/\d+)?$/.test(tujuan.pathname)) return;
 
       // Optimistic active state pada sidebar agar terasa langsung merespons.
       const sidebar = link.closest(".sidebar");

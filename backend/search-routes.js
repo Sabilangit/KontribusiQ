@@ -86,7 +86,7 @@ function createRouter({
           type: "Proyek",
           label: project.nama,
           detail: project.deskripsi || "Tanpa deskripsi",
-          href: `/proyek.html?id=${project.id}`,
+          href: `/proyek/${project.id}`,
         });
       }
     }

@@ -144,7 +144,7 @@ export default async function jalankan() {
                   : `${t.sisa_hari} hari lagi`;
             return el("a", {
               class: `cal-task cal-task-${st}`,
-              href: `/proyek.html?id=${t.project_id}#tugas`,
+              href: `/proyek/${t.project_id}#tugas`,
             },
               el("div", { class: "cal-task-info" },
                 el("strong", {}, t.judul),
@@ -190,7 +190,7 @@ export default async function jalankan() {
         el("td", { "data-label": "Status" }, badge(s.label, s.kelas, s.ikon)),
         el("td", { "data-label": "Aksi" },
           el("a", {
-            class: "btn btn-quiet btn-sm", href: `/proyek.html?id=${t.project_id}#tugas`,
+            class: "btn btn-quiet btn-sm", href: `/proyek/${t.project_id}#tugas`,
             "aria-label": "Buka tugas " + t.judul,
           }, "Buka tugas", UI.ikon("arrow-right"))));
     });

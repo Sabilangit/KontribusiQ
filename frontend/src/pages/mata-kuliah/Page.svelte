@@ -11,7 +11,7 @@
     <div class="toolbar">
       <div class="search">
         <label class="sr-only" for="cari">Cari mata kuliah</label>
-        <svg class="icon" aria-hidden="true"><use href="icons.svg#search"/></svg>
+        <svg class="icon" aria-hidden="true"><use href="/icons.svg#search"/></svg>
         <input class="input" id="cari" type="search" placeholder="Cari kode atau nama..." autocomplete="off">
       </div>
     </div>
@@ -20,7 +20,7 @@
   
   {#snippet dialogs()}
 <dialog class="dialog" id="dialogCourse" aria-labelledby="judulCourse">
-    <div class="dialog-head"><h2 id="judulCourse">Tambah mata kuliah</h2><button class="icon-btn" id="tutupCourse" type="button" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button></div>
+    <div class="dialog-head"><h2 id="judulCourse">Tambah mata kuliah</h2><button class="icon-btn" id="tutupCourse" type="button" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="/icons.svg#x"/></svg></button></div>
     <form id="formCourse" novalidate>
       <div class="dialog-body">
         <div id="pesanCourse" role="alert"></div>

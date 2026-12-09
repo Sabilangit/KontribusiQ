@@ -6,8 +6,7 @@ Disallow: /admin.html
 Disallow: /mata-kuliah.html
 Disallow: /hak-akses.html
 Disallow: /dashboard.html
-Disallow: /proyek.html
-Disallow: /proyek-saya.html
+Disallow: /proyek
 Disallow: /daftar-proyek.html
 Disallow: /tugas-saya.html
 Disallow: /tugas-individu.html

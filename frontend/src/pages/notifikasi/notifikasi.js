@@ -203,7 +203,7 @@ export default async function jalankan() {
     const href =
       typeof n.href === "string" && n.href.startsWith("/") && !n.href.startsWith("//")
         ? n.href
-        : "/proyek.html?id=" + n.project_id;
+        : "/proyek/" + n.project_id;
     const labelSumber = sumberOf(n) === "tugas_individu" ? "Tugas individu" : "Proyek";
 
     const tautan = el("a", { class: "notif-link", href },

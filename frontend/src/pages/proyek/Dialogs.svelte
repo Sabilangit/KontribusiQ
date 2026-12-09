@@ -1,50 +1,7 @@
-<dialog class="dialog" id="dlgEditProyek" aria-labelledby="judulDlgEditProyek">
-    <div class="dialog-head">
-      <h2 id="judulDlgEditProyek">Edit proyek</h2>
-      <button class="icon-btn" id="tutupEditProyek" type="button" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
-    </div>
-    <form id="formEditProyek" novalidate>
-      <div class="dialog-body">
-        <div id="pesanEditProyek" role="alert"></div>
-        <div class="field">
-          <label class="field-label" for="editProyekNama">Nama proyek</label>
-          <input class="input" id="editProyekNama" name="nama" type="text" maxlength="100" autocomplete="off" required>
-        </div>
-        <div class="field">
-          <label class="field-label" for="editProyekDeskripsi">Deskripsi <span class="opsional">(opsional)</span></label>
-          <textarea class="input" id="editProyekDeskripsi" name="deskripsi" rows="3" maxlength="2000"></textarea>
-        </div>
-        <div class="form-row">
-          <div class="field">
-            <label class="field-label" for="editProyekDeadline">Deadline <span class="opsional">(opsional)</span></label>
-            <input class="input" id="editProyekDeadline" name="deadline" type="date">
-          </div>
-          <div class="field">
-            <label class="field-label" for="editProyekCourse">Mata kuliah <span class="opsional">(opsional)</span></label>
-            <select class="input" id="editProyekCourse" name="course_id">
-              <option value="">Belum dipilih</option>
-            </select>
-          </div>
-        </div>
-        <div class="proj-danger-zone">
-          <div class="proj-danger-copy">
-            <strong>Hapus proyek</strong>
-            <p>Salah membuat proyek? Hapus proyek ini beserta seluruh tugas, progres, diskusi, dan kode undangan secara permanen.</p>
-          </div>
-          <button class="btn btn-quiet btn-danger btn-sm" id="btnBukaHapusProyek" type="button">Hapus proyek</button>
-        </div>
-      </div>
-      <div class="dialog-foot">
-        <button class="btn btn-secondary" id="batalEditProyek" type="button">Batal</button>
-        <button class="btn btn-primary" id="simpanEditProyek" type="submit">Simpan perubahan</button>
-      </div>
-    </form>
-  </dialog>
-
-  <dialog class="dialog" id="dlgHapusProyek" aria-labelledby="judulDlgHapusProyek">
+<dialog class="dialog" id="dlgHapusProyek" aria-labelledby="judulDlgHapusProyek">
     <div class="dialog-head">
       <h2 id="judulDlgHapusProyek">Hapus proyek permanen?</h2>
-      <button class="icon-btn" id="tutupHapusProyek" type="button" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
+      <button class="icon-btn" id="tutupHapusProyek" type="button" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="/icons.svg#x"/></svg></button>
     </div>
     <form id="formHapusProyek" novalidate>
       <div class="dialog-body">
@@ -65,7 +22,7 @@
   <dialog class="dialog" id="dlgTugas" aria-labelledby="judulDlgTugas">
     <div class="dialog-head">
       <h2 id="judulDlgTugas">Tambah tugas</h2>
-      <button class="icon-btn" id="tutupTugas" type="button" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
+      <button class="icon-btn" id="tutupTugas" type="button" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="/icons.svg#x"/></svg></button>
     </div>
     <form id="formTugas" novalidate>
       <div class="dialog-body">
@@ -139,7 +96,7 @@
   <dialog class="dialog" id="dlgAnggota" aria-labelledby="judulDlgAnggota">
     <div class="dialog-head">
       <h2 id="judulDlgAnggota">Tambah anggota</h2>
-      <button class="icon-btn" id="tutupAnggota" type="button" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
+      <button class="icon-btn" id="tutupAnggota" type="button" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="/icons.svg#x"/></svg></button>
     </div>
     <form id="formAnggota" novalidate>
       <div class="dialog-body">
@@ -161,7 +118,7 @@
     <div class="dialog-head">
       <h2 id="judulDlgAiTugas">Bantu bagi tugas</h2>
       <button class="icon-btn" id="tutupAiTugas" type="button" aria-label="Tutup">
-        <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg>
+        <svg class="icon" aria-hidden="true"><use href="/icons.svg#x"/></svg>
       </button>
     </div>
     <div class="dialog-body">
@@ -242,7 +199,7 @@
   <dialog class="dialog" id="dlgKeluarkanAnggota" aria-labelledby="judulDlgKeluarkan">
     <div class="dialog-head">
       <h2 id="judulDlgKeluarkan">Keluarkan anggota</h2>
-      <button class="icon-btn" id="tutupKeluarkan" type="button" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
+      <button class="icon-btn" id="tutupKeluarkan" type="button" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="/icons.svg#x"/></svg></button>
     </div>
     <form id="formKeluarkanAnggota" novalidate>
       <div class="dialog-body">
@@ -250,7 +207,7 @@
         <p id="infoKeluarkan"></p>
         <div id="blokAlihPicKeluarkan" hidden>
           <div class="alert alert-warning">
-            <svg class="icon" aria-hidden="true"><use href="icons.svg#alert-triangle"/></svg>
+            <svg class="icon" aria-hidden="true"><use href="/icons.svg#alert-triangle"/></svg>
             <p id="ringkasanTugasKeluarkan"></p>
           </div>
           <ul class="member-task-preview" id="daftarTugasKeluarkan"></ul>
@@ -270,7 +227,7 @@
   <dialog class="dialog" id="dlgAlihKetua" aria-labelledby="judulDlgAlihKetua">
     <div class="dialog-head">
       <h2 id="judulDlgAlihKetua">Serahkan jabatan ketua</h2>
-      <button class="icon-btn" id="tutupAlihKetua" type="button" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg></button>
+      <button class="icon-btn" id="tutupAlihKetua" type="button" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="/icons.svg#x"/></svg></button>
     </div>
     <form id="formAlihKetua" novalidate>
       <div class="dialog-body">

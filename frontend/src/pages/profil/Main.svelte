@@ -17,7 +17,7 @@
             <div class="profile-avatar-wrap">
               <span class="profile-avatar" id="profilAvatar" aria-hidden="true">?</span>
               <button class="profile-avatar-cam" id="btnKameraFoto" type="button" aria-label="Ganti foto profil" title="Ganti foto profil">
-                <svg class="icon" aria-hidden="true"><use href="icons.svg#camera"/></svg>
+                <svg class="icon" aria-hidden="true"><use href="/icons.svg#camera"/></svg>
               </button>
             </div>
             <div class="profile-heading">

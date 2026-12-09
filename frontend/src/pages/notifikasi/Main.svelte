@@ -8,13 +8,13 @@
       </div>
       <div class="head-actions-notif">
         <button class="btn btn-quiet btn-sm" id="btnBrowserNotif" type="button">
-          <svg class="icon" aria-hidden="true"><use href="icons.svg#bell"/></svg>Pengingat browser
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#bell"/></svg>Pengingat browser
         </button>
         <button class="btn btn-secondary btn-sm" id="btnEmailDigest" type="button">
           Kirim ringkasan email
         </button>
         <button class="btn btn-secondary btn-sm" id="btnTandaiSemua" type="button" hidden>
-          <svg class="icon" aria-hidden="true"><use href="icons.svg#check"/></svg>Tandai semua dibaca
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#check"/></svg>Tandai semua dibaca
         </button>
       </div>
     </div>
@@ -22,7 +22,7 @@
     <div class="toolbar">
       <div class="project-filter">
         <button class="icon-btn project-filter-trigger" id="btnFilter" type="button" aria-label="Buka filter notifikasi" aria-expanded="false" aria-controls="panelFilter">
-          <svg class="icon" aria-hidden="true"><use href="icons.svg#filter"/></svg>
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#filter"/></svg>
         </button>
         <div class="project-filter-panel" id="panelFilter" role="group" aria-label="Filter notifikasi" aria-hidden="true" data-open="false" hidden inert>
           <div class="filter-pills" id="pillsJenis" role="group" aria-label="Filter berdasarkan jenis"></div>

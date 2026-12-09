@@ -12,7 +12,7 @@
         <p class="dash-lead">Lihat semua akun dan buat akun dosen. Admin tidak mengubah pekerjaan akademik mahasiswa.</p>
       </div>
       <a class="btn btn-primary" id="btnBuatDosen" href="#hBuat">
-        <svg class="icon" aria-hidden="true"><use href="icons.svg#plus"/></svg>Buat akun dosen
+        <svg class="icon" aria-hidden="true"><use href="/icons.svg#plus"/></svg>Buat akun dosen
       </a>
     </div>
 
@@ -25,7 +25,7 @@
         <div class="toolbar">
           <div class="search">
             <label class="sr-only" for="cari">Cari pengguna</label>
-            <svg class="icon" aria-hidden="true"><use href="icons.svg#search"/></svg>
+            <svg class="icon" aria-hidden="true"><use href="/icons.svg#search"/></svg>
             <input class="input" id="cari" type="search" placeholder="Cari nama atau email..." autocomplete="off">
           </div>
         </div>
@@ -39,7 +39,7 @@
         <div class="panel-head"><h2 id="hBuat">Buat akun dosen</h2></div>
         <div class="panel-body admin-form">
           <div class="alert alert-info">
-            <svg class="icon" aria-hidden="true"><use href="icons.svg#info"/></svg>
+            <svg class="icon" aria-hidden="true"><use href="/icons.svg#info"/></svg>
             <p>Dosen tidak bisa mendaftar sendiri. Berikan email dan password awal ini kepada dosen. Dosen dapat mengganti password sendiri di halaman Profil Saya.</p>
           </div>
           <div id="pesanDosen" role="alert"></div>

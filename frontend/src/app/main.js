@@ -1,14 +1,18 @@
 import { flushSync, hydrate, mount } from "svelte";
 import "../lib/ui.js";
 import App from "./App.svelte";
-import { routeFor } from "./routes.js";
+import { cleanUrl, routeFor } from "./routes.js";
 import { loadRoute, prepareCss, startRouter } from "./router.js";
 import { installScope } from "./scope.js";
 import { app } from "./state.svelte.js";
 
-const route = routeFor(location.pathname);
+const canonical = cleanUrl(new URL(location.href));
+const route = routeFor(canonical.pathname);
 if (!route) {
   location.replace("/404.html");
+} else if (routeFor(location.pathname) !== route) {
+  // Alamat lama menunjuk halaman lain daripada yang dilayani (mis. /proyek.html?id=5): muat ulang ke alamat barunya.
+  location.replace(canonical.href);
 } else {
   const loaded = await loadRoute(route);
   const css = await prepareCss(route.css);
@@ -19,8 +23,9 @@ if (!route) {
   document.title = route.title;
   document.body.className = route.bodyClass || "";
 
-  if (route.clean && location.pathname.endsWith(".html")) {
-    history.replaceState(null, "", location.pathname.replace(/\.html$/, "") + location.search + location.hash);
+  if (route.clean) {
+    const tampil = canonical.pathname + canonical.search + canonical.hash;
+    if (tampil !== location.pathname + location.search + location.hash) history.replaceState(null, "", tampil);
   }
 
   const target = document.body;
