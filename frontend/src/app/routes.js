@@ -32,7 +32,7 @@ export const routes = {
     setup: [() => import("../lib/app.js"), () => import("../lib/topbar.js"), () => import("../lib/komponen.js")],
     main: () => import("../pages/proyek/Main.svelte"),
     dialogs: () => import("../pages/proyek/Dialogs.svelte"),
-    logic: [() => import("../pages/proyek/proyek.js"), () => import("../pages/proyek/proyek-laporan.js")],
+    logic: [() => import("../pages/proyek/proyek.js")],
   },
   "/tugas-individu.html": {
     name: "tugas-individu",
@@ -44,7 +44,6 @@ export const routes = {
     setup: [() => import("../lib/app.js"), () => import("../lib/topbar.js"), () => import("../lib/komponen.js")],
     main: () => import("../pages/tugas-individu/Main.svelte"),
     dialogs: () => import("../pages/tugas-individu/Dialogs.svelte"),
-    logic: [() => import("../pages/tugas-individu/tugas-individu.js")],
   },
   "/tugas-saya.html": {
     name: "tugas-saya",
@@ -119,7 +118,6 @@ export const routes = {
     canonical: "https://kontribusi-q.vercel.app/",
     css: ["/css/editorial.css"],
     page: () => import("../pages/index/Page.svelte"),
-    logic: [() => import("../pages/index/editorial.js")],
   },
   "/demo.html": {
     name: "demo",
@@ -129,7 +127,6 @@ export const routes = {
     css: ["/css/design.css", "/css/demo.css"],
     setup: [() => import("../lib/app.js"), () => import("../lib/komponen.js")],
     page: () => import("../pages/demo/Page.svelte"),
-    logic: [() => import("../pages/demo/demo.js")],
   },
   "/masuk.html": {
     name: "masuk",

@@ -1,5 +1,4 @@
 import { flushSync, mount, unmount } from "svelte";
-import { flushSync, mount, unmount } from "svelte";
 import App from "./App.svelte";
 import { app } from "./state.svelte.js";
 import { cleanUrl, routeFor } from "./routes.js";

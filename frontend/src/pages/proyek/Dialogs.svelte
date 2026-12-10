@@ -1,24 +1,3 @@
-<dialog class="dialog" id="dlgHapusProyek" aria-labelledby="judulDlgHapusProyek">
-    <div class="dialog-head">
-      <h2 id="judulDlgHapusProyek">Hapus proyek permanen?</h2>
-      <button class="icon-btn" id="tutupHapusProyek" type="button" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="/icons.svg#x"/></svg></button>
-    </div>
-    <form id="formHapusProyek" novalidate>
-      <div class="dialog-body">
-        <div id="pesanHapusProyek" role="alert"></div>
-        <p class="proj-delete-warn" id="infoHapusProyek"></p>
-        <div class="field" id="grupKonfirmasiNamaProyek" hidden>
-          <label class="field-label" for="inputKonfirmasiNamaProyek">Ketik nama proyek <strong id="labelNamaKonfirmasiProyek"></strong> untuk melanjutkan</label>
-          <input class="input" id="inputKonfirmasiNamaProyek" name="konfirmasi_nama" type="text" autocomplete="off">
-        </div>
-      </div>
-      <div class="dialog-foot">
-        <button class="btn btn-secondary" id="batalHapusProyek" type="button">Batal</button>
-        <button class="btn btn-danger" id="konfirmasiHapusProyek" type="submit">Ya, hapus proyek</button>
-      </div>
-    </form>
-  </dialog>
-
   <dialog class="dialog" id="dlgTugas" aria-labelledby="judulDlgTugas">
     <div class="dialog-head">
       <h2 id="judulDlgTugas">Tambah tugas</h2>
@@ -89,27 +68,6 @@
       <div class="dialog-foot">
         <button class="btn btn-secondary" id="batalTugas" type="button">Batal</button>
         <button class="btn btn-primary" id="simpanTugas" type="submit">Tambah tugas</button>
-      </div>
-    </form>
-  </dialog>
-
-  <dialog class="dialog" id="dlgAnggota" aria-labelledby="judulDlgAnggota">
-    <div class="dialog-head">
-      <h2 id="judulDlgAnggota">Tambah anggota</h2>
-      <button class="icon-btn" id="tutupAnggota" type="button" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="/icons.svg#x"/></svg></button>
-    </div>
-    <form id="formAnggota" novalidate>
-      <div class="dialog-body">
-        <div id="pesanAnggota" role="alert"></div>
-        <div class="field">
-          <label class="field-label" for="anggotaEmail">Email anggota</label>
-          <input class="input" id="anggotaEmail" name="email" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="hintAnggota" required>
-          <p class="field-hint" id="hintAnggota">Masukkan email akun mahasiswa yang sudah terdaftar.</p>
-        </div>
-      </div>
-      <div class="dialog-foot">
-        <button class="btn btn-secondary" id="batalAnggota" type="button">Batal</button>
-        <button class="btn btn-primary" id="simpanAnggota" type="submit">Tambah anggota</button>
       </div>
     </form>
   </dialog>
@@ -194,53 +152,4 @@
       <button class="btn btn-secondary" id="batalAiTugas" type="button">Batal</button>
       <button class="btn btn-primary" id="simpanAiTugas" type="button" disabled>Simpan tugas terpilih</button>
     </div>
-  </dialog>
-
-  <dialog class="dialog" id="dlgKeluarkanAnggota" aria-labelledby="judulDlgKeluarkan">
-    <div class="dialog-head">
-      <h2 id="judulDlgKeluarkan">Keluarkan anggota</h2>
-      <button class="icon-btn" id="tutupKeluarkan" type="button" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="/icons.svg#x"/></svg></button>
-    </div>
-    <form id="formKeluarkanAnggota" novalidate>
-      <div class="dialog-body">
-        <div id="pesanKeluarkan" role="alert"></div>
-        <p id="infoKeluarkan"></p>
-        <div id="blokAlihPicKeluarkan" hidden>
-          <div class="alert alert-warning">
-            <svg class="icon" aria-hidden="true"><use href="/icons.svg#alert-triangle"/></svg>
-            <p id="ringkasanTugasKeluarkan"></p>
-          </div>
-          <ul class="member-task-preview" id="daftarTugasKeluarkan"></ul>
-          <div class="field">
-            <label class="field-label" for="selectPenggantiPic">Alihkan PIC tugas aktif ke</label>
-            <select class="input" id="selectPenggantiPic" name="reassign_to"></select>
-          </div>
-        </div>
-      </div>
-      <div class="dialog-foot">
-        <button class="btn btn-secondary" id="batalKeluarkan" type="button">Batal</button>
-        <button class="btn btn-danger" id="simpanKeluarkan" type="submit">Keluarkan anggota</button>
-      </div>
-    </form>
-  </dialog>
-
-  <dialog class="dialog" id="dlgAlihKetua" aria-labelledby="judulDlgAlihKetua">
-    <div class="dialog-head">
-      <h2 id="judulDlgAlihKetua">Serahkan jabatan ketua</h2>
-      <button class="icon-btn" id="tutupAlihKetua" type="button" aria-label="Tutup"><svg class="icon" aria-hidden="true"><use href="/icons.svg#x"/></svg></button>
-    </div>
-    <form id="formAlihKetua" novalidate>
-      <div class="dialog-body">
-        <div id="pesanAlihKetua" role="alert"></div>
-        <p id="infoAlihKetua">Pilih anggota kelompok yang akan menggantikan posisimu sebagai ketua proyek. Setelah dialihkan, peranmu akan berubah menjadi anggota biasa.</p>
-        <div class="field">
-          <label class="field-label" for="selectKetuaBaru">Ketua pengganti</label>
-          <select class="input" id="selectKetuaBaru" name="new_leader_id" required></select>
-        </div>
-      </div>
-      <div class="dialog-foot">
-        <button class="btn btn-secondary" id="batalAlihKetua" type="button">Batal</button>
-        <button class="btn btn-primary" id="simpanAlihKetua" type="submit">Alihkan ketua</button>
-      </div>
-    </form>
   </dialog>
