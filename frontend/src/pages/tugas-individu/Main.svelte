@@ -8,14 +8,6 @@
         <h1 class="dash-title">Tugas individu.</h1>
         <p class="dash-lead">Catat, atur tenggat, dan pantau tugas akademik pribadimu secara mandiri.</p>
       </div>
-      <div class="head-actions-individu">
-        <button class="btn btn-secondary btn-sm" id="btnEksporIcs" type="button">
-          <svg class="icon" aria-hidden="true"><use href="/icons.svg#download"/></svg>Ekspor .ics
-        </button>
-        <button class="btn btn-primary" id="btnTambahTugas" type="button">
-          <svg class="icon" aria-hidden="true"><use href="/icons.svg#plus"/></svg>Tambah tugas
-        </button>
-      </div>
     </div>
 
     <div id="statusMuat" role="status"></div>
@@ -56,8 +48,17 @@
         <input class="input" id="cari" type="search" placeholder="Cari judul, mata kuliah, atau catatan..." autocomplete="off">
       </div>
       <div class="view-seg" role="group" aria-label="Tampilan daftar tugas">
+
         <button class="view-seg-btn" id="btnViewTabel" type="button" aria-pressed="true">Tabel</button>
         <button class="view-seg-btn" id="btnViewKanban" type="button" aria-pressed="false">Kanban</button>
+      </div>
+      <div class="toolbar-actions">
+        <button class="btn btn-secondary btn-sm" id="btnEksporIcs" type="button">
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#download"/></svg>Ekspor .ics
+        </button>
+        <button class="btn btn-primary btn-sm" id="btnTambahTugas" type="button">
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#plus"/></svg>Tambah tugas
+        </button>
       </div>
     </div>
 

@@ -5,6 +5,9 @@ button.pill { font-family: inherit; cursor: pointer; }
 .pill[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: #ffffff; }
 .pill[aria-pressed="true"]:hover { background: var(--primary-hover); border-color: var(--primary-hover); color: #ffffff; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); margin-bottom: var(--s-4); }
+.toolbar > .search { flex: 1 1 27rem; max-width: 34rem; }
+.toolbar-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-inline-start: auto; }
+.toolbar-actions .icon { width: 1rem; height: 1rem; }
 .projects-toolbar { margin-top: var(--s-6); }
 .search { position: relative; flex: 0 1 27rem; min-width: min(12rem, 100%); }
 .search .icon {
@@ -76,6 +79,7 @@ button.pill { font-family: inherit; cursor: pointer; }
 .project-filter-panel .filter-field .input { min-width: 0; }
 .table tbody tr[tabindex="0"] { cursor: pointer; }
 .table tbody tr[tabindex="0"]:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.table tbody tr[tabindex="0"]:hover { background: var(--surface-hover); }
 .project-pagination {
   display: flex; align-items: center; justify-content: center; gap: var(--s-3);
   margin-top: var(--s-4);

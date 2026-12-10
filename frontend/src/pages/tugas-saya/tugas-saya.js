@@ -178,7 +178,10 @@ export default async function jalankan() {
     const baris = items.map((t) => {
       const s = STATUS_TUGAS[t.status] || STATUS_TUGAS.belum_dimulai;
       const telat = terlambatSaya(t);
-      return el("tr", {},
+      const row = el("tr", {
+        tabindex: "0",
+        "aria-label": `Buka detail tugas ${t.judul}`,
+      },
         el("th", { scope: "row", class: "cell-nama" },
           el("strong", {}, t.judul),
           el("small", {}, t.project_nama)),
@@ -187,12 +190,16 @@ export default async function jalankan() {
           el("div", {}, tgl(t.deadline)),
           telat ? el("span", { class: "due late" }, UI.ikon("alert-triangle"), `Terlambat ${-t.sisa_hari} hari`) : null),
         el("td", { "data-label": "Progres" }, progres(t.persen, t.judul)),
-        el("td", { "data-label": "Status" }, badge(s.label, s.kelas, s.ikon)),
-        el("td", { "data-label": "Aksi" },
-          el("a", {
-            class: "btn btn-quiet btn-sm", href: `/proyek/${t.project_id}#tugas`,
-            "aria-label": "Buka tugas " + t.judul,
-          }, "Buka tugas", UI.ikon("arrow-right"))));
+        el("td", { "data-label": "Status" }, badge(s.label, s.kelas, s.ikon)));
+      const bukaDetail = () => { location.href = `/proyek/${t.project_id}#tugas`; };
+      row.addEventListener("click", bukaDetail);
+      row.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          bukaDetail();
+        }
+      });
+      return row;
     });
     return el("table", { class: "table" },
       el("thead", {}, el("tr", {},
@@ -200,8 +207,7 @@ export default async function jalankan() {
         el("th", { scope: "col" }, "Bobot"),
         el("th", { scope: "col" }, "Deadline"),
         el("th", { scope: "col", class: "col-progres" }, "Progres"),
-        el("th", { scope: "col" }, "Status"),
-        el("th", { scope: "col" }, "Aksi"))),
+        el("th", { scope: "col" }, "Status"))),
       el("tbody", {}, ...baris));
   }
 

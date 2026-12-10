@@ -7,9 +7,6 @@
         <h1 class="dash-title">Tugas kelompok.</h1>
         <p class="dash-lead">Semua tugas proyek kelompok yang kamu pegang sebagai penanggung jawab (PIC).</p>
       </div>
-      <button class="btn btn-secondary btn-sm" id="btnEksporIcsSaya" type="button">
-        <svg class="icon" aria-hidden="true"><use href="/icons.svg#download"/></svg>Ekspor .ics
-      </button>
     </div>
 
     <div id="statusMuat" role="status"></div>
@@ -38,6 +35,11 @@
         <label class="sr-only" for="cari">Cari tugas</label>
         <svg class="icon" aria-hidden="true"><use href="/icons.svg#search"/></svg>
         <input class="input" id="cari" type="search" placeholder="Cari tugas atau proyek..." autocomplete="off">
+      </div>
+      <div class="toolbar-actions">
+        <button class="btn btn-secondary btn-sm" id="btnEksporIcsSaya" type="button">
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#download"/></svg>Ekspor .ics
+        </button>
       </div>
     </div>
 

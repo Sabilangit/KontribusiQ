@@ -525,7 +525,7 @@ export default async function jalankan() {
 
   function tutupMenuAksi(wadah, kembalikanFokus = false) {
     const tombol = wadah.querySelector(".task-action-trigger");
-    const panel = wadah.querySelector(".task-action-popover");
+    const panel = wadah.querySelector(".action-menu-pop");
     clearTimeout(wadah.closeTimer);
     panel.dataset.open = "false";
     panel.setAttribute("aria-hidden", "true");
@@ -539,35 +539,45 @@ export default async function jalankan() {
 
   document.addEventListener("click", (event) => {
     if (event.target.closest(".task-action-menu")) return;
-    document.querySelectorAll(".task-action-menu[data-open='true']").forEach((wadah) => tutupMenuAksi(wadah));
+    document.querySelectorAll(".task-action-menu .action-menu-pop[data-open='true']")
+      .forEach((panel) => tutupMenuAksi(panel.closest(".task-action-menu")));
   });
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
-    const wadah = document.querySelector(".task-action-menu[data-open='true']");
-    if (wadah) tutupMenuAksi(wadah, true);
+    const panel = document.querySelector(".task-action-menu .action-menu-pop[data-open='true']");
+    if (panel) tutupMenuAksi(panel.closest(".task-action-menu"), true);
   });
 
   function buatMenuAksi(tugas, aksi) {
     const id = `task-actions-${tugas.id}`;
     const tombol = el("button", {
       type: "button",
+      id: `task-action-trigger-${tugas.id}`,
       class: "icon-btn task-action-trigger",
       "aria-label": `Aksi tugas ${tugas.judul}`,
-      "aria-haspopup": "true",
+      "aria-haspopup": "menu",
       "aria-expanded": "false",
       "aria-controls": id,
-    }, UI.ikon("more-horizontal"));
+    }, UI.ikon("more-vertical"));
+    const menuItems = aksi.map(([item, ikon, label]) => {
+      const isDanger = item.classList.contains("btn-danger");
+      item.className = "action-menu-item" + (isDanger ? " is-danger" : "");
+      item.setAttribute("role", "menuitem");
+      item.setAttribute("type", "button");
+      item.replaceChildren(UI.ikon(ikon), el("span", { class: "action-menu-lbl" }, label));
+      return item;
+    });
     const panel = el("div", {
       id,
-      class: "task-action-popover",
-      role: "group",
-      "aria-label": `Aksi untuk ${tugas.judul}`,
+      class: "action-menu-pop",
+      role: "menu",
+      "aria-labelledby": tombol.id,
       "aria-hidden": "true",
       "data-open": "false",
       hidden: "",
       inert: "",
-    }, ...aksi);
-    const wadah = el("div", { class: "task-action-menu" }, tombol, panel);
+    }, ...menuItems);
+    const wadah = el("div", { class: "action-menu task-action-menu" }, tombol, panel);
 
     tombol.addEventListener("click", () => {
       const buka = tombol.getAttribute("aria-expanded") !== "true";
@@ -575,9 +585,8 @@ export default async function jalankan() {
         tutupMenuAksi(wadah);
         return;
       }
-      document.querySelectorAll(".task-action-menu[data-open='true']").forEach((lain) => {
-        if (lain !== wadah) tutupMenuAksi(lain);
-      });
+      document.querySelectorAll(".task-action-menu .action-menu-pop[data-open='true']")
+        .forEach((lain) => tutupMenuAksi(lain.closest(".task-action-menu")));
       clearTimeout(wadah.closeTimer);
       panel.hidden = false;
       panel.inert = false;
@@ -587,9 +596,9 @@ export default async function jalankan() {
       requestAnimationFrame(() => {
         if (!panel.hidden) panel.dataset.open = "true";
       });
-      requestAnimationFrame(() => aksi[0]?.focus());
+      requestAnimationFrame(() => menuItems[0]?.focus());
     });
-    aksi.forEach((tombolAksi) => tombolAksi.addEventListener("click", () => tutupMenuAksi(wadah)));
+    menuItems.forEach((item) => item.addEventListener("click", () => tutupMenuAksi(wadah)));
     return wadah;
   }
 
@@ -685,7 +694,11 @@ export default async function jalankan() {
         el("td", { "data-label": "Prioritas" }, badge(prio.label, prio.kelas)),
         el("td", { "data-label": "Status" }, statusCell),
         el("td", { class: "cell-aksi" },
-          buatMenuAksi(t, [btnToggle, btnUbah, btnHapus]))
+          buatMenuAksi(t, [
+            [btnToggle, t.status === "selesai" ? "history" : "check", t.status === "selesai" ? "Buka lagi" : "Selesaikan"],
+            [btnUbah, "settings", "Ubah"],
+            [btnHapus, "x", "Hapus"],
+          ]))
       );
     });
 
