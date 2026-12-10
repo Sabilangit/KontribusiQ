@@ -49,6 +49,16 @@
     );
   }
 
+  function hrefOf(n) {
+    if (n && typeof n.href === "string" && n.href.startsWith("/") && !n.href.startsWith("//")) {
+      return n.href;
+    }
+    if (n && n.project_id) {
+      return `/proyek.html?id=${n.project_id}${n.task_id ? `&task=${n.task_id}` : ""}#tugas`;
+    }
+    return "/notifikasi.html";
+  }
+
   function kirimNotifBrowserJikaPerlu(list) {
     if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
     let aktif = false;
@@ -72,7 +82,7 @@
       });
       notif.onclick = () => {
         window.focus();
-        location.href = "/notifikasi.html";
+        location.href = mendesak.length === 1 ? hrefOf(mendesak[0]) : "/notifikasi.html";
       };
     } catch {
       // Abaikan bila lingkungan browser membatasi Notification constructor.
@@ -216,10 +226,7 @@
     const j = JENIS_NOTIF[n.jenis] || JENIS_NOTIF.tanpa_pembaruan;
     const kunci = keyOf(n);
     const sudahBaca = readSet.has(kunci);
-    const href =
-      typeof n.href === "string" && n.href.startsWith("/") && !n.href.startsWith("//")
-        ? n.href
-        : `/proyek.html?id=${n.project_id}${n.task_id ? `&task=${n.task_id}` : ""}#tugas`;
+    const href = hrefOf(n);
     const sumber = sumberOf(n);
     const labelSumber =
       sumber === "tugas_individu" ? "Tugas individu" : sumber === "aktivitas" ? "Aktivitas tim" : "Proyek";
@@ -247,9 +254,37 @@
     }, sudahBaca ? "Belum dibaca" : "Tandai dibaca");
     btnBaca.addEventListener("click", () => setStatusBaca(kunci, !sudahBaca));
 
+    const aksi = el("div", { class: "notif-actions" }, btnBaca);
+    const eventId = Number.isInteger(Number(n.event_id)) && Number(n.event_id) > 0 ? Number(n.event_id) : null;
+    if (eventId) {
+      const btnHapus = el("button", {
+        type: "button",
+        class: "btn btn-quiet btn-sm notif-del-btn",
+        "aria-label": "Hapus notifikasi aktivitas",
+      }, UI.ikon("x"), "Hapus");
+      btnHapus.addEventListener("click", async () => {
+        UI.sibuk(btnHapus, true);
+        try {
+          await api(`/api/notifications/events/${eventId}`, { method: "DELETE" });
+          semua = semua.filter((x) => Number(x.event_id) !== eventId);
+          readSet.delete(kunci);
+          saveReadSet(readSet);
+          if (typeof Topbar.hapusCacheSesi === "function") Topbar.hapusCacheSesi();
+          sinkronLencana();
+          bangunPil();
+          render();
+          UI.toast("Notifikasi aktivitas dihapus.", "success");
+        } catch (e) {
+          UI.toast(e.message || "Gagal menghapus notifikasi.", "error");
+          if (btnHapus.isConnected !== false) UI.sibuk(btnHapus, false);
+        }
+      });
+      aksi.append(btnHapus);
+    }
+
     return el("div", { class: `rem-item rem-${n.jenis || "tanpa_pembaruan"} notif-row${sudahBaca ? " is-read" : ""}` },
       tautan,
-      btnBaca);
+      aksi);
   }
 
   function render() {

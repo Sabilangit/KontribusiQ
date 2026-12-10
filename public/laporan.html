@@ -7,6 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#0c1526">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="apple-touch-icon" href="/icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -35,6 +36,17 @@
         <h2 id="hRekapMk">Rekap gabungan per mata kuliah</h2>
       </div>
       <div class="panel-body" id="daftarMk"></div>
+    </section>
+
+    <section class="panel" id="panelPreviewMk" aria-labelledby="hPreviewMk" hidden>
+      <div class="panel-head">
+        <h2 id="hPreviewMk">Pratinjau rekap mata kuliah</h2>
+        <button class="btn btn-quiet btn-sm" id="btnTutupPreviewMk" type="button">
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#x"/></svg>
+          Tutup
+        </button>
+      </div>
+      <div class="panel-body" id="isiPreviewMk"></div>
     </section>
 
     <div class="toolbar">

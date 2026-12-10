@@ -2,8 +2,8 @@
 .head-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s-4); }
 .head-actions-notif { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
 button.pill { font-family: inherit; cursor: pointer; }
-.pill[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: #ffffff; }
-.pill[aria-pressed="true"]:hover { background: var(--primary-hover); border-color: var(--primary-hover); color: #ffffff; }
+.pill[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary, #ffffff); }
+.pill[aria-pressed="true"]:hover { background: var(--primary-hover); border-color: var(--primary-hover); color: var(--on-primary, #ffffff); }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); margin-bottom: var(--s-4); }
 .search { position: relative; flex: 1 1 16rem; min-width: 12rem; }
 .search .icon {
@@ -42,8 +42,30 @@ button.pill { font-family: inherit; cursor: pointer; }
   align-items: center;
   gap: var(--s-2);
 }
-.notif-read-btn {
+.notif-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
   flex-shrink: 0;
+}
+.notif-read-btn,
+.notif-del-btn {
+  flex-shrink: 0;
+}
+.notif-del-btn {
+  color: var(--text-2);
+}
+@media (hover: hover) {
+  .notif-del-btn:hover {
+    color: var(--error);
+    background: var(--error-bg);
+  }
+}
+@media (max-width: 760px) {
+  .notif-actions .btn {
+    min-height: var(--h-control);
+  }
 }
 .notif-row.is-read {
   opacity: 0.68;
@@ -83,14 +105,14 @@ button.pill { font-family: inherit; cursor: pointer; }
 .cal-day:hover { background: var(--surface-sunken); }
 .cal-day.is-empty { pointer-events: none; }
 .cal-day.is-today { border-color: var(--primary); color: var(--primary); font-weight: 800; }
-.cal-day.is-selected { background: var(--primary); border-color: var(--primary); color: #ffffff; }
+.cal-day.is-selected { background: var(--primary); border-color: var(--primary); color: var(--on-primary, #ffffff); }
 .cal-dots { display: flex; justify-content: center; gap: 2px; min-height: 5px; }
 .cal-dot { width: 5px; height: 5px; border-radius: 50%; }
 .cal-dot-late { background: var(--error); }
 .cal-dot-soon { background: var(--warning); }
 .cal-dot-ok { background: var(--primary); }
 .cal-dot-done { background: var(--success); }
-.cal-day.is-selected .cal-dot { background: #ffffff; }
+.cal-day.is-selected .cal-dot { background: var(--on-primary, #ffffff); }
 
 .cal-legend {
   display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-3);

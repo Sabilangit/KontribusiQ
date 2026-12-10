@@ -656,3 +656,42 @@ test("UI polish contracts: workload distribution, task search/PIC filter, @menti
   assert.match(proyekCss, /scroll-snap-type:\s*x\s+mandatory/);
   assert.match(kanbanJs, /kanban-mob-nav/);
 });
+
+test("CI workflow, notification delete + desktop deep-link, course preview UI, and legacy cleanup contracts", () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "package.json"), "utf8"));
+  assert.equal(pkg.scripts["check:syntax"], "node cek-sintaks.js");
+  assert.equal(pkg.scripts["check:static"], "node cek-statis.js");
+  assert.equal(pkg.scripts.verify, "npm run check:syntax && npm run check:static && npm test");
+  assert.equal(fs.existsSync(path.join(__dirname, "cek-sintaks.js")), true);
+
+  const ciYml = fs.readFileSync(path.join(__dirname, ".github", "workflows", "ci.yml"), "utf8");
+  assert.match(ciYml, /npm run check:syntax/);
+  assert.match(ciYml, /npm run check:static/);
+  assert.match(ciYml, /npm test/);
+
+  const notifikasiJs = fs.readFileSync(path.join(__dirname, "public", "notifikasi.js"), "utf8");
+  assert.match(notifikasiJs, /\/api\/notifications\/events\/\$\{eventId\}/);
+  assert.match(notifikasiJs, /method:\s*"DELETE"/);
+  assert.match(notifikasiJs, /mendesak\.length === 1 \? hrefOf\(mendesak\[0\]\) : "\/notifikasi\.html"/);
+
+  const laporanHtml = fs.readFileSync(path.join(__dirname, "public", "laporan.html"), "utf8");
+  const laporanJs = fs.readFileSync(path.join(__dirname, "public", "laporan.js"), "utf8");
+  assert.match(laporanHtml, /id="panelPreviewMk"/);
+  assert.match(laporanHtml, /id="hPreviewMk"/);
+  assert.match(laporanHtml, /id="isiPreviewMk"/);
+  assert.match(laporanHtml, /id="btnTutupPreviewMk"/);
+  assert.match(laporanJs, /\/api\/courses\/\$\{course\.id\}\/report`/);
+  assert.equal(laporanJs.includes("—"), false);
+
+  const legacyUjiFiles = [
+    "uji-dashboard.js",
+    "uji-kontribusi.js",
+    "uji-laporan.js",
+    "uji-penilaian.js",
+    "uji-progres.js",
+    "uji-screenshot.js",
+  ];
+  for (const fname of legacyUjiFiles) {
+    assert.equal(fs.existsSync(path.join(__dirname, fname)), false, `${fname} should be removed`);
+  }
+});
