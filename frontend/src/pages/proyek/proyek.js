@@ -61,7 +61,6 @@ window.Proyek = (() => {
     : "semua";
   let queryTugas = "";
   let cleanupFilterTugas = null;
-  const projHead = $("projHead");
   const tabsWrap = $("tabsWrap");
   const tablist = $("tablist");
   const tabpanels = $("tabpanels");
@@ -231,22 +230,7 @@ window.Proyek = (() => {
     return ((b[0] || "?").charAt(0) + (b[1] || "").charAt(0)).toUpperCase();
   }
 
-  // ---------- Header ----------
-  function progresProyek() {
-    const total = ctx.tugas.reduce((s, t) => s + t.bobot, 0);
-    if (total === 0) return null;
-    return Math.round((ctx.tugas.reduce((s, t) => s + t.bobot * t.persen, 0) / total) * 10) / 10;
-  }
-
   // Status proyek diturunkan dari data tugas (bukan field dari server).
-  function statusProyek() {
-    const n = ctx.tugas.length;
-    if (n === 0) return { label: "Belum ada tugas", kelas: "", ikon: null };
-    if (ctx.tugas.some(terlambat)) return { label: "Ada keterlambatan", kelas: "badge-warning", ikon: "alert-triangle" };
-    if (ctx.tugas.every((t) => t.persen >= 100)) return { label: "Selesai", kelas: "badge-success", ikon: "check" };
-    return { label: "Berjalan", kelas: "badge-info", ikon: null };
-  }
-
   // Isi tab Pengaturan dipegang lewat referensi, bukan getElementById: node-nya berpindah antara
   // wadah tersembunyi dan panel tab, jadi pencarian lewat id tidak selalu menemukannya.
   const pengaturan = {
@@ -287,51 +271,6 @@ window.Proyek = (() => {
     pengaturan.infoArsip.textContent = arsip
       ? "Proyek aktif lagi dan bisa diubah."
       : "Proyek jadi hanya-baca. Data dan nilai tetap tersimpan.";
-  }
-
-  function tampilHeader() {
-    const p = ctx.project;
-    document.title = p.nama + " — KontribusiQ";
-    $("crumbNama").textContent = p.nama;
-        Topbar.setKonteks(p.nama, p.peran_proyek === "ketua" ? "Ketua pada proyek ini" : p.peran_proyek === "anggota" ? "Anggota" : "Pemantau");
-    $("projNama").textContent = p.nama;
-
-    const s = statusProyek();
-    const arsip = isArchived();
-    const lencana = [
-      arsip ? badge("Diarsipkan", "badge-warning", "folder") : badge(s.label, s.kelas, s.ikon),
-    ];
-    if (p.peran_proyek) lencana.push(badge(LABEL_PERAN[p.peran_proyek], p.peran_proyek === "ketua" ? "badge-primary" : ""));
-    $("projBadges").replaceChildren(...lencana);
-
-    const bannerArsip = $("projArchiveBanner");
-    if (bannerArsip) bannerArsip.hidden = !arsip;
-
-    terapkanPengaturan();
-
-    const desk = $("projDeskripsi");
-    desk.textContent = p.deskripsi || "";
-    desk.hidden = !p.deskripsi;
-
-    const selesai = ctx.tugas.filter((t) => t.persen >= 100).length;
-    const meta = (namaIkon, teks) => el("li", {}, UI.ikon(namaIkon), teks);
-    const labelMatkul = [p.course_kode, p.course_nama].filter(Boolean).join(" · ");
-    const metaItems = [];
-    if (labelMatkul) metaItems.push(meta("book-open", labelMatkul));
-    metaItems.push(
-      meta("clock", "Deadline: " + formatTanggal(p.deadline)),
-      meta("users", ctx.anggota.length + " anggota"),
-      meta("file-text", `${ctx.tugas.length} tugas, ${selesai} selesai`)
-    );
-    $("projMeta").replaceChildren(...metaItems);
-
-    const pp = progresProyek();
-    $("projProgres").replaceChildren(
-      el("p", { class: "proj-progress-label" }, "Progres proyek"),
-      pp === null ? el("span", { class: "muted" }, "Belum ada tugas") : progres(pp, p.nama));
-
-    perbaruiJumlahTab();
-    projHead.hidden = false;
   }
 
   // ---------- Tab Tugas ----------
@@ -2445,7 +2384,16 @@ window.Proyek = (() => {
     ctx.tugas = tugas;
     if (project.hari_ini) ctx.hariIni = project.hari_ini;
     statusMuat.replaceChildren();
-    tampilHeader();
+    terapkanPengaturan();
+    document.title = project.nama + " — KontribusiQ";
+    Topbar.setKonteks(
+      project.nama,
+      project.peran_proyek === "ketua" ? "Ketua pada proyek ini" : project.peran_proyek === "anggota" ? "Anggota" : "Pemantau"
+    );
+    window.dispatchEvent(new CustomEvent("kontribusiq:project-loaded", {
+      detail: { project, members: anggota, tasks: tugas, today: ctx.hariIni },
+    }));
+    perbaruiJumlahTab();
     if (dibangun) {
       const tersedia = daftarTabTersedia();
       const terpasang = [...tablist.querySelectorAll("[role=tab]")].map((tab) => tab.id.replace("tab-", ""));

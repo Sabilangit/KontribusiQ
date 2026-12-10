@@ -1,4 +1,5 @@
 import globals from "globals";
+import svelte from "eslint-plugin-svelte";
 
 // Global warisan: dipasang oleh modul di src/lib (window.UI, window.K, ...) dan dipakai skrip halaman
 // yang belum diimpor secara eksplisit. Hapus satu per satu saat halaman ditulis ulang secara reaktif.
@@ -21,5 +22,12 @@ export default [
     // File rune Svelte (*.svelte.js) memakai $state dsb. sebagai kata kunci compiler.
     files: ["src/**/*.svelte.js"],
     languageOptions: { globals: { $state: "readonly", $derived: "readonly", $effect: "readonly" } },
+  },
+  ...svelte.configs["flat/recommended"],
+  {
+    files: ["src/**/*.svelte", "src/**/*.svelte.js"],
+    languageOptions: {
+      globals: { ...globals.browser, ...legacyGlobals, $state: "readonly", $derived: "readonly", $effect: "readonly" },
+    },
   },
 ];

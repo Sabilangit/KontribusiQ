@@ -1,106 +1,123 @@
 <script>
   import { onMount } from "svelte";
+  import { api } from "../lib/app.js";
   import DialogFrame from "./DialogFrame.svelte";
 
-  onMount(() => {
-    const dialog = document.getElementById("dlgGabungKode");
-    const form = document.getElementById("formGabungKode");
-    const input = document.getElementById("inputKodeGabung");
-    const message = document.getElementById("pesanGabungKode");
-    const cancelButton = document.getElementById("batalGabungKode");
-    const closeButton = document.getElementById("tutupGabungKode");
-    if (!dialog || !form || !input || !message || !cancelButton || !closeButton) return;
+  let dialog = $state();
+  let input;
+  let code = $state("");
+  let codeError = $state("");
+  let message = $state("");
+  let submitting = $state(false);
 
-    UI.pasangDialog(dialog);
+  function openDialog(prefill = "") {
+    code = String(prefill).trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+    codeError = "";
+    message = "";
+    if (!dialog.open) dialog.showModal();
+    input.focus();
+  }
 
-    function openDialog(prefill = "") {
-      UI.bersihkanGalat(form);
-      message.replaceChildren();
-      form.reset();
-      if (prefill) {
-        input.value = String(prefill).trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
-      }
-      if (!dialog.open) dialog.showModal();
+  function closeDialog() {
+    codeError = "";
+    message = "";
+    if (dialog.open) dialog.close();
+  }
+
+  function requestOpen(event) {
+    openDialog(event.detail?.code || "");
+  }
+
+  async function submitForm(event) {
+    event.preventDefault();
+    message = "";
+
+    const normalizedCode = code.trim().toUpperCase().replace(/[\s-]+/g, "");
+    if (!/^[A-Z0-9]{6}$/.test(normalizedCode)) {
+      codeError = "Kode undangan harus 6 karakter huruf atau angka.";
       input.focus();
+      return;
     }
 
-    function requestOpen(event) {
-      openDialog(event.detail?.code || "");
-    }
-
-    function closeDialog() {
-      UI.bersihkanGalat(form);
-      message.replaceChildren();
-      if (dialog.open) dialog.close();
-    }
-
-    async function onSubmit(event) {
-      event.preventDefault();
-      UI.bersihkanGalat(form);
-      message.replaceChildren();
-
-      const code = input.value.trim().toUpperCase().replace(/[\s-]+/g, "");
-      if (!/^[A-Z0-9]{6}$/.test(code)) {
-        UI.tampilGalat(form, { kode: "Kode undangan harus 6 karakter huruf atau angka." });
-        return;
+    codeError = "";
+    submitting = true;
+    try {
+      const result = await api("/api/projects/join", {
+        method: "POST",
+        body: { kode: normalizedCode },
+      });
+      window.Topbar.hapusCacheDashboard();
+      closeDialog();
+      UI.toast(result.message || "Berhasil bergabung ke proyek.", "success");
+      if (result.project?.id) {
+        setTimeout(() => {
+          location.href = `/proyek/${encodeURIComponent(String(result.project.id))}`;
+        }, 450);
+      } else {
+        window.dispatchEvent(new CustomEvent("kontribusiq:proyek-digabung", { detail: result.project }));
       }
-
-      const submit = form.querySelector("button[type=submit]");
-      UI.sibuk(submit, true);
-      try {
-        const result = await api("/api/projects/join", { method: "POST", body: { kode: code } });
-        Topbar.hapusCacheDashboard();
-        closeDialog();
-        UI.toast(result.message || "Berhasil bergabung ke proyek.", "success");
-        if (result.project?.id) {
-          setTimeout(() => {
-            location.href = `/proyek/${encodeURIComponent(String(result.project.id))}`;
-          }, 450);
-        } else {
-          window.dispatchEvent(new CustomEvent("kontribusiq:proyek-digabung", { detail: result.project }));
-        }
-      } catch (error) {
-        message.replaceChildren(
-          el("div", { class: "alert alert-error" }, UI.ikon("alert-circle"), el("p", {}, error.message))
-        );
-      } finally {
-        UI.sibuk(submit, false);
-      }
+    } catch (error) {
+      message = error.message;
+    } finally {
+      submitting = false;
     }
+  }
 
+  onMount(() => {
+    window.UI.pasangDialog(dialog);
     window.addEventListener("kontribusiq:buka-dialog-gabung", requestOpen);
-    cancelButton.addEventListener("click", closeDialog);
-    closeButton.addEventListener("click", closeDialog);
-    form.addEventListener("submit", onSubmit);
-
-    return () => {
-      window.removeEventListener("kontribusiq:buka-dialog-gabung", requestOpen);
-      cancelButton.removeEventListener("click", closeDialog);
-      closeButton.removeEventListener("click", closeDialog);
-      form.removeEventListener("submit", onSubmit);
-    };
+    return () => window.removeEventListener("kontribusiq:buka-dialog-gabung", requestOpen);
   });
 </script>
 
-<DialogFrame id="dlgGabungKode" labelledby="judulGabungKode" extraClass="invite-join-dialog">
+<DialogFrame bind:dialog id="dlgGabungKode" labelledby="judulGabungKode" extraClass="invite-join-dialog">
   <div class="dialog-head">
     <h2 id="judulGabungKode">Gabung proyek via kode</h2>
-    <button class="icon-btn" id="tutupGabungKode" type="button" aria-label="Tutup">
+    <button class="icon-btn" type="button" aria-label="Tutup" onclick={closeDialog}>
       <svg class="icon" aria-hidden="true"><use href="/icons.svg#x"/></svg>
     </button>
   </div>
-  <form id="formGabungKode" novalidate>
+  <form id="formGabungKode" novalidate onsubmit={submitForm}>
     <div class="dialog-body">
-      <div id="pesanGabungKode" role="alert"></div>
+      {#if message}
+        <div class="alert alert-error" role="alert">
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#alert-circle"/></svg>
+          <p>{message}</p>
+        </div>
+      {/if}
       <div class="field">
         <label class="field-label" for="inputKodeGabung">Kode undangan (6 karakter)</label>
-        <input class="input invite-code-input" id="inputKodeGabung" name="kode" type="text" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Contoh: K7M9P2" required>
+        <input
+          bind:this={input}
+          bind:value={code}
+          class="input invite-code-input"
+          id="inputKodeGabung"
+          name="kode"
+          type="text"
+          maxlength="10"
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck="false"
+          placeholder="Contoh: K7M9P2"
+          required
+          aria-invalid={codeError ? "true" : undefined}
+          aria-describedby={codeError ? "kodeGabungError" : undefined}
+          oninput={() => { codeError = ""; }}
+        >
+        {#if codeError}
+          <p class="field-error" id="kodeGabungError" role="alert">
+            <svg class="icon" aria-hidden="true"><use href="/icons.svg#alert-circle"/></svg>
+            {codeError}
+          </p>
+        {/if}
         <p class="field-hint">Minta kode undangan dari ketua kelompok pada tab Anggota di halaman proyek.</p>
       </div>
     </div>
     <div class="dialog-foot">
-      <button class="btn btn-secondary" id="batalGabungKode" type="button">Batal</button>
-      <button class="btn btn-primary" type="submit">Gabung proyek</button>
+      <button class="btn btn-secondary" type="button" onclick={closeDialog}>Batal</button>
+      <button class="btn btn-primary" type="submit" disabled={submitting} aria-busy={submitting}>
+        Gabung proyek
+      </button>
     </div>
   </form>
 </DialogFrame>

@@ -40,16 +40,6 @@
   animation-delay: 175ms;
 }
 
-/* Grid 2 kolom dalam form dialog */
-.field-grid {
-  display: grid;
-  gap: 0 var(--s-4);
-}
-@media (min-width: 560px) {
-  .field-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 .dialog-body #pesanForm:not(:empty) {
   margin-bottom: var(--s-4);
 }

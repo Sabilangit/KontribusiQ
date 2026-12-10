@@ -505,10 +505,10 @@ test("Tugas Individu supports optional reference URL and subtasks checklist with
 test("Tugas Individu static page and topbar navigation wiring stay role-scoped", () => {
   const html = readFrontend("tugas-individu.html");
   const dashHtml = readFrontend("dashboard.html");
-  const notifHtml = readFrontend("notifikasi.html");
+  const notifHtml = fs.readFileSync(path.join(FRONTEND, "src", "pages", "notifikasi", "Main.svelte"), "utf8");
   const indexSource = fs.readFileSync(path.join(FRONTEND, "index.html"), "utf8");
   const topbar = readFrontend("topbar.js");
-  const panduan = readFrontend("panduan.js");
+  const panduan = fs.readFileSync(path.join(FRONTEND, "src", "pages", "panduan", "panduan-data.js"), "utf8");
   const tour = readFrontend("tour.js");
 
   assert.match(html, /id="dlgTugas"/);

@@ -1,3 +1,8 @@
+<script>
+  import AuthForm from "../../components/AuthForm.svelte";
+  import AuthThemeButton from "../../components/AuthThemeButton.svelte";
+</script>
+
 <a class="skip-link" href="#konten">Lewati ke formulir</a>
   <div class="auth">
     <aside class="auth-aside on-dark" aria-label="Tentang KontribusiQ">
@@ -40,6 +45,7 @@
         <a class="brand auth-brand-mobile" href="/" aria-label="KontribusiQ, kembali ke beranda">
           <span class="brand-mark" aria-hidden="true">Q</span><span>Kontribusi<span class="brand-q">Q</span></span>
         </a>
+        <AuthThemeButton />
         <a class="btn btn-quiet btn-sm" href="/"><svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-left"/></svg>Beranda</a>
       </div>
 
@@ -52,28 +58,7 @@
           <span>Khusus pendaftaran mahasiswa. Akun dosen dibuat oleh admin.</span>
         </div>
 
-        <div id="pesan" role="alert"></div>
-
-        <form id="authForm" method="post" data-mode="register" novalidate>
-          <div class="field">
-            <label class="field-label" for="nama">Nama lengkap</label>
-            <input class="input" id="nama" name="nama" type="text" autocomplete="name" required>
-          </div>
-          <div class="field">
-            <label class="field-label" for="email">Email</label>
-            <input class="input" id="email" name="email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" required>
-          </div>
-          <div class="field">
-            <label class="field-label" for="password">Password</label>
-            <input class="input" id="password" name="password" type="password" autocomplete="new-password" aria-describedby="petunjuk-password" required>
-            <p class="field-hint" id="petunjuk-password">Minimal 8 karakter.</p>
-          </div>
-          <div class="field">
-            <label class="field-label" for="konfirmasi">Ulangi password</label>
-            <input class="input" id="konfirmasi" name="konfirmasi" type="password" autocomplete="new-password" required>
-          </div>
-          <button class="btn btn-primary btn-block" type="submit">Daftar</button>
-        </form>
+        <AuthForm mode="register" />
 
         <p class="auth-switch">Sudah punya akun? <a href="masuk.html">Masuk</a></p>
       </div>

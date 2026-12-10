@@ -446,6 +446,7 @@
   gap: 0.75rem;
   align-items: end;
 }
+.demo-add-fields > .field { margin-bottom: 0; }
 
 .demo-add-submit {
   display: flex;
@@ -678,7 +679,7 @@
     grid-template-columns: 1fr;
   }
   .demo-add-fields {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -691,7 +692,7 @@
     padding: 1.1rem;
   }
   .demo-add-fields {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .demo-kpi-grid {
     grid-template-columns: 1fr 1fr;

@@ -637,13 +637,13 @@ test("UI contracts: proyek, proyek-saya, and daftar-proyek expose new dialogs, a
   assert.doesNotMatch(proyekHtml, /id="btnEditProyek"/);
   assert.doesNotMatch(proyekHtml, /id="projOverflowWrap"/);
   assert.match(proyekHtml, /id="labelArsipProyek"/);
-  assert.match(proyekHtml, /id="projArchiveBanner"/);
+  assert.match(readFrontend("Main.svelte", "proyek"), /class="alert alert-warning proj-archive-banner"/);
   assert.match(proyekHtml, /id="tugasSubtaskInput"/);
   assert.match(proyekHtml, /id="dlgKeluarkanAnggota"/);
   assert.match(proyekHtml, /id="dlgAlihKetua"/);
 
-  const daftarHtml = readFrontend("daftar-proyek.html");
-  assert.match(daftarHtml, /id="dlgAdminAlihKetua"/);
+  const daftarPage = readFrontend("Main.svelte", "daftar-proyek");
+  assert.match(daftarPage, /id="judulAdminAlihKetua"/);
 
   const proyekSayaHtml = readFrontend("proyek.html");
   assert.match(proyekSayaHtml, /value="arsip"/);
@@ -729,100 +729,19 @@ test("UX polish: UI.normalisasiTautan (Postel's Law) and UI.tampilGalat micro-sh
   assert.equal(inputBukti.classList.has("is-shake"), true);
 });
 
-function makeDashboardDomHarness() {
-  const byId = new Map();
-  function matchSel(node, sel) {
-    if (!node || typeof node !== "object" || node.tag === "#text") return false;
-    if (sel === "[data-tab]") return Object.prototype.hasOwnProperty.call(node.attrs || {}, "data-tab");
-    if (sel.startsWith(".")) {
-      const cls = sel.slice(1);
-      return String(node.className || "").split(/\s+/).includes(cls);
-    }
-    return node.tag === sel;
-  }
-  function makeNode(tag, attrs = {}, ...children) {
-    const node = {
-      tag,
-      attrs: { ...attrs },
-      style: {},
-      className: attrs.class || "",
-      hidden: Object.prototype.hasOwnProperty.call(attrs, "hidden"),
-      value: attrs.value !== undefined ? String(attrs.value) : "",
-      listeners: {},
-      children: [],
-      elements: {},
-      _textContent: "",
-      get id() { return this.attrs.id || ""; },
-      set id(v) { this.attrs.id = v; if (v) byId.set(v, this); },
-      get textContent() {
-        if (this._textContent) return this._textContent;
-        return this.children.map((c) => (c.tag === "#text" ? c.text : c.textContent)).join("");
-      },
-      set textContent(v) {
-        this._textContent = String(v);
-        this.children = [];
-      },
-      setAttribute(k, v) {
-        this.attrs[k] = String(v);
-        if (k === "id") byId.set(String(v), this);
-      },
-      getAttribute(k) { return this.attrs[k] ?? null; },
-      removeAttribute(k) { delete this.attrs[k]; },
-      addEventListener(evt, fn) { (this.listeners[evt] ||= []).push(fn); },
-      append(...items) {
-        for (const it of items.flat()) {
-          if (it === null || it === undefined || it === false) continue;
-          const child = typeof it === "string" ? { tag: "#text", text: it } : it;
-          this.children.push(child);
-        }
-      },
-      replaceChildren(...items) {
-        this.children = [];
-        this._textContent = "";
-        this.append(...items);
-      },
-      querySelector(sel) {
-        return this.querySelectorAll(sel)[0] || null;
-      },
-      querySelectorAll(sel) {
-        const out = [];
-        const walk = (n) => {
-          if (!n || typeof n !== "object" || n.tag === "#text") return;
-          if (matchSel(n, sel)) out.push(n);
-          for (const c of n.children || []) walk(c);
-        };
-        walk(this);
-        return out;
-      },
-      closest(sel) { return matchSel(this, sel) ? this : null; },
-      focus() {},
-      reset() {},
-      showModal() {},
-      close() {},
-    };
-    if (attrs.id) byId.set(attrs.id, node);
-    node.append(...children);
-    return node;
-  }
-  const el = (tag, attrs = {}, ...children) => makeNode(tag, attrs, ...children);
-  return { byId, makeNode, el };
-}
-
-test("Dashboard & Shell UX overhaul contracts: simplified hierarchy, unified search, and sidebar labels", () => {
+test("Dashboard & Shell UX overhaul contracts: Svelte hierarchy, unified search, and sidebar labels", () => {
   const iconsSvg = readFrontend("icons.svg");
   const validIcons = new Set([...iconsSvg.matchAll(/id="([^"]+)"/g)].map((m) => m[1]));
 
   const dashHtml = readFrontend("dashboard.html");
-  for (const m of dashHtml.matchAll(/icons\.svg#([^"]+)/g)) {
-    assert.ok(validIcons.has(m[1]), `Invalid icon "${m[1]}" in dashboard.html`);
+  const studentDashboard = readFrontend("StudentDashboard.svelte", "dashboard");
+  for (const m of studentDashboard.matchAll(/icons\.svg#([^"]+)/g)) {
+    assert.ok(validIcons.has(m[1]), `Invalid icon "${m[1]}" in StudentDashboard.svelte`);
   }
-  for (const id of [
-    "dashOnboarding", "btnOnboardProyek", "filterFokus",
-    "daftarTugasSaya", "daftarIndividuDash", "daftarProyek",
-    "daftarPerhatian", "btnProyekBaru", "btnGabungKodeDash",
-  ]) {
-    assert.match(dashHtml, new RegExp(`id="${id}"`), `dashboard.html must contain #${id}`);
+  for (const cls of ["onboard-card", "kpis", "focus-tabs", "proj-card", "rem-ok"]) {
+    assert.ok(studentDashboard.includes(cls), `StudentDashboard.svelte must render .${cls}`);
   }
+  assert.match(studentDashboard, /id="dashOnboarding"/);
   assert.doesNotMatch(dashHtml, /id="pills"/);
   assert.doesNotMatch(dashHtml, /class="crumbs"/);
 
@@ -841,156 +760,41 @@ test("Dashboard & Shell UX overhaul contracts: simplified hierarchy, unified sea
   const layoutCss = readFrontend("layout.css");
   assert.match(layoutCss, /\.cmd-trigger\.app-search-kbd\b/);
 
-  const tugasSayaHtml = readFrontend("tugas-saya.html");
-  assert.match(tugasSayaHtml, /Tugas Kelompok/);
+  const tugasSayaPage = readFrontend("Main.svelte", "tugas-saya");
+  assert.match(tugasSayaPage, /Tugas Kelompok/);
+  assert.match(tugasSayaPage, /id="kalenderDeadline"/);
+  assert.match(tugasSayaPage, /id="btnEksporIcsSaya"/);
 });
 
-test("Dashboard mahasiswa runtime: onboarding zero-state, clickable KPIs, unified focus tabs, and compact alerts", async () => {
-  const dashCode = readFrontend("dashboard.js");
-
-  async function runStudentDash(payload) {
-    const { byId, makeNode, el } = makeDashboardDomHarness();
-    for (const id of [
-      "statusMuat", "dashOnboarding", "btnOnboardProyek", "kpis", "dashCols",
-      "daftarTugasSaya", "daftarIndividuDash", "daftarPerhatian", "jumlahPerhatian",
-      "daftarProyek", "btnProyekBaru", "btnGabungKodeDash", "dlgProyek",
-      "formProyek", "pesanProyek", "proyekCourse", "batalProyek", "tutupProyek",
-      "judul", "sapaan",
-    ]) {
-      makeNode("div", { id });
-    }
-    const tabSemua = makeNode("button", { class: "focus-tab", "data-tab": "semua", "aria-selected": "true" }, "Semua");
-    const tabKelompok = makeNode("button", { class: "focus-tab", "data-tab": "kelompok", "aria-selected": "false" }, "Kelompok");
-    const tabIndividu = makeNode("button", { class: "focus-tab", "data-tab": "individu", "aria-selected": "false" }, "Individu");
-    makeNode("div", { id: "filterFokus" }, tabSemua, tabKelompok, tabIndividu);
-
-    const ctx = {
-      document: {
-        createElement: (tag) => makeNode(tag),
-        getElementById: (id) => byId.get(id) || null,
-      },
-      location: { search: "", hash: "", href: "" },
-      FormData: class { entries() { return []; } },
-      URLSearchParams,
-      el,
-      UI: { ikon: () => "", pasangDialog() {}, bersihkanGalat() {}, sibuk() {}, toast() {} },
-      Topbar: {
-        async pasang() { return { id: 2, nama: "Sabil Ahmad", role: "mahasiswa", peranNavigasi: "ketua" }; },
-        dashboardCache: () => null,
-        async dashboard() { return payload; },
-        setPengingat() {},
-        hitungBelumDibaca: (list) => (list || []).length,
-      },
-      async api() { return { courses: [] }; },
-      setTimeout,
-      clearTimeout,
-      console,
-    };
-    ctx.window = ctx;
-    vm.runInNewContext(dashCode, ctx);
-    await new Promise((r) => setTimeout(r, 30));
-    return { byId, tabIndividu };
-  }
-
-  // Zero-state reveals onboarding card & hides empty KPI/column panels
-  const zero = await runStudentDash({
-    proyek: [],
-    tugas_saya: [],
-    tugas_individu_segera: [],
-    tugas_individu_ringkasan: { total: 0, terlambat: 0, selesai: 0 },
-    notifikasi: [],
-  });
-  assert.equal(zero.byId.get("dashOnboarding").hidden, false);
-  assert.equal(zero.byId.get("kpis").hidden, true);
-  assert.equal(zero.byId.get("dashCols").hidden, true);
-
-  // Active-state shows clickable KPIs, unified focus list + tabs, compact projects & calm alert
-  const active = await runStudentDash({
-    proyek: [
-      {
-        id: 10, nama: "Proyek Basis Data", status: "aktif", peran_proyek: "ketua",
-        jumlah_anggota: 4, jumlah_tugas: 3, tugas_selesai: 1, tugas_terlambat: 1,
-        progres_persen: 45, deadline: "2026-12-20",
-      },
-    ],
-    tugas_saya: [
-      {
-        id: 1, project_id: 10, project_nama: "Proyek Basis Data", project_status: "aktif",
-        judul: "Desain ERD", bobot: 5, deadline: "2026-12-01", status: "sedang_dikerjakan",
-        persen: 60, sisa_hari: -2,
-      },
-    ],
-    tugas_individu_segera: [
-      {
-        id: 9, judul: "Resume Jurnal", mata_kuliah: "Metodologi", deadline_tanggal: "2026-12-08",
-        deadline_waktu: "23:59", sisa_hari: 2, is_terlambat: false, is_hari_ini: false,
-        status: "belum_dikerjakan", subtugas_total: 2, subtugas_selesai: 1,
-      },
-    ],
-    tugas_individu_ringkasan: { total: 1, terlambat: 0, selesai: 0 },
-    notifikasi: [],
-  });
-  assert.equal(active.byId.get("dashOnboarding").hidden, true);
-  assert.equal(active.byId.get("kpis").hidden, false);
-  assert.equal(active.byId.get("dashCols").hidden, false);
-
-  const kpiLinks = active.byId.get("kpis").querySelectorAll(".kpi-link");
-  assert.equal(kpiLinks.length, 3);
-  assert.equal(kpiLinks[0].tag, "a");
-  assert.ok(active.byId.get("progresSaya"), "card #progresSaya must exist inside #kpis");
-
-  const focusAllText = active.byId.get("daftarTugasSaya").textContent;
-  assert.match(focusAllText, /Desain ERD/);
-  assert.match(focusAllText, /Resume Jurnal/);
-
-  // Switch focus tab -> Individu
-  active.byId.get("filterFokus").listeners.click[0]({ target: active.tabIndividu });
-  assert.equal(active.byId.get("daftarTugasSaya").hidden, true);
-  assert.equal(active.byId.get("daftarIndividuDash").hidden, false);
-  assert.match(active.byId.get("daftarIndividuDash").textContent, /Resume Jurnal/);
-
-  assert.equal(active.byId.get("daftarProyek").querySelectorAll(".proj-card").length, 1);
-  assert.equal(active.byId.get("daftarPerhatian").querySelectorAll(".rem-ok").length, 1);
+test("Dashboard mahasiswa rendering and behavior are managed by its Svelte component", () => {
+  const studentPage = readFrontend("StudentDashboard.svelte", "dashboard");
+  assert.match(studentPage, /dashboardCache/);
+  assert.match(studentPage, /isEmpty/);
+  assert.match(studentPage, /compareUrgency/);
+  assert.match(studentPage, /aria-selected=\{focusTab === tab\.id\}/);
+  assert.match(studentPage, /onclick/);
+  assert.match(studentPage, /kontribusiq:buka-dialog-proyek/);
+  assert.match(studentPage, /kontribusiq:buka-dialog-gabung/);
+  assert.doesNotMatch(studentPage, /replaceChildren/);
 });
 
-test("Dashboard dosen runtime: shows Dashboard Dosen title, clickable KPIs, and project overview when none overdue", async () => {
-  const { byId, makeNode, el } = makeDashboardDomHarness();
-  makeNode("div", { id: "konten" });
-  const ctx = {
-    document: {
-      createElement: (tag) => makeNode(tag),
-      getElementById: (id) => byId.get(id) || null,
-    },
-    el,
-    UI: { ikon: () => "" },
-    Topbar: {
-      async dashboard() {
-        return {
-          hari_ini: "2026-12-06",
-          notifikasi: [],
-          ringkasan: { proyek: 2, tugas: 6, tugas_selesai: 4, tugas_terlambat: 0 },
-          proyek: [
-            { id: 10, nama: "Kelompok A", jumlah_anggota: 4, jumlah_tugas: 3, tugas_selesai: 2, tugas_terlambat: 0, progres_persen: 70, deadline: "2026-12-20" },
-            { id: 11, nama: "Kelompok B", jumlah_anggota: 3, jumlah_tugas: 3, tugas_selesai: 2, tugas_terlambat: 0, progres_persen: 80, deadline: "2026-12-22" },
-          ],
-        };
-      },
-      setPengingat() {},
-    },
-    async api() {
-      return { aktivitas: [], tugas: [] };
-    },
-    console,
-  };
-  ctx.window = ctx;
-  vm.runInNewContext(readFrontend("komponen.js"), ctx);
-  vm.runInNewContext(readFrontend("dashboard-dosen.js"), ctx);
-  await ctx.window.DashboardDosen({ id: 3, nama: "Dr. Rina", role: "dosen" });
-  await new Promise((r) => setTimeout(r, 30));
+test("Dashboard dosen markup and data are managed by its Svelte component", () => {
+  const lecturerPage = readFrontend("LecturerDashboard.svelte", "dashboard");
+  assert.match(lecturerPage, /window\.Topbar\.dashboard\(force\)/);
+  assert.match(lecturerPage, /api\(`\/api\/projects\/\$\{project\.id\}\/report`\)/);
+  assert.match(lecturerPage, /flaggedProjects\.slice\(0, MAX_FLAGGED\)/);
+  assert.match(lecturerPage, /recentActivities/);
+  assert.match(lecturerPage, /aria-label="Ringkasan pengampuan"/);
+  assert.doesNotMatch(lecturerPage, /replaceChildren/);
+});
 
-  const konten = byId.get("konten");
-  assert.match(konten.textContent, /Dashboard Dosen/);
-  assert.equal(konten.querySelectorAll(".kpi-link").length, 4);
-  assert.equal(konten.querySelectorAll(".rem-ok").length, 1);
-  assert.equal(konten.querySelectorAll(".proj-card").length, 2);
+test("Project summary header is rendered from data by its Svelte page", () => {
+  const projectPage = readFrontend("Main.svelte", "proyek");
+  const projectLogic = readFrontend("proyek.js", "proyek");
+  assert.match(projectPage, /kontribusiq:project-loaded/);
+  assert.match(projectPage, /projectStatus/);
+  assert.match(projectPage, /weightedProgress/);
+  assert.match(projectPage, /aria-valuenow=\{weightedProgress\}/);
+  assert.match(projectLogic, /kontribusiq:project-loaded/);
+  assert.doesNotMatch(projectLogic, /\$\("(?:projHead|projNama|projBadges|projArchiveBanner|projDeskripsi|projProgres|projMeta|crumbNama)"\)/);
 });

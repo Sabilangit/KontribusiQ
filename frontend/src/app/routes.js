@@ -7,10 +7,9 @@ export const routes = {
     clean: true,
     bodyClass: "app-shell",
     css: ["/css/design.css","/css/shell.css","/css/layout.css","/css/dash.css","/css/dosen.css"],
-    setup: [() => import("../lib/app.js"), () => import("../lib/topbar.js"), () => import("../lib/komponen.js")],
+    setup: [() => import("../lib/app.js"), () => import("../lib/topbar.js"), () => import("../lib/komponen.js"), () => import("../lib/tour.js")],
     main: () => import("../pages/dashboard/Main.svelte"),
     dialogs: () => import("../pages/dashboard/Dialogs.svelte"),
-    logic: [() => import("../pages/dashboard/dashboard-dosen.js"), () => import("../pages/dashboard/dashboard-admin.js"), () => import("../lib/tour.js"), () => import("../pages/dashboard/dashboard.js")],
   },
   "/proyek.html": {
     name: "proyek",
@@ -22,7 +21,6 @@ export const routes = {
     setup: [() => import("../lib/app.js"), () => import("../lib/topbar.js"), () => import("../lib/komponen.js")],
     main: () => import("../pages/proyek-saya/Main.svelte"),
     dialogs: () => import("../pages/proyek-saya/Dialogs.svelte"),
-    logic: [() => import("../pages/proyek-saya/proyek-saya.js")],
   },
   "/proyek-detail.html": {
     name: "proyek-detail",
@@ -58,7 +56,6 @@ export const routes = {
     setup: [() => import("../lib/app.js"), () => import("../lib/topbar.js"), () => import("../lib/komponen.js")],
     main: () => import("../pages/tugas-saya/Main.svelte"),
     dialogs: () => import("../components/Empty.svelte"),
-    logic: [() => import("../pages/tugas-saya/tugas-saya.js")],
   },
   "/notifikasi.html": {
     name: "notifikasi",
@@ -70,7 +67,6 @@ export const routes = {
     setup: [() => import("../lib/app.js"), () => import("../lib/topbar.js"), () => import("../lib/komponen.js")],
     main: () => import("../pages/notifikasi/Main.svelte"),
     dialogs: () => import("../components/Empty.svelte"),
-    logic: [() => import("../pages/notifikasi/notifikasi.js")],
   },
   "/laporan.html": {
     name: "laporan",
@@ -82,7 +78,6 @@ export const routes = {
     setup: [() => import("../lib/app.js"), () => import("../lib/topbar.js"), () => import("../lib/komponen.js")],
     main: () => import("../pages/laporan/Main.svelte"),
     dialogs: () => import("../components/Empty.svelte"),
-    logic: [() => import("../pages/laporan/laporan.js")],
   },
   "/profil.html": {
     name: "profil",
@@ -93,8 +88,7 @@ export const routes = {
     css: ["/css/design.css","/css/shell.css","/css/layout.css","/css/dash.css","/css/daftar.css","/css/profil.css"],
     setup: [() => import("../lib/app.js"), () => import("../lib/topbar.js"), () => import("../lib/komponen.js")],
     main: () => import("../pages/profil/Main.svelte"),
-    dialogs: () => import("../pages/profil/Dialogs.svelte"),
-    logic: [() => import("../pages/profil/profil.js")],
+    dialogs: () => import("../components/Empty.svelte"),
   },
   "/panduan.html": {
     name: "panduan",
@@ -106,7 +100,6 @@ export const routes = {
     setup: [() => import("../lib/app.js"), () => import("../lib/topbar.js"), () => import("../lib/komponen.js")],
     main: () => import("../pages/panduan/Main.svelte"),
     dialogs: () => import("../components/Empty.svelte"),
-    logic: [() => import("../pages/panduan/panduan.js")],
   },
   "/daftar-proyek.html": {
     name: "daftar-proyek",
@@ -117,8 +110,7 @@ export const routes = {
     css: ["/css/design.css","/css/shell.css","/css/layout.css","/css/dash.css","/css/daftar.css","/css/dosen.css"],
     setup: [() => import("../lib/app.js"), () => import("../lib/topbar.js"), () => import("../lib/komponen.js")],
     main: () => import("../pages/daftar-proyek/Main.svelte"),
-    dialogs: () => import("../pages/daftar-proyek/Dialogs.svelte"),
-    logic: [() => import("../pages/daftar-proyek/daftar-proyek.js")],
+    dialogs: () => import("../components/Empty.svelte"),
   },
   "/index.html": {
     name: "index",
@@ -127,7 +119,7 @@ export const routes = {
     canonical: "https://kontribusi-q.vercel.app/",
     css: ["/css/editorial.css"],
     page: () => import("../pages/index/Page.svelte"),
-    logic: [() => import("../pages/index/seo-schema.js"), () => import("../pages/index/editorial.js")],
+    logic: [() => import("../pages/index/editorial.js")],
   },
   "/demo.html": {
     name: "demo",
@@ -145,7 +137,6 @@ export const routes = {
     clean: true,
     css: ["/css/design.css", "/css/auth-page.css"],
     page: () => import("../pages/masuk/Page.svelte"),
-    logic: [() => import("../lib/auth.js")],
   },
   "/daftar.html": {
     name: "daftar",
@@ -153,7 +144,6 @@ export const routes = {
     clean: true,
     css: ["/css/design.css", "/css/auth-page.css"],
     page: () => import("../pages/daftar/Page.svelte"),
-    logic: [() => import("../lib/auth.js")],
   },
   "/lupa-password.html": {
     name: "lupa-password",
@@ -161,7 +151,6 @@ export const routes = {
     clean: true,
     css: ["/css/design.css", "/css/auth-page.css"],
     page: () => import("../pages/lupa-password/Page.svelte"),
-    logic: [() => import("../lib/auth.js")],
   },
   "/reset-password.html": {
     name: "reset-password",
@@ -169,7 +158,6 @@ export const routes = {
     clean: true,
     css: ["/css/design.css", "/css/auth-page.css"],
     page: () => import("../pages/reset-password/Page.svelte"),
-    logic: [() => import("../lib/auth.js")],
   },
   "/admin.html": {
     name: "admin",
@@ -178,7 +166,6 @@ export const routes = {
     css: ["/css/design.css", "/css/shell.css", "/css/layout.css", "/css/dash.css", "/css/daftar.css", "/css/admin.css"],
     setup: [() => import("../lib/app.js"), () => import("../lib/topbar.js"), () => import("../lib/komponen.js")],
     page: () => import("../pages/admin/Page.svelte"),
-    logic: [() => import("../pages/admin/admin.js")],
   },
   "/mata-kuliah.html": {
     name: "mata-kuliah",
@@ -187,7 +174,6 @@ export const routes = {
     css: ["/css/design.css", "/css/shell.css", "/css/layout.css", "/css/dash.css", "/css/daftar.css"],
     setup: [() => import("../lib/app.js"), () => import("../lib/topbar.js"), () => import("../lib/komponen.js")],
     page: () => import("../pages/mata-kuliah/Page.svelte"),
-    logic: [() => import("../pages/mata-kuliah/mata-kuliah.js")],
   },
   "/hak-akses.html": {
     name: "hak-akses",
@@ -196,7 +182,6 @@ export const routes = {
     css: ["/css/design.css", "/css/shell.css", "/css/layout.css", "/css/dash.css", "/css/daftar.css"],
     setup: [() => import("../lib/app.js"), () => import("../lib/topbar.js")],
     page: () => import("../pages/hak-akses/Page.svelte"),
-    logic: [() => import("../pages/hak-akses/hak-akses.js")],
   },
   "/404.html": {
     name: "404",

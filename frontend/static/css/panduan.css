@@ -46,12 +46,14 @@
   border-color: var(--primary);
   color: var(--primary);
 }
-.guide-tab[aria-selected="true"] {
+.guide-tab[aria-selected="true"],
+.guide-tab[aria-pressed="true"] {
   background: var(--primary);
   border-color: var(--primary);
   color: #ffffff;
 }
-.guide-tab[aria-selected="true"] .badge {
+.guide-tab[aria-selected="true"] .badge,
+.guide-tab[aria-pressed="true"] .badge {
   background: rgb(255 255 255 / 0.2);
   color: #ffffff;
 }

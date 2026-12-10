@@ -18,7 +18,6 @@ test("SEO metadata, absolute Open Graph URLs, sitemap.xml, robots.txt, and CSP-s
   const indexSource = fs.readFileSync(path.join(FRONTEND, "index.html"), "utf8");
   const sitemapXml = readFrontend("sitemap.xml");
   const robotsTxt = readFrontend("robots.txt");
-  const seoSchemaJs = readFrontend("seo-schema.js");
 
   // Absolute canonical, og:url, og:image, twitter:image on index.html and demo.html
   for (const [name, html] of [
@@ -37,18 +36,25 @@ test("SEO metadata, absolute Open Graph URLs, sitemap.xml, robots.txt, and CSP-s
       /<meta name="twitter:image" content="https:\/\/[^"]+\/og-image\.png">/,
       `${name} needs absolute twitter:image`
     );
-    assert.doesNotMatch(html, /<script(?![^>]*src=)[^>]*>/i, `${name} must not have inline script`);
+    assert.doesNotMatch(
+      html,
+      /<script(?![^>]*src=|[^>]*type="application\/ld\+json")[^>]*>/i,
+      `${name} must not have executable inline script`
+    );
     assert.doesNotMatch(html, /\bstyle\s*=/i, `${name} must not have inline style`);
   }
 
-  // Landing page links to demo.html and loads CSP-safe seo-schema.js
+  // Landing page includes structured data rendered by Svelte.
   assert.match(indexHtml, /href="demo\.html"/);
   assert.match(indexSource, /<script type="module" src="\/src\/app\/main\.js"><\/script>/);
   assert.deepEqual(fs.readdirSync(FRONTEND).filter((file) => file.endsWith(".html")), ["index.html"]);
-  assert.match(fs.readFileSync(path.join(FRONTEND, "src", "app", "routes.js"), "utf8"), /pages\/index\/seo-schema\.js/);
-  assert.match(seoSchemaJs, /application\/ld\+json/);
-  assert.match(seoSchemaJs, /SoftwareApplication/);
-  assert.match(seoSchemaJs, /FAQPage/);
+  assert.doesNotMatch(fs.readFileSync(path.join(FRONTEND, "src", "app", "routes.js"), "utf8"), /pages\/index\/seo-schema\.js/);
+  const structuredDataMatch = indexHtml.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+  assert.ok(structuredDataMatch, "index.html needs prerendered JSON-LD");
+  const structuredData = JSON.parse(structuredDataMatch[1]);
+  assert.ok(structuredData["@graph"].some((entity) => entity["@type"] === "SoftwareApplication"));
+  const faqSchema = structuredData["@graph"].find((entity) => entity["@type"] === "FAQPage");
+  assert.equal(faqSchema.mainEntity.length, 7);
 
   // Sitemap & robots.txt
   assert.match(sitemapXml, /<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">/);

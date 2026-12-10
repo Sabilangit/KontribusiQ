@@ -1,87 +1,47 @@
+<script>
+  import { onMount } from "svelte";
+  import AdminDashboard from "./AdminDashboard.svelte";
+  import LecturerDashboard from "./LecturerDashboard.svelte";
+  import StudentDashboard from "./StudentDashboard.svelte";
 
-    <div class="dash-head">
-      <div>
-        <h1 class="dash-title" id="judul">Dashboard</h1>
-        <p class="dash-lead" id="sapaan"></p>
-      </div>
-      <div class="dash-head-actions">
-        <button class="btn btn-secondary" id="btnGabungKodeDash" type="button" hidden>Gabung kode</button>
-        <button class="btn btn-primary" id="btnProyekBaru" type="button" hidden>
-          <svg class="icon" aria-hidden="true"><use href="/icons.svg#plus"/></svg>Proyek baru
-        </button>
-      </div>
-    </div>
+  let dashboardView = $state("loading");
+  let dashboardUser = $state(null);
+  let loadError = $state("");
 
-    <div id="statusMuat" role="status"></div>
+  onMount(() => {
+    let active = true;
 
-    <section class="panel onboard-card" id="dashOnboarding" hidden aria-labelledby="hOnboard">
-      <div class="onboard-head">
-        <span class="badge badge-primary">Langkah awal</span>
-        <h2 id="hOnboard">Mulai ruang kerjamu di KontribusiQ</h2>
-        <p class="panel-sub">Belum ada proyek kelompok atau tugas aktif. Pilih cara mulai di bawah ini:</p>
-      </div>
-      <div class="onboard-grid">
-        <button type="button" class="onboard-item onboard-item-primary" id="btnOnboardProyek">
-          <span class="onboard-ico" aria-hidden="true"><svg class="icon"><use href="/icons.svg#plus"/></svg></span>
-          <strong>Buat Proyek Kelompok</strong>
-          <span>Jadi ketua, undang teman lewat kode 6 karakter, dan bagi tugas berbobot.</span>
-        </button>
-        <button class="onboard-item" id="btnOnboardGabungKode" type="button">
-          <span class="onboard-ico" aria-hidden="true"><svg class="icon"><use href="/icons.svg#users"/></svg></span>
-          <strong>Gabung via Kode Undangan</strong>
-          <span>Masukkan kode 6 karakter dari ketua kelompok untuk langsung bergabung.</span>
-        </button>
-        <a class="onboard-item" href="/tugas-individu.html?action=add">
-          <span class="onboard-ico" aria-hidden="true"><svg class="icon"><use href="/icons.svg#check-square"/></svg></span>
-          <strong>Catat Tugas Individu</strong>
-          <span>Kelola tugas kuliah pribadi dengan sub-tugas, Kanban, dan pengingat.</span>
-        </a>
-      </div>
-    </section>
+    void (async () => {
+      try {
+        const user = await window.Topbar.pasang({ aktif: "dashboard" });
+        if (!active) return;
+        window.Tour?.otomatis?.(user);
+        dashboardUser = user;
+        dashboardView = user.role === "admin" ? "admin" : user.role === "dosen" ? "lecturer" : "student";
+      } catch (error) {
+        if (active) {
+          loadError = `Dashboard gagal dimuat: ${error.message || "Terjadi kesalahan."}`;
+          dashboardView = "error";
+        }
+      }
+    })();
 
-    <div class="kpis" id="kpis" aria-label="Ringkasan utama"></div>
+    return () => { active = false; };
+  });
+</script>
 
-    <div class="dash-cols" id="dashCols">
-      <section class="panel" aria-labelledby="hTugas">
-        <div class="panel-head dash-focus-head">
-          <div>
-            <h2 id="hTugas">Fokus &amp; deadline terdekat</h2>
-            <p class="panel-sub">Urutan pekerjaan berdasarkan tenggat paling dekat</p>
-          </div>
-          <div class="focus-tabs" id="filterFokus" role="tablist" aria-label="Saring jenis tugas">
-            <button class="focus-tab" type="button" role="tab" aria-selected="true" data-tab="semua">Semua</button>
-            <button class="focus-tab" type="button" role="tab" aria-selected="false" data-tab="kelompok">Kelompok</button>
-            <button class="focus-tab" type="button" role="tab" aria-selected="false" data-tab="individu">Individu</button>
-          </div>
-        </div>
-        <div class="panel-body">
-          <div id="daftarTugasSaya"></div>
-          <div id="daftarIndividuDash" hidden></div>
-        </div>
-        <div class="panel-foot">
-          <a class="dash-foot-link" href="/tugas-saya.html">Semua tugas kelompok →</a>
-          <a class="dash-foot-link" href="/tugas-individu.html">Kelola tugas individu →</a>
-        </div>
-      </section>
-
-      <div class="dash-side">
-        <section class="panel" id="panelProyekDash" aria-labelledby="hProyek">
-          <div class="panel-head">
-            <h2 id="hProyek">Proyek kamu</h2>
-            <a class="btn btn-quiet btn-sm" href="/proyek">Lihat semua</a>
-          </div>
-          <div class="panel-body" id="daftarProyek"></div>
-        </section>
-        <section class="panel" aria-labelledby="hPerhatian">
-          <div class="panel-head">
-            <div class="panel-head-title">
-              <h2 id="hPerhatian">Perlu perhatian</h2>
-              <span class="badge badge-error" id="jumlahPerhatian" hidden></span>
-            </div>
-            <a class="btn btn-quiet btn-sm" href="/notifikasi.html">Semua</a>
-          </div>
-          <div class="panel-body" id="daftarPerhatian"></div>
-        </section>
-      </div>
-    </div>
-  
+{#if dashboardView === "loading"}
+  <div role="status">Memuat dashboard…</div>
+{:else if dashboardView === "error"}
+  <div class="alert alert-error" role="alert">
+    <svg class="icon" aria-hidden="true"><use href="/icons.svg#alert-circle" /></svg>
+    <p>{loadError}</p>
+    <a class="btn btn-secondary btn-sm" href="/dashboard.html">Coba lagi</a>
+  </div>
+{:else if dashboardView === "admin"}
+  <AdminDashboard />
+{:else if dashboardView === "lecturer"}
+  <LecturerDashboard />
+{:else}
+  <StudentDashboard user={dashboardUser} />
+{/if}

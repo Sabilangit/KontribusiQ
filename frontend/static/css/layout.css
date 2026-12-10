@@ -821,7 +821,7 @@ body.sidebar-collapsed .bp-wipe { left: 4.5rem; }
   gap: 8px;
   margin-bottom: var(--s-2);
   padding: var(--s-2) var(--s-3) var(--s-3);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 0;
 }
 .menu-appear-label {
   font-size: 0.7rem;

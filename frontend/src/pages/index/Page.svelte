@@ -1,3 +1,88 @@
+<script>
+  const faqItems = [
+    {
+      question: "Apakah skor menentukan nilai akhir?",
+      answer: "Tidak. Skor hanya rekomendasi untuk ditinjau; keputusan nilai akhir tetap ada pada dosen.",
+    },
+    {
+      question: "Siapa yang melihat penilaian rekan?",
+      answer: "Rata-rata penilaian rekan ditampilkan setelah minimal dua penilaian, dan pada kondisi tertentu disembunyikan untuk menjaga anonimitas.",
+    },
+    {
+      question: "Bukti pekerjaan apa yang bisa dilampirkan?",
+      answer: "Tautan URL (HTTP/HTTPS) atau screenshot gambar (PNG, JPG, WEBP maksimal 2 MB) dapat disertakan pada catatan progres.",
+    },
+    {
+      question: "Laporan tersedia dalam format apa?",
+      answer: "Ringkasan kontribusi dapat diunduh sebagai PDF atau Excel.",
+    },
+    {
+      question: "Apakah bisa dipakai untuk tugas individu di luar proyek kelompok?",
+      answer: "Bisa. Mahasiswa memiliki ruang Tugas Individu terpisah yang mendukung checklist sub-tugas, tautan referensi, pengulangan otomatis (harian, mingguan, bulanan), Mini-Kalender, papan Kanban drag-and-drop, dan ekspor kalender .ics.",
+    },
+    {
+      question: "Apakah KontribusiQ bisa dipasang di HP seperti aplikasi?",
+      answer: "Bisa. KontribusiQ sudah mendukung PWA (Progressive Web App), sehingga dapat dipasang ke layar utama HP maupun desktop langsung dari browser, lengkap dengan notifikasi pengingat tenggat.",
+    },
+    {
+      question: "Bagaimana jika lupa kata sandi atau ingin mengubah tema?",
+      answer: "Gunakan halaman Lupa Password untuk menerima tautan reset lewat email. Setelah masuk, Anda juga bisa memverifikasi email, mengatur foto profil dengan crop melingkar, serta memilih tema Terang, Warm Paper, atau Gelap di halaman Profil.",
+    },
+  ];
+
+  const origin =
+    typeof location !== "undefined" && /^https?:$/i.test(location.protocol) && location.hostname !== "localhost"
+      ? location.origin
+      : "https://kontribusi-q.vercel.app";
+  const graph = [
+    {
+      "@type": "SoftwareApplication",
+      name: "KontribusiQ",
+      url: `${origin}/`,
+      image: `${origin}/og-image.png`,
+      applicationCategory: "EducationalApplication",
+      operatingSystem: "Web, PWA (Android, iOS, Desktop)",
+      inLanguage: "id-ID",
+      description:
+        "Ruang kerja akademik yang menyatukan proyek kelompok berbobot, rekomendasi skor kontribusi 40/20/40, laporan PDF/Excel, serta pengelola tugas individu mahasiswa.",
+      offers: {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "IDR",
+      },
+      featureList: [
+        "Pembagian tugas kelompok berbobot (1-10) dan penanggung jawab (PIC)",
+        "Catatan progres dengan bukti tautan atau screenshot privat",
+        "Rekomendasi skor kontribusi transparan 40% tugas, 20% ketepatan waktu, 40% penilaian rekan anonim",
+        "Ekspor laporan kontribusi ke PDF dan Excel",
+        "Pengelola Tugas Individu dengan Kanban, sub-tugas, jadwal berulang, dan ekspor kalender .ics",
+        "Mode Demo interaktif tanpa perlu mendaftar akun",
+      ],
+    },
+    {
+      "@type": "WebSite",
+      name: "KontribusiQ",
+      url: `${origin}/`,
+      inLanguage: "id-ID",
+    },
+  ];
+  if (faqItems.length) {
+    graph.push({
+      "@type": "FAQPage",
+      mainEntity: faqItems.map(({ question, answer }) => ({
+        "@type": "Question",
+        name: question,
+        acceptedAnswer: { "@type": "Answer", text: answer },
+      })),
+    });
+  }
+  const structuredData = JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c");
+</script>
+
+<svelte:head>
+  <svelte:element this={"script"} type="application/ld+json">{structuredData}</svelte:element>
+</svelte:head>
+
 <a class="skip-link" href="#konten">Lewati ke konten utama</a>
 <div id="bar"></div><div id="cnt" aria-hidden="true">0 %</div>
 <header class="hd"><a class="br" href="#start">Kontribusi<b>Q</b></a>
@@ -51,13 +136,9 @@
   <tr><th scope="row">Catatan</th><td data-c="0">Penilaian rekan dijaga anonimitasnya; pengingat tenggat tersedia di browser</td><td data-c="1">Tugas punya bobot, tenggat, dan log aktivitas yang tercatat</td><td data-c="2">Skor 40/20/40 hanya rekomendasi; keputusan nilai akhir tetap pada dosen</td></tr></tbody></table></div></section>
 
 <section class="fq" id="faq"><div class="w" data-st="max-width:900px"><h2>Pertanyaan umum.</h2>
-  <details><summary>Apakah skor menentukan nilai akhir?</summary><p>Tidak. Skor hanya rekomendasi untuk ditinjau; keputusan nilai akhir tetap ada pada dosen.</p></details>
-  <details><summary>Siapa yang melihat penilaian rekan?</summary><p>Rata-rata penilaian rekan ditampilkan setelah minimal dua penilaian, dan pada kondisi tertentu disembunyikan untuk menjaga anonimitas.</p></details>
-  <details><summary>Bukti pekerjaan apa yang bisa dilampirkan?</summary><p>Tautan URL (HTTP/HTTPS) atau screenshot gambar (PNG, JPG, WEBP maksimal 2 MB) dapat disertakan pada catatan progres.</p></details>
-  <details><summary>Laporan tersedia dalam format apa?</summary><p>Ringkasan kontribusi dapat diunduh sebagai PDF atau Excel.</p></details>
-  <details><summary>Apakah bisa dipakai untuk tugas individu di luar proyek kelompok?</summary><p>Bisa. Mahasiswa memiliki ruang Tugas Individu terpisah yang mendukung checklist sub-tugas, tautan referensi, pengulangan otomatis (harian, mingguan, bulanan), Mini-Kalender, papan Kanban drag-and-drop, dan ekspor kalender .ics.</p></details>
-  <details><summary>Apakah KontribusiQ bisa dipasang di HP seperti aplikasi?</summary><p>Bisa. KontribusiQ sudah mendukung PWA (Progressive Web App), sehingga dapat dipasang ke layar utama HP maupun desktop langsung dari browser, lengkap dengan notifikasi pengingat tenggat.</p></details>
-  <details><summary>Bagaimana jika lupa kata sandi atau ingin mengubah tema?</summary><p>Gunakan halaman Lupa Password untuk menerima tautan reset lewat email. Setelah masuk, Anda juga bisa memverifikasi email, mengatur foto profil dengan crop melingkar, serta memilih tema Terang, Warm Paper, atau Gelap di halaman Profil.</p></details>
+  {#each faqItems as faq (faq.question)}
+    <details><summary>{faq.question}</summary><p>{faq.answer}</p></details>
+  {/each}
 </div></section>
 
 <section class="cta"><div class="w"><h2>Setiap kontribusi layak terlihat.</h2><p>Bangun proses kerja kelompok yang transparan sekaligus jaga tugas individu tetap rapi dalam satu ruang kerja.</p><div class="acts"><a class="bt p" href="daftar.html">Buat akun</a><a class="bt" href="demo.html">Coba demo</a><a class="bt" href="masuk.html">Masuk</a></div></div></section>

@@ -80,7 +80,6 @@
   color: var(--text-2);
 }
 .auth-switch a { font-weight: 600; }
-.field-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-2); }
 .auth-forgot { font-size: var(--fs-xs); font-weight: 600; }
 
 @media (max-width: 479px) {

@@ -87,8 +87,10 @@ try {
       app.Dialogs = (await route.dialogs()).default;
     }
     let body;
-    ({ body } = render(App));
+    let head;
+    ({ body, head } = render(App));
     html = pageHead(html, route).replace(OUTLET, () => body);
+    if (head) html = html.replace("</head>", `${head}</head>`);
     if (route.bodyClass) html = html.replace("<body>", `<body class="${route.bodyClass}">`);
     const styles = (route.css || []).map((href) => `  <link rel="stylesheet" href="${href}" data-kq-css>\n`).join("");
     html = html.replace("</head>", `${styles}${preloadTags(html, pathname)}</head>`);

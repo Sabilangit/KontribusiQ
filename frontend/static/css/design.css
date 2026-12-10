@@ -413,11 +413,44 @@ a { touch-action: manipulation; }
 @keyframes putar { to { transform: rotate(360deg); } }
 
 /* ---------- Form ---------- */
-.field { display: grid; gap: var(--s-2); margin-bottom: var(--s-4); }
-.field-label { font-size: var(--fs-sm); font-weight: 600; }
+.field {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: var(--s-2);
+  margin-bottom: var(--s-4);
+}
+.field-label { font-size: var(--fs-sm); font-weight: 600; line-height: 1.35; }
 .field-hint { margin: 0; font-size: var(--fs-xs); color: var(--text-2); }
+.field-label-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+.field-grid,
+.form-row,
+.field-row-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--s-4);
+}
+.field-grid > .field,
+.form-row > .field,
+.field-row-2 > .field {
+  margin-bottom: 0;
+}
+@media (min-width: 560px) {
+  .field-grid,
+  .form-row,
+  .field-row-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .input {
-  width: 100%; min-height: var(--h-control); padding: 0.625rem var(--s-3);
+  width: 100%; min-width: 0; min-height: var(--h-control); padding: 0.625rem var(--s-3);
   background: var(--surface); color: var(--text);
   border: 1px solid var(--border-control); border-radius: var(--r-control);
   font: inherit; font-size: var(--fs-md);

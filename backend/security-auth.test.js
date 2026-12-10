@@ -194,13 +194,14 @@ test("security headers, CSP, CSRF guard, empty request body handling, and static
   assert.match(csp, /style-src 'self' https:\/\/fonts\.googleapis\.com/);
   assert.doesNotMatch(csp, /style-src[^;]*unsafe-inline/);
 
-  // Verify no inline script or inline style= remains in frontend/*.html (kepala + markup Svelte) and no style: attr
+  // JSON-LD script elements contain data, not executable inline JavaScript.
+  // Verify no executable inline script or inline style= remains in frontend/*.html and no style: attr
   // in frontend/src/**/*.js, and verify password forms explicitly set method="post"
   const htmlFiles = fs.readdirSync(FRONTEND).filter((f) => f.endsWith(".html"));
   assert.ok(htmlFiles.length > 0);
   for (const file of htmlFiles) {
     const content = readFrontend(file);
-    assert.doesNotMatch(content, /<script(?![^>]*src=)[^>]*>/i, `${file} has inline script`);
+    assert.doesNotMatch(content, /<script(?![^>]*\bsrc=)(?![^>]*\btype=["']application\/ld\+json["'])[^>]*>/i, `${file} has inline script`);
     assert.doesNotMatch(content, /\bstyle\s*=/i, `${file} has inline style attribute`);
     if (["masuk.html", "daftar.html", "profil.html", "admin.html"].includes(file)) {
       assert.match(content, /<form[^>]+id="(authForm|formPassword|formDosen)"[^>]+method="post"/i, `${file} password form must specify method="post"`);

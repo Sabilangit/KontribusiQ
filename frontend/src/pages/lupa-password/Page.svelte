@@ -1,3 +1,8 @@
+<script>
+  import AuthForm from "../../components/AuthForm.svelte";
+  import AuthThemeButton from "../../components/AuthThemeButton.svelte";
+</script>
+
 <a class="skip-link" href="#konten">Lewati ke formulir</a>
   <div class="auth">
     <aside class="auth-aside on-dark" aria-label="Tentang KontribusiQ">
@@ -19,6 +24,7 @@
         <a class="brand auth-brand-mobile" href="/" aria-label="KontribusiQ, kembali ke beranda">
           <span class="brand-mark" aria-hidden="true">Q</span><span>Kontribusi<span class="brand-q">Q</span></span>
         </a>
+        <AuthThemeButton />
         <a class="btn btn-quiet btn-sm" href="masuk.html"><svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-left"/></svg>Kembali masuk</a>
       </div>
 
@@ -26,15 +32,7 @@
         <h1>Lupa password</h1>
         <p class="auth-lead">Masukkan email akunmu. Jika terdaftar, kami akan mengirimkan tautan untuk mengatur ulang password.</p>
 
-        <div id="pesan" role="alert"></div>
-
-        <form id="authForm" method="post" data-mode="forgot" novalidate>
-          <div class="field">
-            <label class="field-label" for="email">Email akun</label>
-            <input class="input" id="email" name="email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" required>
-          </div>
-          <button class="btn btn-primary btn-block" type="submit">Kirim tautan reset</button>
-        </form>
+        <AuthForm mode="forgot" />
 
         <p class="auth-switch">Ingat passwordmu? <a href="masuk.html">Masuk kembali</a></p>
       </div>

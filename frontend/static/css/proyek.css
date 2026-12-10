@@ -180,7 +180,7 @@
 }
 .proj-task-filter-panel .input { min-width: 0; }
 .proj-task-results { min-width: 0; }
-.proj-settings { display: grid; gap: var(--s-4); max-width: 46rem; }
+.proj-settings { display: grid; gap: var(--s-4); }
 .proj-settings [hidden] { display: none !important; }
 .proj-settings .panel { padding: var(--s-5); }
 .proj-settings-head h2,
@@ -260,8 +260,6 @@
 .table-panel-tugas .table thead th:first-child { border-top-left-radius: var(--r-panel); }
 .table-panel-tugas .table thead th:last-child { border-top-right-radius: var(--r-panel); }
 .table [hidden] { display: none !important; }
-.form-row { display: grid; gap: 0 var(--s-4); }
-@media (min-width: 480px) { .form-row { grid-template-columns: 1fr 1fr; } }
 select.input { appearance: auto; }
 
 /* Tabel tugas */
@@ -863,16 +861,18 @@ body.is-kanban-dragging * {
 }
 .ai-options-grid {
   display: grid;
+  align-items: start;
   gap: var(--s-3);
   margin: var(--s-3) 0;
 }
 @media (min-width: 640px) {
   .ai-options-grid {
-    grid-template-columns: 1.25fr 1fr;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   }
 }
 .ai-opt-group {
   display: grid;
+  align-content: start;
   gap: 6px;
 }
 .ai-opt-label {
@@ -1148,6 +1148,7 @@ body.is-kanban-dragging * {
 .ai-draft-meta {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(5rem, 0.55fr) minmax(8.5rem, 0.9fr);
+  align-items: start;
   gap: var(--s-2);
 }
 @media (max-width: 559px) {
@@ -1179,6 +1180,7 @@ body.is-kanban-dragging * {
 }
 .ai-mini-field {
   display: grid;
+  align-content: start;
   gap: 3px;
   min-width: 0;
 }
@@ -1190,23 +1192,25 @@ body.is-kanban-dragging * {
 .ai-draft-stage-row {
   display: grid;
   grid-template-columns: minmax(4.5rem, 0.45fr) minmax(0, 1.5fr) minmax(6.5rem, 0.8fr);
+  align-items: start;
   gap: var(--s-2);
 }
 .ai-draft-meta-4 {
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(4.5rem, 0.45fr) minmax(8rem, 0.85fr) minmax(8rem, 0.85fr);
+  align-items: start;
   gap: var(--s-2);
 }
 @media (max-width: 639px) {
   .ai-draft-stage-row,
   .ai-draft-meta-4 {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (max-width: 479px) {
   .ai-draft-stage-row,
   .ai-draft-meta-4 {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1241,6 +1245,8 @@ body.is-kanban-dragging * {
   content: "−";
 }
 .task-roadmap-fields {
+  display: grid;
+  gap: var(--s-4);
   margin-top: var(--s-3);
   padding-top: var(--s-3);
   border-top: 1px solid var(--border-subtle);

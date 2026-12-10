@@ -1,12 +1,66 @@
 
+<script>
+  import { onMount } from "svelte";
+  import { PERAN_DATA } from "./panduan-data.js";
+
+  let userRole = $state("");
+  let navigationRole = $state("");
+  let availableRoles = $state([]);
+  let activeRole = $state("");
+  let query = $state("");
+
+  let activeData = $derived(availableRoles.find((role) => role.kunci === activeRole) || null);
+  let filteredSteps = $derived(
+    (activeData?.langkah || []).filter((step) => {
+      const term = query.trim().toLowerCase();
+      if (!term) return true;
+      return [step.judul, step.isi, step.tip, ...(step.poin || [])].join(" ").toLowerCase().includes(term);
+    })
+  );
+  let roomLabel = $derived(
+    !userRole
+      ? "Bantuan"
+      : userRole === "admin"
+      ? "Administrasi"
+      : userRole === "dosen"
+        ? "Ruang dosen"
+        : navigationRole === "ketua"
+          ? "Ruang Ketua / Mahasiswa"
+          : "Ruang mahasiswa"
+  );
+  let pageTitle = $derived(
+    !userRole
+      ? "Panduan lengkap KontribusiQ."
+      : userRole === "admin"
+      ? "Panduan lengkap Admin."
+      : userRole === "dosen"
+        ? "Panduan lengkap Dosen."
+        : navigationRole === "ketua"
+          ? "Panduan lengkap Ketua & Mahasiswa."
+          : "Panduan lengkap Mahasiswa."
+  );
+
+  onMount(() => {
+    void window.Topbar.pasang({ aktif: "panduan", konteks: ["Bantuan", "Panduan Lengkap"] }).then((user) => {
+      userRole = user.role;
+      navigationRole = user.peranNavigasi;
+      if (user.role === "admin") availableRoles = [PERAN_DATA.admin];
+      else if (user.role === "dosen") availableRoles = [PERAN_DATA.dosen];
+      else if (user.peranNavigasi === "ketua") availableRoles = [PERAN_DATA.ketua, PERAN_DATA.mahasiswa];
+      else availableRoles = [PERAN_DATA.mahasiswa];
+      activeRole = availableRoles[0].kunci;
+    });
+  });
+</script>
+
     <nav class="crumbs" aria-label="Breadcrumb">
-      <span id="crumbRuang">Bantuan</span><span aria-hidden="true">/</span><span aria-current="page">Panduan Lengkap</span>
+      <span id="crumbRuang">{roomLabel}</span><span aria-hidden="true">/</span><span aria-current="page">Panduan Lengkap</span>
     </nav>
 
     <div class="guide-hero">
       <div>
-        <h1 class="dash-title" id="guideTitle">Panduan lengkap KontribusiQ.</h1>
-        <p class="dash-lead" id="guideLead">Pelajari alur kerja langkah demi langkah dan coba simulasi interaktif di setiap kartu.</p>
+        <h1 class="dash-title" id="guideTitle">{pageTitle}</h1>
+        <p class="dash-lead" id="guideLead">{activeData ? "Pilih kartu mana saja lalu klik 'Mulai Simulasi Tur' untuk langsung dipandu dengan sorotan interaktif di halaman aslinya." : "Pelajari alur kerja langkah demi langkah dan coba simulasi interaktif di setiap kartu."}</p>
       </div>
       <div class="guide-hero-actions">
         <a class="btn btn-primary btn-sm" href="/dashboard.html?tour=1">
@@ -19,16 +73,56 @@
     </div>
 
     <div class="guide-controls">
-      <div class="guide-tabs" id="guideTabs" role="tablist" aria-label="Pilih peran panduan"></div>
+      {#if availableRoles.length > 1}
+        <div class="guide-tabs" id="guideTabs" role="group" aria-label="Pilih peran panduan">
+          {#each availableRoles as role (role.kunci)}
+            <button class="guide-tab" type="button" aria-pressed={activeRole === role.kunci} onclick={() => { activeRole = role.kunci; }}>
+              <svg class="icon" aria-hidden="true"><use href={"/icons.svg#" + role.ikon}/></svg>{role.label}
+            </button>
+          {/each}
+        </div>
+      {/if}
       <div class="guide-search">
         <label class="sr-only" for="cariPanduan">Cari topik panduan</label>
         <svg class="icon" aria-hidden="true"><use href="/icons.svg#search"/></svg>
-        <input class="input" id="cariPanduan" type="search" placeholder="Cari topik (mis. kode undangan, Kanban, .ics, email, PWA, 40/20/40)..." autocomplete="off">
+        <input bind:value={query} class="input" id="cariPanduan" type="search" placeholder="Cari topik (mis. kode undangan, Kanban, .ics, email, PWA, 40/20/40)..." autocomplete="off">
       </div>
     </div>
 
-    <div id="guideBanner"></div>
-    <section class="guide-steps" id="guideSteps" aria-live="polite"></section>
+    <div id="guideBanner">
+      {#if activeData}
+        <div class="guide-role-banner">
+          <div><h2>{activeData.judul}</h2><p>{activeData.ringkas}</p></div>
+          <a class="btn btn-primary btn-sm" href={activeData.aksiHref}>{activeData.aksiLabel}<svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-right"/></svg></a>
+        </div>
+      {/if}
+    </div>
+    <section class="guide-steps" id="guideSteps" aria-live="polite">
+      {#if activeData && filteredSteps.length === 0}
+        <div class="panel guide-empty">
+          <div class="empty">
+            <svg class="icon" aria-hidden="true"><use href="/icons.svg#search"/></svg>
+            <p>Tidak ada topik panduan yang cocok dengan kata kunci tersebut.</p>
+            <button class="btn btn-secondary btn-sm" type="button" onclick={() => { query = ""; }}>Reset pencarian</button>
+          </div>
+        </div>
+      {:else}
+        {#each filteredSteps as step, index (step.judul)}
+          <article class="guide-step">
+            <div class="guide-step-head"><span class="guide-num" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span><h3>{step.judul}</h3></div>
+            <p>{step.isi}</p>
+            <ul class="guide-bullets">{#each step.poin || [] as point (point)}<li>{point}</li>{/each}</ul>
+            <div class="guide-step-foot">
+              {#if step.tip}<p class="guide-tip">{step.tip}</p>{/if}
+              <a class="btn btn-secondary btn-sm guide-sim-btn" href={step.tourUrl}>
+                <svg class="icon" aria-hidden="true"><use href="/icons.svg#book-open"/></svg>Mulai Simulasi Tur
+                <svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-right"/></svg>
+              </a>
+            </div>
+          </article>
+        {/each}
+      {/if}
+    </section>
 
     <div class="guide-extra-grid">
       <section class="panel guide-formula" aria-labelledby="judulRumus">

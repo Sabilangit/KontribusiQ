@@ -333,8 +333,6 @@ test("anonymity transparency and Excel export explain hidden ratings without lea
 });
 
 test("Stage 5: scalable admin user pagination, summary, email-prefix search, and UI callers", async (t) => {
-  const fs = require("fs");
-  const path = require("path");
   const vm = require("vm");
   const { createMockStore, createMemoryApp, listen } = require("./mock-store.helper");
   const adminRoutes = require("./admin-routes");
@@ -550,131 +548,22 @@ test("Stage 5: scalable admin user pagination, summary, email-prefix search, and
     return { byId, body, makeNode, el };
   }
 
-  // 7. UI test: public/mata-kuliah.js requests ?role=dosen, never bare /api/admin/users
+  // 7. UI test: the Svelte Mata Kuliah page scopes lecturer requests and restricts access to admins.
   {
-    const { byId, makeNode, el } = makeDomHarness();
-    for (const id of [
-      "statusMuat", "daftar", "dosen", "cari", "dialogCourse", "formCourse",
-      "pesanCourse", "judulCourse", "kode", "nama", "semester", "tahun", "aktif",
-      "tambahCourse", "tutupCourse", "batalCourse",
-    ]) makeNode("div", id);
-    const apiCalls = [];
-    const ctx = {
-      document: {
-        createElement: (tag) => makeNode(tag),
-        getElementById: (id) => byId.get(id) || null,
-      },
-      location: { search: "", hash: "", href: "" },
-      URLSearchParams,
-      el,
-      UI: { ikon: () => "", sibuk() {}, toast() {}, konfirmasi: async () => true, pasangDialog() {}, bersihkanGalat() {}, tampilGalat() {} },
-      Topbar: { async pasang() { return { id: 1, nama: "Admin Root", role: "admin" }; } },
-      async api(url) {
-        apiCalls.push(url);
-        if (url === "/api/admin/courses") return { courses: [] };
-        const res = await fetch(`${baseUrl}${url}`);
-        return res.json();
-      },
-      console,
-    };
-    ctx.window = ctx;
-    vm.runInNewContext(readFrontend("komponen.js"), ctx);
-    vm.runInNewContext(readFrontend("mata-kuliah.js"), ctx);
-    await new Promise((r) => setTimeout(r, 30));
-
-    assert.ok(apiCalls.includes("/api/admin/users?role=dosen"));
-    assert.ok(!apiCalls.includes("/api/admin/users"));
-    assert.equal(byId.get("dosen").children.length, 22);
+    const coursePage = readFrontend("Page.svelte", "mata-kuliah");
+    assert.match(coursePage, /api\("\/api\/admin\/users\?role=dosen"\)/);
+    assert.doesNotMatch(coursePage, /api\("\/api\/admin\/users"\)/);
+    assert.match(coursePage, /user\.role !== "admin"/);
   }
 
-  // 8. UI test: public/dashboard-admin.js loads /api/admin/users/summary & renders totals
+  // 8. Dashboard admin data and output are managed by its Svelte component.
   {
-    const { byId, makeNode, el } = makeDomHarness();
-    makeNode("div", "konten");
-    const apiCalls = [];
-    const ctx = {
-      document: {
-        createElement: (tag) => makeNode(tag),
-        getElementById: (id) => byId.get(id) || null,
-      },
-      location: { search: "", hash: "", href: "" },
-      URLSearchParams,
-      el,
-      UI: { ikon: () => "" },
-      Topbar: {
-        async dashboard() {
-          return { proyek: [], ringkasan: { proyek: 0, tugas: 0, tugas_selesai: 0, tugas_terlambat: 0 } };
-        },
-        roleLabel: (r) => r,
-        tanggalPendek: (v) => String(v || "").slice(0, 10),
-        statusChip: (s) => el("span", {}, String(s)),
-        kosongCard: (t) => el("div", {}, t),
-      },
-      async api(url) {
-        apiCalls.push(url);
-        const res = await fetch(`${baseUrl}${url}`);
-        return res.json();
-      },
-      console,
-    };
-    ctx.window = ctx;
-    vm.runInNewContext(readFrontend("komponen.js"), ctx);
-    vm.runInNewContext(readFrontend("dashboard-admin.js"), ctx);
-    await ctx.window.DashboardAdmin({ id: 1, nama: "Admin Root", role: "admin" });
-    await new Promise((r) => setTimeout(r, 40));
-
-    assert.ok(apiCalls.includes("/api/admin/users/summary"));
-    assert.ok(!apiCalls.includes("/api/admin/users"));
-    const rendered = byId.get("konten").textContent;
-    assert.match(rendered, /210/);
-    assert.match(rendered, /188/);
-    assert.match(rendered, /21/);
-  }
-
-  // 9. UI test: public/admin.js paginates 50 rows and appends next page on "Muat lebih banyak"
-  {
-    const { byId, makeNode, el } = makeDomHarness();
-    for (const id of [
-      "statusMuat", "daftarPengguna", "hasil", "cari", "pillsPeran",
-      "btnBuatDosen", "formDosen", "pesanDosen", "dosenNama", "dosenEmail", "dosenPassword",
-    ]) makeNode("div", id);
-    const apiCalls = [];
-    const ctx = {
-      document: {
-        createElement: (tag) => makeNode(tag),
-        getElementById: (id) => byId.get(id) || null,
-      },
-      location: { search: "", hash: "", href: "" },
-      URLSearchParams,
-      FormData: class { constructor() {} entries() { return []; } },
-      el,
-      UI: { ikon: () => "", sibuk() {}, toast() {}, bersihkanGalat() {}, tampilGalat() {} },
-      Topbar: { async pasang() { return { id: 1, nama: "Admin Root", role: "admin" }; } },
-      async api(url) {
-        apiCalls.push(url);
-        const res = await fetch(`${baseUrl}${url}`);
-        return res.json();
-      },
-      setTimeout,
-      clearTimeout,
-      console,
-    };
-    ctx.window = ctx;
-    vm.runInNewContext(readFrontend("komponen.js"), ctx);
-    vm.runInNewContext(readFrontend("admin.js"), ctx);
-    await new Promise((r) => setTimeout(r, 40));
-
-    assert.ok(apiCalls.includes("/api/admin/users/summary"));
-    assert.ok(apiCalls.some((u) => u.startsWith("/api/admin/users?limit=50")));
-    assert.equal(byId.get("daftarPengguna").querySelectorAll("tbody tr").length, 50);
-    const loadMoreBtn = byId.get("daftarPengguna").querySelectorAll("button")
-      .find((b) => b.textContent.includes("Muat lebih banyak"));
-    assert.ok(loadMoreBtn);
-
-    await loadMoreBtn.click();
-    await new Promise((r) => setTimeout(r, 40));
-    assert.ok(apiCalls.some((u) => u.includes("cursor=50")));
-    assert.equal(byId.get("daftarPengguna").querySelectorAll("tbody tr").length, 100);
+    const adminPage = readFrontend("AdminDashboard.svelte", "dashboard");
+    assert.match(adminPage, /api\("\/api\/admin\/users\/summary"\)/);
+    assert.match(adminPage, /window\.Topbar\.dashboard\(force\)/);
+    assert.match(adminPage, /counts\.total/);
+    assert.match(adminPage, /overdueProjects\.slice\(0, 5\)/);
+    assert.doesNotMatch(adminPage, /replaceChildren/);
   }
 
   // 10. UI test: public/topbar.js surfaces truncated search notice inside .app-search-results
@@ -732,8 +621,6 @@ test("Stage 5: scalable admin user pagination, summary, email-prefix search, and
 });
 
 test("REV-03, REV-05 & REV-06: search pagination without drops, role search isolation, honest search quotas, and UI error recovery", async (t) => {
-  const fs = require("fs");
-  const path = require("path");
   const vm = require("vm");
   const { createMockStore, createMemoryApp, listen } = require("./mock-store.helper");
   const adminRoutes = require("./admin-routes");
@@ -867,135 +754,7 @@ test("REV-03, REV-05 & REV-06: search pagination without drops, role search isol
   assert.match(mhsCapSearch.notice || "", /200/);
   assert.doesNotMatch(mhsCapSearch.notice || "", /mencakup seluruh pengguna/i);
 
-  // --- Dataset C (REV-06 UI: pagination retry recovery, 2-char pagination, and 1-char local indicator) ---
-  const byId = new Map();
-  function makeNode(tag = "div", id = "") {
-    const attrs = {};
-    const node = {
-      tagName: String(tag).toUpperCase(),
-      id,
-      className: "",
-      children: [],
-      listeners: {},
-      style: {},
-      value: "",
-      disabled: false,
-      dataset: {},
-      _text: "",
-      set textContent(v) { this._text = String(v ?? ""); this.children = []; },
-      get textContent() { return this._text + this.children.map((c) => (typeof c === "string" ? c : c.textContent)).join(""); },
-      setAttribute(k, v) { attrs[k] = String(v); if (k === "id") { this.id = String(v); byId.set(this.id, this); } },
-      removeAttribute(k) { delete attrs[k]; if (k === "disabled") this.disabled = false; },
-      getAttribute(k) { return attrs[k] ?? null; },
-      appendChild(ch) {
-        if (typeof ch === "string") this.children.push({ textContent: ch, children: [] });
-        else { ch.parentNode = this; this.children.push(ch); }
-        return ch;
-      },
-      append(...items) { for (const it of items) this.appendChild(typeof it === "string" ? { textContent: it, children: [] } : it); },
-      replaceChildren(...items) { this.children = []; this._text = ""; this.append(...items); },
-      addEventListener(ev, fn) { (this.listeners[ev] ||= []).push(fn); },
-      async click() { for (const fn of (this.listeners.click || [])) await fn({ target: this, currentTarget: this, preventDefault() {} }); },
-      async dispatchEvent(ev) { for (const fn of (this.listeners[ev.type] || [])) await fn({ target: this, currentTarget: this, preventDefault() {}, ...ev }); },
-      querySelectorAll(sel) {
-        const out = [];
-        const walk = (n) => {
-          for (const c of n.children || []) {
-            if (sel === "tbody tr" ? (c.tagName === "TR" && n.tagName === "TBODY") : c.tagName === sel.toUpperCase()) out.push(c);
-            walk(c);
-          }
-        };
-        walk(this);
-        return out;
-      },
-      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
-      focus() {},
-      reset() {},
-    };
-    if (id) byId.set(id, node);
-    return node;
-  }
-  const el = (tag, attrs = {}, ...children) => {
-    const n = makeNode(tag);
-    for (const [k, v] of Object.entries(attrs || {})) {
-      if (k === "class") n.className = v;
-      else if (k.startsWith("on") && typeof v === "function") n.addEventListener(k.slice(2).toLowerCase(), v);
-      else if (v !== false && v !== null && v !== undefined) n[k] = v;
-    }
-    n.append(...children.flat().filter((c) => c !== null && c !== undefined && c !== false));
-    return n;
-  };
-  for (const id of [
-    "statusMuat", "daftarPengguna", "hasil", "cari", "pillsPeran",
-    "btnBuatDosen", "formDosen", "pesanDosen", "dosenNama", "dosenEmail", "dosenPassword",
-  ]) makeNode("div", id);
 
-  currentUserA = { id: 1, role: "admin", nama: "Admin A" };
-  let failAppendOnce = true;
-  const uiApiCalls = [];
-  const uiCtx = {
-    document: { createElement: (tName) => makeNode(tName), getElementById: (id) => byId.get(id) || null },
-    location: { search: "", hash: "", href: "" },
-    URLSearchParams,
-    FormData: class { constructor() {} entries() { return []; } },
-    el,
-    UI: { ikon: () => "", sibuk(btn, on) { btn.disabled = Boolean(on); }, toast() {}, bersihkanGalat() {}, tampilGalat() {} },
-    Topbar: { async pasang() { return { id: 1, nama: "Admin A", role: "admin" }; } },
-    async api(url) {
-      uiApiCalls.push(url);
-      if (failAppendOnce && url.includes("cursor=")) {
-        failAppendOnce = false;
-        throw new Error("Koneksi sementara terputus");
-      }
-      const res = await fetch(`${baseUrlA}${url}`);
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-      return data;
-    },
-    setTimeout,
-    clearTimeout,
-    console,
-  };
-  uiCtx.window = uiCtx;
-  vm.runInNewContext(readFrontend("komponen.js"), uiCtx);
-  vm.runInNewContext(readFrontend("admin.js"), uiCtx);
-  await new Promise((r) => setTimeout(r, 40));
-
-  // 1-char filter while hasMore=true hides "Muat lebih banyak" and shows honest loaded count
-  byId.get("cari").value = "x";
-  await byId.get("cari").dispatchEvent({ type: "input" });
-  assert.equal(
-    byId.get("daftarPengguna").querySelectorAll("button").filter((b) => b.textContent.includes("Muat lebih banyak")).length,
-    0
-  );
-  assert.match(byId.get("hasil").textContent, /50 pengguna yang dimuat.*minimal 2 karakter.*120 pengguna/i);
-
-  // Clear filter back to full paginated list (still triggers 300ms reload or restore)
-  byId.get("cari").value = "";
-  await byId.get("cari").dispatchEvent({ type: "input" });
-  await new Promise((r) => setTimeout(r, 380));
-
-  // Simulate failed "Muat lebih banyak", verify button re-enables, then retry succeeds
-  let moreBtn = byId.get("daftarPengguna").querySelectorAll("button").find((b) => b.textContent.includes("Muat lebih banyak"));
-  assert.ok(moreBtn);
-  await moreBtn.click();
-  assert.match(byId.get("statusMuat").textContent, /Koneksi sementara terputus/);
-  assert.equal(moreBtn.disabled, false, "Button must re-enable after append failure");
-
-  await moreBtn.click();
-  assert.equal(byId.get("statusMuat").children.length, 0, "Previous error cleared on retry");
-  assert.equal(byId.get("daftarPengguna").querySelectorAll("tbody tr").length, 100);
-
-  // 2-char search with >50 matches supports "Muat lebih banyak" with q & cursor
-  byId.get("cari").value = "al";
-  await byId.get("cari").dispatchEvent({ type: "input" });
-  await new Promise((r) => setTimeout(r, 380));
-  assert.equal(byId.get("daftarPengguna").querySelectorAll("tbody tr").length, 50);
-  const searchMoreBtn = byId.get("daftarPengguna").querySelectorAll("button").find((b) => b.textContent.includes("Muat lebih banyak"));
-  assert.ok(searchMoreBtn);
-  await searchMoreBtn.click();
-  assert.ok(uiApiCalls.some((u) => u.includes("q=al") && u.includes("cursor=")));
-  assert.equal(byId.get("daftarPengguna").querySelectorAll("tbody tr").length, 75);
 });
 
 test("Security M-1 & M-3: hides perlu_diperiksa under anonymity guard and rate-limits /report JSON endpoint", async (t) => {

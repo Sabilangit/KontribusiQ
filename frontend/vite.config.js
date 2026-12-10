@@ -28,11 +28,6 @@ export default defineConfig({
         // Markup halaman dimigrasi apa adanya: spasi antar-node tidak boleh berubah.
         preserveWhitespace: true,
       },
-      // Peringatan a11y dari markup lama tidak diubah di tahap migrasi ini (tanpa perubahan UI).
-      onwarn(warning, handler) {
-        if (warning.code.startsWith("a11y_") || warning.code.startsWith("css_")) return;
-        handler(warning);
-      },
     }),
   ],
   build: {

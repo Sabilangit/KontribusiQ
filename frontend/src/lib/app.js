@@ -66,3 +66,5 @@ function formatTanggal(s) {
 }
 // Fungsi bantu ini dipakai sebagai global oleh skrip halaman yang belum diimpor secara eksplisit.
 Object.assign(globalThis, { api, el, formatTanggal, invalidasiCacheData, bersihkanCacheSesi });
+
+export { api };

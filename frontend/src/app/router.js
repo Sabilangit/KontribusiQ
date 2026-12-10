@@ -1,4 +1,5 @@
 import { flushSync, mount, unmount } from "svelte";
+import { flushSync, mount, unmount } from "svelte";
 import App from "./App.svelte";
 import { app } from "./state.svelte.js";
 import { cleanUrl, routeFor } from "./routes.js";
@@ -19,7 +20,7 @@ export async function loadRoute(route) {
 }
 
 // Logika halaman dijalankan sesudah markup siap, dalam urutan deklarasinya.
-async function runLogic(loaders) {
+async function runLogic(loaders = []) {
   for (const load of loaders) {
     const mod = await load();
     if (typeof mod.default === "function") await mod.default();

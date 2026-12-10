@@ -11,7 +11,7 @@
 
         <div class="field">
           <label class="field-label" for="inputJudul">Judul tugas</label>
-          <input class="input" id="inputJudul" name="judul" type="text" maxlength="150" autocomplete="off" placeholder="Contoh: Makalah Sistem Terdistribusi" required autofocus>
+          <input class="input" id="inputJudul" name="judul" type="text" maxlength="150" autocomplete="off" placeholder="Contoh: Makalah Sistem Terdistribusi" required>
         </div>
 
         <div class="field">

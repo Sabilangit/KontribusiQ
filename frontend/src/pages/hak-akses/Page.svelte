@@ -1,5 +1,12 @@
 <script>
+  import { onMount } from "svelte";
   import AppShell from "../../components/AppShell.svelte";
+
+  onMount(() => {
+    void window.Topbar.pasang({ aktif: "hak-akses", konteks: ["Administrasi", "Hak Akses"] }).then((user) => {
+      if (user.role !== "admin") location.href = "/dashboard.html";
+    });
+  });
 </script>
 
 <AppShell>

@@ -1,7 +1,7 @@
 <script>
-  let { id, labelledby, extraClass = "", children } = $props();
+  let { id, labelledby, extraClass = "", dialog = $bindable(), children } = $props();
 </script>
 
-<dialog {id} aria-labelledby={labelledby} aria-modal="true" class={"dialog " + extraClass}>
+<dialog bind:this={dialog} {id} aria-labelledby={labelledby} aria-modal="true" class={"dialog " + extraClass}>
   {@render children()}
 </dialog>
