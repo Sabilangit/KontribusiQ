@@ -23,7 +23,7 @@ window.DashboardDosen = async (user) => {
     el("div", { class: "dash-head" },
       el("div", {},
         el("h1", { class: "dash-title" }, "Dashboard Dosen"),
-        el("p", { class: "dash-lead" }, "Pantau progres kelompok di mata kuliah Anda. Skor 40/20/40 hanya rekomendasi — keputusan nilai tetap pada dosen.")),
+        el("p", { class: "dash-lead" }, "Pantau progres kelompok di mata kuliah Anda. Skor 40/20/40 hanya rekomendasi, keputusan nilai tetap pada dosen.")),
       el("div", { class: "dash-head-actions" },
         el("a", { class: "btn btn-secondary", href: "/laporan.html" }, "Laporan kontribusi"),
         el("a", { class: "btn btn-primary", href: "/daftar-proyek.html" }, "Semua proyek"))),
@@ -93,7 +93,7 @@ window.DashboardDosen = async (user) => {
       const blok = [
         el("div", { class: "rem-ok" },
           UI.ikon("check-circle"),
-          el("span", {}, "Semua kelompok sesuai jadwal — tidak ada tugas terlambat.")),
+          el("span", {}, "Semua kelompok sesuai jadwal, tidak ada tugas terlambat.")),
         ...sumberKartu.slice(0, BATAS_PROYEK_RINGKAS).map(kartuProyekRingkas),
       ];
       if (semuaProyek.length > BATAS_PROYEK_RINGKAS) {

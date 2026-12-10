@@ -379,7 +379,7 @@
       daftarPerhatian.replaceChildren(
         el("div", { class: "rem-ok" },
           UI.ikon("check-circle"),
-          el("span", {}, "Semua tugas aman — tidak ada pengingat mendesak."))
+          el("span", {}, "Semua tugas aman, tidak ada pengingat mendesak."))
       );
     }
   }

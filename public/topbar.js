@@ -924,12 +924,16 @@
     const cmdInput = h("input", {
       class: "cmd-input",
       type: "search",
+      role: "combobox",
+      "aria-expanded": "true",
+      "aria-controls": "cmdPaletteList",
+      "aria-autocomplete": "list",
       placeholder: "Ketik halaman, aksi, proyek, atau tugas...",
       autocomplete: "off",
       spellcheck: "false",
       "aria-label": "Cari halaman atau perintah",
     });
-    const cmdList = h("div", { class: "cmd-list", role: "listbox", "aria-label": "Hasil perintah" });
+    const cmdList = h("div", { id: "cmdPaletteList", class: "cmd-list", role: "listbox", "aria-label": "Hasil perintah" });
     const cmdDialog = h("dialog", { class: "cmd-dialog", "aria-label": "Command Palette" },
       h("div", { class: "cmd-head" },
         UI.ikon("search"),
@@ -985,8 +989,8 @@
     itemStatis.push(
       {
         grup: "Aksi cepat",
-        label: "Ganti tema gelap / terang",
-        detail: "Ubah tampilan Editorial Light ↔ Editorial Night",
+        label: "Ganti tema tampilan",
+        detail: "Putar tema: Terang, Warm Paper, atau Gelap",
         ikon: "moon",
         aksi: () => {
           if (typeof UI.toggleTheme === "function") UI.toggleTheme();
@@ -1032,9 +1036,28 @@
     let cmdIdx = 0;
     let cmdTimer = null;
     let cmdReq = 0;
+    let cmdLastFocus = null;
+    let cmdNavigating = false;
+
+    function syncCmdActive(scroll = false) {
+      const items = cmdList.querySelectorAll(".cmd-item");
+      items.forEach((elItem, i) => {
+        const aktif = i === cmdIdx;
+        elItem.classList.toggle("is-active", aktif);
+        elItem.setAttribute("aria-selected", String(aktif));
+      });
+      const aktifBtn = items[cmdIdx];
+      if (aktifBtn && aktifBtn.id) {
+        cmdInput.setAttribute("aria-activedescendant", aktifBtn.id);
+        if (scroll) aktifBtn.scrollIntoView({ block: "nearest" });
+      } else {
+        cmdInput.removeAttribute("aria-activedescendant");
+      }
+    }
 
     function jalankanCmd(item) {
       if (!item) return;
+      cmdNavigating = Boolean(item.href);
       cmdDialog.close();
       if (typeof item.aksi === "function") {
         item.aksi();
@@ -1055,6 +1078,7 @@
       cmdList.replaceChildren();
 
       if (!cmdItems.length) {
+        cmdInput.removeAttribute("aria-activedescendant");
         cmdList.append(h("p", { class: "cmd-empty" }, sedangCari ? "Mencari di KontribusiQ..." : "Tidak ada perintah atau hasil yang cocok."));
         return;
       }
@@ -1066,6 +1090,7 @@
           cmdList.append(h("div", { class: "cmd-group" }, item.grup));
         }
         const btn = h("button", {
+          id: "cmd-opt-" + idx,
           type: "button",
           class: "cmd-item" + (idx === cmdIdx ? " is-active" : ""),
           role: "option",
@@ -1077,10 +1102,7 @@
             h("small", {}, item.detail)));
         btn.addEventListener("mouseenter", () => {
           cmdIdx = idx;
-          cmdList.querySelectorAll(".cmd-item").forEach((elItem, i) => {
-            elItem.classList.toggle("is-active", i === cmdIdx);
-            elItem.setAttribute("aria-selected", String(i === cmdIdx));
-          });
+          syncCmdActive(false);
         });
         btn.addEventListener("click", () => jalankanCmd(item));
         cmdList.append(btn);
@@ -1088,10 +1110,13 @@
       if (sedangCari) {
         cmdList.append(h("p", { class: "cmd-empty" }, "Mencari proyek & tugas..."));
       }
+      syncCmdActive(false);
     }
 
     function bukaCmd() {
       if (!cmdDialog.isConnected) document.body.append(cmdDialog);
+      cmdLastFocus = document.activeElement;
+      cmdNavigating = false;
       tutupCari();
       cmdInput.value = "";
       cmdIdx = 0;
@@ -1154,15 +1179,19 @@
       if (event.key === "ArrowDown") {
         event.preventDefault();
         cmdIdx = (cmdIdx + 1) % cmdItems.length;
-        gambarCmd(cmdItems.filter((x) => x.grup === "Hasil pencarian"), false);
-        const aktifBtn = cmdList.querySelector(".cmd-item.is-active");
-        if (aktifBtn) aktifBtn.scrollIntoView({ block: "nearest" });
+        syncCmdActive(true);
       } else if (event.key === "ArrowUp") {
         event.preventDefault();
         cmdIdx = (cmdIdx - 1 + cmdItems.length) % cmdItems.length;
-        gambarCmd(cmdItems.filter((x) => x.grup === "Hasil pencarian"), false);
-        const aktifBtn = cmdList.querySelector(".cmd-item.is-active");
-        if (aktifBtn) aktifBtn.scrollIntoView({ block: "nearest" });
+        syncCmdActive(true);
+      } else if (event.key === "Home") {
+        event.preventDefault();
+        cmdIdx = 0;
+        syncCmdActive(true);
+      } else if (event.key === "End") {
+        event.preventDefault();
+        cmdIdx = cmdItems.length - 1;
+        syncCmdActive(true);
       } else if (event.key === "Enter") {
         event.preventDefault();
         jalankanCmd(cmdItems[cmdIdx]);
@@ -1172,12 +1201,28 @@
     cmdDialog.addEventListener("click", (event) => {
       if (event.target === cmdDialog) cmdDialog.close();
     });
+    cmdDialog.addEventListener("close", () => {
+      if (!cmdNavigating && cmdLastFocus && cmdLastFocus.isConnected && typeof cmdLastFocus.focus === "function") {
+        cmdLastFocus.focus({ preventScroll: true });
+      }
+      cmdLastFocus = null;
+      cmdNavigating = false;
+    });
     tombolCmd.addEventListener("click", bukaCmd);
     document.addEventListener("keydown", (event) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         if (cmdDialog.open) cmdDialog.close();
         else bukaCmd();
+        return;
+      }
+      if (!event.ctrlKey && !event.metaKey && !event.altKey && event.key === "/") {
+        const tg = event.target;
+        const isEditable = tg && (tg.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName || ""));
+        if (!isEditable && !document.querySelector("dialog[open]")) {
+          event.preventDefault();
+          bukaCmd();
+        }
       }
     });
 

@@ -584,9 +584,13 @@ body.is-kanban-dragging * {
   min-height: 1.85rem; padding: 0 var(--s-3); border-radius: var(--r-pill);
   border: 1px solid var(--border); background: var(--surface); color: var(--text-2);
   font-size: var(--fs-xs); font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer;
+  transition: border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
 }
-.progres-preset:hover { border-color: var(--primary); color: var(--primary); }
-.progres-preset[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: #ffffff; }
+.progres-preset:active { transform: scale(0.96); }
+@media (hover: hover) {
+  .progres-preset:hover { border-color: var(--primary); color: var(--primary); }
+}
+.progres-preset[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary, #ffffff); }
 
 .shot-dropzone {
   display: grid; gap: 6px; padding: var(--s-3);

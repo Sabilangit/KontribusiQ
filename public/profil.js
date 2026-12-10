@@ -172,7 +172,7 @@
       hintEmailHarian.classList.toggle("is-warn", !verified);
       hintEmailHarian.textContent = verified
         ? "Email terverifikasi. Ringkasan hanya dikirim jika ada tugas proyek atau tugas individu yang mendesak/terlambat."
-        : "Email akunmu belum terverifikasi — verifikasi dulu supaya pengingat harian otomatis bisa dikirim.";
+        : "Email akunmu belum terverifikasi. Verifikasi dulu supaya pengingat harian otomatis bisa dikirim.";
     }
   }
   renderStatusVerifikasi(Boolean(user.email_verified));

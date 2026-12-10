@@ -5,12 +5,7 @@
   display: grid;
   place-items: center;
   padding: var(--s-5);
-  background-color: var(--bg);
-  background-image:
-    radial-gradient(circle at 50% 30%, rgb(31 94 255 / 0.14), transparent 56%),
-    linear-gradient(var(--border-subtle) 1px, transparent 1px),
-    linear-gradient(90deg, var(--border-subtle) 1px, transparent 1px);
-  background-size: 100% 100%, 36px 36px, 36px 36px;
+  background: var(--bg);
 }
 
 .nf-card {
@@ -20,21 +15,12 @@
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--r-panel);
-  box-shadow: var(--shadow-pop);
+  box-shadow: var(--shadow-card);
 }
 
-.nf-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-2);
-  padding: 0.35rem 0.85rem;
-  border-radius: var(--r-pill);
-  background: var(--primary-soft);
-  color: var(--primary);
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+.nf-brand {
+  justify-content: center;
+  margin-bottom: var(--s-2);
 }
 
 .nf-code {

@@ -276,3 +276,6 @@ textarea.input { min-height: 5rem; resize: vertical; }
 .offline-brand { margin-bottom: var(--s-4); }
 .offline-mark { display: grid; }
 .offline-title { font-size: var(--fs-xl); margin-bottom: var(--s-2); }
+@media (max-width: 767px), (pointer: coarse) {
+  .menu-item { min-height: 2.75rem; }
+}

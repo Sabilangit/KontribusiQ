@@ -39,21 +39,26 @@
   font-size: var(--fs-sm);
   font-weight: 600;
   cursor: pointer;
-  transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+  transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
 }
-.guide-tab:hover {
-  background: var(--primary-soft);
-  border-color: var(--primary);
-  color: var(--primary);
+.guide-tab:active {
+  transform: scale(0.97);
+}
+@media (hover: hover) {
+  .guide-tab:hover {
+    background: var(--primary-soft);
+    border-color: var(--primary);
+    color: var(--primary);
+  }
 }
 .guide-tab[aria-selected="true"] {
   background: var(--primary);
   border-color: var(--primary);
-  color: #ffffff;
+  color: var(--on-primary, #ffffff);
 }
 .guide-tab[aria-selected="true"] .badge {
-  background: rgb(255 255 255 / 0.2);
-  color: #ffffff;
+  background: color-mix(in srgb, var(--on-primary, #ffffff) 16%, transparent);
+  color: var(--on-primary, #ffffff);
 }
 .guide-empty {
   grid-column: 1 / -1;
@@ -93,7 +98,6 @@
   padding: var(--s-5);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-left: 4px solid var(--primary);
   border-radius: var(--r-panel);
   box-shadow: var(--shadow-card);
 }
@@ -326,4 +330,7 @@
   color: var(--text-2);
   font-size: var(--fs-sm);
   line-height: 1.6;
+}
+@media (max-width: 767px), (pointer: coarse) {
+  .guide-tab { min-height: 2.75rem; }
 }

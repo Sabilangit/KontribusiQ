@@ -229,6 +229,7 @@
 
   --primary: #4f81ff;
   --primary-hover: #6b97ff;
+  --on-primary: #06132b;
   --primary-soft: #1a2d57;
   --primary-soft-2: #243e75;
   --primary-on-dark: #85abff;
@@ -258,7 +259,7 @@
 [data-theme="dark"] .brand-mark,
 [data-theme="dark"] .profile-avatar {
   background: var(--primary);
-  color: #ffffff;
+  color: var(--on-primary);
 }
 [data-theme="dark"] .btn-danger {
   background: #dc2626;

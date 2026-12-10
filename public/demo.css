@@ -82,9 +82,7 @@
 .demo-eyebrow {
   margin: 0 0 0.35rem;
   font-size: var(--fs-xs);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-weight: 600;
   color: var(--primary);
 }
 
@@ -134,11 +132,17 @@
   border-radius: 8px;
   cursor: pointer;
   min-height: 2.35rem;
-  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
 }
 
-.demo-role-btn:hover {
-  color: var(--text);
+.demo-role-btn:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) {
+  .demo-role-btn:hover {
+    color: var(--text);
+  }
 }
 
 .demo-role-btn[aria-selected="true"] {
@@ -228,10 +232,17 @@
   cursor: pointer;
   white-space: nowrap;
   min-height: 2.75rem;
+  transition: color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
 }
 
-.demo-tab:hover {
-  color: var(--text);
+.demo-tab:active {
+  transform: scale(0.98);
+}
+
+@media (hover: hover) {
+  .demo-tab:hover {
+    color: var(--text);
+  }
 }
 
 .demo-tab[aria-selected="true"] {
@@ -447,6 +458,10 @@
   align-items: end;
 }
 
+.demo-add-fields .field {
+  margin-bottom: 0;
+}
+
 .demo-add-submit {
   display: flex;
   align-items: flex-end;
@@ -525,8 +540,10 @@
 
 .demo-rater-picker {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.55rem;
+  min-width: 0;
 }
 
 .demo-rater-picker .field-label {
@@ -566,7 +583,11 @@
   display: grid;
   place-items: center;
   cursor: pointer;
-  transition: border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
+  transition: border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+}
+
+.demo-star-btn:active {
+  transform: scale(0.95);
 }
 
 .demo-star-btn.is-on {
@@ -695,5 +716,15 @@
   }
   .demo-kpi-grid {
     grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 767px), (pointer: coarse) {
+  .demo-role-btn {
+    min-height: 2.75rem;
+  }
+  .demo-star-btn {
+    width: 2.75rem;
+    height: 2.75rem;
   }
 }

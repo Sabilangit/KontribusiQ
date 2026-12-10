@@ -553,7 +553,7 @@
     );
 
     tip.textContent =
-      "Coba ubah skor Deni Kurniawan hingga seluruh penilainya memberi nilai berdekatan (selisih < 3), lalu cek tab Skor Kontribusi di mode Dosen — peringatan 'Perlu Diperiksa' akan otomatis hilang.";
+      "Coba ubah skor Deni Kurniawan hingga seluruh penilainya memberi nilai berdekatan (selisih < 3), lalu cek tab Skor Kontribusi di mode Dosen: peringatan 'Perlu Diperiksa' akan otomatis hilang.";
   }
 
   function renderIndividual() {
