@@ -2,6 +2,7 @@
   import { SvelteSet } from "svelte/reactivity";
   import { proyekShell } from "../shell.svelte.js";
   import { api } from "../../../lib/app.js";
+  import { muatUtama } from "../aksi-tugas.svelte.js";
   import { lihatDiTabel } from "./tugas-state.svelte.js";
   import {
     STATUS_TUGAS,
@@ -100,7 +101,7 @@
         const labelTujuan = (STATUS_TUGAS[targetStatus] && STATUS_TUGAS[targetStatus].label) || targetStatus;
         UI.toast(`Status "${t.judul}" diubah ke ${labelTujuan} (${nextPersen}%).`, "success");
       }
-      await window.Proyek?.muatUtama?.();
+      await muatUtama();
     } catch (err) {
       t.status = prevStatus;
       t.persen = prevPersen;

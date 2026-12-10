@@ -1,5 +1,5 @@
 // Konstanta, aturan akses, dan fungsi hitung untuk tab Penilaian, Kontribusi, dan Aktivitas.
-// Dipakai komponen Svelte di folder ini dan proyek.js (aturan tampil tab).
+// Dipakai komponen Svelte di folder ini dan shell.svelte.js (aturan tampil tab).
 
 export const TAB_LAPORAN = ["penilaian", "kontribusi", "aktivitas"];
 

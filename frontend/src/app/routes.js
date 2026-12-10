@@ -32,7 +32,6 @@ export const routes = {
     setup: [() => import("../lib/app.js"), () => import("../lib/topbar.js"), () => import("../lib/komponen.js")],
     main: () => import("../pages/proyek/Main.svelte"),
     dialogs: () => import("../pages/proyek/Dialogs.svelte"),
-    logic: [() => import("../pages/proyek/proyek.js")],
   },
   "/tugas-individu.html": {
     name: "tugas-individu",

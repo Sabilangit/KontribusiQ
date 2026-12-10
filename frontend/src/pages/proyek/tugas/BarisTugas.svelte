@@ -1,6 +1,7 @@
 <script>
   import { proyekShell } from "../shell.svelte.js";
   import { api } from "../../../lib/app.js";
+  import { bukaDialogTugas, muatUtama } from "../aksi-tugas.svelte.js";
   import { tugasUi, bukaDetail } from "./tugas-state.svelte.js";
   import {
     STATUS_TUGAS,
@@ -55,7 +56,7 @@
   async function jalankan(kunci) {
     tugasUi.menu = null;
     if (kunci === "ubah") {
-      window.Proyek?.bukaDialogTugas?.(t);
+      bukaDialogTugas(t);
       return;
     }
     if (kunci === "hapus") {
@@ -77,7 +78,7 @@
     try {
       await api(`/api/projects/${proyekShell.id}/tasks/${t.id}`, { method: "DELETE" });
       UI.toast(`Tugas "${t.judul}" dihapus.`, "success");
-      await window.Proyek?.muatUtama?.();
+      await muatUtama();
     } catch (err) {
       UI.toast(err.message || "Gagal menghapus tugas.", "error");
       hapusSibuk = false;

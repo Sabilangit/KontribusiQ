@@ -1,6 +1,7 @@
 <script>
   import { onDestroy } from "svelte";
   import { proyekShell } from "../shell.svelte.js";
+  import { bukaDialogAiTugas, bukaDialogTugas } from "../aksi-tugas.svelte.js";
   import { aturTampilan, tugasUi } from "./tugas-state.svelte.js";
   import { terlambat } from "./tugas-util.js";
   import Ikon from "./Ikon.svelte";
@@ -145,8 +146,8 @@
   <div class="proj-task-actions">
     {#if ketua && !arsip}
       <button type="button" class="btn btn-secondary btn-sm" id="btnBantuBagiTugas"
-        onclick={() => window.Proyek?.bukaDialogAiTugas?.()}>Bantu bagi tugas</button>
-      <button type="button" class="btn btn-primary btn-sm" onclick={() => window.Proyek?.bukaDialogTugas?.(null)}>
+        onclick={() => bukaDialogAiTugas()}>Bantu bagi tugas</button>
+      <button type="button" class="btn btn-primary btn-sm" onclick={() => bukaDialogTugas(null)}>
         <Ikon nama="plus" />Tambah tugas
       </button>
     {/if}

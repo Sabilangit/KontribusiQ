@@ -1,4 +1,5 @@
-// Bantuan bersama halaman detail proyek, dipakai komponen Svelte dan proyek.js.
+// Bantuan bersama halaman detail proyek, dipakai komponen Svelte di folder ini.
+import { muat } from "./shell.svelte.js";
 
 export async function salinTeks(teks, pesanSukses) {
   try {
@@ -29,7 +30,7 @@ export function hapusCacheDashboard() {
   }
 }
 
-// Memuat ulang data proyek dan tab lewat proyek.js, yang juga menyesuaikan daftar tab menurut peran.
+// Memuat ulang data proyek dan daftar tab (shell menyesuaikan tab menurut peran dan arsip).
 export function muatUlangProyek() {
-  return window.Proyek?.muatUtama?.();
+  return muat();
 }

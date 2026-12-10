@@ -1,5 +1,6 @@
 <script>
   import { proyekShell } from "../shell.svelte.js";
+  import { bukaDialogTugas, salinRoadmapWa } from "../aksi-tugas.svelte.js";
   import { lihatDiTabel } from "./tugas-state.svelte.js";
   import {
     STATUS_TAHAP_META,
@@ -70,7 +71,7 @@
   }
 
   function salinWa() {
-    window.Proyek?.salinRoadmapWa?.(tugas);
+    salinRoadmapWa(tugas);
   }
 
   function metaTahap(st) {
@@ -220,7 +221,7 @@
                   <div class="rm-task-actions">
                     {#if ketua}
                       <button type="button" class="btn btn-quiet btn-sm" aria-label={"Ubah tugas " + t.judul}
-                        onclick={() => window.Proyek?.bukaDialogTugas?.(t)}>Ubah</button>
+                        onclick={() => bukaDialogTugas(t)}>Ubah</button>
                     {/if}
                     <button type="button" class="btn btn-quiet btn-sm" onclick={() => lihatDiTabel(t.id)}>
                       Detail &amp; Progres<Ikon nama="arrow-right" />

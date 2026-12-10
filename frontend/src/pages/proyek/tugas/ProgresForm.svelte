@@ -1,6 +1,7 @@
 <script>
   import { tick } from "svelte";
   import { proyekShell } from "../shell.svelte.js";
+  import { muatUtama } from "../aksi-tugas.svelte.js";
   import {
     MAKS_FILE,
     MAKS_FILE_PDF,
@@ -205,7 +206,7 @@
       } else {
         UI.toast("Progres berhasil dikirim.", "success");
       }
-      await window.Proyek?.muatUtama?.();
+      await muatUtama();
       onSimpan?.();
     } catch (err) {
       const kolom = PETA_GALAT_PROGRES[err.message];

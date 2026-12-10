@@ -23,6 +23,8 @@
   import { onMount } from "svelte";
   import { LABEL_TAB, mulaiHalaman, proyekShell, setTab, tabAwal, ulangMuat } from "./shell.svelte.js";
   import { initTugasUi } from "./tugas/tugas-state.svelte.js";
+  import { bukaDialogTugas } from "./aksi-tugas.svelte.js";
+  import { bukaDialog as bukaDialogProyek } from "./dialog-proyek.svelte.js";
   import TabTugas from "./tugas/TabTugas.svelte";
   import DetailTugas from "./tugas/DetailTugas.svelte";
   import TabAktivitas from "./laporan/TabAktivitas.svelte";
@@ -83,7 +85,12 @@
       if (proyekShell.status === "siap") setTab(tabAwal());
     };
     window.addEventListener("hashchange", ketikaHashBerubah);
-    mulaiHalaman();
+    mulaiHalaman().then(() => {
+      // Tautan ?action= hanya dijalankan sekali setelah data pertama siap, dan hanya untuk ketua.
+      if (proyekShell.status !== "siap" || proyekShell.project?.peran_proyek !== "ketua") return;
+      if (proyekShell.action === "add-task") bukaDialogTugas(null);
+      if (proyekShell.action === "invite") bukaDialogProyek("tambah");
+    });
     // Filter awal dibaca dari ?filter= oleh mulaiHalaman; tampilan tersimpan dibaca dari penyimpanan lokal.
     initTugasUi(proyekShell.filterAwal);
     return () => window.removeEventListener("hashchange", ketikaHashBerubah);

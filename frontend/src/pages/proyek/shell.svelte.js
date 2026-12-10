@@ -1,6 +1,7 @@
 // Kerangka halaman detail proyek: pemuatan sesi dan data, alamat (id, action, filter), status header,
-// dan tab aktif. Dipakai Main.svelte (header, tab bar, panel) dan proyek.js (isi tab, dialog, aksi).
+// tab aktif, dan daftar tab yang boleh dilihat peran ini. Dipakai Main.svelte, tab, dan dialog.
 import { api } from "../../lib/app.js";
+import { TAB_LAPORAN, bolehTabLaporan } from "./laporan/laporan-util.js";
 
 export const URUTAN_TAB = ["tugas", "anggota", "penilaian", "kontribusi", "aktivitas", "pengaturan"];
 export const LABEL_TAB = {
@@ -13,6 +14,14 @@ export const LABEL_TAB = {
 };
 const ACTION_VALID = ["progress", "logs", "resources", "history", "invite", "add-task"];
 const FILTER_VALID = ["belum_dimulai", "sedang_dikerjakan", "selesai", "terlambat"];
+
+// Aturan tampil tiap tab. Tugas, Anggota, dan Pengaturan selalu tampil; tab laporan mengikuti peran.
+const BOLEH_TAB = {
+  tugas: () => true,
+  anggota: () => true,
+  pengaturan: () => true,
+};
+for (const k of TAB_LAPORAN) BOLEH_TAB[k] = bolehTabLaporan[k];
 
 // status: "memuat" | "siap" | "galat" | "tanpa-id"
 export const proyekShell = $state({
@@ -35,8 +44,9 @@ export const proyekShell = $state({
   generasiNilai: 0,
 });
 
-// Tidak perlu reaktif. token membuang hasil pemuatan dari halaman sebelumnya; siap menandai data pertama.
-const kendali = { token: 0, siap: null, resolveSiap: null, onTabChange: null };
+// token membuang hasil pemuatan dari halaman sebelumnya. perluTabAwal menandai pemuatan pertama,
+// saat tab dari hash URL dipilih.
+const kendali = { token: 0, perluTabAwal: false };
 
 function bacaAlamat() {
   const params = new URLSearchParams(location.search);
@@ -68,10 +78,7 @@ function simpanHashTab(kunci) {
 export function mulaiHalaman() {
   const alamat = bacaAlamat();
   kendali.token += 1;
-  kendali.onTabChange = null;
-  kendali.siap = new Promise((resolve) => {
-    kendali.resolveSiap = resolve;
-  });
+  kendali.perluTabAwal = true;
   Object.assign(proyekShell, {
     id: alamat.id,
     action: alamat.action,
@@ -99,6 +106,19 @@ export function ulangMuat() {
   return muat().catch(() => {});
 }
 
+// Daftar tab disusun ulang setiap data dimuat. Tab yang berubah (karena peran atau arsip) membuat
+// tombol dan panel dibuat ulang lewat versi di kuncinya.
+function sinkronTabTersedia() {
+  const ctx = { project: proyekShell.project, user: proyekShell.user };
+  const tersedia = URUTAN_TAB.filter((k) => BOLEH_TAB[k](ctx));
+  const terpasang = proyekShell.tabsTersedia;
+  const berubah = tersedia.length !== terpasang.length || tersedia.some((k, i) => k !== terpasang[i]);
+  if (!berubah) return;
+  proyekShell.tabsTersedia = tersedia;
+  proyekShell.versi += 1;
+  if (!tersedia.includes(proyekShell.tabAktif)) proyekShell.tabAktif = "tugas";
+}
+
 // Memuat sesi (sekali per halaman) lalu data proyek dan tugasnya. Melempar galat agar pemanggil
 // refresh (setelah aksi di tab lain) bisa menampilkan pesannya.
 export async function muat() {
@@ -124,6 +144,7 @@ export async function muat() {
     proyekShell.anggota = anggota;
     proyekShell.tugas = tugas;
     if (project.hari_ini) proyekShell.hariIni = project.hari_ini;
+    sinkronTabTersedia();
     proyekShell.status = "siap";
     proyekShell.galat = "";
     proyekShell.generasi += 1;
@@ -132,7 +153,10 @@ export async function muat() {
       project.nama,
       project.peran_proyek === "ketua" ? "Ketua pada proyek ini" : project.peran_proyek === "anggota" ? "Anggota" : "Pemantau"
     );
-    kendali.resolveSiap?.();
+    if (kendali.perluTabAwal) {
+      kendali.perluTabAwal = false;
+      setTab(tabAwal());
+    }
   } catch (error) {
     if (token === kendali.token && proyekShell.status !== "siap") {
       proyekShell.status = "galat";
@@ -140,16 +164,6 @@ export async function muat() {
     }
     throw error;
   }
-}
-
-// Resolve sekali setelah data pertama berhasil dimuat untuk halaman ini.
-export function tungguSiap() {
-  return kendali.siap;
-}
-
-// proyek.js mendaftarkan fungsi yang menggambar isi tab saat pengguna pindah tab.
-export function daftarkanPindahTab(fn) {
-  kendali.onTabChange = fn;
 }
 
 // Tab dari hash URL bila boleh dilihat peran ini, selain itu tab Tugas.
@@ -162,5 +176,4 @@ export function setTab(kunci, { simpanHash = true } = {}) {
   if (!proyekShell.tabsTersedia.includes(kunci)) return;
   proyekShell.tabAktif = kunci;
   if (simpanHash) simpanHashTab(kunci);
-  kendali.onTabChange?.(kunci);
 }

@@ -1,4 +1,4 @@
-// Fungsi murni dan konstanta untuk tab Tugas. Dipakai komponen Svelte di folder ini dan proyek.js
+// Fungsi murni dan konstanta untuk tab Tugas. Dipakai komponen Svelte di folder ini dan dialog tugas
 // (pratinjau "Bantu bagi tugas" dan salinan roadmap WhatsApp). Tidak ada akses DOM kecuali window.UI.
 
 export const STATUS_TUGAS = {

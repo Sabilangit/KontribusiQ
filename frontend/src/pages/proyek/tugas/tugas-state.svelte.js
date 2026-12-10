@@ -1,4 +1,4 @@
-// Keadaan tab Tugas. Dipakai komponen Svelte di folder ini dan proyek.js (dialog tugas dan pratinjau AI).
+// Keadaan tab Tugas. Dipakai komponen Svelte di folder ini dan dialog tugas (DialogTugas, DialogAiTugas).
 const KUNCI_VIEW = "kontribusiq-tugas-view";
 const VIEW_VALID = ["tabel", "kanban", "roadmap"];
 
