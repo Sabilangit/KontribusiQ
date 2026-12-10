@@ -1,7 +1,7 @@
 const express = require("express");
 const session = require("express-session");
 const path = require("path");
-const FirestoreSessionStore = require("./session-store");
+const FirestoreSessionStore = require("./lib/session-store");
 const {
   getSessionCookieOptions,
   resolveSessionSecret,
@@ -9,25 +9,25 @@ const {
   csrfGuard,
   isBlockedStaticPath,
   normalizeStaticPath,
-} = require("./security");
-const { createAdminPageGuard, isAdminHtmlPath } = require("./auth-middleware");
-const authRoutes = require("./auth");
-const projectRoutes = require("./projects");
-const taskRoutes = require("./tasks");
-const progressRoutes = require("./progress");
-const ratingRoutes = require("./ratings");
-const contributionRoutes = require("./contribution");
-const reportRoutes = require("./laporan");
-const dashboardRoutes = require("./dashboard");
-const adminRoutes = require("./admin-routes");
-const searchRoutes = require("./search-routes");
-const individualTaskRoutes = require("./individual-tasks");
-const feedbackRoutes = require("./feedback");
-const cronRoutes = require("./cron-routes");
-const notificationRoutes = require("./notifications");
-const courseReportRoutes = require("./course-reports");
-const { compressionMiddleware } = require("./compression-middleware");
-const { requestIdMiddleware, createRequestLogger, logStructuredError } = require("./request-logger");
+} = require("./lib/security");
+const { createAdminPageGuard, isAdminHtmlPath } = require("./lib/auth-middleware");
+const authRoutes = require("./routes/auth");
+const projectRoutes = require("./routes/projects");
+const taskRoutes = require("./routes/tasks");
+const progressRoutes = require("./routes/progress");
+const ratingRoutes = require("./routes/ratings");
+const contributionRoutes = require("./routes/contribution");
+const reportRoutes = require("./routes/laporan");
+const dashboardRoutes = require("./routes/dashboard");
+const adminRoutes = require("./routes/admin-routes");
+const searchRoutes = require("./routes/search-routes");
+const individualTaskRoutes = require("./routes/individual-tasks");
+const feedbackRoutes = require("./routes/feedback");
+const cronRoutes = require("./routes/cron-routes");
+const notificationRoutes = require("./routes/notifications");
+const courseReportRoutes = require("./routes/course-reports");
+const { compressionMiddleware } = require("./lib/compression-middleware");
+const { requestIdMiddleware, createRequestLogger, logStructuredError } = require("./lib/request-logger");
 
 const app = express();
 const PORT = process.env.PORT || 3000;

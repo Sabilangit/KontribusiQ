@@ -15,7 +15,8 @@ firebase-adminsdk*.json
 npm-debug.log
 firestore-debug.log
 *.test.js
-uji-*.js
+tests
+scripts
 cek-statis.js
 mock-store.helper.js
 firestore-emulator.integration.js

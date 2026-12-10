@@ -7,11 +7,12 @@
     "build": "echo \"No build step needed: static files are served from public/\"",
     "start": "node server.js",
     "test": "node --test",
-    "check:syntax": "node cek-sintaks.js",
-    "check:static": "node cek-statis.js",
+    "test:emulator": "node --test tests/firestore-emulator.integration.js",
+    "check:syntax": "node scripts/cek-sintaks.js",
+    "check:static": "node scripts/cek-statis.js",
     "verify": "npm run check:syntax && npm run check:static && npm test",
-    "migrate:firebase": "node migrate-to-firebase.js",
-    "backfill:tasks": "node backfill-task-progress.js"
+    "migrate:firebase": "node scripts/migrate-to-firebase.js",
+    "backfill:tasks": "node scripts/backfill-task-progress.js"
   },
   "keywords": [],
   "author": "",
