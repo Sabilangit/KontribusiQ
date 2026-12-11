@@ -68,8 +68,17 @@
     messageType = type;
   }
 
+  function syncFormValues(form) {
+    const data = new FormData(form);
+    if (mode === "register") nama = String(data.get("nama") || "");
+    if (mode !== "reset") email = String(data.get("email") || "");
+    if (mode !== "forgot") password = String(data.get("password") || "");
+    if (mode === "register" || mode === "reset") konfirmasi = String(data.get("konfirmasi") || "");
+  }
+
   async function submit(event) {
     event.preventDefault();
+    syncFormValues(event.currentTarget);
     message = "";
     fieldErrors = {};
     const errors = validate();
