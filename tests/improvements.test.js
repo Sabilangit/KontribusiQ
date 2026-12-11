@@ -99,10 +99,9 @@ test("Health endpoint and built-in gzip/br compression work cleanly", async () =
   });
 });
 
-test("CSP headers stay synced across security.js, vercel.json, and netlify.toml; infra & static checks pass", () => {
-  const vercel = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "vercel.json"), "utf8"));
-  const vercelCsp = vercel.headers[0].headers.find((h) => h.key === "Content-Security-Policy").value;
-  assert.equal(vercelCsp, CSP_DIRECTIVES, "vercel.json CSP must match security.js CSP_DIRECTIVES");
+test("CSP headers stay synced across security.js and netlify.toml; infra & static checks pass", () => {
+  // Vercel tidak dipakai lagi: konfigurasinya harus sudah terhapus.
+  assert.equal(fs.existsSync(path.join(__dirname, "..", "vercel.json")), false);
 
   const netlify = fs.readFileSync(path.join(__dirname, "..", "netlify.toml"), "utf8");
   const m = netlify.match(/Content-Security-Policy\s*=\s*"([^"]+)"/);
@@ -123,7 +122,7 @@ test("CSP headers stay synced across security.js, vercel.json, and netlify.toml;
 
   // Migrasi Svelte: aset statis kini di frontend/static/, halaman kini komponen Svelte.
   const sw = fs.readFileSync(path.join(__dirname, "..", "frontend", "static", "sw.js"), "utf8");
-  assert.match(sw, /kontribusiq-static-v5/);
+  assert.match(sw, /kontribusiq-static-v6/);
   assert.match(sw, /CODE_ASSET_RE/);
   assert.match(sw, /cache:\s*"no-cache"/);
 
@@ -140,8 +139,8 @@ test("CSP headers stay synced across security.js, vercel.json, and netlify.toml;
   // di SPA (kanban/roadmap kini komponen Svelte; dialog tinjauan dosen dihapus).
   // (dilepas) proyek.js visibilitychange/focusTaskId: pemuatan ulang saat tab terlihat dihapus
   // pada migrasi Svelte (tidak ada penggantinya di halaman proyek).
-  // (dilepas) cek-statis.js: skrip itu sendiri masih memindai folder public/ yang sudah
-  // dihapus sehingga crash (ENOENT); perlu migrasi tersendiri ke layout frontend/dist.
+  const cekStatis = fs.readFileSync(path.join(__dirname, "..", "scripts", "cek-statis.js"), "utf8");
+  assert.match(cekStatis, /"frontend", "dist"/, "cek-statis.js must scan the frontend/dist build output");
 });
 
 test("Persistent cross-device event notifications, @mentions, and read-state sync work end-to-end", async () => {
@@ -668,10 +667,12 @@ test("CI workflow, notification delete + desktop deep-link, course preview UI, a
   const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8"));
   assert.equal(pkg.scripts["check:syntax"], "node scripts/cek-sintaks.js");
   assert.equal(pkg.scripts["check:static"], "node scripts/cek-statis.js");
-  assert.equal(pkg.scripts.verify, "npm run check:syntax && npm run check:static && npm test");
+  assert.equal(pkg.scripts.verify, "npm run check:syntax && npm run build && npm run check:static && npm test");
   assert.equal(fs.existsSync(path.join(__dirname, "..", "scripts", "cek-sintaks.js")), true);
 
-  const ciYml = fs.readFileSync(path.join(__dirname, "..", ".github", "workflows", "ci.yml"), "utf8");
+  // Satu workflow CI saja (test.yml); ci.yml lama yang tumpang tindih sudah dihapus.
+  assert.equal(fs.existsSync(path.join(__dirname, "..", ".github", "workflows", "ci.yml")), false);
+  const ciYml = fs.readFileSync(path.join(__dirname, "..", ".github", "workflows", "test.yml"), "utf8");
   assert.match(ciYml, /npm run check:syntax/);
   assert.match(ciYml, /npm run check:static/);
   assert.match(ciYml, /npm test/);

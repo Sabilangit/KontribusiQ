@@ -1,6 +1,7 @@
 // State dan aksi halaman Tugas Individu. Dipakai bersama oleh Main.svelte dan Dialogs.svelte,
 // yang dirender sebagai saudara di App.svelte sehingga tidak bisa berbagi context.
 // resetIndividu() dipanggil saat Main.svelte dibuat, supaya tidak ada sisa data dari halaman sebelumnya.
+import { SvelteSet } from "svelte/reactivity";
 import { api } from "../../lib/app.js";
 import { getRuntimeApi } from "../../lib/runtime-api.js";
 import {
@@ -305,7 +306,7 @@ export async function buatSubtugasAi() {
       },
     });
     const hasil = Array.isArray(data && data.subtugas) ? data.subtugas : [];
-    const existingLower = new Set(ind.subtasks.map((s) => s.teks.trim().toLowerCase()));
+    const existingLower = new SvelteSet(ind.subtasks.map((s) => s.teks.trim().toLowerCase()));
     let ditambahkan = 0;
     const nowStamp = Date.now();
     for (const teksRaw of hasil) {

@@ -23,9 +23,10 @@ The Firestore rules in this repository deny direct client access. The Express ba
 ## Project structure
 
 ```
-backend/    Express API (server.js, routes, tests *.test.js, helper scripts)
-frontend/   Vite + Svelte multi-page app (see frontend/README.md)
-server.js   Thin entry point for platforms that look for it in the repo root (Vercel)
+server.js   Express entry point; serves the API and frontend/dist
+routes/     API routes        lib/      shared backend modules
+frontend/   Vite + Svelte app (see frontend/README.md)
+tests/      node:test suite   scripts/  helper and static-check scripts
 ```
 
 ## Run locally
@@ -33,7 +34,7 @@ server.js   Thin entry point for platforms that look for it in the repo root (Ve
 ```powershell
 npm install
 npm run build   # builds frontend/dist, which the Express server serves
-npm start       # node backend/server.js
+npm start       # node server.js
 ```
 
 For frontend development with hot reload, run `npm start` (API on port 3000) and `npm run dev:frontend` (Vite on port 5173, proxies `/api` to the API).
@@ -63,7 +64,7 @@ npm run backfill:tasks
 
 ## Deployment
 
-Deploy the included `Dockerfile` as a persistent Node.js web service (for example, Cloud Run) with the environment variables above. On Cloud Run, grant its runtime service account `roles/datastore.user`. Netlify's current `netlify.toml` publishes only the static `frontend/dist` directory; it does not run this Express API. On Vercel, `vercel.json` builds the frontend (`npm run build`) and serves `frontend/dist`; the Express app runs from `server.js`. The Docker image builds the frontend in a separate stage.
+Production runs on a VM: pushing the migration branch triggers `.github/workflows/deploy.yml`, which tests, builds the frontend, rsyncs a release to the VM, and restarts the app under PM2 behind nginx. The daily-reminder job runs in-process (06:00 `APP_TIMEZONE`). Alternatively deploy the included `Dockerfile` as a persistent Node.js web service (for example, Cloud Run) with the environment variables above; on Cloud Run, grant its runtime service account `roles/datastore.user`. Netlify's `netlify.toml` publishes only the static `frontend/dist` directory; it does not run this Express API.
 
 Deploy Firestore rules and indexes/TTL policies with the Firebase CLI:
 

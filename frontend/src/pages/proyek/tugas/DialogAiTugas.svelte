@@ -345,7 +345,7 @@
     <div class="ai-tpl-section">
       <p class="ai-tpl-label">Atau pakai template lokal instan (tanpa kuota AI):</p>
       <div class="ai-tpl-btns" id="aiTemplateBtns">
-        {#each templates as tpl}
+        {#each templates as tpl (tpl.nama)}
           <button type="button" class="btn btn-secondary btn-sm" title={tpl.ringkas || ""} onclick={() => pakaiTemplate(tpl)}>{tpl.nama}</button>
         {/each}
       </div>
@@ -369,7 +369,7 @@
         </div>
         <p class="ai-strategy-note" id="aiStrategyNote" hidden={!strategi}>{strategi}</p>
         <div class="ai-load-summary" id="aiLoadSummary" aria-live="polite">
-          {#each beban as b}
+          {#each beban as b, bi (bi)}
             <span class="ai-load-chip"><strong>{b.nama}</strong>{b.tugas} tugas · bobot {b.bobot}</span>
           {/each}
         </div>

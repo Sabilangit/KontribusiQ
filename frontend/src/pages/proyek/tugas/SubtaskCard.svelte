@@ -3,6 +3,7 @@
   import { proyekShell } from "../shell.svelte.js";
   import { api } from "../../../lib/app.js";
   import Ikon from "./Ikon.svelte";
+  import { SvelteSet } from "svelte/reactivity";
 
   let { t } = $props();
 
@@ -15,7 +16,7 @@
   const jumlahSelesai = $derived(items.filter((x) => x && x.selesai).length);
 
   // Subtask yang sedang menunggu balasan server. Tidak reaktif: hanya mencegah klik ganda.
-  const sedangDikirim = new Set();
+  const sedangDikirim = new SvelteSet();
 
   async function centang(st, cb) {
     if (sedangDikirim.has(st.id)) {

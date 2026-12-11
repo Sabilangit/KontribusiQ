@@ -14,7 +14,7 @@
     "test:emulator": "node --test tests/firestore-emulator.integration.js",
     "check:syntax": "node scripts/cek-sintaks.js",
     "check:static": "node scripts/cek-statis.js",
-    "verify": "npm run check:syntax && npm run check:static && npm test",
+    "verify": "npm run check:syntax && npm run build && npm run check:static && npm test",
     "migrate:firebase": "node scripts/migrate-to-firebase.js",
     "backfill:tasks": "node scripts/backfill-task-progress.js"
   },

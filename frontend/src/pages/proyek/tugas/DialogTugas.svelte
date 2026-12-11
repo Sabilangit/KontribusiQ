@@ -218,7 +218,7 @@
           aria-invalid={galat.pic_id ? "true" : undefined}
           aria-describedby={galat.pic_id ? "formTugas-galat-pic_id" : undefined}>
           <option value="">Pilih PIC...</option>
-          {#each anggota as a}
+          {#each anggota as a (a.id)}
             <option value={String(a.id)}>{a.nama}</option>
           {/each}
         </select>
@@ -251,7 +251,7 @@
           <button class="btn btn-secondary btn-sm" id="btnTambahSubtaskTugas" type="button" onclick={tambahSubtask}>Tambah</button>
         </div>
         <ul class="subtask-editor-list" id="tugasSubtaskList" aria-label="Daftar subtask tugas">
-          {#each draftSubtasks as st, idx}
+          {#each draftSubtasks as st, idx (idx)}
             <li class="subtask-editor-item">
               <label class="subtask-editor-label">
                 <input type="checkbox" bind:checked={st.selesai} aria-label={"Tandai selesai: " + st.teks} />
@@ -276,7 +276,7 @@
                 aria-invalid={galat.tahap ? "true" : undefined}
                 aria-describedby={galat.tahap ? "formTugas-galat-tahap" : undefined} />
               <datalist id="daftarTahapProyek">
-                {#each daftarTahap as nama}
+                {#each daftarTahap as nama (nama)}
                   <option value={nama}></option>
                 {/each}
               </datalist>

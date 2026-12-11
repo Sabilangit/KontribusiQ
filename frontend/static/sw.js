@@ -4,7 +4,7 @@
    - Navigasi HTML: Network-First -> fallback /offline.html.
    - Aset kode (.js/.css): Network-First dengan fallback cache agar deploy baru selalu menyajikan pasangan JS & CSS yang sinkron.
    - Aset media/ikon/font: Stale-While-Revalidate untuk kecepatan render. */
-const CACHE_NAME = "kontribusiq-static-v5";
+const CACHE_NAME = "kontribusiq-static-v6";
 const PRECACHE_ASSETS = [
   "/offline.html",
   "/css/design.css",

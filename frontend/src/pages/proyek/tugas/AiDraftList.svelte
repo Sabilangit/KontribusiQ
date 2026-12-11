@@ -5,6 +5,7 @@
   import Ikon from "./Ikon.svelte";
   import AiMapTask from "./AiMapTask.svelte";
   import MiniLinimasaDraft from "./MiniLinimasaDraft.svelte";
+  import { SvelteMap } from "svelte/reactivity";
 
   // Daftar pratinjau tugas AI/template dalam tiga mode: Roadmap, Peta kerja, dan Edit detail.
   // drafts dibinding ke dialog induk, jadi perubahan di mode Edit langsung terbaca di mode lain.
@@ -27,7 +28,7 @@
 
   // Mode Peta kerja: tugas terpilih dikelompokkan per anggota, diurutkan menurut tahap lalu deadline.
   const kelompokPeta = $derived.by(() => {
-    const perAnggota = new Map(anggotaList.map((a) => [a.id, { nama: a.nama, items: [] }]));
+    const perAnggota = new SvelteMap(anggotaList.map((a) => [a.id, { nama: a.nama, items: [] }]));
     drafts.forEach((d, idx) => {
       if (!d.checked) return;
       const bucket = perAnggota.get(d.pic_id) || { nama: "Anggota", items: [] };
@@ -73,7 +74,7 @@
     <div class="rm-wrap">
       <MiniLinimasaDraft model={modelRoadmap} />
       <ol class="rm-timeline is-compact">
-        {#each modelRoadmap.stages as st, idx}
+        {#each modelRoadmap.stages as st, idx (st.key)}
           <li class="rm-stage" id={"rm-draft-stage-" + st.key}>
             <div class="rm-rail" aria-hidden="true">
               <span class="rm-node-dot is-draft">{st.urutan ? String(st.urutan) : "•"}</span>
@@ -93,7 +94,7 @@
                 </span>
                 {#if st.pics?.length}
                   <div class="rm-pic-group">
-                    {#each st.pics as p}
+                    {#each st.pics as p, pi (pi)}
                       <span class="rm-pic-chip">
                         <span class={("avatar avatar-xs " + avatarTone(p.nama)).trim()} aria-hidden="true">{inisial(p.nama || "?")}</span>
                         {p.nama}
@@ -131,7 +132,7 @@
     <p class="ai-status-note">Belum ada tugas yang dipilih. Beralih ke Edit detail untuk mencentang tugas.</p>
   {:else}
     <div class="ai-map-grid">
-      {#each kelompokPeta as grup}
+      {#each kelompokPeta as grup, gi (gi)}
         <section class="ai-member-card">
           <div class="ai-member-card-head">
             <strong>{grup.nama}</strong>
@@ -147,7 +148,7 @@
     </div>
   {/if}
 {:else}
-  {#each drafts as d, idx}
+  {#each drafts as d, idx (d._draftIdx ?? idx)}
     <div class={"ai-draft-item" + (d.checked ? "" : " is-unchecked")}>
       <div class="ai-draft-top">
         <input type="checkbox" class="ai-draft-check" aria-label={"Pilih tugas " + (idx + 1)} bind:checked={d.checked} />
@@ -181,7 +182,7 @@
           <span>PIC</span>
           <select class="input" aria-label={"PIC tugas " + (idx + 1)} value={String(d.pic_id)}
             onchange={(e) => { d.pic_id = Number(e.currentTarget.value); }}>
-            {#each anggotaList as a}
+            {#each anggotaList as a (a.id)}
               <option value={String(a.id)}>{a.nama}</option>
             {/each}
           </select>

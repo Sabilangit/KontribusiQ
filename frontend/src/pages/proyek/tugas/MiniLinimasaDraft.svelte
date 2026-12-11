@@ -60,7 +60,7 @@
         <span class="rm-overview-span tnum">{bertanggal.length} tahap</span>
       </div>
       <div class="rm-gantt-grid">
-        {#each baris as b}
+        {#each baris as b (b.key)}
           <div class="rm-gantt-row">
             <button type="button" class="rm-gantt-label" onclick={() => lompatKeTahap(b.key)}>
               <span class="rm-gantt-code tnum">{b.kode}</span>
@@ -75,7 +75,7 @@
       </div>
     </section>
     <nav class="rm-mobile-nav" aria-label="Lompat ke tahap roadmap">
-      {#each pills as p}
+      {#each pills as p (p.key)}
         <button type="button" class="rm-mob-pill is-draft" onclick={() => lompatKeTahap(p.key)}>
           <span class="rm-mob-dot" aria-hidden="true"></span>
           <span>{p.kode} · {p.nama}</span>

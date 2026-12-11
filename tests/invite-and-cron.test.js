@@ -167,7 +167,7 @@ test("daily reminder cron enforces CRON_SECRET, opt-in + verified filter, idempo
     },
   };
   const fixedNow = () => ({ tanggal: "2026-12-02", waktu: "07:00", waktuDetik: "07:00:00", timezone: "Asia/Makassar" });
-  const env = { CRON_SECRET: "super-secret-cron-token", APP_BASE_URL: "https://kontribusi-q.vercel.app" };
+  const env = { CRON_SECRET: "super-secret-cron-token", APP_BASE_URL: "https://kontribusiq.example.com" };
 
   const limiters = createAppLimiters({ store: createMemoryRateLimitStore() });
   const app = createMemoryApp((a) => {
@@ -239,7 +239,7 @@ test("daily reminder cron enforces CRON_SECRET, opt-in + verified filter, idempo
   assert.equal(sent.length, 1);
   assert.equal(sent[0].to, "ok@gmail.com");
   assert.match(sent[0].text, /Kuis Basis Data/);
-  assert.match(sent[0].text, /https:\/\/kontribusi-q\.vercel\.app\/notifikasi\.html/);
+  assert.match(sent[0].text, /https:\/\/kontribusiq\.example\.com\/notifikasi\.html/);
 
   // 5. Panggilan kedua di hari yang sama -> idempotent, tidak kirim ganda
   res = await fetch(`${baseUrl}/api/cron/daily-reminders`, {
@@ -252,7 +252,7 @@ test("daily reminder cron enforces CRON_SECRET, opt-in + verified filter, idempo
   assert.equal(sent.length, 1);
 });
 
-test("cron fails closed 503 when CRON_SECRET is missing and vercel.json configures daily schedule", async (t) => {
+test("cron endpoint fails closed 503 when CRON_SECRET is missing; in-process scheduler runs once a day", async (t) => {
   const store = createMockStore();
   const app = createMemoryApp((a) => {
     a.use("/api/cron", cronRouter.createRouter({ ...store, env: {} }));
@@ -263,8 +263,26 @@ test("cron fails closed 503 when CRON_SECRET is missing and vercel.json configur
   });
   assert.equal(res.status, 503);
 
-  const vercel = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "vercel.json"), "utf8"));
-  assert.ok(Array.isArray(vercel.crons) && vercel.crons.some((c) => c.path === "/api/cron/daily-reminders"));
+  // Vercel Cron sudah tidak dipakai: penjadwal dalam proses yang menjalankannya,
+  // tepat sekali pada jam yang diatur dan tidak mengulang di hari yang sama.
+  assert.equal(fs.existsSync(path.join(__dirname, "..", "vercel.json")), false);
+  let runs = 0;
+  let bagian = { tanggal: "2026-12-12", waktu: "05:59" };
+  const stop = cronRouter.startDailyReminderScheduler({
+    run: async () => { runs++; },
+    env: {},
+    nowParts: () => bagian,
+    intervalMs: 5,
+  });
+  t.after(stop);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(runs, 0);
+  bagian = { tanggal: "2026-12-12", waktu: "06:00" };
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(runs, 1);
+  bagian = { tanggal: "2026-12-13", waktu: "06:00" };
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(runs, 2);
 });
 
 test("PATCH /api/projects/:id allows only active Ketua to edit project details and preserves archived course when unchanged", async (t) => {

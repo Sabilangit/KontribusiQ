@@ -2,7 +2,6 @@
   import { getOptionalRuntimeApi, getRuntimeApi } from "../../lib/runtime-api.js";
   import { onMount, tick } from "svelte";
   import { api } from "../../lib/app.js";
-  import AppShell from "../../components/AppShell.svelte";
   import {
     buildProjectDetailHref,
     filterAndSortProjects,
@@ -326,7 +325,6 @@
   });
 </script>
 
-<AppShell>
   <nav class="crumbs" aria-label="Breadcrumb">
     <span>{rosterView ? "Ruang dosen" : isAdmin ? "Administrasi" : "Ruang dosen"}</span>
     <span aria-hidden="true">/</span>
@@ -561,4 +559,4 @@
       </div>
     </form>
   </dialog>
-</AppShell>
+

@@ -1,5 +1,5 @@
-# Catatan: Konfigurasi ini hanya memublikasikan aset statis di public/.
-# Untuk menjalankan backend Express + Firestore + Cloudinary secara penuh, gunakan Dockerfile (Cloud Run) atau vercel.json.
+# Catatan: Konfigurasi ini hanya memublikasikan aset statis frontend/dist.
+# Backend Express + Firestore + Cloudinary berjalan di VM (lihat .github/workflows/deploy.yml) atau Dockerfile.
 [build]
   command = "npm run build"
   publish = "frontend/dist"

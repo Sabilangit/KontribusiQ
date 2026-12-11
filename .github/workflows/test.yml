@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   frontend:
     name: Frontend (lint + build)
@@ -60,6 +64,13 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Check JS syntax
+        run: npm run check:syntax
+
+      # check:static memindai hasil build, jadi frontend harus dibangun dulu.
+      - name: Build frontend
+        run: npm run build
 
       - name: Run static HTML/CSS/JS integrity checks
         run: npm run check:static

@@ -1,3 +1,4 @@
+import { SvelteDate, SvelteURL } from "svelte/reactivity";
 import { getRuntimeApi } from "../../lib/runtime-api.js";
 // Kerangka halaman detail proyek: pemuatan sesi dan data, alamat (id, action, filter), status header,
 // tab aktif, dan daftar tab yang boleh dilihat peran ini. Dipakai Main.svelte, tab, dan dialog.
@@ -35,7 +36,7 @@ export const proyekShell = $state({
   project: null,
   anggota: [],
   tugas: [],
-  hariIni: new Date().toISOString().slice(0, 10),
+  hariIni: new SvelteDate().toISOString().slice(0, 10),
   tabAktif: "tugas",
   tabsTersedia: [],
   versi: 0,
@@ -67,7 +68,7 @@ function tabDariHash() {
 }
 
 function simpanHashTab(kunci) {
-  const url = new URL(location.href);
+  const url = new SvelteURL(location.href);
   if (url.hash !== "#" + kunci) {
     url.hash = kunci;
     history.replaceState(history.state, "", url);

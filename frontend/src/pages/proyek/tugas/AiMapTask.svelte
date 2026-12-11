@@ -35,7 +35,7 @@
   </div>
   {#if Array.isArray(d.langkah) && d.langkah.length}
     <ol class="ai-map-steps">
-      {#each d.langkah as s}
+      {#each d.langkah as s, i (i)}
         <li>{s}</li>
       {/each}
     </ol>

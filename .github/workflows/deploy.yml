@@ -57,6 +57,36 @@ jobs:
           chmod 600 ~/.ssh/kontribusiq-deploy
           ssh-keyscan -H "${{ secrets.SSH_HOST }}" >> ~/.ssh/known_hosts
 
+      # Gagal SEBELUM menyentuh release aktif bila config/.env di VM belum
+      # lengkap. Tanpa ini deploy mengaktifkan release yang langsung crash
+      # (mis. SESSION_SECRET kosong) dan situs ikut mati.
+      - name: Preflight config/.env on VM
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          cat > /tmp/preflight.sh <<'EOS'
+          set -e
+          cd /home/sabil/kontribusiq
+          mkdir -p releases config
+          if [ ! -f config/.env ]; then
+            echo "PREFLIGHT GAGAL: /home/sabil/kontribusiq/config/.env belum ada."
+            echo "Isi dulu dari .env.example (SESSION_SECRET, APP_BASE_URL, FIREBASE_SERVICE_ACCOUNT, dst.), lalu deploy ulang."
+            exit 1
+          fi
+          GAGAL=0
+          for KUNCI in SESSION_SECRET APP_BASE_URL FIREBASE_SERVICE_ACCOUNT; do
+            NILAI=$(grep -E "^${KUNCI}=" config/.env | tail -1 | cut -d= -f2- || true)
+            if [ -z "$NILAI" ]; then echo "PREFLIGHT GAGAL: $KUNCI kosong/belum ada di config/.env"; GAGAL=1; fi
+          done
+          SECRET=$(grep -E "^SESSION_SECRET=" config/.env | tail -1 | cut -d= -f2- || true)
+          if [ "${#SECRET}" -lt 32 ]; then echo "PREFLIGHT GAGAL: SESSION_SECRET harus minimal 32 karakter"; GAGAL=1; fi
+          [ "$GAGAL" = "0" ] || exit 1
+          echo "PREFLIGHT OK: config/.env lengkap."
+          EOS
+          ssh -i ~/.ssh/kontribusiq-deploy -o BatchMode=yes \
+            "${SSH_USER}@${SSH_HOST}" 'bash -s' < /tmp/preflight.sh
+
       - name: Prepare release dir on VM
         id: release
         env:
@@ -92,10 +122,8 @@ jobs:
             --exclude '.env' \
             --exclude '.env.*' \
             --exclude '*.log' \
-            --exclude '.vercel' \
             --exclude '.agents' \
             --exclude '.vscode' \
-            --exclude 'vercel.json' \
             --exclude 'netlify.toml' \
             --exclude 'Dockerfile' \
             --exclude '.dockerignore' \
@@ -119,31 +147,51 @@ jobs:
           # relatif yang benar adalah ../../config/.env.
           ln -sfn ../../config/.env .env
           cd /home/sabil/kontribusiq
-          echo "== aktifkan releases/$N =="
+          # Buat ecosystem PM2 bila VM masih kosong.
+          if [ ! -f ecosystem.config.cjs ]; then
+            cat > ecosystem.config.cjs <<'PM2'
+          module.exports = {
+            apps: [{
+              name: "kontribusiq",
+              script: "app/server.js",
+              cwd: "/home/sabil/kontribusiq",
+              env_production: { NODE_ENV: "production", PORT: 4001 },
+            }],
+          };
+          PM2
+          fi
+          SEBELUMNYA=$(readlink app || true)
+          echo "== aktifkan releases/$N (sebelumnya: ${SEBELUMNYA:-tidak ada}) =="
           ln -sfn "releases/$N" app
           # PM2 menyimpan path script yang sudah di-resolve, jadi `pm2 reload`
           # bisa tetap menjalankan release lama. delete + start memaksa PM2
           # membaca ulang symlink `app` ke release baru.
           pm2 delete kontribusiq || true
           pm2 start ecosystem.config.cjs --env production
+          echo "== health check (max 60 detik) =="
+          OK=0
+          for i in $(seq 1 30); do
+            if curl -fsS -o /dev/null http://127.0.0.1:4001/api/health; then OK=1; break; fi
+            sleep 2
+          done
+          if [ "$OK" != "1" ]; then
+            echo "HEALTH CHECK GAGAL: release $N tidak merespons di 127.0.0.1:4001"
+            pm2 logs kontribusiq --lines 40 --nostream || true
+            pm2 describe kontribusiq || true
+            # Kembalikan release sebelumnya agar situs tidak ikut mati.
+            if [ -n "$SEBELUMNYA" ] && [ -d "$SEBELUMNYA" ]; then
+              echo "== rollback otomatis ke $SEBELUMNYA =="
+              ln -sfn "$SEBELUMNYA" app
+              pm2 delete kontribusiq || true
+              pm2 start ecosystem.config.cjs --env production || true
+            fi
+            exit 1
+          fi
+          echo "HEALTH CHECK OK: release $N aktif dan merespons."
           echo "== rapikan releases (simpan 3 terbaru) =="
           cd releases
           ls -1 | grep -E '^[0-9]+$' | sort -n | head -n -3 | xargs -r rm -rf
           cd /home/sabil/kontribusiq
-          echo "== health check (max 60 detik) =="
-          OK=0
-          for i in $(seq 1 30); do
-            if curl -fsS -o /dev/null http://127.0.0.1:4001/; then OK=1; break; fi
-            sleep 2
-          done
-          if [ "$OK" != "1" ]; then
-            echo "HEALTH CHECK GAGAL: aplikasi tidak merespons di 127.0.0.1:4001"
-            echo "Kemungkinan besar config/.env belum diisi Sabil (SESSION_SECRET / APP_BASE_URL / FIREBASE_SERVICE_ACCOUNT wajib)."
-            pm2 logs kontribusiq --lines 40 --nostream || true
-            pm2 describe kontribusiq || true
-            exit 1
-          fi
-          echo "HEALTH CHECK OK: release $N aktif dan merespons."
           pm2 list
           ls -la /home/sabil/kontribusiq/app
           EOS
@@ -183,7 +231,7 @@ jobs:
           echo "== health check (max 60 detik) =="
           OK=0
           for i in $(seq 1 30); do
-            if curl -fsS -o /dev/null http://127.0.0.1:4001/; then OK=1; break; fi
+            if curl -fsS -o /dev/null http://127.0.0.1:4001/api/health; then OK=1; break; fi
             sleep 2
           done
           if [ "$OK" != "1" ]; then

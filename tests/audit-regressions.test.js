@@ -397,8 +397,8 @@ test("Audit Wave 1-4: SEC-H1 email injection, SEC-H2 session resurrection, SEC-H
   for (const page of ["admin", "mata-kuliah", "hak-akses"]) {
     assert.equal(fs.existsSync(path.join(__dirname, "..", "frontend", "src", "pages", page, "Page.svelte")), true, `${page} must exist as a Svelte page`);
   }
-  const vercelCfg = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "vercel.json"), "utf8"));
-  assert.match(vercelCfg.functions["server.js"].includeFiles, /frontend\/dist\/\*\*/);
+  // Vercel tidak dipakai lagi; Express di VM menyajikan frontend/dist langsung.
+  assert.equal(fs.existsSync(path.join(__dirname, "..", "vercel.json")), false);
 
   // SEC-L2: prototype lookup safe in analyzeProofUrl
   const figmaProto = analyzeProofUrl("https://figma.com/constructor/test");
@@ -620,15 +620,11 @@ test("Audit Wave 1-4: SEC-M8 AI XML delimiter sanitization, BUG-H2 timeout late 
   assert.equal(pubRes.headers.get("content-encoding"), "gzip", "public text still compresses normally");
 });
 
-test("Workspace performance fixes: sin1 region, parallel project access, isolated projectListUser limiter, and missing-index cooldown", async (t) => {
+test("Workspace performance fixes: parallel project access, isolated projectListUser limiter, and missing-index cooldown", async (t) => {
   const { getProjectAccess } = require("../lib/access");
   const { loadUserNotificationData } = require("../routes/notifications");
 
-  // 1. vercel.json pins Singapore region (sin1) for low-latency Indonesia/Asia execution
-  const vercelCfg = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "vercel.json"), "utf8"));
-  assert.deepEqual(vercelCfg.regions, ["sin1"]);
-
-  // 2. getProjectAccess runs project + membership lookups concurrently for mahasiswa
+  // 1. getProjectAccess runs project + membership lookups concurrently for mahasiswa
   let inFlight = 0;
   let maxInFlight = 0;
   const studentAccess = await getProjectAccess(

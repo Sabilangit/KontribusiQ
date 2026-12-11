@@ -1,8 +1,6 @@
 .git
 .gitignore
 .dockerignore
-.vercel
-.vercelignore
 node_modules
 .env
 .env.*
@@ -23,7 +21,6 @@ firestore-emulator.integration.js
 buat-admin.js
 migrate-to-firebase.js
 backfill-task-progress.js
-vercel.json
 netlify.toml
 firebase.json
 firestore.*

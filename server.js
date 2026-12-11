@@ -248,11 +248,14 @@ if (require.main === module) {
   const server = app.listen(PORT, () => {
     console.log(`KontribusiQ jalan di port ${PORT}`);
   });
+  const stopDailyReminders =
+    process.env.DAILY_REMINDER_SCHEDULER === "off" ? null : cronRoutes.startDailyReminderScheduler();
 
   let shuttingDown = false;
   const shutdown = (signal) => {
     if (shuttingDown) return;
     shuttingDown = true;
+    if (stopDailyReminders) stopDailyReminders();
     console.log(`Menerima ${signal}; menutup server KontribusiQ secara anggun...`);
     server.close(() => {
       process.exit(0);

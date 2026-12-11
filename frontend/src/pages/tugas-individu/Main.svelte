@@ -1,5 +1,6 @@
 <script>
   import { onMount, tick } from "svelte";
+  import { SvelteMap } from "svelte/reactivity";
   import { getRuntimeApi } from "../../lib/runtime-api.js";
   import {
     ind,
@@ -121,7 +122,7 @@
 
   // Tugas per tanggal deadline untuk kalender.
   const perTanggal = $derived.by(() => {
-    const peta = new Map();
+    const peta = new SvelteMap();
     for (const t of ind.tasks) {
       if (!t.deadline_tanggal) continue;
       if (!peta.has(t.deadline_tanggal)) peta.set(t.deadline_tanggal, []);

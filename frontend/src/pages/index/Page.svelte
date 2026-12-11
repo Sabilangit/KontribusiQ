@@ -678,7 +678,7 @@
 </svelte:head>
 
 {#snippet fwords(words, base)}
-  {#each words as w, i}{#if i > 0}{" "}{/if}<span class="fw fd-{base + i}">{w}</span>{/each}
+  {#each words as w, i (i)}{#if i > 0} {/if}<span class="fw fd-{base + i}">{w}</span>{/each}
 {/snippet}
 
 {#snippet box(b, x, y, tr, kidId)}
@@ -686,7 +686,7 @@
     class="b3"
     data-k={kidId}
   >
-    {#each b.faces as f, k}
+    {#each b.faces as f, k (k)}
       <i
       >{#if b.eyes && k === 0}<u></u><u></u>{/if}</i>
     {/each}
@@ -694,10 +694,10 @@
 {/snippet}
 
 {#snippet figParts(parts, fi)}
-  {#each parts as p, pi}
+  {#each parts as p, pi (pi)}
     <div class="pt" class:sw={p.sw} data-f={`f${fi}-p${pi}`}>
       {@render box(p.box, null, null, p.z == null ? null : `translateZ(${p.z}px)`, null)}
-      {#each p.kids as k, ki}
+      {#each p.kids as k, ki (ki)}
         {@render box(k.box, k.x, k.y, `translateZ(${k.z}px)`, `f${fi}-p${pi}k${ki}`)}
       {/each}
     </div>
@@ -723,7 +723,7 @@
 
 <section class="stm" id="masalah" bind:this={secs[0]}><div class="w">
   <h2 class="stm-h">Mengapa kerja kelompok sering tidak seimbang.</h2>
-  <p id="stm" bind:this={stmEl}>{#each WORDS as w, i}{#if i > 0}{" "}{/if}<span class="wd" class:on={i < wordsOn}>{w}</span>{/each}</p>
+  <p id="stm" bind:this={stmEl}>{#each WORDS as w, i (i)}{#if i > 0} {/if}<span class="wd" class:on={i < wordsOn}>{w}</span>{/each}</p>
   <div class="iss">
     <div role="presentation" bind:this={l3Els[0]} style:transform={l3[0].t} style:opacity={l3[0].o} style:transition={tiltCss(0)} onmousemove={(e) => tiltMove(0, e)} onmouseleave={() => tiltLeave(0)}><span class="iss-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></span><h3>Pembagian tidak jelas</h3><p>Siapa mengerjakan apa mudah terlupakan saat hanya dibicarakan lewat chat.</p></div>
     <div role="presentation" bind:this={l3Els[1]} style:transform={l3[1].t} style:opacity={l3[1].o} style:transition={tiltCss(1)} onmousemove={(e) => tiltMove(1, e)} onmouseleave={() => tiltLeave(1)}><span class="iss-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></span><h3>Progres sulit dipantau</h3><p>Perkembangan, diskusi, dan hambatan tugas tidak selalu terlihat oleh seluruh tim.</p></div>
@@ -734,7 +734,7 @@
 <section class="sk" id="skor" bind:this={secs[1]} style:clip-path={skClip}><div class="w g">
   <div><h2 bind:this={hSk} class:in={revealed.sk}>{@render fwords(["Tiga", "komponen."], 0)} <em>{@render fwords(["Satu", "rekomendasi."], 2)}</em></h2><p class="n">Rata-rata penilaian rekan tampil setelah minimal dua penilaian, dan pada kondisi tertentu disembunyikan untuk menjaga anonimitas. Skor memberi konteks, bukan keputusan akhir. Keputusan nilai akhir ada pada dosen.</p></div>
   <div>
-    <div class="sc3" aria-hidden="true"><div class="world" id="world" style:transform={wy == null ? null : `rotateX(-22deg) rotateY(${wy}deg)`}><div class="flr"></div><div class="bx bx-l" style:--sy={bh[0] == null ? null : bh[0].toFixed(4)}><i class="bf b-f"></i><i class="bf b-b"></i><i class="bf b-l"></i><i class="bf b-r"></i><i class="bf b-t"></i></div><div class="bx bx-c" style:--sy={bh[1] == null ? null : bh[1].toFixed(4)}><i class="bf b-f"></i><i class="bf b-b"></i><i class="bf b-l"></i><i class="bf b-r"></i><i class="bf b-t"></i></div><div class="bx bx-r" style:--sy={bh[2] == null ? null : bh[2].toFixed(4)}><i class="bf b-f"></i><i class="bf b-b"></i><i class="bf b-l"></i><i class="bf b-r"></i><i class="bf b-t"></i></div></div></div><div class="cms">{#each SKOR as s, i}<div class="cm"><small>{s.label}</small><strong>{Math.round(s.w * skQ[i])}%</strong><div class="tr"><u style:transform={skQ[i] == null ? null : `scaleX(${(s.w * skQ[i]) / 40})`}></u></div></div>{/each}
+    <div class="sc3" aria-hidden="true"><div class="world" id="world" style:transform={wy == null ? null : `rotateX(-22deg) rotateY(${wy}deg)`}><div class="flr"></div><div class="bx bx-l" style:--sy={bh[0] == null ? null : bh[0].toFixed(4)}><i class="bf b-f"></i><i class="bf b-b"></i><i class="bf b-l"></i><i class="bf b-r"></i><i class="bf b-t"></i></div><div class="bx bx-c" style:--sy={bh[1] == null ? null : bh[1].toFixed(4)}><i class="bf b-f"></i><i class="bf b-b"></i><i class="bf b-l"></i><i class="bf b-r"></i><i class="bf b-t"></i></div><div class="bx bx-r" style:--sy={bh[2] == null ? null : bh[2].toFixed(4)}><i class="bf b-f"></i><i class="bf b-b"></i><i class="bf b-l"></i><i class="bf b-r"></i><i class="bf b-t"></i></div></div></div><div class="cms">{#each SKOR as s, i (s.label)}<div class="cm"><small>{s.label}</small><strong>{Math.round(s.w * skQ[i])}%</strong><div class="tr"><u style:transform={skQ[i] == null ? null : `scaleX(${(s.w * skQ[i]) / 40})`}></u></div></div>{/each}
   </div></div></div></section>
 
 <section class="pin" id="alur" bind:this={alurEl}><div class="stg"><div class="w w-alur">

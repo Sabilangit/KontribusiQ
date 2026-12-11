@@ -141,7 +141,7 @@
           aria-describedby={ind.errors.mata_kuliah ? "formTugas-galat-mata_kuliah" : undefined}
         />
         <datalist id="daftarMataKuliah">
-          {#each ind.courses as c}
+          {#each ind.courses as c, ci (ci)}
             <option value={c.nama}>{c.kode} — {c.nama}</option>
           {/each}
         </datalist>
