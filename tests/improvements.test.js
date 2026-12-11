@@ -115,10 +115,9 @@ test("CSP headers stay synced across security.js and netlify.toml; infra & stati
   assert.ok(indexes.fieldOverrides.some((f) => f.collectionGroup === "_sessions" && f.ttl === true));
   assert.ok(indexes.fieldOverrides.some((f) => f.collectionGroup === "_rate_limits" && f.ttl === true));
 
-  const dockerignore = fs.readFileSync(path.join(__dirname, "..", ".dockerignore"), "utf8");
-  for (const dir of ["docs", "research", "advertising", "video-promo"]) {
-    assert.match(dockerignore, new RegExp(`^${dir}$`, "m"), `.dockerignore must exclude ${dir}`);
-  }
+  // Docker tidak dipakai (produksi rsync + PM2 di VM): berkasnya harus sudah terhapus.
+  assert.equal(fs.existsSync(path.join(__dirname, "..", "Dockerfile")), false);
+  assert.equal(fs.existsSync(path.join(__dirname, "..", ".dockerignore")), false);
 
   // Migrasi Svelte: aset statis kini di frontend/static/, halaman kini komponen Svelte.
   const sw = fs.readFileSync(path.join(__dirname, "..", "frontend", "static", "sw.js"), "utf8");

@@ -1,5 +1,5 @@
 # Catatan: Konfigurasi ini hanya memublikasikan aset statis frontend/dist.
-# Backend Express + Firestore + Cloudinary berjalan di VM (lihat .github/workflows/deploy.yml) atau Dockerfile.
+# Backend Express + Firestore + Cloudinary berjalan di VM (lihat .github/workflows/deploy.yml).
 [build]
   command = "npm run build"
   publish = "frontend/dist"
