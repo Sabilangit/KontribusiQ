@@ -23,6 +23,7 @@
 <meta name="twitter:image" content="https://kontribusi-q.vercel.app/og-image.png">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="apple-touch-icon" href="/icon-192.png">
 <title>KontribusiQ — Ruang Kerja Akademik: Proyek Kelompok &amp; Tugas Individu</title>
@@ -35,9 +36,9 @@
 <a class="skip-link" href="#konten">Lewati ke konten utama</a>
 <div id="bar"></div><div id="cnt" aria-hidden="true">0 %</div>
 <header class="hd"><a class="br" href="#start">Kontribusi<b>Q</b></a>
-<nav aria-label="Navigasi utama"><a href="#masalah">Masalah</a><a href="#skor">Skor</a><a href="#alur">Cara kerja</a><a href="#peran">Peran</a><a href="#faq">FAQ</a><a href="demo.html">Demo</a><button class="bt vid-btn" id="playVidBtn" type="button" aria-haspopup="dialog" aria-controls="vidModal"><svg class="vid-ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="7 5 19 12 7 19 7 5"/></svg><span class="vid-lbl">Putar Video</span></button><a class="bt" href="masuk.html">Masuk</a><a class="bt p" href="daftar.html">Daftar</a></nav><div class="hd-ctl"><button class="ctl" id="mot" type="button" aria-pressed="false" aria-label="Jeda animasi"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ps" d="M8 6v12M16 6v12"/><path class="pl-ico" d="M8 6l10 6-10 6z"/></svg></button><button class="ctl mus" id="mus" type="button" aria-pressed="false" aria-label="Putar musik"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="sl" d="M4 4l16 16"/></svg></button><button class="ctl nav-tog" id="navBtn" type="button" aria-expanded="false" aria-controls="mobNav" aria-label="Buka menu navigasi"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="mn-o" d="M4 7h16M4 12h16M4 17h16"/><path class="mn-x" d="M6 6l12 12M18 6l-12 12"/></svg></button></div></header>
+<nav aria-label="Navigasi utama"><a href="#masalah">Masalah</a><a href="#skor">Skor</a><a href="#alur">Cara kerja</a><a href="#peran">Peran</a><a href="#faq">FAQ</a><a class="nv-tim" href="#tim">Tim</a><a href="demo.html">Demo</a><button class="bt vid-btn" id="playVidBtn" type="button" aria-haspopup="dialog" aria-controls="vidModal"><svg class="vid-ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="7 5 19 12 7 19 7 5"/></svg><span class="vid-lbl">Putar Video</span></button><a class="bt" href="masuk.html">Masuk</a><a class="bt p" href="daftar.html">Daftar</a></nav><div class="hd-ctl"><button class="ctl" id="mot" type="button" aria-pressed="false" aria-label="Jeda animasi"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ps" d="M8 6v12M16 6v12"/><path class="pl-ico" d="M8 6l10 6-10 6z"/></svg></button><button class="ctl mus" id="mus" type="button" aria-pressed="false" aria-label="Putar musik"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="sl" d="M4 4l16 16"/></svg></button><button class="ctl nav-tog" id="navBtn" type="button" aria-expanded="false" aria-controls="mobNav" aria-label="Buka menu navigasi"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="mn-o" d="M4 7h16M4 12h16M4 17h16"/><path class="mn-x" d="M6 6l12 12M18 6l-12 12"/></svg></button></div></header>
 <nav class="mob-nav" id="mobNav" aria-label="Menu mobile" hidden>
-  <div class="mob-links"><a href="#masalah">Masalah</a><a href="#skor">Skor</a><a href="#alur">Cara kerja</a><a href="#peran">Peran</a><a href="#faq">FAQ</a><a href="demo.html">Coba Demo</a></div>
+  <div class="mob-links"><a href="#masalah">Masalah</a><a href="#skor">Skor</a><a href="#alur">Cara kerja</a><a href="#peran">Peran</a><a href="#faq">FAQ</a><a href="#tim">Tim</a><a href="demo.html">Coba Demo</a></div>
   <div class="mob-acts"><button class="bt mob-vid" id="playVidMob" type="button" aria-haspopup="dialog" aria-controls="vidModal"><svg class="vid-ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="7 5 19 12 7 19 7 5"/></svg>Putar Video</button><button class="bt mob-mot" id="motMob" type="button" aria-pressed="false">Jeda animasi</button><div class="mob-auth"><a class="bt" href="masuk.html">Masuk</a><a class="bt p" href="daftar.html">Buat akun</a></div></div>
 </nav>
 <main id="konten">
@@ -94,6 +95,130 @@
   <details><summary>Bagaimana jika lupa kata sandi atau ingin mengubah tema?</summary><p>Gunakan halaman Lupa Password untuk menerima tautan reset lewat email. Setelah masuk, Anda juga bisa memverifikasi email, mengatur foto profil dengan crop melingkar, serta memilih tema Terang, Warm Paper, atau Gelap di halaman Profil.</p></details>
 </div></section>
 
+<!-- ASSET MAP TIM: foto anggota=img/team/anggota-*.png, ttd=#zn-sig-N, stage=#znDuo, squad=#znAll4 -->
+<section class="zn" id="tim" data-zn-state="closed" aria-labelledby="zn-h">
+  <canvas class="zn-canvas" id="znCanvas" aria-hidden="true"></canvas>
+  <div class="zn-flash" id="znFlash" aria-hidden="true"></div>
+  <div class="zn-drag-ghost" id="znDragGhost" aria-hidden="true" hidden><img id="znDragImg" src="img/team/anggota-01.png" width="48" height="72" alt=""><span id="znDragTxt">Naila</span></div>
+  <svg class="zn-lib" aria-hidden="true" focusable="false"><defs>
+    <symbol id="zn-sig-1" viewBox="0 0 240 80"><path pathLength="1" d="M12 58c10-30 22-44 30-40s-6 30-14 38c14-10 30-26 38-22s-4 22 4 20 14-18 22-16-2 14 6 14 16-12 26-10c8 2 2 12 12 10s30-14 60-10"/></symbol>
+    <symbol id="zn-sig-2" viewBox="0 0 240 80"><path pathLength="1" d="M14 50c6-22 26-36 34-28S30 64 22 60s18-30 34-28 2 22 12 20 10-16 18-14-4 14 6 12 20-20 30-16-6 18 4 16 40-10 80-8"/></symbol>
+    <symbol id="zn-sig-3" viewBox="0 0 240 80"><path pathLength="1" d="M10 44c16-18 30-24 36-16s-14 26-6 26 26-28 36-26-8 24 2 24 22-22 32-20-4 18 8 16c18-4 44-20 90-14"/></symbol>
+    <symbol id="zn-sig-4" viewBox="0 0 240 80"><path pathLength="1" d="M16 60C30 30 40 18 48 22s-10 34-2 34 16-24 26-22-6 20 4 20 24-26 34-22-2 18 10 16 30-12 86-6"/></symbol>
+  </defs></svg>
+  <div class="zn-gate w" id="znGate">
+    <button class="zn-gate-btn" id="znGateBtn" type="button" aria-expanded="false" aria-controls="znReveal">
+      <span class="zn-gate-main">
+        <span class="zn-gate-title">Klik untuk lihat Developers KontribusiQ.</span>
+        <span class="zn-gate-names">Naila, Ridho, Sabil, dan Raihan</span>
+      </span>
+      <span class="zn-gate-plus" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false"><path d="M12 5v14M5 12h14"/></svg>
+      </span>
+    </button>
+  </div>
+  <div class="zn-reveal" id="znReveal" inert aria-hidden="true"><div class="zn-reveal-in">
+  <div class="zn-stg w">
+    <header class="zn-hd">
+      <div><p class="cap">Tim Pengembang</p><h2 id="zn-h" tabindex="-1">Di balik KontribusiQ.</h2></div>
+      <div class="zn-hd-acts">
+        <button class="ctl zn-hd-btn" id="znSquad" type="button" aria-pressed="false" aria-label="Tampilkan semua 4 anggota tim" title="Semua 4"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="3.2" height="14" rx="1"/><rect x="8.2" y="5" width="3.2" height="14" rx="1"/><rect x="13.4" y="5" width="3.2" height="14" rx="1"/><rect x="18.6" y="5" width="3.2" height="14" rx="1"/></svg></button>
+        <button class="ctl zn-hd-btn" id="znSwap" type="button" aria-label="Tukar posisi anggota kiri dan kanan" title="Tukar sisi"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg></button>
+        <button class="ctl zn-hd-btn" id="znRand" type="button" aria-label="Acak pasangan tim" title="Acak pasangan"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="15" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1.2" fill="currentColor" stroke="none"/></svg></button>
+        <button class="ctl zn-hd-btn zn-close-btn" id="znClose" type="button" aria-label="Tutup tampilan tim pengembang" title="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 15l-6-6-6 6"/></svg><span>Tutup</span></button>
+      </div>
+    </header>
+
+    <div class="zn-duo" id="znDuo">
+      <div class="zn-split-bg" aria-hidden="true"></div>
+      <svg class="zn-speed" id="znSpeed" viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M-40 90L330 140M-20 220L360 235M-60 390L310 340M1040 80L670 135M1020 240L640 250M1060 400L690 345M120 40L390 120M880 45L610 125"/></svg>
+
+      <div class="zn-fighter zn-p1 is-turn" id="znP1">
+        <button class="zn-side-btn on" id="znPickP1" type="button" aria-pressed="true" aria-label="Pilih sisi kiri">LEAD</button>
+        <div class="zn-mega zn-mega-p1" aria-hidden="true"><span class="zn-mega-txt" id="znP1Mega">NAILA</span></div>
+        <div class="zn-ghost zn-ghost-l" id="znP1Ghost" aria-hidden="true"><img id="znP1GhostImg" src="img/team/anggota-01.png" width="600" height="900" alt="" loading="lazy" decoding="async"></div>
+        <div class="zn-char" id="znP1Char"><img id="znP1Img" src="img/team/anggota-01.png" width="600" height="900" alt="Potret Naila Fauziah Hasanah" loading="lazy" decoding="async"></div>
+        <div class="zn-fpop" id="znP1Pop" hidden>
+          <p class="zn-fpop-q" id="znP1Quote">“Berawal dari drama kerja kelompok…”</p>
+          <ul class="zn-fpop-tags" id="znP1Tags" aria-label="Fokus Naila Fauziah Hasanah"><li>Product Vision</li><li>Alur Kolaborasi</li><li>Evaluasi Tim</li></ul>
+        </div>
+        <button class="zn-fplate" id="znP1Plate" type="button" aria-expanded="false" aria-controls="znP1Pop">
+          <span><strong class="zn-fnm" id="znP1Name">Naila Fauziah Hasanah</strong><small class="zn-frole" id="znP1Role">Product &amp; Project Lead</small></span>
+          <svg class="zn-sig" id="znP1Sig" viewBox="0 0 240 80" aria-hidden="true" focusable="false"><use class="zn-ink" id="znP1SigUse" href="#zn-sig-1"/></svg>
+        </button>
+      </div>
+
+      <article class="zn-vs" id="znVs" aria-live="polite">
+        <span class="zn-vs-badge" aria-hidden="true">SINERGI TIM</span>
+        <div class="zn-clash-x" id="znClashX" aria-hidden="true">×</div>
+        <h3 class="zn-combo-t" id="znComboTitle">IDE × KODE</h3>
+        <p class="zn-combo-d" id="znComboDesc">Biar kerja kelompok nggak cuma wacana, idenya langsung dibikin jadi sistem skor 40/20/40.</p>
+        <ul class="zn-combo-tags" id="znComboTags" aria-label="Tautan fitur terkait"><li><a class="zn-tag-link" href="#masalah">Product Vision<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 17L17 7M9 7h8v8"/></svg></a></li><li><a class="zn-tag-link" href="#skor">Skor 40/20/40<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 17L17 7M9 7h8v8"/></svg></a></li></ul>
+        <button class="zn-squad-cta" id="znSquadBtn" type="button"><span class="zn-squad-cta-in"><span>Semua 4</span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></button>
+      </article>
+
+      <div class="zn-fighter zn-p2" id="znP2">
+        <button class="zn-side-btn" id="znPickP2" type="button" aria-pressed="false" aria-label="Pilih sisi kanan">DEV</button>
+        <div class="zn-mega zn-mega-p2" aria-hidden="true"><span class="zn-mega-txt" id="znP2Mega">RIDHO</span></div>
+        <div class="zn-ghost zn-ghost-r" id="znP2Ghost" aria-hidden="true"><img id="znP2GhostImg" src="img/team/anggota-02.png" width="600" height="900" alt="" loading="lazy" decoding="async"></div>
+        <div class="zn-char" id="znP2Char"><img id="znP2Img" src="img/team/anggota-02.png" width="600" height="900" alt="Potret Ahmad Ridho Ramadhan" loading="lazy" decoding="async"></div>
+        <div class="zn-fpop" id="znP2Pop" hidden>
+          <p class="zn-fpop-q" id="znP2Quote">“Ide tumbuh saat kode pertama jalan.”</p>
+          <ul class="zn-fpop-tags" id="znP2Tags" aria-label="Fokus Ahmad Ridho Ramadhan"><li>Backend &amp; API</li><li>Sistem Skor 40/20/40</li><li>Ekspor PDF &amp; Excel</li></ul>
+        </div>
+        <button class="zn-fplate" id="znP2Plate" type="button" aria-expanded="false" aria-controls="znP2Pop">
+          <span><strong class="zn-fnm" id="znP2Name">Ahmad Ridho Ramadhan</strong><small class="zn-frole" id="znP2Role">Software Engineer</small></span>
+          <svg class="zn-sig" id="znP2Sig" viewBox="0 0 240 80" aria-hidden="true" focusable="false"><use class="zn-ink" id="znP2SigUse" href="#zn-sig-2"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="zn-all4" id="znAll4" aria-label="Tim inti 4 kreator KontribusiQ" hidden>
+      <div class="zn-all4-mega" aria-hidden="true"><span>TIM INTI</span></div>
+      <div class="zn-ready-stamp" id="znSquadStamp" aria-hidden="true"><span>4 KREATOR</span></div>
+      <p class="zn-sq-quote" id="znSquadQuote" aria-live="polite"></p>
+      <div class="zn-all4-grid">
+        <button class="zn-sq-card" type="button" data-zn="0" aria-label="Pilih Naila Fauziah Hasanah ke panggung duo">
+          <div class="zn-sq-pic"><img src="img/team/anggota-01.png" width="600" height="900" alt="Potret Naila Fauziah Hasanah" loading="lazy" decoding="async"></div>
+          <div class="zn-sq-foot"><strong>Naila</strong><small>Project Lead</small><svg class="zn-sig" viewBox="0 0 240 80" aria-hidden="true" focusable="false"><use class="zn-ink" href="#zn-sig-1"/></svg></div>
+        </button>
+        <button class="zn-sq-card" type="button" data-zn="1" aria-label="Pilih Ahmad Ridho Ramadhan ke panggung duo">
+          <div class="zn-sq-pic"><img src="img/team/anggota-02.png" width="600" height="900" alt="Potret Ahmad Ridho Ramadhan" loading="lazy" decoding="async"></div>
+          <div class="zn-sq-foot"><strong>Ridho</strong><small>Software Engineer</small><svg class="zn-sig" viewBox="0 0 240 80" aria-hidden="true" focusable="false"><use class="zn-ink" href="#zn-sig-2"/></svg></div>
+        </button>
+        <button class="zn-sq-card" type="button" data-zn="2" aria-label="Pilih Sabil Ahmad ke panggung duo">
+          <div class="zn-sq-pic"><img src="img/team/anggota-03.png" width="600" height="900" alt="Potret Sabil Ahmad" loading="lazy" decoding="async"></div>
+          <div class="zn-sq-foot"><strong>Sabil</strong><small>Visual Designer</small><svg class="zn-sig" viewBox="0 0 240 80" aria-hidden="true" focusable="false"><use class="zn-ink" href="#zn-sig-3"/></svg></div>
+        </button>
+        <button class="zn-sq-card" type="button" data-zn="3" aria-label="Pilih Muhammad Raihan Suryadani ke panggung duo">
+          <div class="zn-sq-pic"><img src="img/team/anggota-04.png" width="600" height="900" alt="Potret Muhammad Raihan Suryadani" loading="lazy" decoding="async"></div>
+          <div class="zn-sq-foot"><strong>Raihan</strong><small>Interaction Designer</small><svg class="zn-sig" viewBox="0 0 240 80" aria-hidden="true" focusable="false"><use class="zn-ink" href="#zn-sig-4"/></svg></div>
+        </button>
+      </div>
+    </div>
+
+    <div class="zn-roster" id="znRoster" role="group" aria-label="Pilih pasangan anggota tim pengembang">
+      <button class="zn-slot is-p1" type="button" data-zn="0" aria-pressed="true" aria-label="Pilih Naila Fauziah Hasanah, Product &amp; Project Lead">
+        <span class="zn-slot-tag" aria-hidden="true">LEAD</span>
+        <span class="zn-slot-in"><span class="zn-slot-pic"><img src="img/team/anggota-01.png" width="600" height="900" alt="" loading="lazy" decoding="async"></span><span class="zn-slot-meta"><strong>Naila</strong><small>Project Lead</small></span></span>
+      </button>
+      <button class="zn-slot is-p2" type="button" data-zn="1" aria-pressed="true" aria-label="Pilih Ahmad Ridho Ramadhan, Software Engineer">
+        <span class="zn-slot-tag" aria-hidden="true">DEV</span>
+        <span class="zn-slot-in"><span class="zn-slot-pic"><img src="img/team/anggota-02.png" width="600" height="900" alt="" loading="lazy" decoding="async"></span><span class="zn-slot-meta"><strong>Ridho</strong><small>Software Engineer</small></span></span>
+      </button>
+      <button class="zn-slot" type="button" data-zn="2" aria-pressed="false" aria-label="Pilih Sabil Ahmad, UI/UX &amp; Visual Designer">
+        <span class="zn-slot-tag" aria-hidden="true"></span>
+        <span class="zn-slot-in"><span class="zn-slot-pic"><img src="img/team/anggota-03.png" width="600" height="900" alt="" loading="lazy" decoding="async"></span><span class="zn-slot-meta"><strong>Sabil</strong><small>Visual Designer</small></span></span>
+      </button>
+      <button class="zn-slot" type="button" data-zn="3" aria-pressed="false" aria-label="Pilih Muhammad Raihan Suryadani, UI/UX &amp; Interaction Designer">
+        <span class="zn-slot-tag" aria-hidden="true"></span>
+        <span class="zn-slot-in"><span class="zn-slot-pic"><img src="img/team/anggota-04.png" width="600" height="900" alt="" loading="lazy" decoding="async"></span><span class="zn-slot-meta"><strong>Raihan</strong><small>Interaction Designer</small></span></span>
+      </button>
+    </div>
+  </div>
+  </div></div>
+</section>
+
 <section class="cta"><div class="w"><h2>Setiap kontribusi layak terlihat.</h2><p>Bangun proses kerja kelompok yang transparan sekaligus jaga tugas individu tetap rapi dalam satu ruang kerja.</p><div class="acts"><a class="bt p" href="daftar.html">Buat akun</a><a class="bt" href="demo.html">Coba demo</a><a class="bt" href="masuk.html">Masuk</a></div></div></section>
 </main>
 <footer><div class="w"><span>© <span id="yr">2026</span> KontribusiQ. Ruang kerja akademik untuk proyek kelompok &amp; tugas individu.</span><span>Mendukung PWA · Dibuat untuk kolaborasi akademik.</span></div></footer>
@@ -113,6 +238,8 @@
   </div>
 </div>
 <script src="seo-schema.js" defer></script>
+<script src="vendor/gsap.min.js" defer></script>
+<script src="vendor/Flip.min.js" defer></script>
 <script src="editorial.js" defer></script>
 </body>
 </html>
