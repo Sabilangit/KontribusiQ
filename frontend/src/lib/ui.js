@@ -105,29 +105,47 @@ import { registerRuntimeApi } from "./runtime-api.js";
   window.addEventListener("online", sinkronOffline);
 
   // ---------- Unsaved Changes Guard (mencegah isian form hilang tak sengaja) ----------
-  const dirtyForms = new WeakSet();
-  let adaDirtyForm = false;
+  const dirtyForms = new Set();
+  function clearClosedOrDetachedDirtyForms() {
+    for (const form of dirtyForms) {
+      if (!form || !form.isConnected) {
+        dirtyForms.delete(form);
+        continue;
+      }
+      const dlg = typeof form.closest === "function" ? form.closest("dialog") : null;
+      if (dlg && !dlg.open) {
+        dirtyForms.delete(form);
+      }
+    }
+  }
+  function hasDirtyForm() {
+    clearClosedOrDetachedDirtyForms();
+    return dirtyForms.size > 0;
+  }
   document.addEventListener("input", (event) => {
     const form = event.target && event.target.closest ? event.target.closest("form") : null;
     if (!form || form.id === "authForm") return;
     if (event.target.type === "search") return;
     dirtyForms.add(form);
-    adaDirtyForm = true;
   });
   document.addEventListener("submit", (event) => {
     if (event.target && dirtyForms.has(event.target)) {
       dirtyForms.delete(event.target);
-      adaDirtyForm = false;
     }
   });
   document.addEventListener("reset", (event) => {
     if (event.target && dirtyForms.has(event.target)) {
       dirtyForms.delete(event.target);
-      adaDirtyForm = false;
     }
   });
+  document.addEventListener("close", (event) => {
+    const target = event.target;
+    if (target && target.tagName === "DIALOG" && typeof target.querySelectorAll === "function") {
+      target.querySelectorAll("form").forEach((f) => dirtyForms.delete(f));
+    }
+  }, true);
   window.addEventListener("beforeunload", (event) => {
-    if (!adaDirtyForm) return;
+    if (!hasDirtyForm()) return;
     event.preventDefault();
     event.returnValue = "";
   });
@@ -269,11 +287,14 @@ import { registerRuntimeApi } from "./runtime-api.js";
       p.className = "field-error";
       p.id = id;
       p.append(ikon("alert-circle"), document.createTextNode(pesan));
-      input.closest(".field").append(p);
-      input.setAttribute("aria-invalid", "true");
-      input.setAttribute("aria-describedby", [petunjukAwal(input), id].filter(Boolean).join(" "));
+      const field = input.closest && input.closest(".field");
+      if (field) field.append(p);
+      if (typeof input.setAttribute === "function") {
+        input.setAttribute("aria-invalid", "true");
+        input.setAttribute("aria-describedby", [petunjukAwal(input), id].filter(Boolean).join(" "));
+      }
       picuAnimasi(input, "is-shake", 320);
-      if (!pertama) pertama = input;
+      if (!pertama && typeof input.focus === "function") pertama = input;
     }
     if (fokus && pertama) pertama.focus();
   }
@@ -516,6 +537,7 @@ import { registerRuntimeApi } from "./runtime-api.js";
     selebrasi,
     canInstall,
     installApp,
+    hasDirtyForm,
   };
   registerRuntimeApi("UI", ui);
 })();

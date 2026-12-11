@@ -42,7 +42,7 @@ export const PERAN_DATA = {
         {
           tourUrl: "/proyek?guide=mhs-gabung",
           judul: "Gabung Proyek via Kode Undangan",
-          isi: "Tidak perlu menunggu ketua menambahkan emailmu satu per satu — kamu bisa langsung masuk kelompok dengan kode 6 karakter.",
+          isi: "Tidak perlu menunggu ketua menambahkan emailmu satu per satu, kamu bisa langsung masuk kelompok dengan kode 6 karakter.",
           poin: [
             "Klik tombol Gabung via kode di Dashboard atau halaman Proyek Saya lalu masukkan 6 karakter kode dari ketua.",
             "Jika ketua membagikan tautan undangan, cukup klik tautan tersebut dan kotak gabung akan terisi otomatis.",
@@ -52,7 +52,7 @@ export const PERAN_DATA = {
         {
           tourUrl: "/proyek?guide=mhs-progres",
           judul: "Kirim Progres, Bukti & Diskusi per Tugas",
-          isi: "Di dalam halaman detail proyek (tab Tugas — tersedia tampilan Tabel & Kanban), klik Detail pada tugasmu untuk memperbarui progres dan berdiskusi.",
+          isi: "Di dalam halaman detail proyek (tab Tugas, tersedia tampilan Tabel & Kanban), klik Detail pada tugasmu untuk memperbarui progres dan berdiskusi.",
           poin: [
             "Isi persentase 0–100% dan tulis catatan pekerjaan yang jelas.",
             "Lampirkan tautan hasil kerja (GitHub/Google Docs/Figma) atau screenshot PNG/JPG/WEBP maks. 2 MB.",
@@ -129,7 +129,7 @@ export const PERAN_DATA = {
           judul: "Bagi Tugas Berbobot, Kanban & Diskusi Tim",
           isi: "Di tab Tugas (mendukung mode Tabel & Kanban), klik Tambah tugas untuk membagi pekerjaan secara terukur.",
           poin: [
-            "Atur bobot tugas (1–10) sesuai tingkat kesulitan — bobot besar berpengaruh lebih tinggi ke komponen 40% Tugas.",
+            "Atur bobot tugas (1–10) sesuai tingkat kesulitan, karena bobot besar berpengaruh lebih tinggi ke komponen 40% Tugas.",
             "Tetapkan PIC dan deadline yang realistis; gunakan kolom Diskusi Tugas untuk memberi arahan langsung di bawah setiap tugas.",
             "PIC masih bisa diubah selama progres belum dikirim; setelah ada progres, PIC terkunci demi menjaga akurasi riwayat.",
           ],
@@ -273,7 +273,7 @@ export const PERAN_DATA = {
           judul: "Tinjau Ringkasan Hak Akses",
           isi: "Buka menu Kelola Hak Akses untuk meninjau matriks kewenangan masing-masing peran (Mahasiswa, Ketua, Dosen, Admin).",
           poin: [
-            "Pastikan pemisahan peran tetap terjaga — dosen dan admin bersifat pemantauan/administrasi, bukan pengubah tugas mahasiswa.",
+            "Pastikan pemisahan peran tetap terjaga: dosen dan admin bersifat pemantauan/administrasi, bukan pengubah tugas mahasiswa.",
           ],
           tip: "Tip: Gunakan Ctrl+K untuk berpindah cepat antar halaman administrasi.",
         },

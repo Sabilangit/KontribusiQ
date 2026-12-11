@@ -14,10 +14,12 @@ WORKDIR /app
 COPY --chown=node:node package*.json ./
 COPY --chown=node:node frontend/package.json frontend/package.json
 RUN npm ci --omit=dev --ignore-scripts
-COPY --chown=node:node backend backend
-COPY --chown=node:node server.js firestore.rules ./
+COPY --chown=node:node lib lib
+COPY --chown=node:node routes routes
+COPY --chown=node:node server.js ./
 COPY --chown=node:node --from=frontend /app/frontend/dist frontend/dist
 
 ENV NODE_ENV=production
+EXPOSE 3000
 USER node
-CMD ["npm", "start"]
+CMD ["node", "server.js"]

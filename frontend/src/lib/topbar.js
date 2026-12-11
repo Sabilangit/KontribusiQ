@@ -65,6 +65,8 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
         ],
       },
       { kunci: "mata-kuliah", teks: "Kelola Mata Kuliah", href: "/mata-kuliah.html", ikon: "book-open" },
+      { kunci: "proyek", teks: "Daftar Proyek", href: "/daftar-proyek.html", ikon: "folder-kanban" },
+      { kunci: "laporan", teks: "Laporan Kontribusi", href: "/laporan.html", ikon: "file-chart" },
       { kunci: "hak-akses", teks: "Kelola Hak Akses", href: "/hak-akses.html", ikon: "shield" },
     ],
   };
@@ -92,10 +94,21 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
 
   function notifKey(n) {
     if (!n || typeof n !== "object") return "";
+    if (n.event_id) return `ev:${n.event_id}`;
     if (n.sumber === "tugas_individu") {
       return `ind:${n.individual_task_id || ""}:${n.jenis || ""}`;
     }
     return `proj:${n.project_id || ""}:task:${n.task_id || ""}:${n.jenis || ""}`;
+  }
+
+  function sinkronNotifDibacaServer(userId, serverKeys) {
+    if (!userId || !Array.isArray(serverKeys)) return;
+    try {
+      const merged = new Set(serverKeys.filter((x) => typeof x === "string"));
+      localStorage.setItem(NOTIF_READ_PREFIX + userId, JSON.stringify([...merged]));
+    } catch {
+      // Abaikan bila localStorage tidak tersedia.
+    }
   }
 
   function bacaNotifDibaca(userId) {
@@ -226,15 +239,24 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
     return e;
   }
 
+  function isSafeInternalPath(raw) {
+    if (typeof raw !== "string" || !raw.startsWith("/") || /^\/[\/\\]/.test(raw)) return false;
+    try {
+      return new URL(raw, location.origin).origin === location.origin;
+    } catch {
+      return false;
+    }
+  }
+
   function inisial(nama) {
-    const b = nama.trim().split(/\s+/).filter(Boolean);
+    const b = String(nama || "").trim().split(/\s+/).filter(Boolean);
     return ((b[0] || "?").charAt(0) + (b[1] || "").charAt(0)).toUpperCase();
   }
 
   function isiAvatar(elemen, nama, avatarUrl) {
     if (!elemen) return;
     elemen.replaceChildren();
-    if (typeof avatarUrl === "string" && avatarUrl.startsWith("/") && !avatarUrl.startsWith("//")) {
+    if (isSafeInternalPath(avatarUrl)) {
       const img = h("img", { class: "avatar-img", src: avatarUrl, alt: "" });
       img.addEventListener("error", () => {
         elemen.replaceChildren(document.createTextNode(inisial(nama)));
@@ -269,6 +291,9 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
         }
         if (!res.ok) throw new Error(data.error || "Dashboard gagal dimuat.");
         if (activeUserId) {
+          if (Array.isArray(data.notifikasi_dibaca)) {
+            sinkronNotifDibacaServer(activeUserId, data.notifikasi_dibaca);
+          }
           tulisStore(DASH_KEY, { userId: activeUserId, data, ts: Date.now() });
         }
         const shell = bacaStore(SHELL_KEY);
@@ -276,6 +301,9 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
           simpanShellCache(shell.user, shell.peranNavigasi, hitungBelumDibaca(data.notifikasi, activeUserId));
         }
         return data;
+      }).catch((err) => {
+        cacheDash = null;
+        throw err;
       });
     }
     return cacheDash;
@@ -659,9 +687,15 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
       tombolCollapse.setAttribute("aria-expanded", String(!ringkas));
       tombolCollapse.setAttribute("aria-label", ringkas ? "Perlebar sidebar" : "Perkecil sidebar");
       tombolCollapse.title = ringkas ? "Perlebar sidebar" : "Perkecil sidebar";
-      localStorage.setItem("kontribusiq-sidebar-collapsed", String(ringkas));
+      try {
+        localStorage.setItem("kontribusiq-sidebar-collapsed", String(ringkas));
+      } catch {}
     }
-    aturCollapse(localStorage.getItem("kontribusiq-sidebar-collapsed") === "true");
+    let initialCollapsed = false;
+    try {
+      initialCollapsed = localStorage.getItem("kontribusiq-sidebar-collapsed") === "true";
+    } catch {}
+    aturCollapse(initialCollapsed);
     tombolCollapse.addEventListener("click", () => {
       aturCollapse(!document.body.classList.contains("sidebar-collapsed"));
     });
@@ -817,20 +851,29 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
       hasilCari.replaceChildren(h("p", { class: "app-search-empty" }, "Mencari..."));
       try {
         const data = await fetch(`/api/search?q=${encodeURIComponent(q)}`).then(async (res) => {
+          if (res.status === 401) {
+            hapusCacheSesi();
+            location.href = "/masuk.html?lanjut=1";
+            return null;
+          }
           const body = await res.json().catch(() => ({}));
+          if (res.status === 403 && body.error === "Akun ini tidak aktif.") {
+            hapusCacheSesi();
+            location.href = "/masuk.html?nonaktif=1";
+            return null;
+          }
           if (!res.ok) throw new Error(body.error || "Pencarian gagal.");
           return body;
         });
-        if (idReq !== reqCari || inputCari.value.trim().length < 2) return;
+        if (!data || idReq !== reqCari || inputCari.value.trim().length < 2) return;
+        const results = Array.isArray(data.results) ? data.results : [];
         hasilCari.hidden = false;
-        if (!data.results.length) {
+        if (!results.length) {
           hasilCari.replaceChildren(h("p", { class: "app-search-empty" }, data.notice || "Tidak ada hasil."));
           return;
         }
-        const nodes = data.results.map((item) => {
-          const safeHref = typeof item.href === "string" && item.href.startsWith("/") && !item.href.startsWith("//")
-            ? item.href
-            : "#";
+        const nodes = results.map((item) => {
+          const safeHref = isSafeInternalPath(item.href) ? item.href : "#";
           return h("a", { class: "app-search-result", href: safeHref },
             h("span", { class: "app-search-type" }, item.type),
             h("strong", {}, item.label),
@@ -977,12 +1020,16 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
     const cmdInput = h("input", {
       class: "cmd-input",
       type: "search",
+      role: "combobox",
+      "aria-expanded": "true",
+      "aria-controls": "cmdPaletteList",
+      "aria-autocomplete": "list",
       placeholder: "Ketik halaman, aksi, proyek, atau tugas...",
       autocomplete: "off",
       spellcheck: "false",
       "aria-label": "Cari halaman atau perintah",
     });
-    const cmdList = h("div", { class: "cmd-list", role: "listbox", "aria-label": "Hasil perintah" });
+    const cmdList = h("div", { id: "cmdPaletteList", class: "cmd-list", role: "listbox", "aria-label": "Hasil perintah" });
     const cmdDialog = h("dialog", { class: "cmd-dialog", "aria-label": "Command Palette" },
       h("div", { class: "cmd-head" },
         UI.ikon("search"),
@@ -1045,8 +1092,8 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
     itemStatis.push(
       {
         grup: "Aksi cepat",
-        label: "Ganti tema gelap / terang",
-        detail: "Ubah tampilan Editorial Light ↔ Editorial Night",
+        label: "Ganti tema tampilan",
+        detail: "Putar tema: Terang, Warm Paper, atau Gelap",
         ikon: "moon",
         aksi: () => {
           if (typeof UI.toggleTheme === "function") UI.toggleTheme();
@@ -1093,9 +1140,28 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
     let cmdIdx = 0;
     let cmdTimer = null;
     let cmdReq = 0;
+    let cmdLastFocus = null;
+    let cmdNavigating = false;
+
+    function syncCmdActive(scroll = false) {
+      const items = cmdList.querySelectorAll(".cmd-item");
+      items.forEach((elItem, i) => {
+        const aktif = i === cmdIdx;
+        elItem.classList.toggle("is-active", aktif);
+        elItem.setAttribute("aria-selected", String(aktif));
+      });
+      const aktifBtn = items[cmdIdx];
+      if (aktifBtn && aktifBtn.id) {
+        cmdInput.setAttribute("aria-activedescendant", aktifBtn.id);
+        if (scroll) aktifBtn.scrollIntoView({ block: "nearest" });
+      } else {
+        cmdInput.removeAttribute("aria-activedescendant");
+      }
+    }
 
     function jalankanCmd(item) {
       if (!item) return;
+      cmdNavigating = Boolean(item.href);
       cmdDialog.close();
       if (typeof item.aksi === "function") {
         item.aksi();
@@ -1116,6 +1182,7 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
       cmdList.replaceChildren();
 
       if (!cmdItems.length) {
+        cmdInput.removeAttribute("aria-activedescendant");
         cmdList.append(h("p", { class: "cmd-empty" }, sedangCari ? "Mencari di KontribusiQ..." : "Tidak ada perintah atau hasil yang cocok."));
         return;
       }
@@ -1127,6 +1194,7 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
           cmdList.append(h("div", { class: "cmd-group" }, item.grup));
         }
         const btn = h("button", {
+          id: "cmd-opt-" + idx,
           type: "button",
           class: "cmd-item" + (idx === cmdIdx ? " is-active" : ""),
           role: "option",
@@ -1138,10 +1206,7 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
             h("small", {}, item.detail)));
         btn.addEventListener("mouseenter", () => {
           cmdIdx = idx;
-          cmdList.querySelectorAll(".cmd-item").forEach((elItem, i) => {
-            elItem.classList.toggle("is-active", i === cmdIdx);
-            elItem.setAttribute("aria-selected", String(i === cmdIdx));
-          });
+          syncCmdActive(false);
         });
         btn.addEventListener("click", () => jalankanCmd(item));
         cmdList.append(btn);
@@ -1149,10 +1214,13 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
       if (sedangCari) {
         cmdList.append(h("p", { class: "cmd-empty" }, "Mencari proyek & tugas..."));
       }
+      syncCmdActive(false);
     }
 
     function bukaCmd() {
       if (!cmdDialog.isConnected) document.body.append(cmdDialog);
+      cmdLastFocus = document.activeElement;
+      cmdNavigating = false;
       tutupCari();
       cmdInput.value = "";
       cmdIdx = 0;
@@ -1177,11 +1245,24 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
       cmdTimer = setTimeout(async () => {
         try {
           const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
-          if (!res.ok || id !== cmdReq) return;
+          if (res.status === 401) {
+            hapusCacheSesi();
+            location.href = "/masuk.html?lanjut=1";
+            return;
+          }
           const data = await res.json().catch(() => ({ results: [] }));
+          if (res.status === 403 && data.error === "Akun ini tidak aktif.") {
+            hapusCacheSesi();
+            location.href = "/masuk.html?nonaktif=1";
+            return;
+          }
           if (id !== cmdReq) return;
-          const mapped = (data.results || [])
-            .filter((r) => typeof r.href === "string" && r.href.startsWith("/") && !r.href.startsWith("//"))
+          if (!res.ok) {
+            gambarCmd([], false);
+            return;
+          }
+          const mapped = (Array.isArray(data.results) ? data.results : [])
+            .filter((r) => isSafeInternalPath(r && r.href))
             .slice(0, 8)
             .map((r) => ({
               grup: "Hasil pencarian",
@@ -1202,15 +1283,19 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
       if (event.key === "ArrowDown") {
         event.preventDefault();
         cmdIdx = (cmdIdx + 1) % cmdItems.length;
-        gambarCmd(cmdItems.filter((x) => x.grup === "Hasil pencarian"), false);
-        const aktifBtn = cmdList.querySelector(".cmd-item.is-active");
-        if (aktifBtn) aktifBtn.scrollIntoView({ block: "nearest" });
+        syncCmdActive(true);
       } else if (event.key === "ArrowUp") {
         event.preventDefault();
         cmdIdx = (cmdIdx - 1 + cmdItems.length) % cmdItems.length;
-        gambarCmd(cmdItems.filter((x) => x.grup === "Hasil pencarian"), false);
-        const aktifBtn = cmdList.querySelector(".cmd-item.is-active");
-        if (aktifBtn) aktifBtn.scrollIntoView({ block: "nearest" });
+        syncCmdActive(true);
+      } else if (event.key === "Home") {
+        event.preventDefault();
+        cmdIdx = 0;
+        syncCmdActive(true);
+      } else if (event.key === "End") {
+        event.preventDefault();
+        cmdIdx = cmdItems.length - 1;
+        syncCmdActive(true);
       } else if (event.key === "Enter") {
         event.preventDefault();
         jalankanCmd(cmdItems[cmdIdx]);
@@ -1220,12 +1305,28 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
     cmdDialog.addEventListener("click", (event) => {
       if (event.target === cmdDialog) cmdDialog.close();
     });
+    cmdDialog.addEventListener("close", () => {
+      if (!cmdNavigating && cmdLastFocus && cmdLastFocus.isConnected && typeof cmdLastFocus.focus === "function") {
+        cmdLastFocus.focus({ preventScroll: true });
+      }
+      cmdLastFocus = null;
+      cmdNavigating = false;
+    });
     tombolCmd.addEventListener("click", bukaCmd);
     document.addEventListener("keydown", (event) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         if (cmdDialog.open) cmdDialog.close();
         else bukaCmd();
+        return;
+      }
+      if (!event.ctrlKey && !event.metaKey && !event.altKey && event.key === "/") {
+        const tg = event.target;
+        const isEditable = tg && (tg.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName || ""));
+        if (!isEditable && !document.querySelector("dialog[open]")) {
+          event.preventDefault();
+          bukaCmd();
+        }
       }
     });
 
@@ -1412,11 +1513,18 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
 
     async function keluar(tombol) {
       UI.sibuk(tombol, true);
-      hapusCacheSesi();
       try {
-        await fetch("/api/logout", { method: "POST", headers: { "X-Requested-With": "fetch" } });
-      } finally {
+        const res = await fetch("/api/logout", { method: "POST", headers: { "X-Requested-With": "fetch" } });
+        if (!res.ok && res.status !== 401) {
+          throw new Error("Gagal keluar dari sesi. Coba lagi.");
+        }
+        hapusCacheSesi();
         location.href = "/";
+      } catch (err) {
+        UI.sibuk(tombol, false);
+        if (window.UI && typeof UI.toast === "function") {
+          UI.toast((err && err.message) || "Gagal keluar dari sesi.", "error");
+        }
       }
     }
     keluarMenu.addEventListener("click", () => keluar(keluarMenu));
@@ -1524,9 +1632,21 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
   }
 
   function navigasiDenganWipe(href, labelTeks) {
+    let target = typeof href === "string" ? href : "";
+    if (/^https?:\/\//i.test(target)) {
+      try {
+        const parsed = new URL(target);
+        if (parsed.origin !== location.origin) return;
+        target = parsed.pathname + parsed.search + parsed.hash;
+      } catch {
+        return;
+      }
+    }
+    if (!isSafeInternalPath(target)) return;
     const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced || wipeNavigating) {
-      location.href = href;
+    const hasDirty = window.UI && typeof UI.hasDirtyForm === "function" && UI.hasDirtyForm();
+    if (reduced || wipeNavigating || hasDirty) {
+      location.href = target;
       return;
     }
     wipeNavigating = true;
@@ -1541,8 +1661,15 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
     elWipe.setAttribute("data-phase", "in");
 
     setTimeout(() => {
-      location.href = href;
+      location.href = target;
     }, 150);
+    // Pemulihan otomatis bila navigasi dibatalkan user (mis. dialog beforeunload).
+    setTimeout(() => {
+      if (wipeNavigating) {
+        try { sessionStorage.removeItem(WIPE_KEY); } catch {}
+        resetWipe();
+      }
+    }, 1500);
   }
 
   function pasangWipeNavigasi() {
@@ -1587,7 +1714,7 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
 
       event.preventDefault();
       const rawLabel = (link.getAttribute("title") || link.textContent || "").replace(/\s+/g, " ").trim();
-      navigasiDenganWipe(tujuan.href, rawLabel);
+      navigasiDenganWipe(tujuan.pathname + tujuan.search + tujuan.hash, rawLabel);
     });
   }
 
@@ -1620,9 +1747,14 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
       setPengingat(notifCount);
     }
     if (peranNavigasi === "mahasiswa" || peranNavigasi === "ketua" || user.role === "dosen") {
-      dashboard().then((d) => setPengingat(hitungBelumDibaca(d.notifikasi, user.id))).catch((error) => {
-        console.error("Pengingat gagal dimuat.", error);
-      });
+      const dashCached = dashboardCache();
+      if (dashCached && Array.isArray(dashCached.notifikasi)) {
+        setPengingat(hitungBelumDibaca(dashCached.notifikasi, user.id));
+      } else {
+        dashboard().then((d) => setPengingat(hitungBelumDibaca(d.notifikasi, user.id))).catch((error) => {
+          console.error("Pengingat gagal dimuat.", error);
+        });
+      }
     }
   }
 
@@ -1640,6 +1772,7 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
 
   async function pasang({ aktif, konteks } = {}) {
     const wadah = document.getElementById("topbar");
+    if (!wadah) return null;
     const cached = bacaShellCache();
 
     // Render instan dari sessionStorage (0 ms), lalu validasi sesi di latar belakang.
@@ -1657,11 +1790,15 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
             location.reload();
             return;
           }
-          if (fresh.nama !== user.nama || fresh.avatar_url !== user.avatar_url) {
-            const nameEl = document.querySelector(".side-user strong");
+          if (fresh.nama !== user.nama || fresh.email !== user.email || fresh.avatar_url !== user.avatar_url) {
+            const nameEl = document.querySelector(".user-name");
+            const sideStrong = document.querySelector(".side-user strong");
             const menuStrong = document.querySelector(".menu-info strong");
+            const menuEmail = document.querySelector(".menu-info span");
             if (nameEl) nameEl.textContent = fresh.nama;
+            if (sideStrong) sideStrong.textContent = fresh.nama;
             if (menuStrong) menuStrong.textContent = fresh.nama;
+            if (menuEmail && fresh.email) menuEmail.textContent = fresh.email;
             setAvatar(fresh.avatar_url, fresh.nama);
           }
         })

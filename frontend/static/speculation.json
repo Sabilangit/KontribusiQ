@@ -2,11 +2,10 @@
   "prerender": [
     {
       "where": {
-        "and": [
-          { "href_matches": "/*.html*" },
-          { "not": { "href_matches": "/masuk.html*" } },
-          { "not": { "href_matches": "/daftar.html*" } },
-          { "not": { "href_matches": "/api/*" } }
+        "or": [
+          { "href_matches": "/" },
+          { "href_matches": "/index.html" },
+          { "href_matches": "/demo.html" }
         ]
       },
       "eagerness": "moderate"
@@ -16,8 +15,19 @@
     {
       "where": {
         "and": [
-          { "href_matches": "/*.html*" },
-          { "not": { "href_matches": "/api/*" } }
+          { "href_matches": "/*.html" },
+          { "not": { "href_matches": "/api/*" } },
+          { "not": { "href_matches": "/admin.html*" } },
+          { "not": { "href_matches": "/mata-kuliah.html*" } },
+          { "not": { "href_matches": "/hak-akses.html*" } },
+          { "not": { "href_matches": "/notifikasi.html*" } },
+          { "not": { "href_matches": "/profil.html*" } },
+          { "not": { "href_matches": "/masuk.html*" } },
+          { "not": { "href_matches": "/daftar.html*" } },
+          { "not": { "href_matches": "/lupa-password.html*" } },
+          { "not": { "href_matches": "/reset-password.html*" } },
+          { "not": { "href_matches": "/offline.html*" } },
+          { "not": { "href_matches": "/404.html*" } }
         ]
       },
       "eagerness": "conservative"

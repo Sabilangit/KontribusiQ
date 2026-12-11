@@ -210,7 +210,7 @@
       </details>
       <details>
         <summary>Apakah KontribusiQ bisa dipasang di HP seperti aplikasi (PWA)?</summary>
-        <p>Bisa. KontribusiQ mendukung <strong>PWA (Progressive Web App)</strong> — gunakan tombol <strong>Pasang Aplikasi</strong> di menu akun bila muncul, atau pilih <em>Tambahkan ke Layar Utama / Add to Home Screen</em> dari browser HP agar mudah dibuka kapan saja.</p>
+        <p>Bisa. KontribusiQ mendukung <strong>PWA (Progressive Web App)</strong>: gunakan tombol <strong>Pasang Aplikasi</strong> di menu akun bila muncul, atau pilih <em>Tambahkan ke Layar Utama / Add to Home Screen</em> dari browser HP agar mudah dibuka kapan saja.</p>
       </details>
       <details>
         <summary>Bagaimana cara mengulang Tur Singkat interaktif?</summary>

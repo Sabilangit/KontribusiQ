@@ -6,13 +6,19 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   frontend:
     name: Frontend (lint + build)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
@@ -39,9 +45,12 @@ jobs:
   backend:
     name: Backend + static tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
@@ -52,10 +61,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Run static HTML/CSS/JS integrity checks
+        run: npm run check:static
+
       # `npm test` menjalankan `npm run build` lebih dulu (pretest): sebagian tes membaca frontend/dist.
       - name: Run automated test suite
         env:
           FIREBASE_PROJECT_ID: ci-test-project
-          SESSION_SECRET: ci-test-session-secret-minimum-32-chars
+          SESSION_SECRET: ci-test-secret
           RATE_LIMIT_STORE: memory
         run: npm test

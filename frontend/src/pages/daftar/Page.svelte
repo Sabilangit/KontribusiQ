@@ -14,8 +14,8 @@
         <p class="auth-headline">Setiap kontribusi tercatat. Setiap anggota terlihat.</p>
         <div class="auth-preview" aria-hidden="true">
           <div class="auth-preview-head">
-            <span class="auth-preview-title">Kelompok 04 · RPL</span>
-            <span class="auth-preview-pill">Tercatat</span>
+            <span class="auth-preview-title">Contoh Proyek (RPL)</span>
+            <span class="auth-preview-pill">Contoh</span>
           </div>
           <div class="auth-preview-rows">
             <div class="auth-preview-row">

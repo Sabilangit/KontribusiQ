@@ -229,6 +229,7 @@
 
   --primary: #4f81ff;
   --primary-hover: #6b97ff;
+  --on-primary: #06132b;
   --primary-soft: #1a2d57;
   --primary-soft-2: #243e75;
   --primary-on-dark: #85abff;
@@ -258,7 +259,7 @@
 [data-theme="dark"] .brand-mark,
 [data-theme="dark"] .profile-avatar {
   background: var(--primary);
-  color: #ffffff;
+  color: var(--on-primary);
 }
 [data-theme="dark"] .btn-danger {
   background: #dc2626;
@@ -323,6 +324,9 @@ p { margin: 0 0 var(--s-4); }
 
 button { font: inherit; touch-action: manipulation; }
 a { touch-action: manipulation; }
+a, button, summary, label, [role="tab"], [role="button"] {
+  -webkit-tap-highlight-color: transparent;
+}
 
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .on-dark :focus-visible { outline-color: #ffffff; }
@@ -387,15 +391,17 @@ a { touch-action: manipulation; }
   background: var(--primary); color: var(--on-primary, #ffffff);
   box-shadow: 0 1px 2px rgb(12 21 38 / 0.12);
 }
-.btn-primary:hover { background: var(--primary-hover); color: var(--on-primary, #ffffff); }
 .btn-secondary { background: var(--surface); color: var(--text); border-color: var(--border-control); }
-.btn-secondary:hover { background: var(--surface-sunken); border-color: var(--text-2); color: var(--text); }
 .btn-quiet { background: transparent; color: var(--primary); }
-.btn-quiet:hover { background: var(--primary-soft); color: var(--primary-hover); }
 .btn-danger { background: var(--error); color: #ffffff; }
-.btn-danger:hover { background: var(--error-hover); color: #ffffff; }
 .btn-quiet.btn-danger { background: transparent; color: var(--error); }
-.btn-quiet.btn-danger:hover { background: var(--error-bg); color: var(--error); }
+@media (hover: hover) {
+  .btn-primary:hover { background: var(--primary-hover); color: var(--on-primary, #ffffff); }
+  .btn-secondary:hover { background: var(--surface-sunken); border-color: var(--text-2); color: var(--text); }
+  .btn-quiet:hover { background: var(--primary-soft); color: var(--primary-hover); }
+  .btn-danger:hover { background: var(--error-hover); color: #ffffff; }
+  .btn-quiet.btn-danger:hover { background: var(--error-bg); color: var(--error); }
+}
 .btn-sm { min-height: var(--h-control-sm); padding: 0 var(--s-3); }
 @media (max-width: 767px), (pointer: coarse) {
   .btn-sm { min-height: var(--h-control); }

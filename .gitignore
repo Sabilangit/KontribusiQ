@@ -7,6 +7,11 @@ data/*.db-shm
 data/*.db-wal
 data/uploads/
 service-account*.json
+*-firebase-adminsdk-*.json
+firebase-adminsdk*.json
+*.pem
+*.key
+.vercel/
 firestore-debug.log
 .agents/
 .github/prompts/
