@@ -17,4 +17,4 @@ Disallow: /lupa-password.html
 Disallow: /reset-password.html
 Disallow: /offline.html
 
-Sitemap: https://kontribusi-q.vercel.app/sitemap.xml
+Sitemap: https://kontribusiq.web.id/sitemap.xml

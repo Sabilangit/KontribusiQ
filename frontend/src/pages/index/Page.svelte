@@ -38,7 +38,7 @@
   const origin =
     typeof location !== "undefined" && /^https?:$/i.test(location.protocol) && location.hostname !== "localhost"
       ? location.origin
-      : "https://kontribusi-q.vercel.app";
+      : "https://kontribusiq.web.id";
   const graph = [
     {
       "@type": "SoftwareApplication",
