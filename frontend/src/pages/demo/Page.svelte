@@ -22,6 +22,7 @@
     formatTanggal,
     inisial,
     buildCsv,
+    avatarTone,
   } from "./demo-utils.js";
 
   const namaAnggota = (id) => DEMO_MEMBERS.find((m) => m.id === id)?.nama || "?";
@@ -43,7 +44,7 @@
   let inputJudul = $state(null);
 
   // Tema tampilan.
-  let theme = $state(UI.getTheme());
+  let theme = $state(typeof UI === "undefined" ? "light" : UI.getTheme());
 
   onMount(() => {
     const sinkronTema = () => {
@@ -274,7 +275,7 @@
           <article class="demo-score-card{a.penilaian.perlu_diperiksa ? ' is-warn' : ''}">
             <div class="demo-score-top">
               <div class="demo-person">
-                <span class="avatar {UI.avatarTone(a.nama)}" aria-hidden="true">{inisial(a.nama)}</span>
+                <span class="avatar {avatarTone(a.nama)}" aria-hidden="true">{inisial(a.nama)}</span>
                 <div class="demo-person-meta">
                   <strong>{a.nama}</strong>
                   <span>{a.peran_proyek === "ketua" ? "Ketua Kelompok" : "Anggota Mahasiswa"}</span>
@@ -431,7 +432,7 @@
           {@const curScore = nilaiDari(target.id)}
           <div class="demo-rating-row">
             <div class="demo-person">
-              <span class="avatar {UI.avatarTone(target.nama)}" aria-hidden="true">{inisial(target.nama)}</span>
+              <span class="avatar {avatarTone(target.nama)}" aria-hidden="true">{inisial(target.nama)}</span>
               <div class="demo-person-meta">
                 <strong>{target.nama}</strong>
                 <span>{curScore ? `Skor dari ${namaAnggota(raterId)}: ${curScore} / 5` : "Belum dinilai"}</span>

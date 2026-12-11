@@ -7,7 +7,7 @@
   import { proyekShell } from "../shell.svelte.js";
 
   let dlg;
-  let selectPengganti;
+  let selectPengganti = $state(null);
   let target = $state(null);
   let tugasAktif = $state([]);
   let kandidat = $state([]);

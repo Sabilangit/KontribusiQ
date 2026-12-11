@@ -30,7 +30,7 @@
   const NAMA_BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
   const HARI_SINGKAT = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 
-  const params = new URLSearchParams(window.location.search);
+  const params = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search);
   const statusAwal = params.get("status");
   const sekarang = new Date();
   const hariIniLokal = `${sekarang.getFullYear()}-${String(sekarang.getMonth() + 1).padStart(2, "0")}-${String(sekarang.getDate()).padStart(2, "0")}`;
@@ -39,6 +39,7 @@
   resetIndividu();
 
   function bacaView() {
+    if (typeof window === "undefined") return "tabel";
     try {
       return localStorage.getItem(VIEW_KEY) === "kanban" ? "kanban" : "tabel";
     } catch {

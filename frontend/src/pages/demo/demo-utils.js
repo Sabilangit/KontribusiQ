@@ -119,6 +119,13 @@ export function inisial(nama) {
 }
 
 // Isi berkas CSV rekap skor dengan format yang sama seperti versi sebelumnya.
+export function avatarTone(nama) {
+  const str = String(nama || "").trim().toLowerCase();
+  let hash = 0;
+  for (let index = 0; index < str.length; index += 1) hash = (hash * 31 + str.charCodeAt(index)) >>> 0;
+  return "av-" + (hash % 6);
+}
+
 export function buildCsv(rows) {
   const header = [
     "Nama",

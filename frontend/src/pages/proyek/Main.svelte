@@ -149,7 +149,7 @@
     {/if}
 
     <div id="tabsWrap" hidden={proyekShell.status !== "siap"}>
-      <div class="tablist" role="tablist" aria-label="Bagian proyek" id="tablist" onkeydown={tombolTabKeydown}>
+      <div class="tablist" role="tablist" tabindex="0" aria-label="Bagian proyek" id="tablist" onkeydown={tombolTabKeydown}>
         {#each proyekShell.tabsTersedia as k (k + ":" + proyekShell.versi)}
           <button role="tab" type="button" class="tab" id={"tab-" + k}
             aria-controls={"panel-" + k} aria-selected={String(proyekShell.tabAktif === k)}

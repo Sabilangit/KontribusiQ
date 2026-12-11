@@ -1,4 +1,5 @@
 <script>
+  import { untrack } from "svelte";
   import { api } from "../../../lib/app.js";
   import { proyekShell } from "../shell.svelte.js";
   import { KRITERIA_RUBRIK, nilaiRubrikAwal, rataRubrik, teksSkor } from "./laporan-util.js";
@@ -6,10 +7,12 @@
   // Satu kartu penilaian rekan. Penilaian disimpan lewat API; catatan tetap anonim di server.
   let { r, arsip = false } = $props();
 
-  let nilai = $state(nilaiRubrikAwal(r));
-  // Skor umum dari server; diganti setelah penyimpanan berhasil.
-  let skorTersimpan = $state(r.skor);
-  let catatan = $state(r.catatan || "");
+  const nilaiAwal = $derived(nilaiRubrikAwal(r));
+  const skorAwal = $derived(r.skor);
+  const catatanAwal = $derived(r.catatan || "");
+  let nilai = $state(untrack(() => nilaiAwal));
+  let skorTersimpan = $state(untrack(() => skorAwal));
+  let catatan = $state(untrack(() => catatanAwal));
   // Setelah skor disentuh, ringkasan memakai rata-rata pilihan saat ini, bukan skor tersimpan.
   let tersentuh = $state(false);
   let sibuk = $state(false);

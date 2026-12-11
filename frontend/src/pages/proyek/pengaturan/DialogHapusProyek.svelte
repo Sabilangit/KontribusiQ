@@ -7,7 +7,7 @@
   import { proyekShell } from "../shell.svelte.js";
 
   let dlg;
-  let inputNama;
+  let inputNama = $state(null);
   let batalEl;
   let perluKetik = $state(false);
   let namaBuka = $state("");

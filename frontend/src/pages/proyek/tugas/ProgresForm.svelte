@@ -1,5 +1,5 @@
 <script>
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import { proyekShell } from "../shell.svelte.js";
   import { muatUtama } from "../aksi-tugas.svelte.js";
   import {
@@ -13,10 +13,11 @@
 
   let { t, onSimpan = null } = $props();
 
-  const fid = "fp-" + t.id;
+  const fid = $derived("fp-" + t.id);
   const PRESET = [25, 50, 75, 100];
 
-  let persen = $state(String(Number(t.persen) || 0));
+  const initialPersen = $derived(String(Number(t.persen) || 0));
+  let persen = $state(untrack(() => initialPersen));
   let catatan = $state("");
   let bukti = $state("");
   let berkas = $state(null);
@@ -277,7 +278,7 @@
 
   <div class="field">
     <label class="field-label" for={fid + "-gambar"}>Screenshot atau Dokumen PDF (opsional)</label>
-    <div class={"shot-dropzone" + (dragOver ? " is-dragover" : "")}
+    <div role="presentation" class={"shot-dropzone" + (dragOver ? " is-dragover" : "")}
       ondragover={(e) => { e.preventDefault(); dragOver = true; }}
       ondragleave={() => (dragOver = false)}
       ondrop={jatuhkanBerkas}>

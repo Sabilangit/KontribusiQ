@@ -23,7 +23,7 @@
   let teksBaru = $state("");
   let galatKirim = $state("");
   let kirimSibuk = $state(false);
-  let elIsi = null;
+  let elIsi = $state(null);
 
   async function muat() {
     try {
