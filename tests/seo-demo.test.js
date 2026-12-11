@@ -66,7 +66,13 @@ test("SEO metadata, absolute Open Graph URLs, sitemap.xml, robots.txt, and CSP-s
 
 test("Interactive Demo page is self-contained, accessible, CSP-safe, and uses valid icons", () => {
   const demoHtml = readFrontend("demo.html");
-  const demoJs = readFrontend("demo.js");
+  // Migrasi Svelte: logika demo kini di Page.svelte + demo-utils.js + demo-data.js
+  // (bukan demo.js). Ikon kini via <use href="/icons.svg#nama">, bukan ikon("nama").
+  const demoJs = [
+    readFrontend("Page.svelte", "demo"),
+    readFrontend("demo-utils.js", "demo"),
+    readFrontend("demo-data.js", "demo"),
+  ].join("\n");
   const demoCss = readFrontend("demo.css");
   const iconsSvg = readFrontend("icons.svg");
 
@@ -81,13 +87,19 @@ test("Interactive Demo page is self-contained, accessible, CSP-safe, and uses va
   // Zero backend API calls or innerHTML in demo.js
   assert.doesNotMatch(demoJs, /\/api\//, "demo.js must stay 100% client-side without /api/ calls");
   assert.doesNotMatch(demoJs, /innerHTML|outerHTML|insertAdjacentHTML/, "demo.js must not use innerHTML");
-  assert.doesNotMatch(demoJs, /\bstyle\s*:/, "demo.js must not set inline style attribute via el()");
+  // Direktif Svelte `style:` mengatur gaya via CSSOM (aman CSP), bukan atribut style inline;
+  // yang dicek di sini adalah atribut style="..." (ditolak CSP tanpa 'unsafe-inline').
+  assert.doesNotMatch(demoJs, /\bstyle\s*=/, "demo.js must not set inline style attribute");
   assert.doesNotMatch(demoCss, /gradient/i, "demo.css follows clean flat token aesthetic");
 
   // Every icon used by demo.js exists in icons.svg
   const validIcons = new Set([...iconsSvg.matchAll(/<symbol id="([\w-]+)"/g)].map((m) => m[1]));
-  for (const match of demoJs.matchAll(/ikon\(\s*"([\w-]+)"/g)) {
-    assert.ok(validIcons.has(match[1]), `demo.js references unknown icon: ${match[1]}`);
+  const usedIcons = new Set([
+    ...demoJs.matchAll(/icons\.svg#([\w-]+)/g),
+    ...demoJs.matchAll(/"(sun|moon)"/g),
+  ].map((m) => m[1]));
+  for (const name of usedIcons) {
+    assert.ok(validIcons.has(name), `demo.js references unknown icon: ${name}`);
   }
 });
 

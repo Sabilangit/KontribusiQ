@@ -1,6 +1,8 @@
 process.env.FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || "test-project";
 
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const test = require("node:test");
 const tasksRouter = require("../routes/tasks");
 const progressRouter = require("../routes/progress");
@@ -565,7 +567,8 @@ test("Kanban instant drag supports 0% sedang_dikerjakan, 100% selesai, reopen, P
   assert.equal((await store.list("progress_logs", [["task_id", "==", 5]])).length, 4);
 
   // 5. Kontrak UI drag-and-drop & animasi khusus Kanban
-  const proyekJs = readFrontend("proyek.js");
+  // Migrasi Svelte: fungsi Kanban kini di frontend/static/proyek-kanban.js (bukan proyek.js).
+  const proyekJs = fs.readFileSync(path.join(__dirname, "..", "frontend", "static", "proyek-kanban.js"), "utf8");
   const proyekCss = readFrontend("proyek.css");
   const iconsSvg = readFrontend("icons.svg");
   assert.match(proyekJs, /function pasangDragKanban/);

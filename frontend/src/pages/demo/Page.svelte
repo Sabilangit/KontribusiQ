@@ -186,7 +186,7 @@
       <strong>{valueText}</strong>
     </div>
     <div class="demo-track" aria-hidden="true">
-      <span class="demo-fill {fillClass}" style:width={lebarBar(pct)}></span>
+      <span class="demo-fill {fillClass} {lebarBar(pct)}"></span>
     </div>
   </div>
 {/snippet}

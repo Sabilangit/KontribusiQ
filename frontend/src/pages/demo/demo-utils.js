@@ -101,10 +101,11 @@ export function statusDariPersen(p) {
   return { label: "Belum dimulai", kelas: "" };
 }
 
-// Lebar bilah progres dalam persen, dibatasi 0–100.
+// Kelas lebar bilah progres (w-0..w-100), dibatasi 0–100 dan dibulatkan ke persen
+// terdekat. Dipakai sebagai class agar lebar bilah tidak memakai atribut style inline.
 export function lebarBar(pct) {
   const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
-  return `${clamped}%`;
+  return `w-${Math.round(clamped)}`;
 }
 
 export function formatTanggal(s) {

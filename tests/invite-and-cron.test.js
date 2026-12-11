@@ -413,14 +413,18 @@ test("PATCH /api/projects/:id allows only active Ketua to edit project details a
   assert.equal(body.project.course_id, null);
 
   // Verifikasi statis UI tombol & dialog Edit Proyek serta kepatuhan CSP
-  const proyekHtml = readFrontend("proyek-detail.html");
-  assert.match(proyekHtml, /id="formEditProyek"/);
-  assert.match(proyekHtml, /id="simpanEditProyek"/);
-  assert.doesNotMatch(proyekHtml, /id="btnEditProyek"/);
-  assert.doesNotMatch(proyekHtml, /id="dlgEditProyek"/);
-  assert.match(proyekHtml, /id="btnBukaHapusProyek"/);
-  assert.match(proyekHtml, /id="dlgHapusProyek"/);
-  assert.doesNotMatch(proyekHtml, /\bstyle\s*=/i);
+  // Migrasi Svelte: form edit hanya dirender saat bolehEdit (butuh sesi login), sehingga
+  // tidak ada di prerender; dicek di sumber TabPengaturan.svelte.
+  const tabPengaturan = readFrontend("TabPengaturan.svelte", "proyek/pengaturan");
+  assert.match(tabPengaturan, /id="formEditProyek"/);
+  assert.match(tabPengaturan, /id="simpanEditProyek"/);
+  assert.doesNotMatch(tabPengaturan, /id="btnEditProyek"/);
+  assert.doesNotMatch(tabPengaturan, /id="dlgEditProyek"/);
+  assert.match(tabPengaturan, /id="btnBukaHapusProyek"/);
+  const dialogHapus = readFrontend("DialogHapusProyek.svelte", "proyek/pengaturan");
+  assert.match(dialogHapus, /id="dlgHapusProyek"/);
+  // CSP: sumber Svelte tab Pengaturan tidak memakai atribut style inline.
+  assert.doesNotMatch(tabPengaturan + dialogHapus, /\bstyle\s*=/i);
 });
 
 test("DELETE /api/projects/:id enforces Ketua authz, cascades all project child data & screenshots, and keeps other projects intact", async (t) => {

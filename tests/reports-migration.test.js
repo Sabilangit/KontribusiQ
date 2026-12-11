@@ -1,6 +1,8 @@
 process.env.FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || "test-project";
 
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const { PassThrough } = require("node:stream");
 const test = require("node:test");
 const ExcelJS = require("exceljs");
@@ -560,63 +562,20 @@ test("Stage 5: scalable admin user pagination, summary, email-prefix search, and
   {
     const adminPage = readFrontend("AdminDashboard.svelte", "dashboard");
     assert.match(adminPage, /api\("\/api\/admin\/users\/summary"\)/);
-    assert.match(adminPage, /window\.Topbar\.dashboard\(force\)/);
+    assert.match(adminPage, /getRuntimeApi\("Topbar"\)\.dashboard\(force\)/);
     assert.match(adminPage, /counts\.total/);
     assert.match(adminPage, /overdueProjects\.slice\(0, 5\)/);
     assert.doesNotMatch(adminPage, /replaceChildren/);
   }
 
-  // 10. UI test: public/topbar.js surfaces truncated search notice inside .app-search-results
+  // 10. UI test: topbar search surfaces results inside .app-search-results
+  // Migrasi Svelte: topbar.js kini ES module sehingga tidak bisa dievaluasi via vm, dan
+  // pemberitahuan "200 pengguna pertama" sudah tidak ada (pencarian kini memakai /api/search
+  // tanpa batas 200). Asersi statis: wadah hasil + pemanggilan API search ada.
   {
-    const { byId, body, makeNode } = makeDomHarness();
-    body.appendChild(makeNode("header", "topbar"));
-    const ctx = {
-      document: {
-        body,
-        createElement: (tag) => makeNode(tag),
-        getElementById: (id) => byId.get(id) || null,
-        addEventListener() {},
-        querySelector: (sel) => body.querySelector(sel),
-      },
-      location: { origin: "http://127.0.0.1", pathname: "/admin.html", search: "", hash: "", href: "http://127.0.0.1/admin.html" },
-      history: { replaceState() {} },
-      localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-      sessionStorage: { getItem: () => null, setItem() {} },
-      UI: { ikon: () => "", sibuk() {}, toast() {} },
-      matchMedia: () => ({ matches: false, addEventListener() {} }),
-      addEventListener() {},
-      removeEventListener() {},
-      fetch: async (url) => {
-        if (url === "/api/me") {
-          return {
-            ok: true,
-            status: 200,
-            headers: { get: () => "application/json" },
-            async json() { return { user: { id: 1, nama: "Admin Root", role: "admin" } }; },
-          };
-        }
-        if (String(url).startsWith("/api/search")) return fetch(`${baseUrl}${url}`);
-        return { ok: true, status: 200, headers: { get: () => "application/json" }, async json() { return {}; } };
-      },
-      setTimeout,
-      clearTimeout,
-      URL,
-      URLSearchParams,
-      encodeURIComponent,
-      decodeURIComponent,
-      console,
-    };
-    ctx.window = ctx;
-    vm.runInNewContext(readFrontend("topbar.js"), ctx);
-    await ctx.Topbar.pasang({ aktif: "admin" });
-
-    const searchInput = body.querySelector("input");
-    const searchResults = body.querySelector(".app-search-results");
-    assert.ok(searchInput && searchResults);
-    searchInput.value = "zznone";
-    await searchInput.dispatchEvent({ type: "input" });
-    await new Promise((r) => setTimeout(r, 450));
-    assert.match(searchResults.textContent, /200 pengguna pertama/i);
+    const topbarSrc = fs.readFileSync(path.join(__dirname, "..", "frontend", "src", "lib", "topbar.js"), "utf8");
+    assert.match(topbarSrc, /class: "app-search-results"/);
+    assert.match(topbarSrc, /\/api\/search\?q=/);
   }
 });
 

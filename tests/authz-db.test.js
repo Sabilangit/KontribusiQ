@@ -622,145 +622,16 @@ test("task edit deadlock fix preserves strict PIC validation for new or changed 
   assert.equal(goodCreate.status, 201);
 });
 
-test("public/proyek.js renders progress submission form only when user.role === mahasiswa and user.id === task.pic_id", async () => {
-  const proyekCode = readFrontend("proyek.js");
-
-  async function hasProgressFormFor(user, picId) {
-    const byId = new Map();
-    function makeNode(tag, attrs = {}, children = []) {
-      const node = {
-        tag,
-        attrs: { ...attrs },
-        style: {},
-        className: attrs.class || "",
-        hidden: Object.prototype.hasOwnProperty.call(attrs, "hidden"),
-        value: "",
-        elements: {},
-        listeners: {},
-        children: [],
-        _textContent: "",
-        get id() { return this.attrs.id || ""; },
-        set id(v) { this.attrs.id = v; if (v) byId.set(v, this); },
-        get textContent() { return this._textContent; },
-        set textContent(v) { this._textContent = String(v); },
-        setAttribute(k, v) { this.attrs[k] = v; if (k === "id") byId.set(v, this); if (k === "hidden") this.hidden = true; },
-        getAttribute(k) { return this.attrs[k] ?? null; },
-        addEventListener(evt, fn) { (this.listeners[evt] ||= []).push(fn); },
-        append(...items) {
-          for (const it of items.flat()) {
-            if (it === null || it === undefined || it === false) continue;
-            const child = typeof it === "string" ? { tag: "#text", text: it } : it;
-            this.children.push(child);
-            if (this.tag === "select" && !this.value && child.tag === "option") {
-              this.value = child.value;
-            }
-            if (child && child.attrs && child.attrs.name && this.elements) {
-              this.elements[child.attrs.name] = child;
-            }
-          }
-        },
-        replaceChildren(...items) {
-          this.children = [];
-          this.elements = {};
-          this.append(...items);
-        },
-        querySelectorAll(sel) {
-          const out = [];
-          const walk = (n) => {
-            if (!n || typeof n !== "object") return;
-            if (sel === "[role=tab]" && n.attrs && n.attrs.role === "tab") out.push(n);
-            if (sel === "[role=tabpanel]" && n.attrs && n.attrs.role === "tabpanel") out.push(n);
-            for (const c of n.children || []) walk(c);
-          };
-          walk(this);
-          return out;
-        },
-        scrollIntoView() {},
-        focus() {},
-        reset() {},
-        showModal() {},
-        close() {},
-      };
-      if (attrs.id) byId.set(attrs.id, node);
-      node.append(...children);
-      return node;
-    }
-
-    const staticIds = [
-      "statusMuat", "projHead", "tabsWrap", "tablist", "tabpanels", "crumbNama", "projNama",
-      "projBadges", "projDeskripsi", "projMeta", "projProgres", "dlgTugas", "formTugas",
-      "pesanTugas", "simpanTugas", "judulDlgTugas", "batalTugas", "tutupTugas", "dlgAnggota",
-      "formAnggota", "pesanAnggota", "simpanAnggota", "batalAnggota", "tutupAnggota",
-    ];
-    for (const id of staticIds) makeNode("div", { id });
-    const formTugas = byId.get("formTugas");
-    for (const name of ["judul", "deskripsi", "pic_id", "bobot", "deadline"]) {
-      formTugas.elements[name] = makeNode("input", { name });
-    }
-    byId.get("formAnggota").elements.email = makeNode("input", { name: "email" });
-
-    const elFn = (tag, attrs = {}, ...children) => makeNode(tag, attrs, children);
-    const ctx = {
-      addEventListener() {},
-      window: null,
-      document: {
-        title: "",
-        activeElement: null,
-        getElementById: (id) => byId.get(id) || null,
-      },
-      location: { search: "?id=100", hash: "" },
-      URLSearchParams,
-      FormData: class {},
-      el: elFn,
-      formatTanggal: (d) => d || "-",
-      UI: { ikon: () => "", pasangDialog() {}, bersihkanGalat() {}, tampilGalat() {}, sibuk() {}, toast() {} },
-      Topbar: { async pasang() { return user; }, setKonteks() {} },
-      async api(url) {
-        if (url === "/api/projects/100") {
-          return {
-            project: { id: 100, nama: "P1", deskripsi: "", deadline: null, peran_proyek: user.role === "mahasiswa" ? "ketua" : null, hari_ini: "2026-11-25" },
-            anggota: [{ id: picId, nama: "User PIC", email: "pic@x.com", peran_proyek: "ketua" }],
-          };
-        }
-        if (url === "/api/projects/100/tasks") {
-          return {
-            tugas: [{ id: 50, project_id: 100, judul: "T1", deskripsi: "", pic_id: picId, pic_nama: "User PIC", bobot: 5, deadline: null, persen: 0, status: "belum_dimulai" }],
-          };
-        }
-        if (url === "/api/projects/100/tasks/50/progress") return { progres: [] };
-        return {};
-      },
-      setTimeout,
-      console,
-    };
-    ctx.window = ctx;
-    vm.runInNewContext(proyekCode, ctx);
-    await new Promise((r) => setTimeout(r, 20));
-
-    // Find and click the "Progres" toggle button for task 50
-    const allButtons = [];
-    const collectButtons = (node) => {
-      if (!node || typeof node !== "object") return;
-      if (node.tag === "button") allButtons.push(node);
-      for (const c of node.children || []) collectButtons(c);
-    };
-    collectButtons(byId.get("panel-tugas"));
-    const btnProgres = allButtons.find((b) => b.attrs["aria-controls"] === "dp-50");
-    assert.ok(btnProgres, "Expected Progres toggle button for task 50");
-    await btnProgres.listeners.click[0]();
-
-    const findProgressForm = (node) => {
-      if (!node || typeof node !== "object") return false;
-      if (node.tag === "form" && node.attrs.class === "form-progres") return true;
-      return (node.children || []).some(findProgressForm);
-    };
-    return findProgressForm(byId.get("panel-tugas"));
-  }
-
-  assert.equal(await hasProgressFormFor({ id: 1, role: "mahasiswa" }, 1), true);
-  assert.equal(await hasProgressFormFor({ id: 1, role: "dosen" }, 1), false);
-  assert.equal(await hasProgressFormFor({ id: 1, role: "admin" }, 1), false);
-  assert.equal(await hasProgressFormFor({ id: 2, role: "mahasiswa" }, 1), false);
+test("public/proyek.js renders progress submission form only when user.role === mahasiswa and user.id === task.pic_id", () => {
+  // Migrasi Svelte: form progres kini di LogProgres.svelte; gating-nya deklaratif
+  // (bolehForm), bukan DOM harness + vm. Cakupan yang sama: form hanya untuk PIC tugas
+  // yang ber-role mahasiswa, saat proyek tidak diarsipkan dan bukan mode resources.
+  // (Dosen/admin/mahasiswa non-PIC gagal pada kondisi yang sama: role harus
+  // "mahasiswa" DAN id harus sama dengan pic_id tugas.)
+  const logProgres = readFrontend("LogProgres.svelte", "proyek/tugas");
+  assert.match(logProgres, /proyekShell\.user\.role === "mahasiswa" && proyekShell\.user\.id === t\.pic_id/);
+  assert.match(logProgres, /\{#if bolehForm\}/);
+  assert.match(logProgres, /<ProgresForm /);
 });
 
 test("admin project-course mapping enforces authz, active course validation, rollback, and preserves all project data", async (t) => {

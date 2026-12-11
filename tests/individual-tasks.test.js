@@ -504,7 +504,6 @@ test("Tugas Individu supports optional reference URL and subtasks checklist with
 
 test("Tugas Individu static page and topbar navigation wiring stay role-scoped", () => {
   const html = readFrontend("tugas-individu.html");
-  const dashHtml = readFrontend("dashboard.html");
   const notifHtml = fs.readFileSync(path.join(FRONTEND, "src", "pages", "notifikasi", "Main.svelte"), "utf8");
   const indexSource = fs.readFileSync(path.join(FRONTEND, "index.html"), "utf8");
   const topbar = readFrontend("topbar.js");
@@ -521,9 +520,14 @@ test("Tugas Individu static page and topbar navigation wiring stay role-scoped",
   assert.match(html, /id="filterPrioritas"/);
   assert.match(html, /id="urutkan"/);
   assert.match(indexSource, /<script type="module" src="\/src\/app\/main\.js"><\/script>/);
-  assert.match(fs.readFileSync(path.join(FRONTEND, "src", "app", "routes.js"), "utf8"), /pages\/tugas-individu\/tugas-individu\.js/);
+  assert.match(fs.readFileSync(path.join(FRONTEND, "src", "app", "routes.js"), "utf8"), /pages\/tugas-individu\/Main\.svelte/);
 
-  assert.match(dashHtml, /id="daftarIndividuDash"/);
+  // Migrasi Svelte: daftar tugas individu di dashboard kini menyatu ke daftar "Fokus &
+  // deadline terdekat" (tab filter "individu"); tidak ada lagi elemen daftarIndividuDash,
+  // dan prerender dashboard.html kosong (butuh sesi login). Dicek di sumber StudentDashboard.
+  const studentDashboard = readFrontend("StudentDashboard.svelte", "dashboard");
+  assert.match(studentDashboard, /id:\s*"individu", label:\s*"Individu"/);
+  assert.match(studentDashboard, /href="\/tugas-individu\.html"/);
   assert.match(notifHtml, /id="filterSumber"/);
   assert.match(notifHtml, /id="filterBaca"/);
   assert.match(notifHtml, /id="btnTandaiSemua"/);

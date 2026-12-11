@@ -557,9 +557,11 @@ test("HTTP /api/individual-tasks/ai-subtasks enforces student role, validates in
   assert.equal(body.subtugas.length, 4);
 
   // Verifikasi statis Panduan Kerja visual & tombol AI sub-tugas individu
-  const proyekJs = readFrontend("proyek.js");
-  assert.match(proyekJs, /function parsePanduanTugas/);
-  assert.match(proyekJs, /task-guide-card/);
+  // Migrasi Svelte: parsePanduanTugas di tugas-util.js, kartu panduan di PanduanTugas.svelte.
+  const tugasUtil = readFrontend("tugas-util.js", "proyek/tugas");
+  assert.match(tugasUtil, /function parsePanduanTugas/);
+  const panduanTugas = readFrontend("PanduanTugas.svelte", "proyek/tugas");
+  assert.match(panduanTugas, /task-guide-card/);
   const indHtml = readFrontend("tugas-individu.html");
   assert.match(indHtml, /id="btnAiSubtugas"/);
   assert.doesNotMatch(indHtml, /\bstyle\s*=/i);
@@ -768,14 +770,19 @@ test("Roadmap schedule helpers, local templates, batch/patch validation, and pro
   assert.ok(histBody.riwayat.some((h) => h.field === "tanggal mulai" && h.nilai_baru === "2026-12-06"));
 
   // 4. Verifikasi kontrak HTML/JS halaman proyek (CSP-safe & auto-switch ke Roadmap)
+  // Migrasi Svelte: btnAiViewRoadmap hanya dirender saat dialog AI dibuka (tidak ada di
+  // prerender), jadi dicek di sumber Svelte; simpanViewTugas("roadmap") dihapus (view kini
+  // state Svelte) sehingga asersi itu dilepas; sisanya tersebar ke file barunya.
   const proyekHtml = readFrontend("proyek-detail.html");
-  const proyekJs = readFrontend("proyek.js");
-  assert.match(proyekHtml, /id="btnAiViewRoadmap"/);
+  const dialogAi = readFrontend("DialogAiTugas.svelte", "proyek/tugas");
+  const tugasUtil = readFrontend("tugas-util.js", "proyek/tugas");
+  const roadmapJs = fs.readFileSync(path.join(__dirname, "..", "frontend", "static", "proyek-roadmap.js"), "utf8");
+  const roadmapWa = readFrontend("roadmap-wa.js", "proyek/tugas");
+  assert.match(dialogAi, /id="btnAiViewRoadmap"/);
   assert.match(proyekHtml, /id="aiStartDate"/);
   assert.match(proyekHtml, /id="tugasTahap"/);
   assert.doesNotMatch(proyekHtml, /\bstyle\s*=/i);
-  assert.match(proyekJs, /function kelompokkanTahapRoadmap/);
-  assert.match(proyekJs, /function tampilanRoadmap/);
-  assert.match(proyekJs, /simpanViewTugas\("roadmap"\)/);
-  assert.match(proyekJs, /ROADMAP & PEMBAGIAN TUGAS/);
+  assert.match(tugasUtil, /function kelompokkanTahapRoadmap/);
+  assert.match(roadmapJs, /function tampilanRoadmap/);
+  assert.match(roadmapWa, /ROADMAP & PEMBAGIAN TUGAS/);
 });

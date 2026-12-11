@@ -629,14 +629,17 @@ test("UI contracts: proyek, proyek-saya, and daftar-proyek expose new dialogs, a
   }
 
   const proyekHtml = readFrontend("proyek-detail.html");
-  assert.match(proyekHtml, /id="btnEksporIcsProyek"/);
-  assert.match(proyekHtml, /id="btnArsipProyek"/);
-  assert.match(proyekHtml, /id="btnKeluarProyek"/);
+  // Migrasi Svelte: tombol/kontrol tab Pengaturan hanya dirender saat bolehEdit (butuh sesi
+  // login), sehingga tidak ada di prerender; dicek di sumber TabPengaturan.svelte.
+  const tabPengaturan = readFrontend("TabPengaturan.svelte", "proyek/pengaturan");
+  assert.match(tabPengaturan, /id="btnEksporIcsProyek"/);
+  assert.match(tabPengaturan, /id="btnArsipProyek"/);
+  assert.match(tabPengaturan, /id="btnKeluarProyek"/);
   // Pengaturan proyek tampil langsung di tab (tanpa tombol Edit proyek atau menu Tindakan proyek).
-  assert.match(proyekHtml, /id="formEditProyek"/);
+  assert.match(tabPengaturan, /id="formEditProyek"/);
   assert.doesNotMatch(proyekHtml, /id="btnEditProyek"/);
   assert.doesNotMatch(proyekHtml, /id="projOverflowWrap"/);
-  assert.match(proyekHtml, /id="labelArsipProyek"/);
+  assert.match(tabPengaturan, /id="labelArsipProyek"/);
   assert.match(readFrontend("Main.svelte", "proyek"), /class="alert alert-warning proj-archive-banner"/);
   assert.match(proyekHtml, /id="tugasSubtaskInput"/);
   assert.match(proyekHtml, /id="dlgKeluarkanAnggota"/);
@@ -657,8 +660,21 @@ test("UI contracts: proyek, proyek-saya, and daftar-proyek expose new dialogs, a
   assert.match(proyekCss, /\.table-panel-tugas\b/);
 });
 
-test("UX polish: UI.normalisasiTautan (Postel's Law) and UI.tampilGalat micro-shake", () => {
-  const uiCode = readFrontend("ui.js");
+test("UX polish: UI.normalisasiTautan (Postel's Law) and UI.tampilGalat micro-shake", async () => {
+  // Migrasi Svelte: ui.js kini ES module sehingga tidak bisa dievaluasi via vm; diimpor
+  // langsung dengan stub DOM minimal di globalThis (dipulihkan setelah tes agar tidak
+  // bocor ke tes lain). Fungsi yang diuji tetap fungsi asli dari ui.js.
+  const g = globalThis;
+  const saved = {
+    localStorage: g.localStorage,
+    document: g.document,
+    window: g.window,
+    matchMedia: g.matchMedia,
+    requestAnimationFrame: g.requestAnimationFrame,
+    addEventListener: g.addEventListener,
+    removeEventListener: g.removeEventListener,
+    dispatchEvent: g.dispatchEvent,
+  };
   function makeMockEl(tag, initialAttrs = {}) {
     const classes = new Set();
     const attrs = { ...initialAttrs };
@@ -683,6 +699,31 @@ test("UX polish: UI.normalisasiTautan (Postel's Law) and UI.tampilGalat micro-sh
       offsetWidth: 100,
     };
   }
+  g.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+  g.document = {
+    readyState: "complete",
+    documentElement: makeMockEl("html"),
+    body: makeMockEl("body"),
+    head: makeMockEl("head"),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener: () => {},
+    createElement: (tag) => makeMockEl(tag),
+    createElementNS: (_ns, tag) => makeMockEl(tag),
+    createTextNode: (t) => ({ text: t }),
+  };
+  g.addEventListener = () => {};
+  g.removeEventListener = () => {};
+  g.dispatchEvent = () => true;
+  g.window = g;
+  g.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  g.requestAnimationFrame = (fn) => setTimeout(fn, 0);
+  // Stub global dipertahankan selama pemanggilan UI (tampilGalat memakai document),
+  // baru dipulihkan di akhir tes.
+  const { getRuntimeApi } = await import("../frontend/src/lib/runtime-api.js");
+  await import("../frontend/src/lib/ui.js");
+  const UI = getRuntimeApi("UI");
+  try {
   const fieldBox = makeMockEl("div");
   const inputBukti = makeMockEl("input", { name: "bukti_url" });
   inputBukti.closest = (sel) => (sel === ".field" ? fieldBox : null);
@@ -692,41 +733,25 @@ test("UX polish: UI.normalisasiTautan (Postel's Law) and UI.tampilGalat micro-sh
     querySelectorAll: () => [],
   };
 
-  const ctx = {
-    window: null,
-    document: {
-      readyState: "complete",
-      documentElement: makeMockEl("html"),
-      querySelector: () => null,
-      querySelectorAll: () => [],
-      addEventListener: () => {},
-      createElement: (tag) => makeMockEl(tag),
-      createElementNS: (_ns, tag) => makeMockEl(tag),
-      createTextNode: (t) => ({ text: t }),
-    },
-    CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init && init.detail; } },
-    addEventListener: () => {},
-    dispatchEvent: () => {},
-    matchMedia: () => ({ matches: false }),
-    setTimeout,
-    clearTimeout,
-  };
-  ctx.window = ctx;
-  vm.runInNewContext(uiCode, ctx);
-
-  assert.equal(ctx.UI.normalisasiTautan(""), "");
-  assert.equal(ctx.UI.normalisasiTautan("  github.com/tim/repo/pull/12  "), "https://github.com/tim/repo/pull/12");
-  assert.equal(ctx.UI.normalisasiTautan("www.figma.com/design/abc"), "https://www.figma.com/design/abc");
-  assert.equal(ctx.UI.normalisasiTautan("https://docs.google.com/document/d/1"), "https://docs.google.com/document/d/1");
-  assert.equal(ctx.UI.normalisasiTautan("http://localhost:3000/test"), "http://localhost:3000/test");
+  assert.equal(UI.normalisasiTautan(""), "");
+  assert.equal(UI.normalisasiTautan("  github.com/tim/repo/pull/12  "), "https://github.com/tim/repo/pull/12");
+  assert.equal(UI.normalisasiTautan("www.figma.com/design/abc"), "https://www.figma.com/design/abc");
+  assert.equal(UI.normalisasiTautan("https://docs.google.com/document/d/1"), "https://docs.google.com/document/d/1");
+  assert.equal(UI.normalisasiTautan("http://localhost:3000/test"), "http://localhost:3000/test");
   // Unsafe or non-HTTP schemes must NOT get https:// prepended
-  assert.equal(ctx.UI.normalisasiTautan("javascript:alert(1)"), "javascript:alert(1)");
-  assert.equal(ctx.UI.normalisasiTautan("data:text/html,hi"), "data:text/html,hi");
-  assert.equal(ctx.UI.normalisasiTautan("ftp://files.example.com"), "ftp://files.example.com");
+  assert.equal(UI.normalisasiTautan("javascript:alert(1)"), "javascript:alert(1)");
+  assert.equal(UI.normalisasiTautan("data:text/html,hi"), "data:text/html,hi");
+  assert.equal(UI.normalisasiTautan("ftp://files.example.com"), "ftp://files.example.com");
 
-  ctx.UI.tampilGalat(mockForm, { bukti_url: "Format tautan tidak valid." });
+  UI.tampilGalat(mockForm, { bukti_url: "Format tautan tidak valid." });
   assert.equal(inputBukti.getAttribute("aria-invalid"), "true");
   assert.equal(inputBukti.classList.has("is-shake"), true);
+  } finally {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete g[k];
+      else g[k] = v;
+    }
+  }
 });
 
 test("Dashboard & Shell UX overhaul contracts: Svelte hierarchy, unified search, and sidebar labels", () => {
@@ -780,7 +805,7 @@ test("Dashboard mahasiswa rendering and behavior are managed by its Svelte compo
 
 test("Dashboard dosen markup and data are managed by its Svelte component", () => {
   const lecturerPage = readFrontend("LecturerDashboard.svelte", "dashboard");
-  assert.match(lecturerPage, /window\.Topbar\.dashboard\(force\)/);
+  assert.match(lecturerPage, /getRuntimeApi\("Topbar"\)\.dashboard\(force\)/);
   assert.match(lecturerPage, /api\(`\/api\/projects\/\$\{project\.id\}\/report`\)/);
   assert.match(lecturerPage, /flaggedProjects\.slice\(0, MAX_FLAGGED\)/);
   assert.match(lecturerPage, /recentActivities/);
@@ -790,11 +815,13 @@ test("Dashboard dosen markup and data are managed by its Svelte component", () =
 
 test("Project summary header is rendered from data by its Svelte page", () => {
   const projectPage = readFrontend("Main.svelte", "proyek");
-  const projectLogic = readFrontend("proyek.js", "proyek");
-  assert.match(projectPage, /kontribusiq:project-loaded/);
+  // Migrasi Svelte: event `kontribusiq:project-loaded` dihapus; pemuatan kini lewat shell
+  // reaktif (mulaiHalaman + status "memuat"/"siap"). Logika halaman di shell.svelte.js.
+  const projectLogic = readFrontend("shell.svelte.js", "proyek");
   assert.match(projectPage, /projectStatus/);
   assert.match(projectPage, /weightedProgress/);
   assert.match(projectPage, /aria-valuenow=\{weightedProgress\}/);
-  assert.match(projectLogic, /kontribusiq:project-loaded/);
+  assert.match(projectLogic, /export function mulaiHalaman/);
+  assert.match(projectLogic, /status: "memuat"/);
   assert.doesNotMatch(projectLogic, /\$\("(?:projHead|projNama|projBadges|projArchiveBanner|projDeskripsi|projProgres|projMeta|crumbNama)"\)/);
 });
