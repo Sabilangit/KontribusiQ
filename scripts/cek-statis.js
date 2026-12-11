@@ -132,8 +132,7 @@ const ikonAda = new Set(hasil(/<symbol id="([\w-]+)"/g, ada("icons.svg") ? baca(
 }
 
 // 6. File lama dan file sensitif tidak ikut ter-build. Halaman admin memang ada
-//    di dist (dijaga sesi oleh Express), jadi yang dicek adalah blokir statisnya
-//    di netlify.toml agar tidak terpublikasi tanpa penjaga di hosting statis.
+//    di dist, tetapi dijaga sesi oleh Express.
 {
   const lama = ["style.css", "auth.css", "app.css", "script.js", "nilai.js", "kontribusi.js", "aktivitas.js"];
   const m = [
@@ -142,14 +141,7 @@ const ikonAda = new Set(hasil(/<symbol id="([\w-]+)"/g, ada("icons.svg") ? baca(
       .filter((f) => /(^|\/)\.env|\.(?:db|sqlite|pem|key)$|firebase-adminsdk/i.test(f))
       .map((f) => `${f} file sensitif tidak boleh di hasil build`),
   ];
-  const netlify = fs.existsSync(path.join(ROOT, "netlify.toml"))
-    ? fs.readFileSync(path.join(ROOT, "netlify.toml"), "utf8")
-    : "";
-  for (const halaman of ["/admin.html", "/mata-kuliah.html", "/hak-akses.html", "/api/*"]) {
-    const blokir = new RegExp(`from\\s*=\\s*"${halaman.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"[\\s\\S]{0,120}?status\\s*=\\s*404[\\s\\S]{0,60}?force\\s*=\\s*true`);
-    if (!blokir.test(netlify)) m.push(`netlify.toml: blokir 404 paksa untuk ${halaman} tidak ada`);
-  }
-  cek("File desain lama & file sensitif tidak ada; halaman admin terblokir di hosting statis", m);
+  cek("File desain lama & file sensitif tidak ada di hasil build", m);
 
   const n = [];
   const semuaTeks = [

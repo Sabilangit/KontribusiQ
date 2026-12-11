@@ -71,7 +71,7 @@ npm run backfill:tasks
 
 ## Deployment
 
-Production runs on a VM: pushing `main` triggers `.github/workflows/deploy.yml`, which tests, builds the frontend, rsyncs a release to the VM, and restarts the app under PM2 behind nginx. The daily-reminder job runs in-process (06:00 `APP_TIMEZONE`). Netlify's `netlify.toml` publishes only the static `frontend/dist` directory; it does not run this Express API.
+Production runs on a VM: pushing `main` triggers `.github/workflows/deploy.yml`, which tests, builds the frontend, rsyncs a release to the VM, and restarts the app under PM2 behind nginx. The daily-reminder job runs in-process (06:00 `APP_TIMEZONE`).
 
 Deploy Firestore rules and indexes/TTL policies with the Firebase CLI:
 
