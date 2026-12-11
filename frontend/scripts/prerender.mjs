@@ -1,0 +1,110 @@
+// Pasca-build: satu template sumber menghasilkan HTML prerender untuk tiap rute.
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { createServer } from "vite";
+
+const root = join(import.meta.dirname, "..");
+const dist = join(root, "dist");
+const OUTLET = "<!--ssr-outlet-->";
+
+// Peta potongan hasil build (manifest Vite) untuk modulepreload: potongan halaman yang diimpor dinamis baru
+// ketahuan setelah main.js berjalan, jadi tanpa petunjuk ini jaringan lambat memuatnya berurutan.
+const manifestPath = join(dist, ".vite", "manifest.json");
+const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, "utf8")) : {};
+const routesSource = readFileSync(join(root, "src/app/routes.js"), "utf8");
+
+function chunkClosure(keys) {
+  const files = new Set();
+  const seen = new Set();
+  const visit = (key) => {
+    const chunk = manifest[key];
+    if (!chunk || seen.has(key)) return;
+    seen.add(key);
+    files.add(chunk.file);
+    (chunk.imports || []).forEach(visit);
+  };
+  keys.forEach(visit);
+  return files;
+}
+
+// Kunci manifest potongan yang dibutuhkan halaman: rute SPA (Main/Dialogs/logika) atau impor dinamis main.js halaman.
+function dynamicKeysFor(pathname) {
+  const escaped = pathname.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const block = routesSource.match(new RegExp(`"${escaped}": \\{([\\s\\S]*?)\\n  \\},`));
+  if (block) return [...block[1].matchAll(/import\("\.\.\/([^"]+)"\)/g)].map((m) => `src/${m[1]}`);
+  return [];
+}
+
+function preloadTags(html, pathname) {
+  const files = chunkClosure(dynamicKeysFor(pathname));
+  return [...files]
+    .filter((file) => !html.includes(`/${file}"`))
+    .map((file) => `  <link rel="modulepreload" crossorigin href="/${file}">\n`)
+    .join("");
+}
+
+function setMeta(html, attribute, value, content) {
+  const tagPattern = new RegExp(`<meta\\b(?=[^>]*\\b${attribute}="${value}")[^>]*>`);
+  if (content == null) return html.replace(tagPattern, "");
+  return html.replace(tagPattern, (tag) => tag.replace(/content="[^"]*"/, `content="${content}"`));
+}
+
+function pageHead(html, route) {
+  let output = html.replace(/<title>[^<]*<\/title>/, `<title>${route.title}</title>`);
+  if (route.canonical) {
+    output = output.replace(/<link rel="canonical" href="[^"]*">/, `<link rel="canonical" href="${route.canonical}">`);
+    output = setMeta(output, "property", "og:url", route.canonical);
+  } else {
+    output = output.replace(/<link rel="canonical" href="[^"]*">/, "");
+    output = setMeta(output, "property", "og:url", null);
+  }
+  output = setMeta(output, "name", "description", route.description || null);
+  output = setMeta(output, "property", "og:title", route.description ? route.title : null);
+  output = setMeta(output, "property", "og:description", route.description || null);
+  output = setMeta(output, "name", "twitter:title", route.description ? route.title : null);
+  output = setMeta(output, "name", "twitter:description", route.description || null);
+  return output;
+}
+
+const server = await createServer({ root, appType: "custom", logLevel: "error", server: { middlewareMode: true } });
+try {
+  const { render } = await server.ssrLoadModule("svelte/server");
+  const { routes } = await server.ssrLoadModule("/src/app/routes.js");
+  const template = readFileSync(join(dist, "index.html"), "utf8");
+  const { app } = await server.ssrLoadModule("/src/app/state.svelte.js");
+  const { default: App } = await server.ssrLoadModule("/src/app/App.svelte");
+  for (const [pathname, route] of Object.entries(routes)) {
+    const file = pathname === "/" ? "index.html" : pathname.replace(/^\//, "");
+    let html = template;
+    if (!html.includes(OUTLET)) throw new Error(`${file}: penanda ${OUTLET} tidak ditemukan`);
+    if (route.page) {
+      app.Page = (await route.page()).default;
+      app.Main = null;
+      app.Dialogs = null;
+    } else {
+      app.Page = null;
+      app.Main = (await route.main()).default;
+      app.Dialogs = (await route.dialogs()).default;
+    }
+    let body;
+    let head;
+    ({ body, head } = render(App));
+    html = pageHead(html, route).replace(OUTLET, () => body);
+    if (head) html = html.replace("</head>", `${head}</head>`);
+    if (route.bodyClass) html = html.replace("<body>", `<body class="${route.bodyClass}">`);
+    const styles = (route.css || []).map((href) => `  <link rel="stylesheet" href="${href}" data-kq-css>\n`).join("");
+    html = html.replace("</head>", `${styles}${preloadTags(html, pathname)}</head>`);
+    writeFileSync(join(dist, file), html);
+  }
+
+  const offline = readFileSync(join(dist, "offline.html"), "utf8");
+  const assets = [...offline.matchAll(/<(?:script|link)\b[^>]*\b(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]);
+  const swPath = join(dist, "sw.js");
+  const sw = readFileSync(swPath, "utf8");
+  if (!sw.includes("const BUILD_ASSETS = [];")) throw new Error("sw.js: penanda BUILD_ASSETS tidak ditemukan");
+  writeFileSync(swPath, sw.replace("const BUILD_ASSETS = [];", `const BUILD_ASSETS = ${JSON.stringify([...new Set(assets)])};`));
+  rmSync(join(dist, ".vite"), { recursive: true, force: true });
+  console.log(`prerender: ${Object.keys(routes).length} halaman dari satu entry, ${assets.length} aset offline`);
+} finally {
+  await server.close();
+}

@@ -1,0 +1,187 @@
+
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="/dashboard.html">Dashboard</a>
+      <svg class="icon" aria-hidden="true"><use href="/icons.svg#chevron-right"/></svg>
+      <span aria-current="page">{project?.nama || "Proyek"}</span>
+    </nav>
+
+    <div id="statusMuat" role="status">
+      {#if proyekShell.status === "memuat"}
+        <p class="panel-sub">Memuat detail proyek...</p>
+      {:else if proyekShell.status === "galat" || proyekShell.status === "tanpa-id"}
+        <div class="alert alert-error">
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#alert-circle"/></svg>
+          <p>{proyekShell.galat}</p>
+          {#if proyekShell.status === "galat"}
+            <button class="btn btn-secondary btn-sm" type="button" onclick={ulangMuat}>Coba lagi</button>
+          {/if}
+        </div>
+      {/if}
+    </div>
+
+<script>
+  import { onMount } from "svelte";
+  import { LABEL_TAB, mulaiHalaman, proyekShell, setTab, tabAwal, ulangMuat } from "./shell.svelte.js";
+  import { initTugasUi } from "./tugas/tugas-state.svelte.js";
+  import { bukaDialogTugas } from "./aksi-tugas.svelte.js";
+  import { bukaDialog as bukaDialogProyek } from "./dialog-proyek.svelte.js";
+  import TabTugas from "./tugas/TabTugas.svelte";
+  import DetailTugas from "./tugas/DetailTugas.svelte";
+  import TabAktivitas from "./laporan/TabAktivitas.svelte";
+  import TabKontribusi from "./laporan/TabKontribusi.svelte";
+  import TabPenilaian from "./laporan/TabPenilaian.svelte";
+  import TabAnggota from "./anggota/TabAnggota.svelte";
+  import DialogTambahAnggota from "./anggota/DialogTambahAnggota.svelte";
+  import DialogKeluarkanAnggota from "./anggota/DialogKeluarkanAnggota.svelte";
+  import DialogAlihKetua from "./anggota/DialogAlihKetua.svelte";
+  import TabPengaturan from "./pengaturan/TabPengaturan.svelte";
+  import DialogHapusProyek from "./pengaturan/DialogHapusProyek.svelte";
+
+  // Data proyek dipegang shell.svelte.js; di sini hanya dibaca.
+  const project = $derived(proyekShell.project);
+  const members = $derived(proyekShell.anggota);
+  const tasks = $derived(proyekShell.tugas);
+  const today = $derived(proyekShell.hariIni);
+  let projectStatus = $derived.by(() => {
+    if (!tasks.length) return { label: "Belum ada tugas", className: "", icon: "" };
+    if (tasks.some((task) => task.persen < 100 && task.deadline && task.deadline < today)) {
+      return { label: "Ada keterlambatan", className: "badge-warning", icon: "alert-triangle" };
+    }
+    if (tasks.every((task) => task.persen >= 100)) return { label: "Selesai", className: "badge-success", icon: "check" };
+    return { label: "Berjalan", className: "badge-info", icon: "" };
+  });
+  let completedTasks = $derived(tasks.filter((task) => task.persen >= 100).length);
+  let weightedProgress = $derived.by(() => {
+    const weight = tasks.reduce((sum, task) => sum + (Number(task.bobot) || 0), 0);
+    if (!weight) return null;
+    return Math.round(tasks.reduce((sum, task) =>
+      sum + (Number(task.bobot) || 0) * (Number(task.persen) || 0), 0) / weight * 10) / 10;
+  });
+
+  function formatDate(value) {
+    if (!value) return "Tanpa deadline";
+    const [year, month, day] = value.split("-");
+    return `${day}/${month}/${year}`;
+  }
+
+  // Tombol tab: panah kiri/kanan, Home, End memindahkan fokus dan tab aktif.
+  function tombolTabKeydown(e) {
+    const tabs = [...e.currentTarget.querySelectorAll("[role=tab]")];
+    const i = tabs.indexOf(document.activeElement);
+    if (i < 0) return;
+    let j = null;
+    if (e.key === "ArrowRight") j = (i + 1) % tabs.length;
+    else if (e.key === "ArrowLeft") j = (i - 1 + tabs.length) % tabs.length;
+    else if (e.key === "Home") j = 0;
+    else if (e.key === "End") j = tabs.length - 1;
+    if (j === null) return;
+    e.preventDefault();
+    tabs[j].focus();
+    setTab(tabs[j].id.replace("tab-", ""));
+  }
+
+  onMount(() => {
+    const ketikaHashBerubah = () => {
+      if (proyekShell.status === "siap") setTab(tabAwal());
+    };
+    window.addEventListener("hashchange", ketikaHashBerubah);
+    mulaiHalaman().then(() => {
+      // Tautan ?action= hanya dijalankan sekali setelah data pertama siap, dan hanya untuk ketua.
+      if (proyekShell.status !== "siap" || proyekShell.project?.peran_proyek !== "ketua") return;
+      if (proyekShell.action === "add-task") bukaDialogTugas(null);
+      if (proyekShell.action === "invite") bukaDialogProyek("tambah");
+    });
+    // Filter awal dibaca dari ?filter= oleh mulaiHalaman; tampilan tersimpan dibaca dari penyimpanan lokal.
+    initTugasUi(proyekShell.filterAwal);
+    return () => window.removeEventListener("hashchange", ketikaHashBerubah);
+  });
+</script>
+
+    {#if project}
+    <header class="proj-head">
+      <div class="proj-head-top">
+        <div class="proj-title">
+          <h1>{project.nama}</h1>
+          <div class="proj-badges">
+            {#if project.status === "arsip"}
+              <span class="badge badge-warning"><svg class="icon" aria-hidden="true"><use href="/icons.svg#folder"/></svg>Diarsipkan</span>
+            {:else}
+              <span class={"badge " + projectStatus.className}>
+                {#if projectStatus.icon}<svg class="icon" aria-hidden="true"><use href={"/icons.svg#" + projectStatus.icon}/></svg>{/if}
+                {projectStatus.label}
+              </span>
+            {/if}
+            {#if project.peran_proyek}
+              <span class={"badge " + (project.peran_proyek === "ketua" ? "badge-primary" : "")}>{project.peran_proyek === "ketua" ? "Ketua" : "Anggota"}</span>
+            {/if}
+          </div>
+        </div>
+      </div>
+      {#if project.status === "arsip"}
+      <div class="alert alert-warning proj-archive-banner" role="status">
+        <svg class="icon" aria-hidden="true"><use href="/icons.svg#folder"/></svg>
+        <p>Proyek ini diarsipkan (hanya-baca). Seluruh data, skor kontribusi, dan laporan tetap tersimpan tanpa dapat diubah.</p>
+      </div>
+      {/if}
+      {#if project.deskripsi}<p class="proj-desc">{project.deskripsi}</p>{/if}
+      <div class="proj-progress">
+        <p class="proj-progress-label">Progres proyek</p>
+        {#if weightedProgress === null}
+          <span class="muted">Belum ada tugas</span>
+        {:else}
+          <div class="progress">
+            <div class="progress-track" role="progressbar" aria-label={"Progres " + project.nama} aria-valuemin="0" aria-valuemax="100" aria-valuenow={weightedProgress}>
+              <span class={"progress-fill" + (weightedProgress >= 100 ? " done" : "")} style={"width:" + weightedProgress + "%"}></span>
+            </div>
+            <span class="progress-val">{weightedProgress}%</span>
+          </div>
+        {/if}
+      </div>
+      <ul class="proj-meta">
+        {#if project.course_kode || project.course_nama}
+          <li><svg class="icon" aria-hidden="true"><use href="/icons.svg#book-open"/></svg>{[project.course_kode, project.course_nama].filter(Boolean).join(" · ")}</li>
+        {/if}
+        <li><svg class="icon" aria-hidden="true"><use href="/icons.svg#clock"/></svg>Deadline: {formatDate(project.deadline)}</li>
+        <li><svg class="icon" aria-hidden="true"><use href="/icons.svg#users"/></svg>{members.length} anggota</li>
+        <li><svg class="icon" aria-hidden="true"><use href="/icons.svg#file-text"/></svg>{tasks.length} tugas, {completedTasks} selesai</li>
+      </ul>
+    </header>
+    {/if}
+
+    <div id="tabsWrap" hidden={proyekShell.status !== "siap"}>
+      <div class="tablist" role="tablist" tabindex="0" aria-label="Bagian proyek" id="tablist" onkeydown={tombolTabKeydown}>
+        {#each proyekShell.tabsTersedia as k (k + ":" + proyekShell.versi)}
+          <button role="tab" type="button" class="tab" id={"tab-" + k}
+            aria-controls={"panel-" + k} aria-selected={String(proyekShell.tabAktif === k)}
+            tabindex={proyekShell.tabAktif === k ? 0 : -1} onclick={() => setTab(k)}>{LABEL_TAB[k]}{#if k === "tugas"}<span class="tab-count">{proyekShell.tugas.length}</span>{:else if k === "anggota"}<span class="tab-count">{proyekShell.anggota.length}</span>{/if}</button>
+        {/each}
+      </div>
+      <div id="tabpanels">
+        {#each proyekShell.tabsTersedia as k (k + ":" + proyekShell.versi)}
+          <div role="tabpanel" id={"panel-" + k} class="tabpanel" aria-labelledby={"tab-" + k} tabindex="0" hidden={proyekShell.tabAktif !== k}>
+            {#if k === "tugas"}
+              <TabTugas />
+            {:else if k === "penilaian"}
+              <TabPenilaian aktif={proyekShell.tabAktif === k} />
+            {:else if k === "kontribusi"}
+              <TabKontribusi aktif={proyekShell.tabAktif === k} />
+            {:else if k === "aktivitas"}
+              <TabAktivitas aktif={proyekShell.tabAktif === k} />
+            {:else if k === "anggota"}
+              <TabAnggota />
+            {:else if k === "pengaturan"}
+              <TabPengaturan />
+            {/if}
+          </div>
+        {/each}
+      </div>
+    </div>
+
+    <!-- Dialog anggota dan hapus proyek dirender di sini, di luar panel tab, agar tetap bisa dibuka dari tab mana pun. -->
+    <DialogTambahAnggota />
+    <DialogKeluarkanAnggota />
+    <DialogAlihKetua />
+    <DialogHapusProyek />
+
+    <DetailTugas />
+  

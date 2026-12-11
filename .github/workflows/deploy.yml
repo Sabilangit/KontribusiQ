@@ -1,0 +1,247 @@
+name: Deploy KontribusiQ to VM
+
+# Deploy ke VM Sabil (Azure, user `sabil`).
+# Struktur di VM (/home/sabil/kontribusiq/):
+#   releases/<N>/  - satu dir per deploy, N naik tiap deploy, hanya 3 terbaru disimpan
+#   config/.env    - env bersama (Firebase + Cloudinary, diisi Sabil); tiap release symlink .env ke sini
+#   app            - symlink ke release aktif; PM2 menjalankan app/server.js lewat symlink ini
+#   ecosystem.config.cjs - PM2 (PORT=4001, NODE_ENV=production); nginx :4000 -> 127.0.0.1:4001
+# Secrets (sudah diset via gh): SSH_PRIVATE_KEY, SSH_HOST, SSH_USER.
+
+on:
+  push:
+    branches:
+      - 3-migrasi-ke-svelte-perbaikan-uiux-kurangi-informasi-berlebihan-konsistensi-dukungan-mobile
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Rollback ke nomor release (kosongkan untuk deploy terbaru)"
+        required: false
+        type: string
+
+concurrency:
+  group: kontribusiq-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy latest
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.release == '')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        # better-sqlite3 hanya devDependency dan build nativenya gagal di
+        # runner; --ignore-scripts melewati build native itu.
+        run: npm ci --ignore-scripts
+
+      - name: Test (gate)
+        # pretest menjalankan `npm run build`, jadi frontend/dist ikut terbangun.
+        run: npm test
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/kontribusiq-deploy
+          chmod 600 ~/.ssh/kontribusiq-deploy
+          ssh-keyscan -H "${{ secrets.SSH_HOST }}" >> ~/.ssh/known_hosts
+
+      # Gagal SEBELUM menyentuh release aktif bila config/.env di VM belum
+      # lengkap. Tanpa ini deploy mengaktifkan release yang langsung crash
+      # (mis. SESSION_SECRET kosong) dan situs ikut mati.
+      - name: Preflight config/.env on VM
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          cat > /tmp/preflight.sh <<'EOS'
+          set -e
+          cd /home/sabil/kontribusiq
+          mkdir -p releases config
+          if [ ! -f config/.env ]; then
+            echo "PREFLIGHT GAGAL: /home/sabil/kontribusiq/config/.env belum ada."
+            echo "Isi dulu dari .env.example (SESSION_SECRET, APP_BASE_URL, FIREBASE_SERVICE_ACCOUNT, dst.), lalu deploy ulang."
+            exit 1
+          fi
+          GAGAL=0
+          for KUNCI in SESSION_SECRET APP_BASE_URL FIREBASE_SERVICE_ACCOUNT; do
+            NILAI=$(grep -E "^${KUNCI}=" config/.env | tail -1 | cut -d= -f2- || true)
+            if [ -z "$NILAI" ]; then echo "PREFLIGHT GAGAL: $KUNCI kosong/belum ada di config/.env"; GAGAL=1; fi
+          done
+          SECRET=$(grep -E "^SESSION_SECRET=" config/.env | tail -1 | cut -d= -f2- || true)
+          if [ "${#SECRET}" -lt 32 ]; then echo "PREFLIGHT GAGAL: SESSION_SECRET harus minimal 32 karakter"; GAGAL=1; fi
+          [ "$GAGAL" = "0" ] || exit 1
+          echo "PREFLIGHT OK: config/.env lengkap."
+          EOS
+          ssh -i ~/.ssh/kontribusiq-deploy -o BatchMode=yes \
+            "${SSH_USER}@${SSH_HOST}" 'bash -s' < /tmp/preflight.sh
+
+      - name: Prepare release dir on VM
+        id: release
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          N=$(ssh -i ~/.ssh/kontribusiq-deploy -o BatchMode=yes \
+            "${SSH_USER}@${SSH_HOST}" \
+            'cd /home/sabil/kontribusiq && mkdir -p releases config && \
+             LAST=$(ls -1 releases 2>/dev/null | grep -E "^[0-9]+$" | sort -n | tail -1); \
+             if [ -z "$LAST" ]; then echo 1; else echo $((LAST + 1)); fi')
+          echo "next=$N" >> "$GITHUB_OUTPUT"
+          echo "Release berikutnya: $N"
+          ssh -i ~/.ssh/kontribusiq-deploy -o BatchMode=yes \
+            "${SSH_USER}@${SSH_HOST}" \
+            "mkdir -p /home/sabil/kontribusiq/releases/$N"
+
+      - name: Rsync app to release dir
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          RELEASE_N: ${{ steps.release.outputs.next }}
+        run: |
+          rsync -avz --delete \
+            -e "ssh -i ~/.ssh/kontribusiq-deploy -o BatchMode=yes" \
+            --exclude 'node_modules' \
+            --exclude '.git' \
+            --exclude '.github' \
+            --exclude 'tests' \
+            --exclude 'frontend/src' \
+            --exclude 'frontend/node_modules' \
+            --exclude 'data' \
+            --exclude '.env' \
+            --exclude '.env.*' \
+            --exclude '*.log' \
+            --exclude '.agents' \
+            --exclude '.vscode' \
+            --exclude 'netlify.toml' \
+            --exclude 'Dockerfile' \
+            --exclude '.dockerignore' \
+            ./ "${SSH_USER}@${SSH_HOST}:/home/sabil/kontribusiq/releases/${RELEASE_N}/"
+
+      - name: Activate release on VM
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          RELEASE_N: ${{ steps.release.outputs.next }}
+        run: |
+          cat > /tmp/activate.sh <<'EOS'
+          set -e
+          cd /home/sabil/kontribusiq
+          echo "== install prod deps di releases/$N =="
+          cd "releases/$N"
+          # --omit=dev: better-sqlite3 (devDependency) tidak ikut terinstall,
+          # jadi tidak ada build native node-gyp di VM.
+          npm ci --omit=dev
+          # .env bersama (diisi Sabil di config/.env). Dari releases/$N, target
+          # relatif yang benar adalah ../../config/.env.
+          ln -sfn ../../config/.env .env
+          cd /home/sabil/kontribusiq
+          # Buat ecosystem PM2 bila VM masih kosong.
+          if [ ! -f ecosystem.config.cjs ]; then
+            cat > ecosystem.config.cjs <<'PM2'
+          module.exports = {
+            apps: [{
+              name: "kontribusiq",
+              script: "app/server.js",
+              cwd: "/home/sabil/kontribusiq",
+              env_production: { NODE_ENV: "production", PORT: 4001 },
+            }],
+          };
+          PM2
+          fi
+          SEBELUMNYA=$(readlink app || true)
+          echo "== aktifkan releases/$N (sebelumnya: ${SEBELUMNYA:-tidak ada}) =="
+          ln -sfn "releases/$N" app
+          # PM2 menyimpan path script yang sudah di-resolve, jadi `pm2 reload`
+          # bisa tetap menjalankan release lama. delete + start memaksa PM2
+          # membaca ulang symlink `app` ke release baru.
+          pm2 delete kontribusiq || true
+          pm2 start ecosystem.config.cjs --env production
+          echo "== health check (max 60 detik) =="
+          OK=0
+          for i in $(seq 1 30); do
+            if curl -fsS -o /dev/null http://127.0.0.1:4001/api/health; then OK=1; break; fi
+            sleep 2
+          done
+          if [ "$OK" != "1" ]; then
+            echo "HEALTH CHECK GAGAL: release $N tidak merespons di 127.0.0.1:4001"
+            pm2 logs kontribusiq --lines 40 --nostream || true
+            pm2 describe kontribusiq || true
+            # Kembalikan release sebelumnya agar situs tidak ikut mati.
+            if [ -n "$SEBELUMNYA" ] && [ -d "$SEBELUMNYA" ]; then
+              echo "== rollback otomatis ke $SEBELUMNYA =="
+              ln -sfn "$SEBELUMNYA" app
+              pm2 delete kontribusiq || true
+              pm2 start ecosystem.config.cjs --env production || true
+            fi
+            exit 1
+          fi
+          echo "HEALTH CHECK OK: release $N aktif dan merespons."
+          echo "== rapikan releases (simpan 3 terbaru) =="
+          cd releases
+          ls -1 | grep -E '^[0-9]+$' | sort -n | head -n -3 | xargs -r rm -rf
+          cd /home/sabil/kontribusiq
+          pm2 list
+          ls -la /home/sabil/kontribusiq/app
+          EOS
+          ssh -i ~/.ssh/kontribusiq-deploy -o BatchMode=yes \
+            "${SSH_USER}@${SSH_HOST}" "N='${RELEASE_N}' bash -s" < /tmp/activate.sh
+
+  rollback:
+    name: Rollback to release
+    if: github.event_name == 'workflow_dispatch' && inputs.release != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/kontribusiq-deploy
+          chmod 600 ~/.ssh/kontribusiq-deploy
+          ssh-keyscan -H "${{ secrets.SSH_HOST }}" >> ~/.ssh/known_hosts
+
+      - name: Roll back on VM
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          RELEASE_N: ${{ inputs.release }}
+        run: |
+          cat > /tmp/rollback.sh <<'EOS'
+          set -e
+          cd /home/sabil/kontribusiq
+          if [ ! -d "releases/$N" ]; then
+            echo "release $N tidak ada. Yang tersedia:"
+            ls -1 releases
+            exit 1
+          fi
+          echo "== rollback ke releases/$N =="
+          ln -sfn "releases/$N" app
+          pm2 delete kontribusiq || true
+          pm2 start ecosystem.config.cjs --env production
+          echo "== health check (max 60 detik) =="
+          OK=0
+          for i in $(seq 1 30); do
+            if curl -fsS -o /dev/null http://127.0.0.1:4001/api/health; then OK=1; break; fi
+            sleep 2
+          done
+          if [ "$OK" != "1" ]; then
+            echo "HEALTH CHECK GAGAL setelah rollback ke release $N"
+            pm2 logs kontribusiq --lines 40 --nostream || true
+            exit 1
+          fi
+          echo "ROLLBACK OK: release $N aktif dan merespons."
+          pm2 list
+          ls -la /home/sabil/kontribusiq/app
+          EOS
+          ssh -i ~/.ssh/kontribusiq-deploy -o BatchMode=yes \
+            "${SSH_USER}@${SSH_HOST}" "N='${RELEASE_N}' bash -s" < /tmp/rollback.sh

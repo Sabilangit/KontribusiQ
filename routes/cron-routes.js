@@ -45,21 +45,12 @@ function createRouter({
   const router = express.Router();
   const deps = { get, getMany, list, listIn, validId, getMember, todayDate, nowParts };
 
-  router.get("/daily-reminders", async (req, res) => {
-    res.setHeader("Cache-Control", "no-store");
-    res.setHeader("Pragma", "no-cache");
-
-    const secret = String(env.CRON_SECRET || "").trim();
-    if (!secret) {
-      return res.status(503).json({ error: "CRON_SECRET belum dikonfigurasi di server." });
-    }
-    if (!timingSafeBearerMatch(req.get("authorization"), secret)) {
-      return res.status(401).json({ error: "Unauthorized." });
-    }
-
+  // Inti pengingat harian, dipakai endpoint cron (berpenjaga CRON_SECRET) dan
+  // penjadwal dalam proses di server.js (pengganti Vercel Cron).
+  async function runDailyReminders() {
     const emailConfigured = typeof mailer.isEmailConfigured === "function" ? mailer.isEmailConfigured() : false;
     if (!emailConfigured) {
-      return res.json({ ok: true, skipped: true, reason: "email_unconfigured", sent: 0 });
+      return { ok: true, skipped: true, reason: "email_unconfigured", sent: 0 };
     }
 
     const today = todayDate();
@@ -187,7 +178,7 @@ function createRouter({
     const poolSize = Math.min(workerCount, Math.max(1, pendingUsers.length));
     await Promise.all(Array.from({ length: poolSize }, () => worker()));
 
-    res.json({
+    return {
       ok: true,
       date: today,
       checked,
@@ -198,12 +189,57 @@ function createRouter({
       has_more,
       stopped_by_time_budget,
       duration_ms: Date.now() - startedAt,
-    });
+    };
+  }
+
+  router.get("/daily-reminders", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Pragma", "no-cache");
+
+    const secret = String(env.CRON_SECRET || "").trim();
+    if (!secret) {
+      return res.status(503).json({ error: "CRON_SECRET belum dikonfigurasi di server." });
+    }
+    if (!timingSafeBearerMatch(req.get("authorization"), secret)) {
+      return res.status(401).json({ error: "Unauthorized." });
+    }
+    return res.json(await runDailyReminders());
   });
 
+  router.runDailyReminders = runDailyReminders;
   return router;
+}
+
+// Penjadwal pengingat harian dalam proses (server persisten di VM, bukan
+// serverless): jalan sekali sehari pada DAILY_REMINDER_TIME (default 06:00)
+// di APP_TIMEZONE (default Asia/Jakarta, sama seperti jadwal lama 23:00 UTC).
+// Kunci idempotensi _daily_reminders mencegah kirim ganda bila proses restart.
+function startDailyReminderScheduler({ run, env = process.env, nowParts, intervalMs = 30_000 } = {}) {
+  const jam = /^([01]\d|2[0-3]):[0-5]\d$/.test(env.DAILY_REMINDER_TIME || "") ? env.DAILY_REMINDER_TIME : "06:00";
+  const tz = env.APP_TIMEZONE || "Asia/Jakarta";
+  const bacaWaktu = nowParts || (() => getNowParts(tz));
+  let tanggalTerakhir = null;
+  let berjalan = false;
+  const tick = async () => {
+    const bagian = bacaWaktu();
+    if (berjalan || bagian.waktu !== jam || bagian.tanggal === tanggalTerakhir) return;
+    tanggalTerakhir = bagian.tanggal;
+    berjalan = true;
+    try {
+      await (run || (() => router.runDailyReminders()))();
+    } catch (error) {
+      console.error("Pengingat harian gagal:", error.message);
+    } finally {
+      berjalan = false;
+    }
+  };
+  const timer = setInterval(tick, intervalMs);
+  if (typeof timer.unref === "function") timer.unref();
+  tick();
+  return () => clearInterval(timer);
 }
 
 const router = createRouter();
 router.createRouter = createRouter;
+router.startDailyReminderScheduler = startDailyReminderScheduler;
 module.exports = router;

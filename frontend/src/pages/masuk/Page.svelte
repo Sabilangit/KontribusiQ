@@ -1,0 +1,61 @@
+<script>
+  import AuthForm from "../../components/AuthForm.svelte";
+  import AuthThemeButton from "../../components/AuthThemeButton.svelte";
+</script>
+
+<a class="skip-link" href="#konten">Lewati ke formulir</a>
+  <div class="auth">
+    <aside class="auth-aside on-dark" aria-label="Tentang KontribusiQ">
+      <a class="brand" href="/" aria-label="KontribusiQ, kembali ke beranda">
+        <span class="brand-mark" aria-hidden="true">Q</span><span>Kontribusi<span class="brand-q">Q</span></span>
+      </a>
+      <div>
+        <p class="auth-kicker">Workspace Kelompok Mahasiswa</p>
+        <p class="auth-headline">Setiap kontribusi tercatat. Setiap anggota terlihat.</p>
+        <div class="auth-preview" aria-hidden="true">
+          <div class="auth-preview-head">
+            <span class="auth-preview-title">Contoh Proyek (RPL)</span>
+            <span class="auth-preview-pill">Contoh</span>
+          </div>
+          <div class="auth-preview-rows">
+            <div class="auth-preview-row">
+              <div class="auth-preview-meta"><span>Tugas terselesaikan</span><strong>88%</strong></div>
+              <div class="auth-preview-track"><span class="auth-preview-fill bar-88"></span></div>
+            </div>
+            <div class="auth-preview-row">
+              <div class="auth-preview-meta"><span>Ketepatan deadline</span><strong>95%</strong></div>
+              <div class="auth-preview-track"><span class="auth-preview-fill bar-95"></span></div>
+            </div>
+            <div class="auth-preview-row">
+              <div class="auth-preview-meta"><span>Indeks penilaian rekan</span><strong>82%</strong></div>
+              <div class="auth-preview-track"><span class="auth-preview-fill bar-82"></span></div>
+            </div>
+          </div>
+        </div>
+        <ul class="auth-points">
+          <li><span class="auth-num">01</span><span>Tugas dan bukti progres tersimpan sebagai riwayat.</span></li>
+          <li><span class="auth-num">02</span><span>Penilaian antaranggota dijaga anonim oleh sistem.</span></li>
+          <li><span class="auth-num">03</span><span>Skor kontribusi sebagai rekomendasi; nilai akhir di tangan dosen.</span></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="auth-main" id="konten">
+      <div class="auth-bar">
+        <a class="brand auth-brand-mobile" href="/" aria-label="KontribusiQ, kembali ke beranda">
+          <span class="brand-mark" aria-hidden="true">Q</span><span>Kontribusi<span class="brand-q">Q</span></span>
+        </a>
+        <AuthThemeButton />
+        <a class="btn btn-quiet btn-sm" href="/"><svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-left"/></svg>Beranda</a>
+      </div>
+
+      <div class="auth-card">
+        <h1>Masuk</h1>
+        <p class="auth-lead">Gunakan email dan password akunmu untuk melihat proyek dan tugas kelompok.</p>
+
+        <AuthForm mode="login" />
+
+        <p class="auth-switch">Belum punya akun? <a href="daftar.html">Daftar</a></p>
+      </div>
+    </main>
+  </div>

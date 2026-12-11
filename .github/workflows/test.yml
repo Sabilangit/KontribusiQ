@@ -1,4 +1,4 @@
-name: CI Tests
+name: CI
 
 on:
   push:
@@ -9,8 +9,13 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  test:
+  frontend:
+    name: Frontend (lint + build)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -28,12 +33,52 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run static HTML/CSS/JS integrity checks
-        run: node cek-statis.js
+      - name: Lint frontend
+        run: npm run lint:frontend
 
+      - name: Build frontend (Vite + Svelte)
+        run: npm run build
+
+      - name: Upload frontend build
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+          retention-days: 7
+
+  backend:
+    name: Backend + static tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check JS syntax
+        run: npm run check:syntax
+
+      # check:static memindai hasil build, jadi frontend harus dibangun dulu.
+      - name: Build frontend
+        run: npm run build
+
+      - name: Run static HTML/CSS/JS integrity checks
+        run: npm run check:static
+
+      # `npm test` menjalankan `npm run build` lebih dulu (pretest): sebagian tes membaca frontend/dist.
       - name: Run automated test suite
         env:
           FIREBASE_PROJECT_ID: ci-test-project
-          SESSION_SECRET: ci-test-session-secret-minimum-32-chars
+          SESSION_SECRET: ci-test-secret
           RATE_LIMIT_STORE: memory
         run: npm test

@@ -20,12 +20,24 @@ On Google Cloud Run, use Application Default Credentials by assigning the runtim
 
 The Firestore rules in this repository deny direct client access. The Express backend uses Firebase Admin credentials, so it must continue to enforce authentication and authorization on every API route.
 
+## Project structure
+
+```
+server.js   Express entry point; serves the API and frontend/dist
+routes/     API routes        lib/      shared backend modules
+frontend/   Vite + Svelte app (see frontend/README.md)
+tests/      node:test suite   scripts/  helper and static-check scripts
+```
+
 ## Run locally
 
 ```powershell
 npm install
-npm start
+npm run build   # builds frontend/dist, which the Express server serves
+npm start       # node server.js
 ```
+
+For frontend development with hot reload, run `npm start` (API on port 3000) and `npm run dev:frontend` (Vite on port 5173, proxies `/api` to the API).
 
 The app listens on the port in `PORT` (3000 by default). It requires Firebase credentials; the local SQLite file is no longer used by the running app.
 
@@ -52,7 +64,7 @@ npm run backfill:tasks
 
 ## Deployment
 
-Deploy the included `Dockerfile` as a persistent Node.js web service (for example, Cloud Run) with the environment variables above. On Cloud Run, grant its runtime service account `roles/datastore.user`. Netlify's current `netlify.toml` publishes only the static `public/` directory; it does not run this Express API.
+Production runs on a VM: pushing the migration branch triggers `.github/workflows/deploy.yml`, which tests, builds the frontend, rsyncs a release to the VM, and restarts the app under PM2 behind nginx. The daily-reminder job runs in-process (06:00 `APP_TIMEZONE`). Alternatively deploy the included `Dockerfile` as a persistent Node.js web service (for example, Cloud Run) with the environment variables above; on Cloud Run, grant its runtime service account `roles/datastore.user`. Netlify's `netlify.toml` publishes only the static `frontend/dist` directory; it does not run this Express API.
 
 Deploy Firestore rules and indexes/TTL policies with the Firebase CLI:
 

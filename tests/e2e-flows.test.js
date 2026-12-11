@@ -14,6 +14,7 @@ const individualTasksRouter = require("../routes/individual-tasks");
 const { createRequireLogin } = require("../lib/auth-middleware");
 const { createAppLimiters, createMemoryRateLimitStore } = require("../lib/rate-limit");
 const { createMockStore, createMemoryApp, listen } = require("./mock-store.helper");
+const { readFrontend, readFrontendBuffer } = require("./test-support/frontend-source");
 
 function extractCookie(res) {
   const setCookie = res.headers.get("set-cookie");
@@ -274,41 +275,40 @@ test("WCAG 2.2 AA accessibility invariants across public pages and design tokens
     "notifikasi.html",
   ];
   for (const page of pages) {
-    const html = fs.readFileSync(path.join(__dirname, "..", "public", page), "utf8");
+    const html = readFrontend(page);
     assert.match(html, /<html lang="id">/, `${page} must declare lang="id"`);
     assert.match(html, /class="skip-link"/, `${page} must include skip-link`);
     assert.match(html, /<main\b/, `${page} must include <main> landmark`);
     assert.match(html, /<h1\b/, `${page} must include <h1> heading`);
   }
 
-  const designCss = fs.readFileSync(path.join(__dirname, "..", "public", "design.css"), "utf8");
+  const designCss = readFrontend("design.css");
   assert.match(designCss, /--on-primary:\s*#ffffff/);
   assert.match(designCss, /\[data-accent="teal"\][\s\S]*?--primary:\s*#0f766e/);
   assert.match(designCss, /\[data-theme="dark"\]\[data-accent="teal"\][\s\S]*?--on-primary:\s*#06201e/);
 });
 
 test("PWA manifest, icons, service worker safety rules, and HTML links are valid", () => {
-  const pubDir = path.join(__dirname, "..", "public");
-  const manifest = JSON.parse(fs.readFileSync(path.join(pubDir, "manifest.webmanifest"), "utf8"));
+  const manifest = JSON.parse(readFrontend("manifest.webmanifest"));
   assert.equal(manifest.display, "standalone");
   assert.equal(manifest.start_url, "/dashboard.html");
   assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 3);
 
   const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   for (const iconFile of ["icon-192.png", "icon-512.png", "icon-maskable-512.png"]) {
-    const buf = fs.readFileSync(path.join(pubDir, iconFile));
+    const buf = readFrontendBuffer(iconFile);
     assert.ok(buf.subarray(0, 8).equals(PNG_SIG), `${iconFile} must be a valid PNG`);
   }
 
-  const sw = fs.readFileSync(path.join(pubDir, "sw.js"), "utf8");
+  const sw = readFrontend("sw.js");
   assert.match(sw, /url\.pathname\.startsWith\("\/api\/"\)/, "sw.js must never cache /api/ routes");
   assert.match(sw, /caches\.match\("\/offline\.html"\)/, "sw.js must provide offline.html fallback");
 
-  const offlineHtml = fs.readFileSync(path.join(pubDir, "offline.html"), "utf8");
+  const offlineHtml = readFrontend("offline.html");
   assert.doesNotMatch(offlineHtml, /\bstyle=/, "offline.html must not use inline styles under strict CSP");
 
   for (const page of ["index.html", "dashboard.html", "tugas-individu.html", "profil.html", "masuk.html"]) {
-    const html = fs.readFileSync(path.join(pubDir, page), "utf8");
+    const html = readFrontend(page);
     assert.match(html, /rel="manifest"\s+href="\/manifest\.webmanifest"/, `${page} must link manifest.webmanifest`);
   }
 });

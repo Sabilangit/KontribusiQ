@@ -21,6 +21,7 @@ const {
 } = require("../lib/rate-limit");
 const { securityHeadersMiddleware, csrfGuard, resolveSessionSecret, isBlockedStaticPath } = require("../lib/security");
 const { createMockStore, createMemoryApp, listen, createAgent } = require("./mock-store.helper");
+const { FRONTEND, readFrontend, readFrontendBuffer } = require("./test-support/frontend-source");
 
 function rawHttpGet(baseUrl, rawPath) {
   const target = new URL(baseUrl);
@@ -176,7 +177,7 @@ test("security headers, CSP, CSRF guard, empty request body handling, and static
       if (isBlockedStaticPath(req.path)) return res.status(404).end();
       next();
     });
-    a.use(express.static(path.join(__dirname, "..", "public")));
+    a.use(express.static(path.join(FRONTEND, "dist")));
   });
   const baseUrl = await listen(t, app);
 
@@ -193,26 +194,25 @@ test("security headers, CSP, CSRF guard, empty request body handling, and static
   assert.match(csp, /style-src 'self' https:\/\/fonts\.googleapis\.com/);
   assert.doesNotMatch(csp, /style-src[^;]*unsafe-inline/);
 
-  // Verify no inline script or inline style= remains in public/*.html or private-pages/*.html and no style: attr in public/*.js,
-  // and verify password forms explicitly set method="post"
-  const htmlDirs = [path.join(__dirname, "..", "public"), path.join(__dirname, "..", "private-pages")];
-  for (const dir of htmlDirs) {
-    if (!fs.existsSync(dir)) continue;
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (!entry.isFile()) continue;
-      const file = entry.name;
-      if (!file.endsWith(".html") && !file.endsWith(".js")) continue;
-      const content = fs.readFileSync(path.join(dir, file), "utf8");
-      if (file.endsWith(".html")) {
-        assert.doesNotMatch(content, /<script(?![^>]*src=)[^>]*>/i, `${file} has inline script`);
-        assert.doesNotMatch(content, /\bstyle\s*=/i, `${file} has inline style attribute`);
-        if (["masuk.html", "daftar.html", "profil.html", "admin.html"].includes(file)) {
-          assert.match(content, /<form[^>]+id="(authForm|formPassword|formDosen)"[^>]+method="post"/i, `${file} password form must specify method="post"`);
-        }
-      } else {
-        assert.doesNotMatch(content, /\bstyle\s*:/, `${file} sets inline style attribute`);
-      }
+  // JSON-LD script elements contain data, not executable inline JavaScript.
+  // Verify no executable inline script or inline style= remains in frontend/*.html and no style: attr
+  // in frontend/src/**/*.js, and verify password forms explicitly set method="post"
+  const htmlFiles = fs.readdirSync(FRONTEND).filter((f) => f.endsWith(".html"));
+  assert.ok(htmlFiles.length > 0);
+  for (const file of htmlFiles) {
+    const content = readFrontend(file);
+    assert.doesNotMatch(content, /<script(?![^>]*\bsrc=)(?![^>]*\btype=["']application\/ld\+json["'])[^>]*>/i, `${file} has inline script`);
+    assert.doesNotMatch(content, /\bstyle\s*=/i, `${file} has inline style attribute`);
+    if (["masuk.html", "daftar.html", "profil.html", "admin.html"].includes(file)) {
+      assert.match(content, /<form[^>]+id="(authForm|formPassword|formDosen)"[^>]+method="post"/i, `${file} password form must specify method="post"`);
     }
+  }
+  const srcDir = path.join(FRONTEND, "src");
+  const jsFiles = fs.readdirSync(srcDir, { recursive: true }).filter((f) => f.endsWith(".js"));
+  assert.ok(jsFiles.length > 0);
+  for (const file of jsFiles) {
+    const content = fs.readFileSync(path.join(srcDir, file), "utf8");
+    assert.doesNotMatch(content, /\bstyle\s*:/, `${file} sets inline style attribute`);
   }
 
   const blockedVariants = [
@@ -253,8 +253,7 @@ test("security headers, CSP, CSRF guard, empty request body handling, and static
     "/",
     "/masuk.html",
     "/masuk.html?next=1",
-    "/app.js",
-    "/design.css",
+    "/css/design.css",
     "/favicon.svg",
     "/robots.txt",
   ];

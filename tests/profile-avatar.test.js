@@ -10,6 +10,7 @@ const authRouter = require("../routes/auth");
 const projectsRouter = require("../routes/projects");
 const { createAppLimiters, createMemoryRateLimitStore } = require("../lib/rate-limit");
 const { createMockStore, createMemoryApp, listen } = require("./mock-store.helper");
+const { readFrontend, readFrontendBuffer } = require("./test-support/frontend-source");
 
 const PNG_BYTES = Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
@@ -221,8 +222,8 @@ test("scoped /api/users/:userId/avatar allows teammates, assigned dosen, and adm
 });
 
 test("profil page exposes interactive avatar cropper dialog and controls", () => {
-  const html = fs.readFileSync(path.join(__dirname, "..", "public", "profil.html"), "utf8");
-  const js = fs.readFileSync(path.join(__dirname, "..", "public", "profil.js"), "utf8");
+  const html = readFrontend("profil.html");
+  const page = readFrontend("Main.svelte", "profil");
 
   assert.match(html, /id="dlgCropAvatar"/);
   assert.match(html, /id="cropCanvas"/);
@@ -231,11 +232,24 @@ test("profil page exposes interactive avatar cropper dialog and controls", () =>
   assert.match(html, /id="profilStats"/);
   assert.match(html, /id="pwMeter"/);
   assert.match(html, /id="prefTema"/);
+  assert.match(page, /selectedTheme === theme\.key/);
+  assert.match(page, /selectedAccent === accent\.key/);
+  assert.match(page, /passwordStrength\.label/);
+  assert.match(page, /onsubmit=\{changePassword\}/);
+  assert.match(page, /onsubmit=\{saveProfile\}/);
+  assert.match(page, /onsubmit=\{changeEmail\}/);
+  assert.match(page, /api\("\/api\/profile\/email"/);
+  assert.match(page, /id="toggleEmailHarian"/);
+  assert.match(page, /profileBio\.length\}\/240/);
+  assert.match(page, /initializeProfile\(\)/);
+  assert.match(page, /exportCropBlob/);
+  assert.match(page, /onclick=\{saveAvatar\}/);
+  assert.match(page, /onclick=\{deleteAvatar\}/);
+  assert.match(page, /onpointerdown=\{startCropDrag\}/);
+  assert.match(page, /MAX_SOURCE_BYTES/);
+  assert.doesNotMatch(page, /kontribusiq:profile-user/);
   assert.match(html, /id="btnGantiEmail"/);
   assert.match(html, /id="dlgGantiEmail"/);
-  assert.match(js, /eksporCropBlob/);
-  assert.match(js, /pointerdown/);
-  assert.match(js, /\/api\/profile\/email/);
 });
 
 test("PATCH /api/profile/email atomically swaps unique email, resets verification, blocks old token, and auto-sends verification", async (t) => {

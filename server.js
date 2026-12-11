@@ -10,7 +10,7 @@ const {
   isBlockedStaticPath,
   normalizeStaticPath,
 } = require("./lib/security");
-const { createAdminPageGuard, isAdminHtmlPath } = require("./lib/auth-middleware");
+const { createAdminPageGuard, createAuthPageGuard, isAdminHtmlPath, isAuthHtmlPath } = require("./lib/auth-middleware");
 const authRoutes = require("./routes/auth");
 const projectRoutes = require("./routes/projects");
 const taskRoutes = require("./routes/tasks");
@@ -45,13 +45,10 @@ if (process.env.TRUST_PROXY !== undefined) {
   app.set("trust proxy", 1);
 }
 
-const PUBLIC_DIR = path.join(__dirname, "public");
-const PRIVATE_PAGES_DIR = path.join(__dirname, "private-pages");
-const ADMIN_PAGE_FILES = new Map([
-  ["/admin.html", "admin.html"],
-  ["/mata-kuliah.html", "mata-kuliah.html"],
-  ["/hak-akses.html", "hak-akses.html"],
-]);
+// Hasil build frontend (Vite + Svelte). Dapat diganti lewat FRONTEND_DIST_DIR.
+const PUBLIC_DIR = process.env.FRONTEND_DIST_DIR
+  ? path.resolve(process.env.FRONTEND_DIST_DIR)
+  : path.join(__dirname, "frontend", "dist");
 const CODE_ASSET_EXTS = new Set([".css", ".js"]);
 const CACHEABLE_MEDIA_EXTS = new Set([".svg", ".png", ".jpg", ".jpeg", ".webp", ".woff2", ".ico"]);
 
@@ -100,7 +97,63 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// Blokir eksposur file sisa non-aplikasi di public/ sebelum menyajikan file statis.
+// Alamat bersih halaman SPA: /dashboard dilayani dari dashboard.html. Daftar ini sengaja eksplisit (bukan
+// express.static extensions) agar halaman admin yang dijaga sesi (/admin.html dst.) tidak bisa dibuka tanpa penjaga.
+// Harus sama dengan kunci di frontend/src/app/routes.js (dicek oleh tes).
+const SPA_CLEAN_PAGES = new Set([
+  "/dashboard",
+  "/proyek",
+  "/tugas-individu",
+  "/tugas-saya",
+  "/notifikasi",
+  "/laporan",
+  "/profil",
+  "/panduan",
+  "/daftar-proyek",
+]);
+app.SPA_CLEAN_PAGES = SPA_CLEAN_PAGES;
+
+// Alamat bersih halaman publik non-SPA: /masuk dilayani dari masuk.html. Sama seperti SPA_CLEAN_PAGES, daftarnya
+// eksplisit agar halaman admin yang dijaga sesi tidak ikut terbuka tanpa penjaga.
+const PUBLIC_CLEAN_PAGES = new Set(["/masuk", "/daftar", "/lupa-password", "/reset-password", "/demo"]);
+app.PUBLIC_CLEAN_PAGES = PUBLIC_CLEAN_PAGES;
+
+// Alamat proyek: daftar di /proyek, detail di /proyek/{id}. Detail dilayani dari proyek-detail.html.
+// Alamat lama (/proyek-saya, /proyek.html?id=5) dialihkan permanen ke bentuk barunya.
+const PROJECT_DETAIL_PATH = /^\/proyek\/[1-9]\d*\/?$/;
+app.use((req, res, next) => {
+  if (req.method !== "GET" && req.method !== "HEAD") return next();
+  const queryAt = req.url.indexOf("?");
+  const search = queryAt >= 0 ? req.url.slice(queryAt) : "";
+  if (req.path === "/proyek-saya" || req.path === "/proyek-saya.html") {
+    return res.redirect(301, `/proyek${search}`);
+  }
+  if (req.path === "/proyek" || req.path === "/proyek.html") {
+    const query = new URLSearchParams(search);
+    const id = query.get("id");
+    if (id && /^[1-9]\d*$/.test(id)) {
+      query.delete("id");
+      const rest = query.toString();
+      return res.redirect(301, `/proyek/${id}${rest ? `?${rest}` : ""}`);
+    }
+  }
+  if (PROJECT_DETAIL_PATH.test(req.path)) {
+    req.url = `/proyek-detail.html${search}`;
+  }
+  next();
+});
+
+app.use((req, res, next) => {
+  if (
+    (req.method === "GET" || req.method === "HEAD") &&
+    (SPA_CLEAN_PAGES.has(req.path) || PUBLIC_CLEAN_PAGES.has(req.path))
+  ) {
+    req.url = req.url.replace(req.path, `${req.path}.html`);
+  }
+  next();
+});
+
+// Blokir eksposur file sisa non-aplikasi di folder statis sebelum menyajikan file statis.
 app.isBlockedStaticPath = isBlockedStaticPath;
 app.adminPageGuard = createAdminPageGuard;
 app.use((req, res, next) => {
@@ -115,7 +168,7 @@ app.use((req, res, next) => {
 app.use((req, res, next) => {
   const lowerPath = req.path.toLowerCase();
   if (lowerPath === "/api" || lowerPath.startsWith("/api/")) return next();
-  if (isAdminHtmlPath(req.path)) return next();
+  if (isAdminHtmlPath(req.path) || isAuthHtmlPath(req.path)) return next();
   return staticFiles(req, res, next);
 });
 
@@ -138,6 +191,9 @@ app.use(
   })
 );
 
+// Redirect login/register pages after the session is loaded.
+app.use(createAuthPageGuard());
+
 app.use("/api", (req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Pragma", "no-cache");
@@ -159,17 +215,8 @@ app.use("/api/feedback", feedbackRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/courses", courseReportRoutes);
 
-// Lindungi halaman HTML admin (butuh session) lalu sajikan file HTML-nya dari private-pages/ bila lolos.
+// Lindungi halaman HTML admin (butuh session) lalu sajikan file HTML-nya dari frontend/dist bila lolos.
 app.use(createAdminPageGuard());
-app.use((req, res, next) => {
-  if (req.method !== "GET" && req.method !== "HEAD") return next();
-  const canonical = normalizeStaticPath(req.path);
-  const privateFile = canonical && ADMIN_PAGE_FILES.get(canonical);
-  if (!privateFile) return next();
-  res.setHeader("Cache-Control", "no-store");
-  res.setHeader("Pragma", "no-cache");
-  return res.sendFile(path.join(PRIVATE_PAGES_DIR, privateFile));
-});
 app.use(staticFiles);
 
 app.use((req, res) => {
@@ -201,11 +248,14 @@ if (require.main === module) {
   const server = app.listen(PORT, () => {
     console.log(`KontribusiQ jalan di port ${PORT}`);
   });
+  const stopDailyReminders =
+    process.env.DAILY_REMINDER_SCHEDULER === "off" ? null : cronRoutes.startDailyReminderScheduler();
 
   let shuttingDown = false;
   const shutdown = (signal) => {
     if (shuttingDown) return;
     shuttingDown = true;
+    if (stopDailyReminders) stopDailyReminders();
     console.log(`Menerima ${signal}; menutup server KontribusiQ secara anggun...`);
     server.close(() => {
       process.exit(0);

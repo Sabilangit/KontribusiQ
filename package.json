@@ -4,13 +4,17 @@
   "description": "",
   "main": "server.js",
   "scripts": {
-    "build": "echo \"No build step needed: static files are served from public/\"",
+    "dev": "node server.js",
+    "dev:frontend": "npm run dev -w frontend",
+    "build": "npm run build -w frontend",
+    "lint:frontend": "npm run lint -w frontend",
     "start": "node server.js",
+    "pretest": "npm run build",
     "test": "node --test",
     "test:emulator": "node --test tests/firestore-emulator.integration.js",
     "check:syntax": "node scripts/cek-sintaks.js",
     "check:static": "node scripts/cek-statis.js",
-    "verify": "npm run check:syntax && npm run check:static && npm test",
+    "verify": "npm run check:syntax && npm run build && npm run check:static && npm test",
     "migrate:firebase": "node scripts/migrate-to-firebase.js",
     "backfill:tasks": "node scripts/backfill-task-progress.js"
   },
@@ -36,5 +40,8 @@
   },
   "devDependencies": {
     "better-sqlite3": "^13.2.0"
-  }
+  },
+  "workspaces": [
+    "frontend"
+  ]
 }

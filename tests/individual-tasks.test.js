@@ -9,6 +9,7 @@ const dashboardRouter = require("../routes/dashboard");
 const searchRouter = require("../routes/search-routes");
 const { createAppLimiters, createMemoryRateLimitStore } = require("../lib/rate-limit");
 const { createMockStore, createMemoryApp, listen } = require("./mock-store.helper");
+const { FRONTEND, readFrontend, readFrontendBuffer } = require("./test-support/frontend-source");
 
 function setupApp(store, { nowParts } = {}) {
   const limiters = createAppLimiters({ store: createMemoryRateLimitStore() });
@@ -502,12 +503,12 @@ test("Tugas Individu supports optional reference URL and subtasks checklist with
 });
 
 test("Tugas Individu static page and topbar navigation wiring stay role-scoped", () => {
-  const html = fs.readFileSync(path.join(__dirname, "..", "public", "tugas-individu.html"), "utf8");
-  const dashHtml = fs.readFileSync(path.join(__dirname, "..", "public", "dashboard.html"), "utf8");
-  const notifHtml = fs.readFileSync(path.join(__dirname, "..", "public", "notifikasi.html"), "utf8");
-  const topbar = fs.readFileSync(path.join(__dirname, "..", "public", "topbar.js"), "utf8");
-  const panduan = fs.readFileSync(path.join(__dirname, "..", "public", "panduan.js"), "utf8");
-  const tour = fs.readFileSync(path.join(__dirname, "..", "public", "tour.js"), "utf8");
+  const html = readFrontend("tugas-individu.html");
+  const notifHtml = fs.readFileSync(path.join(FRONTEND, "src", "pages", "notifikasi", "Main.svelte"), "utf8");
+  const indexSource = fs.readFileSync(path.join(FRONTEND, "index.html"), "utf8");
+  const topbar = readFrontend("topbar.js");
+  const panduan = fs.readFileSync(path.join(FRONTEND, "src", "pages", "panduan", "panduan-data.js"), "utf8");
+  const tour = readFrontend("tour.js");
 
   assert.match(html, /id="dlgTugas"/);
   assert.match(html, /id="formTugas"/);
@@ -518,9 +519,15 @@ test("Tugas Individu static page and topbar navigation wiring stay role-scoped",
   assert.match(html, /id="inputSubtugasBaru"/);
   assert.match(html, /id="filterPrioritas"/);
   assert.match(html, /id="urutkan"/);
-  assert.match(html, /src="tugas-individu\.js"/);
+  assert.match(indexSource, /<script type="module" src="\/src\/app\/main\.js"><\/script>/);
+  assert.match(fs.readFileSync(path.join(FRONTEND, "src", "app", "routes.js"), "utf8"), /pages\/tugas-individu\/Main\.svelte/);
 
-  assert.match(dashHtml, /id="daftarIndividuDash"/);
+  // Migrasi Svelte: daftar tugas individu di dashboard kini menyatu ke daftar "Fokus &
+  // deadline terdekat" (tab filter "individu"); tidak ada lagi elemen daftarIndividuDash,
+  // dan prerender dashboard.html kosong (butuh sesi login). Dicek di sumber StudentDashboard.
+  const studentDashboard = readFrontend("StudentDashboard.svelte", "dashboard");
+  assert.match(studentDashboard, /id:\s*"individu", label:\s*"Individu"/);
+  assert.match(studentDashboard, /href="\/tugas-individu\.html"/);
   assert.match(notifHtml, /id="filterSumber"/);
   assert.match(notifHtml, /id="filterBaca"/);
   assert.match(notifHtml, /id="btnTandaiSemua"/);

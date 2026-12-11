@@ -1,0 +1,20 @@
+User-agent: *
+Allow: /
+Allow: /demo.html
+Disallow: /api/
+Disallow: /admin.html
+Disallow: /mata-kuliah.html
+Disallow: /hak-akses.html
+Disallow: /dashboard.html
+Disallow: /proyek
+Disallow: /daftar-proyek.html
+Disallow: /tugas-saya.html
+Disallow: /tugas-individu.html
+Disallow: /laporan.html
+Disallow: /notifikasi.html
+Disallow: /profil.html
+Disallow: /lupa-password.html
+Disallow: /reset-password.html
+Disallow: /offline.html
+
+Sitemap: https://kontribusi-q.vercel.app/sitemap.xml

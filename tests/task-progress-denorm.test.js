@@ -1,6 +1,8 @@
 process.env.FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || "test-project";
 
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const test = require("node:test");
 const tasksRouter = require("../routes/tasks");
 const progressRouter = require("../routes/progress");
@@ -10,6 +12,7 @@ const { getAccessibleProjects } = require("../lib/access");
 const { backfillTaskProgress } = require("../scripts/backfill-task-progress");
 const { createAppLimiters, createMemoryRateLimitStore } = require("../lib/rate-limit");
 const { createMockStore, createMemoryApp, listen } = require("./mock-store.helper");
+const { readFrontend, readFrontendBuffer } = require("./test-support/frontend-source");
 
 function makeRequireLogin(store) {
   return async (req, res, next) => {
@@ -564,12 +567,10 @@ test("Kanban instant drag supports 0% sedang_dikerjakan, 100% selesai, reopen, P
   assert.equal((await store.list("progress_logs", [["task_id", "==", 5]])).length, 4);
 
   // 5. Kontrak UI drag-and-drop & animasi khusus Kanban
-  const proyekJs =
-    fs.readFileSync(path.join(__dirname, "..", "public", "proyek.js"), "utf8") +
-    "\n" +
-    fs.readFileSync(path.join(__dirname, "..", "public", "proyek-kanban.js"), "utf8");
-  const proyekCss = fs.readFileSync(path.join(__dirname, "..", "public", "proyek.css"), "utf8");
-  const iconsSvg = fs.readFileSync(path.join(__dirname, "..", "public", "icons.svg"), "utf8");
+  // Migrasi Svelte: fungsi Kanban kini di frontend/static/proyek-kanban.js (bukan proyek.js).
+  const proyekJs = fs.readFileSync(path.join(__dirname, "..", "frontend", "static", "proyek-kanban.js"), "utf8");
+  const proyekCss = readFrontend("proyek.css");
+  const iconsSvg = readFrontend("icons.svg");
   assert.match(proyekJs, /function pasangDragKanban/);
   assert.match(proyekJs, /function pindahStatusKanban/);
   assert.match(proyekCss, /\.kanban-drag-ghost/);

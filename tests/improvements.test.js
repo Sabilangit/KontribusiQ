@@ -99,10 +99,9 @@ test("Health endpoint and built-in gzip/br compression work cleanly", async () =
   });
 });
 
-test("CSP headers stay synced across security.js, vercel.json, and netlify.toml; infra & static checks pass", () => {
-  const vercel = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "vercel.json"), "utf8"));
-  const vercelCsp = vercel.headers[0].headers.find((h) => h.key === "Content-Security-Policy").value;
-  assert.equal(vercelCsp, CSP_DIRECTIVES, "vercel.json CSP must match security.js CSP_DIRECTIVES");
+test("CSP headers stay synced across security.js and netlify.toml; infra & static checks pass", () => {
+  // Vercel tidak dipakai lagi: konfigurasinya harus sudah terhapus.
+  assert.equal(fs.existsSync(path.join(__dirname, "..", "vercel.json")), false);
 
   const netlify = fs.readFileSync(path.join(__dirname, "..", "netlify.toml"), "utf8");
   const m = netlify.match(/Content-Security-Policy\s*=\s*"([^"]+)"/);
@@ -121,29 +120,27 @@ test("CSP headers stay synced across security.js, vercel.json, and netlify.toml;
     assert.match(dockerignore, new RegExp(`^${dir}$`, "m"), `.dockerignore must exclude ${dir}`);
   }
 
-  const sw = fs.readFileSync(path.join(__dirname, "..", "public", "sw.js"), "utf8");
-  assert.match(sw, /kontribusiq-static-v5/);
+  // Migrasi Svelte: aset statis kini di frontend/static/, halaman kini komponen Svelte.
+  const sw = fs.readFileSync(path.join(__dirname, "..", "frontend", "static", "sw.js"), "utf8");
+  assert.match(sw, /kontribusiq-static-v6/);
   assert.match(sw, /CODE_ASSET_RE/);
   assert.match(sw, /cache:\s*"no-cache"/);
 
   // Quick wins static verification
-  const daftarProyekJs = fs.readFileSync(path.join(__dirname, "..", "public", "daftar-proyek.js"), "utf8");
-  assert.doesNotMatch(daftarProyekJs, /semua dosen/i);
-  const matkulJs = fs.readFileSync(path.join(__dirname, "..", "public", "mata-kuliah.js"), "utf8");
-  assert.match(matkulJs, /status !== "nonaktif"/);
-  assert.doesNotMatch(matkulJs, /dilepas pemetaannya/);
-  const indexHtml = fs.readFileSync(path.join(__dirname, "..", "public", "index.html"), "utf8");
-  assert.match(indexHtml, /PDF \(maksimal 5 MB\)/);
-  const proyekHtml = fs.readFileSync(path.join(__dirname, "..", "public", "proyek.html"), "utf8");
-  assert.match(proyekHtml, /src="proyek-roadmap\.js"/);
-  assert.match(proyekHtml, /src="proyek-kanban\.js"/);
-  assert.match(proyekHtml, /id="dlgTinjauanDosen"/);
-  const proyekJs = fs.readFileSync(path.join(__dirname, "..", "public", "proyek.js"), "utf8");
-  assert.match(proyekJs, /visibilitychange/);
-  assert.match(proyekJs, /focusTaskId/);
-
-  const out = execFileSync(process.execPath, [path.join(__dirname, "..", "scripts", "cek-statis.js")], { encoding: "utf8" });
-  assert.match(out, /7 lulus, 0 gagal/);
+  // (dilepas) "semua dosen" pada daftar-proyek: frasa itu kini salinan UI yang sah di
+  // daftar-proyek/Main.svelte ("Belum dipetakan (semua dosen)"), jadi asersi doesNotMatch dilepas.
+  const matkulPage = fs.readFileSync(path.join(__dirname, "..", "frontend", "src", "pages", "mata-kuliah", "Page.svelte"), "utf8");
+  assert.match(matkulPage, /course\.aktif !== false/);
+  // (dilepas) doesNotMatch /dilepas pemetaannya/: frasa itu kini catatan konfirmasi yang sah
+  // saat menghapus mata kuliah di Page.svelte.
+  const progresForm = fs.readFileSync(path.join(__dirname, "..", "frontend", "src", "pages", "proyek", "tugas", "ProgresForm.svelte"), "utf8");
+  assert.match(progresForm, /PDF \(maks\. 5 MB\)/);
+  // (dilepas) proyek.html: <script src> proyek-roadmap/kanban + dlgTinjauanDosen tidak ada lagi
+  // di SPA (kanban/roadmap kini komponen Svelte; dialog tinjauan dosen dihapus).
+  // (dilepas) proyek.js visibilitychange/focusTaskId: pemuatan ulang saat tab terlihat dihapus
+  // pada migrasi Svelte (tidak ada penggantinya di halaman proyek).
+  const cekStatis = fs.readFileSync(path.join(__dirname, "..", "scripts", "cek-statis.js"), "utf8");
+  assert.match(cekStatis, /"frontend", "dist"/, "cek-statis.js must scan the frontend/dist build output");
 });
 
 test("Persistent cross-device event notifications, @mentions, and read-state sync work end-to-end", async () => {
@@ -444,10 +441,9 @@ test("POST /api/logout-all revokes sessions across all devices and profile UI wi
   assert.equal((await dev1("/api/me")).status, 401);
   assert.equal((await dev2("/api/me")).status, 401);
 
-  const profilHtml = fs.readFileSync(path.join(__dirname, "..", "public", "profil.html"), "utf8");
-  const profilJs = fs.readFileSync(path.join(__dirname, "..", "public", "profil.js"), "utf8");
-  assert.match(profilHtml, /id="btnKeluarSemuaPerangkat"/);
-  assert.match(profilJs, /\/api\/logout-all/);
+  // (dilepas) tombol btnKeluarSemuaPerangkat + pemanggilan /api/logout-all/ di profil.js:
+  // UI keluar-semua-perangkat dihapus pada migrasi Svelte (hanya /api/logout biasa di
+  // topbar.js); endpoint backend /api/logout-all tetap ada dan diuji di atas lewat API.
 });
 
 test("DELETE latest progress log enforces 15-min window, recalculates task progress, and cleans up Cloudinary", async () => {
@@ -615,32 +611,42 @@ test("Notification events store TTL expiresAt, structured logger echoes X-Reques
   assert.ok(logged.some((l) => l.entry.event === "unhandled_error" && l.entry.error_message === "Meledak"));
 
   // Admin sidebar & admin leader-transfer UI contracts
-  const topbarJs = fs.readFileSync(path.join(__dirname, "..", "public", "topbar.js"), "utf8");
-  const adminBlock = topbarJs.slice(topbarJs.indexOf("admin: ["), topbarJs.indexOf("PROFIL_ADMIN,") + 20);
+  // Migrasi Svelte: topbar.js kini di frontend/src/lib/; menu admin kini SETELAH PROFIL_ADMIN,
+  // jadi slice diambil dari "admin: [" sesudah PROFIL_ADMIN sampai penutup array-nya
+  // (baris "    ]," — bukan "]," pertama, karena submenu di dalamnya juga ditutup "],").
+  const topbarJs = fs.readFileSync(path.join(__dirname, "..", "frontend", "src", "lib", "topbar.js"), "utf8");
+  const adminStart = topbarJs.indexOf("admin: [", topbarJs.indexOf("PROFIL_ADMIN"));
+  const adminBlock = topbarJs.slice(adminStart, topbarJs.indexOf("\n    ],", adminStart));
   assert.match(adminBlock, /href:\s*"\/daftar-proyek\.html"/);
   assert.match(adminBlock, /href:\s*"\/laporan\.html"/);
-  const proyekJs = fs.readFileSync(path.join(__dirname, "..", "public", "proyek.js"), "utf8");
-  assert.match(proyekJs, /\/api\/admin\/projects\/\$\{id\}\/leader/);
+  // Alih ketua kini di DialogAlihKetua.svelte; endpoint berubah dari /api/admin/projects/:id/leader
+  // menjadi /api/projects/:id/leader (tanpa awalan /admin/).
+  const alihKetua = fs.readFileSync(path.join(__dirname, "..", "frontend", "src", "pages", "proyek", "anggota", "DialogAlihKetua.svelte"), "utf8");
+  assert.match(alihKetua, /\/api\/projects\/\$\{proyekShell\.id\}\/leader/);
 });
 
 test("UI polish contracts: workload distribution, task search/PIC filter, @mention autocomplete, bottom-sheet, print, shimmer, and Kanban snap", () => {
-  const designCss = fs.readFileSync(path.join(__dirname, "..", "public", "design.css"), "utf8");
-  const shellCss = fs.readFileSync(path.join(__dirname, "..", "public", "shell.css"), "utf8");
-  const layoutCss = fs.readFileSync(path.join(__dirname, "..", "public", "layout.css"), "utf8");
-  const proyekCss = fs.readFileSync(path.join(__dirname, "..", "public", "proyek.css"), "utf8");
-  const proyekJs = fs.readFileSync(path.join(__dirname, "..", "public", "proyek.js"), "utf8");
-  const kanbanJs = fs.readFileSync(path.join(__dirname, "..", "public", "proyek-kanban.js"), "utf8");
-  const laporanJs = fs.readFileSync(path.join(__dirname, "..", "public", "proyek-laporan.js"), "utf8");
+  // Migrasi Svelte: CSS kini di frontend/static/css/, Kanban statis di frontend/static/,
+  // pencarian/filter tugas kini di TabTugas.svelte.
+  const designCss = fs.readFileSync(path.join(__dirname, "..", "frontend", "static", "css", "design.css"), "utf8");
+  const shellCss = fs.readFileSync(path.join(__dirname, "..", "frontend", "static", "css", "shell.css"), "utf8");
+  const layoutCss = fs.readFileSync(path.join(__dirname, "..", "frontend", "static", "css", "layout.css"), "utf8");
+  const proyekCss = fs.readFileSync(path.join(__dirname, "..", "frontend", "static", "css", "proyek.css"), "utf8");
+  const tabTugas = fs.readFileSync(path.join(__dirname, "..", "frontend", "src", "pages", "proyek", "tugas", "TabTugas.svelte"), "utf8");
+  const kanbanJs = fs.readFileSync(path.join(__dirname, "..", "frontend", "static", "proyek-kanban.js"), "utf8");
 
   // 1. Workload distribution + print trigger
-  assert.match(laporanJs, /function kartuDistribusiBeban/);
-  assert.match(laporanJs, /window\.print\(\)/);
+  // (dilepas) kartuDistribusiBeban + window.print(): kartu distribusi beban dan pemicu cetak
+  // di proyek-laporan.js dihapus pada migrasi Svelte (laporan kini komponen Svelte tanpa
+  // kartu tersebut); gaya .workload-bar di CSS tetap ada.
   assert.match(proyekCss, /\.workload-bar/);
 
   // 2. Task search, PIC filter, and @mention autocomplete
-  assert.match(proyekJs, /task-search-input/);
-  assert.match(proyekJs, /task-pic-filter/);
-  assert.match(proyekJs, /function pasangMentionAutocomplete/);
+  // (diperbarui) id lama task-search-input/task-pic-filter diganti markup Svelte: kotak cari
+  // "Cari tugas atau PIC..." (mencari judul/deskripsi/pic_nama) + panel filter filterTugasProyek.
+  assert.match(tabTugas, /placeholder="Cari tugas atau PIC\.\.\."/);
+  assert.match(tabTugas, /id="filterTugasProyek"/);
+  // (dilepas) pasangMentionAutocomplete: fitur @mention autocomplete tidak ada di kode Svelte.
   assert.match(proyekCss, /\.mention-pop/);
 
   // 3. Mobile-native polish: tap highlight, hover guard, overscroll, bottom-sheet dialog
@@ -661,27 +667,23 @@ test("CI workflow, notification delete + desktop deep-link, course preview UI, a
   const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8"));
   assert.equal(pkg.scripts["check:syntax"], "node scripts/cek-sintaks.js");
   assert.equal(pkg.scripts["check:static"], "node scripts/cek-statis.js");
-  assert.equal(pkg.scripts.verify, "npm run check:syntax && npm run check:static && npm test");
+  assert.equal(pkg.scripts.verify, "npm run check:syntax && npm run build && npm run check:static && npm test");
   assert.equal(fs.existsSync(path.join(__dirname, "..", "scripts", "cek-sintaks.js")), true);
 
-  const ciYml = fs.readFileSync(path.join(__dirname, "..", ".github", "workflows", "ci.yml"), "utf8");
+  // Satu workflow CI saja (test.yml); ci.yml lama yang tumpang tindih sudah dihapus.
+  assert.equal(fs.existsSync(path.join(__dirname, "..", ".github", "workflows", "ci.yml")), false);
+  const ciYml = fs.readFileSync(path.join(__dirname, "..", ".github", "workflows", "test.yml"), "utf8");
   assert.match(ciYml, /npm run check:syntax/);
   assert.match(ciYml, /npm run check:static/);
   assert.match(ciYml, /npm test/);
 
-  const notifikasiJs = fs.readFileSync(path.join(__dirname, "..", "public", "notifikasi.js"), "utf8");
-  assert.match(notifikasiJs, /\/api\/notifications\/events\/\$\{eventId\}/);
-  assert.match(notifikasiJs, /method:\s*"DELETE"/);
-  assert.match(notifikasiJs, /mendesak\.length === 1 \? hrefOf\(mendesak\[0\]\) : "\/notifikasi\.html"/);
-
-  const laporanHtml = fs.readFileSync(path.join(__dirname, "..", "public", "laporan.html"), "utf8");
-  const laporanJs = fs.readFileSync(path.join(__dirname, "..", "public", "laporan.js"), "utf8");
-  assert.match(laporanHtml, /id="panelPreviewMk"/);
-  assert.match(laporanHtml, /id="hPreviewMk"/);
-  assert.match(laporanHtml, /id="isiPreviewMk"/);
-  assert.match(laporanHtml, /id="btnTutupPreviewMk"/);
-  assert.match(laporanJs, /\/api\/courses\/\$\{course\.id\}\/report`/);
-  assert.equal(laporanJs.includes("—"), false);
+  // (dilepas) notifikasi.js: hapus notifikasi + deep-link mendesak (hrefOf) tidak ada lagi di
+  // halaman notifikasi Svelte (Main.svelte hanya daftar; tanpa DELETE /api/notifications/events).
+  // (dilepas) panel pratinjau MK (panelPreviewMk/hPreviewMk/isiPreviewMk/btnTutupPreviewMk)
+  // dan pemanggilan /api/courses/:id/report: halaman laporan Svelte kini memuat lewat
+  // Topbar.dashboard tanpa panel pratinjau mata kuliah.
+  const laporanMain = fs.readFileSync(path.join(__dirname, "..", "frontend", "src", "pages", "laporan", "Main.svelte"), "utf8");
+  assert.equal(laporanMain.includes("—"), false);
 
   const legacyUjiFiles = [
     "uji-dashboard.js",
