@@ -116,7 +116,7 @@ test("infra & static checks pass; unused hosting configs stay removed", () => {
 
   // Migrasi Svelte: aset statis kini di frontend/static/, halaman kini komponen Svelte.
   const sw = fs.readFileSync(path.join(__dirname, "..", "frontend", "static", "sw.js"), "utf8");
-  assert.match(sw, /kontribusiq-static-v6/);
+  assert.match(sw, /kontribusiq-static-v7/);
   assert.match(sw, /CODE_ASSET_RE/);
   assert.match(sw, /cache:\s*"no-cache"/);
 

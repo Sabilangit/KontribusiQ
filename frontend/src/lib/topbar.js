@@ -632,7 +632,8 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
 
   function buat(user, aktif, konteks, peranNavigasi) {
     const brand = h("a", { class: "brand", href: "/dashboard.html", "aria-label": "KontribusiQ, ke dashboard" },
-      h("span", { class: "brand-mark", "aria-hidden": "true" }, "Q"),
+      h("span", { class: "brand-mark", "aria-hidden": "true" },
+        h("img", { class: "brand-logo", src: "/logo.svg", alt: "", width: "32", height: "32" })),
       h("span", { class: "brand-text" }, "Kontribusi", h("span", { class: "brand-q" }, "Q")));
 
     const navigasi = MENU[peranNavigasi] || MENU[user.role] || MENU.mahasiswa;

@@ -171,7 +171,7 @@
     try {
       const notification = new window.Notification(`KontribusiQ · ${urgent.length} deadline perlu perhatian`, {
         body: urgent[0].pesan,
-        icon: "/favicon.svg",
+        icon: "/icon-192.png",
       });
       notification.onclick = () => {
         window.focus();

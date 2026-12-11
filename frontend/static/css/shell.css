@@ -264,7 +264,7 @@ textarea.input { min-height: 5rem; resize: vertical; }
 }
 .offline-card { max-width: 30rem; margin: 4rem auto; padding: var(--s-6); }
 .offline-brand { margin-bottom: var(--s-4); }
-.offline-mark { display: grid; }
+.offline-mark { width: 2.25rem; height: 2.25rem; }
 .offline-title { font-size: var(--fs-xl); margin-bottom: var(--s-2); }
 @media (max-width: 767px), (pointer: coarse) {
   .menu-item { min-height: 2.75rem; }
