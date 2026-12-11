@@ -9,7 +9,6 @@ const express = require("express");
 const ExcelJS = require("exceljs");
 
 const { createMockStore, createMemoryApp, listen, createAgent } = require("./mock-store.helper");
-const { CSP_DIRECTIVES } = require("../lib/security");
 const { compressionMiddleware } = require("../lib/compression-middleware");
 const { requestIdMiddleware, createRequestLogger, logStructuredError } = require("../lib/request-logger");
 const authModule = require("../routes/auth");
@@ -99,14 +98,10 @@ test("Health endpoint and built-in gzip/br compression work cleanly", async () =
   });
 });
 
-test("CSP headers stay synced across security.js and netlify.toml; infra & static checks pass", () => {
-  // Vercel tidak dipakai lagi: konfigurasinya harus sudah terhapus.
+test("infra & static checks pass; unused hosting configs stay removed", () => {
+  // Vercel dan Netlify tidak dipakai lagi: konfigurasinya harus sudah terhapus.
   assert.equal(fs.existsSync(path.join(__dirname, "..", "vercel.json")), false);
-
-  const netlify = fs.readFileSync(path.join(__dirname, "..", "netlify.toml"), "utf8");
-  const m = netlify.match(/Content-Security-Policy\s*=\s*"([^"]+)"/);
-  assert.ok(m, "netlify.toml must declare Content-Security-Policy");
-  assert.equal(m[1], CSP_DIRECTIVES, "netlify.toml CSP must match security.js CSP_DIRECTIVES");
+  assert.equal(fs.existsSync(path.join(__dirname, "..", "netlify.toml")), false);
 
   const firebaseJson = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "firebase.json"), "utf8"));
   assert.equal(firebaseJson.firestore.indexes, "firestore.indexes.json");
@@ -115,10 +110,9 @@ test("CSP headers stay synced across security.js and netlify.toml; infra & stati
   assert.ok(indexes.fieldOverrides.some((f) => f.collectionGroup === "_sessions" && f.ttl === true));
   assert.ok(indexes.fieldOverrides.some((f) => f.collectionGroup === "_rate_limits" && f.ttl === true));
 
-  const dockerignore = fs.readFileSync(path.join(__dirname, "..", ".dockerignore"), "utf8");
-  for (const dir of ["docs", "research", "advertising", "video-promo"]) {
-    assert.match(dockerignore, new RegExp(`^${dir}$`, "m"), `.dockerignore must exclude ${dir}`);
-  }
+  // Docker tidak dipakai (produksi rsync + PM2 di VM): berkasnya harus sudah terhapus.
+  assert.equal(fs.existsSync(path.join(__dirname, "..", "Dockerfile")), false);
+  assert.equal(fs.existsSync(path.join(__dirname, "..", ".dockerignore")), false);
 
   // Migrasi Svelte: aset statis kini di frontend/static/, halaman kini komponen Svelte.
   const sw = fs.readFileSync(path.join(__dirname, "..", "frontend", "static", "sw.js"), "utf8");

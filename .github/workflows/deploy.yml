@@ -126,9 +126,6 @@ jobs:
             --exclude '*.log' \
             --exclude '.agents' \
             --exclude '.vscode' \
-            --exclude 'netlify.toml' \
-            --exclude 'Dockerfile' \
-            --exclude '.dockerignore' \
             ./ "${SSH_USER}@${SSH_HOST}:/home/sabil/kontribusiq/releases/${RELEASE_N}/"
 
       - name: Activate release on VM

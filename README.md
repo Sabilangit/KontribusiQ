@@ -31,7 +31,7 @@ tests/      node:test suite   scripts/  helper and static-check scripts
 
 The backend intentionally stays in the root manifest rather than becoming its
 own npm workspace: it is a single deploy unit (`server.js` serves the API and
-`frontend/dist`, and PM2, the Dockerfile, and the deploy workflow all start
+`frontend/dist`, and PM2 and the deploy workflow both start
 from the repo root), so a separate `backend/package.json` would only add a
 second install step. Only `frontend/` is a workspace, because it has its own
 build toolchain (Vite + Svelte).
@@ -71,7 +71,7 @@ npm run backfill:tasks
 
 ## Deployment
 
-Production runs on a VM: pushing the migration branch triggers `.github/workflows/deploy.yml`, which tests, builds the frontend, rsyncs a release to the VM, and restarts the app under PM2 behind nginx. The daily-reminder job runs in-process (06:00 `APP_TIMEZONE`). Alternatively deploy the included `Dockerfile` as a persistent Node.js web service (for example, Cloud Run) with the environment variables above; on Cloud Run, grant its runtime service account `roles/datastore.user`. Netlify's `netlify.toml` publishes only the static `frontend/dist` directory; it does not run this Express API.
+Production runs on a VM: pushing `main` triggers `.github/workflows/deploy.yml`, which tests, builds the frontend, rsyncs a release to the VM, and restarts the app under PM2 behind nginx. The daily-reminder job runs in-process (06:00 `APP_TIMEZONE`).
 
 Deploy Firestore rules and indexes/TTL policies with the Firebase CLI:
 
