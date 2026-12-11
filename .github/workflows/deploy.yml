@@ -8,10 +8,12 @@ name: Deploy KontribusiQ to VM
 #   ecosystem.config.cjs - PM2 (PORT=4001, NODE_ENV=production); nginx :4000 -> 127.0.0.1:4001
 # Secrets (sudah diset via gh): SSH_PRIVATE_KEY, SSH_HOST, SSH_USER.
 
+# PR #4 sudah merge dan branch migrasinya terhapus: deploy produksi sekarang
+# mengikuti main, bukan branch migrasi.
 on:
   push:
     branches:
-      - 3-migrasi-ke-svelte-perbaikan-uiux-kurangi-informasi-berlebihan-konsistensi-dukungan-mobile
+      - main
   workflow_dispatch:
     inputs:
       release:

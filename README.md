@@ -29,6 +29,13 @@ frontend/   Vite + Svelte app (see frontend/README.md)
 tests/      node:test suite   scripts/  helper and static-check scripts
 ```
 
+The backend intentionally stays in the root manifest rather than becoming its
+own npm workspace: it is a single deploy unit (`server.js` serves the API and
+`frontend/dist`, and PM2, the Dockerfile, and the deploy workflow all start
+from the repo root), so a separate `backend/package.json` would only add a
+second install step. Only `frontend/` is a workspace, because it has its own
+build toolchain (Vite + Svelte).
+
 ## Run locally
 
 ```powershell

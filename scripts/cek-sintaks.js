@@ -5,30 +5,23 @@ const path = require("path");
 const { spawnSync } = require("child_process");
 
 const ROOT = path.resolve(__dirname, "..");
-const dirs = [
-  { label: "", dir: ROOT },
-  { label: "routes/", dir: path.join(ROOT, "routes") },
-  { label: "lib/", dir: path.join(ROOT, "lib") },
-  { label: "scripts/", dir: path.join(ROOT, "scripts") },
-  { label: "tests/", dir: path.join(ROOT, "tests") },
-  { label: "public/", dir: path.join(ROOT, "public") },
-];
+// Seluruh JS repositori secara rekursif (backend di root: server.js, routes/,
+// lib/, scripts/, tests/; frontend di frontend/src + frontend/scripts).
+// Hasil build dan dependensi dilewati; berkas .svelte dicek eslint-plugin-svelte.
+const LEWATI = new Set(["node_modules", "dist", ".git"]);
 
 const files = [];
-for (const entry of dirs) {
-  if (!fs.existsSync(entry.dir)) continue;
-  const names = fs
-    .readdirSync(entry.dir, { withFileTypes: true })
-    .filter((d) => d.isFile() && d.name.endsWith(".js"))
-    .map((d) => d.name)
-    .sort((a, b) => a.localeCompare(b));
-  for (const name of names) {
-    files.push({
-      label: entry.label + name,
-      fullPath: path.join(entry.dir, name),
-    });
+function jalan(dir) {
+  for (const entri of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    if (entri.isDirectory()) {
+      if (!LEWATI.has(entri.name)) jalan(path.join(dir, entri.name));
+    } else if (/\.(?:js|mjs|cjs)$/.test(entri.name)) {
+      const fullPath = path.join(dir, entri.name);
+      files.push({ label: path.relative(ROOT, fullPath), fullPath });
+    }
   }
 }
+jalan(ROOT);
 
 if (!files.length) {
   console.error("GAGAL  Tidak ada berkas .js yang ditemukan.");
