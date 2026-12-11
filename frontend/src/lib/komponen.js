@@ -1,5 +1,9 @@
 /* Komponen UI kecil bersama halaman aplikasi */
-window.K = (() => {
+import { el } from "./app.js";
+import { getRuntimeApi, registerRuntimeApi } from "./runtime-api.js";
+
+const komponen = (() => {
+  const UI = getRuntimeApi("UI");
   const LABEL_PERAN = { ketua: "Ketua", anggota: "Anggota" };
   const STATUS_TUGAS = {
     belum_dimulai: { label: "Belum dimulai", kelas: "", ikon: null },
@@ -66,7 +70,7 @@ window.K = (() => {
   function avatar(nama, avatarUrl) {
     const bagian = String(nama || "").trim().split(/\s+/).filter(Boolean);
     const inisial = ((bagian[0] || "?").charAt(0) + (bagian[1] || "").charAt(0)).toUpperCase();
-    const tone = window.UI && typeof UI.avatarTone === "function" ? UI.avatarTone(nama) : "";
+    const tone = typeof UI.avatarTone === "function" ? UI.avatarTone(nama) : "";
     const span = el("span", { class: ("avatar " + tone).trim(), "aria-hidden": "true" });
     if (typeof avatarUrl === "string" && avatarUrl.startsWith("/") && !avatarUrl.startsWith("//")) {
       const img = el("img", { class: "avatar-img", src: avatarUrl, alt: "" });
@@ -139,3 +143,5 @@ window.K = (() => {
 
   return { LABEL_PERAN, STATUS_TUGAS, JENIS_NOTIF, badge, tgl, progres, skeleton, kosong, alertGalat, statusProyek, terlambatSaya, pill, avatar, eksporIcs };
 })();
+
+registerRuntimeApi("K", komponen);

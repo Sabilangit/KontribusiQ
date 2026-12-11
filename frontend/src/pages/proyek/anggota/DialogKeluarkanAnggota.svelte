@@ -1,4 +1,5 @@
 <script>
+  import { getRuntimeApi } from "../../../lib/runtime-api.js";
   import { onMount, untrack } from "svelte";
   import { api } from "../../../lib/app.js";
   import Ikon from "../tugas/Ikon.svelte";
@@ -27,7 +28,7 @@
     }
   });
 
-  onMount(() => UI.pasangDialog(dlg));
+  onMount(() => getRuntimeApi("UI").pasangDialog(dlg));
 
   function siapkanDanBuka(anggota) {
     if (!anggota) {
@@ -62,7 +63,7 @@
       const nama = target.nama;
       tutupDialog();
       const extra = res.reassigned_tasks ? ` (${res.reassigned_tasks} tugas dialihkan)` : "";
-      UI.toast(`${nama} dikeluarkan dari proyek${extra}.`, "success");
+      getRuntimeApi("UI").toast(`${nama} dikeluarkan dari proyek${extra}.`, "success");
       await muatUlangProyek();
     } catch (err) {
       pesan = err.message;

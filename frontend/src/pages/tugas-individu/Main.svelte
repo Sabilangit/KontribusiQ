@@ -1,5 +1,6 @@
 <script>
   import { onMount, tick } from "svelte";
+  import { getRuntimeApi } from "../../lib/runtime-api.js";
   import {
     ind,
     resetIndividu,
@@ -30,7 +31,7 @@
   const NAMA_BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
   const HARI_SINGKAT = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 
-  const params = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search);
+  const params = new URLSearchParams(typeof window === "undefined" ? "" : location.search);
   const statusAwal = params.get("status");
   const sekarang = new Date();
   const hariIniLokal = `${sekarang.getFullYear()}-${String(sekarang.getMonth() + 1).padStart(2, "0")}-${String(sekarang.getDate()).padStart(2, "0")}`;
@@ -311,20 +312,21 @@
   function ekspor() {
     const aktif = ind.tasks.filter((t) => t.status !== "selesai" && t.deadline_tanggal);
     if (!aktif.length) {
-      window.UI.toast("Tidak ada tugas individu aktif dengan deadline untuk diekspor.", "info");
+      getRuntimeApi("UI").toast("Tidak ada tugas individu aktif dengan deadline untuk diekspor.", "info");
       return;
     }
     const events = bangunEventIcs(aktif);
-    if (typeof window.K.eksporIcs === "function") {
-      window.K.eksporIcs("tugas-individu-kontribusiq.ics", events);
-      window.UI.toast(`${events.length} jadwal deadline diekspor ke file .ics.`, "success");
+    const komponen = getRuntimeApi("K");
+    if (typeof komponen.eksporIcs === "function") {
+      komponen.eksporIcs("tugas-individu-kontribusiq.ics", events);
+      getRuntimeApi("UI").toast(`${events.length} jadwal deadline diekspor ke file .ics.`, "success");
     }
   }
 
   // Angka KPI dihitung naik sekali saat pertama tampil, lalu hanya diperbarui.
   function angkaKpi(node, nilai) {
     if (!kpiSudahAnimasi && Number.isInteger(Number(nilai))) {
-      window.UI.hitungAngka(node, Number(nilai));
+      getRuntimeApi("UI").hitungAngka(node, Number(nilai));
     } else {
       node.textContent = String(nilai);
     }
@@ -340,9 +342,9 @@
 
   async function muatAwal() {
     try {
-      const user = await window.Topbar.pasang({ aktif: "tugas-individu" });
+      const user = await getRuntimeApi("Topbar").pasang({ aktif: "tugas-individu" });
       if (user.role !== "mahasiswa") {
-        window.location.href = "/dashboard.html";
+        location.replace("/dashboard");
         return;
       }
       navigasiPeran = user.peranNavigasi;

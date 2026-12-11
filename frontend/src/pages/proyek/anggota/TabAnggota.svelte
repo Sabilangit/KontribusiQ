@@ -1,4 +1,5 @@
 <script>
+  import { getRuntimeApi } from "../../../lib/runtime-api.js";
   import { proyekShell } from "../shell.svelte.js";
   import { inisial } from "../tugas/tugas-util.js";
   import Ikon from "../tugas/Ikon.svelte";
@@ -15,7 +16,7 @@
   const adaKandidatKetua = $derived(proyekShell.anggota.some((a) => a.peran_proyek !== "ketua"));
 
   function tonAvatar(nama) {
-    return typeof UI.avatarTone === "function" ? UI.avatarTone(nama) : "";
+    return typeof getRuntimeApi("UI").avatarTone === "function" ? getRuntimeApi("UI").avatarTone(nama) : "";
   }
 
   function avatarValid(url) {

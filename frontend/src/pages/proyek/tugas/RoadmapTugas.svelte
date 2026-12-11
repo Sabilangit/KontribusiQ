@@ -1,4 +1,5 @@
 <script>
+  import { getRuntimeApi } from "../../../lib/runtime-api.js";
   import { proyekShell } from "../shell.svelte.js";
   import { bukaDialogTugas, salinRoadmapWa } from "../aksi-tugas.svelte.js";
   import { lihatDiTabel } from "./tugas-state.svelte.js";
@@ -21,7 +22,7 @@
   // Roadmap memakai aturan peran ketua saja (tanpa cek arsip), sama seperti tampilan sebelumnya.
   const ketua = $derived(proyekShell.project?.peran_proyek === "ketua");
   const ringkasanAlur = $derived(String(proyekShell.project?.roadmap_ringkasan || "").trim());
-  const avatarTone = (nama) => (typeof UI.avatarTone === "function" ? UI.avatarTone(nama) : "");
+  const avatarTone = (nama) => (typeof getRuntimeApi("UI").avatarTone === "function" ? getRuntimeApi("UI").avatarTone(nama) : "");
 
   const model = $derived.by(() => {
     const namaMap = new Map(proyekShell.anggota.map((a) => [a.id, a.nama]));

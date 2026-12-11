@@ -1,4 +1,5 @@
 <script>
+  import { getRuntimeApi } from "../../../lib/runtime-api.js";
   import { onMount } from "svelte";
   import { proyekShell } from "../shell.svelte.js";
   import { api } from "../../../lib/app.js";
@@ -27,7 +28,7 @@
       logs = progres;
       status = "siap";
     } catch (e) {
-      if (status === "siap") UI.toast(e.message, "error");
+      if (status === "siap") getRuntimeApi("UI").toast(e.message, "error");
       else {
         galat = e.message;
         status = "galat";

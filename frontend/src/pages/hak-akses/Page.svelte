@@ -1,9 +1,10 @@
 <script>
+  import { getRuntimeApi } from "../../lib/runtime-api.js";
   import { onMount } from "svelte";
   import AppShell from "../../components/AppShell.svelte";
 
   onMount(() => {
-    void window.Topbar.pasang({ aktif: "hak-akses", konteks: ["Administrasi", "Hak Akses"] }).then((user) => {
+    void getRuntimeApi("Topbar").pasang({ aktif: "hak-akses", konteks: ["Administrasi", "Hak Akses"] }).then((user) => {
       if (user.role !== "admin") location.href = "/dashboard.html";
     });
   });

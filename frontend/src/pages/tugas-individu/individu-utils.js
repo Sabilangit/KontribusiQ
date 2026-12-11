@@ -1,4 +1,5 @@
-// Konstanta dan fungsi murni untuk halaman Tugas Individu. Tidak menyentuh DOM maupun state.
+// Konstanta dan fungsi bantu untuk halaman Tugas Individu.
+import { getRuntimeApi } from "../../lib/runtime-api.js";
 
 export const FILTER = [
   { key: "semua", label: "Semua", uji: () => true },
@@ -55,7 +56,7 @@ export const PETA_GALAT = {
 export const VIEW_KEY = "kontribusiq-individu-view";
 
 export function tgl(s) {
-  return window.K.tgl(s);
+  return getRuntimeApi("K").tgl(s);
 }
 
 export function tautanAman(t) {

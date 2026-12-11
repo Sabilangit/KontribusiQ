@@ -1,4 +1,5 @@
 <script>
+  import { getRuntimeApi } from "../../../lib/runtime-api.js";
   import { proyekShell } from "../shell.svelte.js";
   import { api } from "../../../lib/app.js";
   import { bukaDialogTugas, muatUtama } from "../aksi-tugas.svelte.js";
@@ -67,7 +68,7 @@
   }
 
   async function hapusTugas() {
-    const ok = await UI.konfirmasi({
+    const ok = await getRuntimeApi("UI").konfirmasi({
       judul: "Hapus tugas ini?",
       pesan: `Tugas "${t.judul}" akan dihapus permanen beserta riwayat dan diskusinya.`,
       labelYa: "Ya, hapus tugas",
@@ -77,10 +78,10 @@
     hapusSibuk = true;
     try {
       await api(`/api/projects/${proyekShell.id}/tasks/${t.id}`, { method: "DELETE" });
-      UI.toast(`Tugas "${t.judul}" dihapus.`, "success");
+      getRuntimeApi("UI").toast(`Tugas "${t.judul}" dihapus.`, "success");
       await muatUtama();
     } catch (err) {
-      UI.toast(err.message || "Gagal menghapus tugas.", "error");
+      getRuntimeApi("UI").toast(err.message || "Gagal menghapus tugas.", "error");
       hapusSibuk = false;
     }
   }

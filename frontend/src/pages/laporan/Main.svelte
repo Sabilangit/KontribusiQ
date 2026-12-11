@@ -1,4 +1,5 @@
 <script>
+  import { getRuntimeApi } from "../../lib/runtime-api.js";
   import { onMount } from "svelte";
 
   let role = $state("dosen");
@@ -19,17 +20,17 @@
     loading = true;
     error = "";
     try {
-      const user = await window.Topbar.pasang({ aktif: "laporan" });
+      const user = await getRuntimeApi("Topbar").pasang({ aktif: "laporan" });
       if (user.role === "mahasiswa") {
         location.href = "/dashboard.html";
         return;
       }
 
       role = user.role;
-      const data = await window.Topbar.dashboard(force);
+      const data = await getRuntimeApi("Topbar").dashboard(force);
       projects = data.proyek.map((project) => ({
         ...project,
-        projectStatus: window.K.statusProyek(project),
+        projectStatus: getRuntimeApi("K").statusProyek(project),
       }));
     } catch (reason) {
       error = `Laporan gagal dimuat: ${reason.message}`;

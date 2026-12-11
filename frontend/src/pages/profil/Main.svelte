@@ -1,5 +1,6 @@
 
 <script>
+  import { getOptionalRuntimeApi, getRuntimeApi } from "../../lib/runtime-api.js";
   import { api } from "../../lib/app.js";
   import { onMount } from "svelte";
 
@@ -106,16 +107,16 @@
   }
 
   function syncPreferences() {
-    selectedTheme = window.UI.getTheme();
-    selectedAccent = window.UI.getAccent();
+    selectedTheme = getRuntimeApi("UI").getTheme();
+    selectedAccent = getRuntimeApi("UI").getAccent();
   }
 
   function selectTheme(theme) {
-    window.UI.setTheme(theme);
+    getRuntimeApi("UI").setTheme(theme);
   }
 
   function selectAccent(accent) {
-    window.UI.setAccent(accent);
+    getRuntimeApi("UI").setAccent(accent);
   }
 
   async function changePassword(event) {
@@ -144,7 +145,7 @@
       currentPassword = "";
       newPassword = "";
       confirmationPassword = "";
-      window.UI.toast("Password berhasil diubah.", "success");
+      getRuntimeApi("UI").toast("Password berhasil diubah.", "success");
     } catch (error) {
       const field = {
         "Password lama tidak benar.": "password_lama",
@@ -173,7 +174,7 @@
 
   async function loadProfileStats(user) {
     try {
-      const data = await window.Topbar.dashboard();
+      const data = await getRuntimeApi("Topbar").dashboard();
       profileStats = user.role === "mahasiswa"
         ? [
             { label: "Proyek diikuti", value: (data.proyek || []).length },
@@ -437,7 +438,7 @@
         body,
       });
       if (response.status === 401) {
-        window.Topbar?.hapusCacheSesi?.();
+        getOptionalRuntimeApi("Topbar")?.hapusCacheSesi?.();
         location.href = "/masuk.html?lanjut=1";
         return;
       }
@@ -445,10 +446,10 @@
       if (!response.ok) throw new Error(result.error || "Gagal mengunggah foto profil.");
       avatarUrl = result.user?.avatar_url || null;
       profileUser = { ...profileUser, avatar_url: avatarUrl };
-      window.Topbar?.hapusCacheSesi?.();
-      window.Topbar?.setAvatar?.(avatarUrl, profileUser.nama);
+      getOptionalRuntimeApi("Topbar")?.hapusCacheSesi?.();
+      getOptionalRuntimeApi("Topbar")?.setAvatar?.(avatarUrl, profileUser.nama);
       closeCropDialog();
-      window.UI.toast("Foto profil berhasil diperbarui.", "success");
+      getRuntimeApi("UI").toast("Foto profil berhasil diperbarui.", "success");
     } catch (error) {
       avatarUrl = previousAvatar;
       cropMessage = error.message || "Gagal mengunggah foto profil.";
@@ -459,7 +460,7 @@
 
   async function deleteAvatar() {
     avatarMessage = "";
-    const confirmed = await window.UI.konfirmasi({
+    const confirmed = await getRuntimeApi("UI").konfirmasi({
       judul: "Hapus foto profil?",
       pesan: "Foto profilmu akan dihapus dan kembali menampilkan inisial nama.",
       labelYa: "Hapus foto",
@@ -473,9 +474,9 @@
       avatarUrl = null;
       avatarBroken = false;
       profileUser = { ...profileUser, avatar_url: null };
-      window.Topbar?.hapusCacheSesi?.();
-      window.Topbar?.setAvatar?.(null, profileUser.nama);
-      window.UI.toast("Foto profil dihapus.", "success");
+      getOptionalRuntimeApi("Topbar")?.hapusCacheSesi?.();
+      getOptionalRuntimeApi("Topbar")?.setAvatar?.(null, profileUser.nama);
+      getRuntimeApi("UI").toast("Foto profil dihapus.", "success");
     } catch (error) {
       avatarMessage = error.message || "Gagal menghapus foto profil.";
     } finally {
@@ -495,11 +496,11 @@
       });
       reminderEnabled = Boolean(result.email_reminder_enabled);
       profileUser = { ...profileUser, email_reminder_enabled: reminderEnabled };
-      window.Topbar?.hapusCacheSesi?.();
-      window.UI.toast(result.message || "Preferensi pengingat email diperbarui.", "success");
+      getOptionalRuntimeApi("Topbar")?.hapusCacheSesi?.();
+      getRuntimeApi("UI").toast(result.message || "Preferensi pengingat email diperbarui.", "success");
     } catch (error) {
       reminderEnabled = previous;
-      window.UI.toast(error.message || "Gagal menyimpan preferensi pengingat email.", "error");
+      getRuntimeApi("UI").toast(error.message || "Gagal menyimpan preferensi pengingat email.", "error");
     } finally {
       savingReminder = false;
     }
@@ -512,9 +513,9 @@
       const result = await api("/api/verify-email/request", { method: "POST" });
       if (result.already_verified) {
         profileUser = { ...profileUser, email_verified: true };
-        window.UI.toast(result.message, "success");
+        getRuntimeApi("UI").toast(result.message, "success");
       } else {
-        window.UI.toast(result.message, result.sent ? "success" : "info");
+        getRuntimeApi("UI").toast(result.message, result.sent ? "success" : "info");
       }
     } catch (error) {
       emailMessage = error.message || "Gagal mengirim tautan verifikasi.";
@@ -573,9 +574,9 @@
         },
       });
       if (result?.user) setProfileUser({ ...profileUser, ...result.user, email_verified: false });
-      window.Topbar?.hapusCacheSesi?.();
+      getOptionalRuntimeApi("Topbar")?.hapusCacheSesi?.();
       closeEmailDialog();
-      window.UI.toast(result.message || "Email berhasil diganti.", "success");
+      getRuntimeApi("UI").toast(result.message || "Email berhasil diganti.", "success");
     } catch (error) {
       const field = {
         "Email baru wajib diisi.": "email_baru",
@@ -619,8 +620,8 @@
         },
       });
       if (result?.user) setProfileUser({ ...profileUser, ...result.user });
-      window.Topbar?.setAvatar?.(profileUser?.avatar_url, profileUser?.nama);
-      window.UI.toast("Profil berhasil diperbarui.", "success");
+      getOptionalRuntimeApi("Topbar")?.setAvatar?.(profileUser?.avatar_url, profileUser?.nama);
+      getRuntimeApi("UI").toast("Profil berhasil diperbarui.", "success");
       setTimeout(() => location.reload(), 650);
     } catch (error) {
       profileMessage = error.message || "Profil gagal diperbarui.";
@@ -647,7 +648,7 @@
         verifyOutcome = { ok: false, message: "Gagal memverifikasi email. Periksa koneksimu lalu coba lagi." };
       }
       history.replaceState({}, "", "/profil.html");
-      if (verifyOutcome.ok) window.Topbar?.hapusCacheSesi?.();
+      if (verifyOutcome.ok) getOptionalRuntimeApi("Topbar")?.hapusCacheSesi?.();
       const currentUser = await fetch("/api/me").catch(() => null);
       if (currentUser?.status === 401) {
         location.href = verifyOutcome.ok ? "/masuk.html?verified=1" : "/masuk.html?lanjut=1";
@@ -655,18 +656,18 @@
       }
     }
 
-    const user = await window.Topbar.pasang({ aktif: "profil", konteks: ["Akunku", "Profil Saya"] });
+    const user = await getRuntimeApi("Topbar").pasang({ aktif: "profil", konteks: ["Akunku", "Profil Saya"] });
     if (verifyOutcome?.ok) user.email_verified = true;
     setProfileUser(user);
     if (verifyOutcome && !verifyOutcome.ok) emailMessage = verifyOutcome.message;
-    if (verifyOutcome?.ok) window.UI.toast(verifyOutcome.message, "success");
+    if (verifyOutcome?.ok) getRuntimeApi("UI").toast(verifyOutcome.message, "success");
   }
 
   onMount(() => {
     syncPreferences();
     window.addEventListener("kontribusiq:theme", syncPreferences);
-    window.UI.pasangDialog(emailDialog);
-    window.UI.pasangDialog(cropDialog);
+    getRuntimeApi("UI").pasangDialog(emailDialog);
+    getRuntimeApi("UI").pasangDialog(cropDialog);
     initializeProfile().catch((error) => {
       profileMessage = error.message || "Profil gagal dimuat.";
     });

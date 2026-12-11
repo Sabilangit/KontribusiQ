@@ -1,4 +1,5 @@
 <script>
+  import { getOptionalRuntimeApi, getRuntimeApi } from "../../lib/runtime-api.js";
   import { onMount } from "svelte";
   import { api } from "../../lib/app.js";
 
@@ -48,8 +49,9 @@
   let filterCloseTimer;
 
   function keyOf(notification) {
-    if (typeof window !== "undefined" && typeof window.Topbar?.notifKey === "function") {
-      return window.Topbar.notifKey(notification);
+    const topbar = getOptionalRuntimeApi("Topbar");
+    if (typeof window !== "undefined" && typeof topbar?.notifKey === "function") {
+      return topbar.notifKey(notification);
     }
     return notification.sumber === "tugas_individu"
       ? `ind:${notification.individual_task_id || ""}:${notification.jenis || ""}`
@@ -94,7 +96,7 @@
   }
 
   function syncUnreadCount() {
-    window.Topbar.setPengingat(unreadCount);
+    getRuntimeApi("Topbar").setPengingat(unreadCount);
   }
 
   function pruneReadKeys() {
@@ -125,7 +127,7 @@
     readKeys = nextKeys;
     saveReadKeys();
     syncUnreadCount();
-    window.UI.toast("Semua pengingat ditandai sudah dibaca.", "success");
+    getRuntimeApi("UI").toast("Semua pengingat ditandai sudah dibaca.", "success");
   }
 
   function readKeyForBrowserNotifications() {
@@ -182,14 +184,14 @@
 
   async function toggleBrowserNotifications() {
     if (typeof window.Notification === "undefined") {
-      window.UI.toast("Browser ini tidak mendukung notifikasi desktop.", "warning");
+      getRuntimeApi("UI").toast("Browser ini tidak mendukung notifikasi desktop.", "warning");
       return;
     }
     const enabled = storageGet(readKeyForBrowserNotifications()) === "1";
     if (enabled && window.Notification.permission === "granted") {
       storageSet(readKeyForBrowserNotifications(), "0");
       syncBrowserNotificationButton();
-      window.UI.toast("Pengingat browser dinonaktifkan.", "info");
+      getRuntimeApi("UI").toast("Pengingat browser dinonaktifkan.", "info");
       return;
     }
 
@@ -198,13 +200,13 @@
         ? "granted"
         : await window.Notification.requestPermission();
     if (permission !== "granted") {
-      window.UI.toast("Izin notifikasi browser ditolak. Aktifkan melalui pengaturan browser.", "warning");
+      getRuntimeApi("UI").toast("Izin notifikasi browser ditolak. Aktifkan melalui pengaturan browser.", "warning");
       syncBrowserNotificationButton();
       return;
     }
     storageSet(readKeyForBrowserNotifications(), "1");
     syncBrowserNotificationButton();
-    window.UI.toast("Pengingat browser diaktifkan.", "success");
+    getRuntimeApi("UI").toast("Pengingat browser diaktifkan.", "success");
     sendBrowserNotifications(notifications);
   }
 
@@ -212,12 +214,12 @@
     emailBusy = true;
     try {
       const result = await api("/api/dashboard/email-reminder", { method: "POST" });
-      window.UI.toast(
+      getRuntimeApi("UI").toast(
         result.message || "Permintaan ringkasan email diproses.",
         result.sent ? "success" : "info"
       );
     } catch (error) {
-      window.UI.toast(error.message || "Gagal mengirim ringkasan email.", "error");
+      getRuntimeApi("UI").toast(error.message || "Gagal mengirim ringkasan email.", "error");
     } finally {
       emailBusy = false;
     }
@@ -226,7 +228,7 @@
   async function loadNotifications(force = false) {
     loadError = "";
     const cached =
-      !force && typeof window.Topbar.dashboardCache === "function" ? window.Topbar.dashboardCache() : null;
+      !force && typeof getRuntimeApi("Topbar").dashboardCache === "function" ? getRuntimeApi("Topbar").dashboardCache() : null;
     const hasCache = cached && Array.isArray(cached.notifikasi);
     if (hasCache) {
       notifications = cached.notifikasi;
@@ -236,7 +238,7 @@
 
     loading = !hasCache;
     try {
-      const data = await window.Topbar.dashboard(force);
+      const data = await getRuntimeApi("Topbar").dashboard(force);
       notifications = data.notifikasi;
       pruneReadKeys();
       syncUnreadCount();
@@ -297,7 +299,7 @@
 
     void (async () => {
       try {
-        const user = await window.Topbar.pasang({ aktif: "notifikasi" });
+        const user = await getRuntimeApi("Topbar").pasang({ aktif: "notifikasi" });
         if (!active) return;
         if (user.role !== "mahasiswa" && user.role !== "dosen") {
           window.location.href = "/dashboard.html";

@@ -1,5 +1,6 @@
 
 <script>
+  import { getRuntimeApi } from "../../lib/runtime-api.js";
   import { onMount } from "svelte";
   import { PERAN_DATA } from "./panduan-data.js";
 
@@ -41,7 +42,7 @@
   );
 
   onMount(() => {
-    void window.Topbar.pasang({ aktif: "panduan", konteks: ["Bantuan", "Panduan Lengkap"] }).then((user) => {
+    void getRuntimeApi("Topbar").pasang({ aktif: "panduan", konteks: ["Bantuan", "Panduan Lengkap"] }).then((user) => {
       userRole = user.role;
       navigationRole = user.peranNavigasi;
       if (user.role === "admin") availableRoles = [PERAN_DATA.admin];

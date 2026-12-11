@@ -1,4 +1,5 @@
 <script>
+  import { getRuntimeApi } from "../../../lib/runtime-api.js";
   import { proyekShell } from "../shell.svelte.js";
   import { formatRentangTanggal, inisial, kelompokkanTahapRoadmap, parsePrasyaratTeks } from "./tugas-util.js";
   import Ikon from "./Ikon.svelte";
@@ -10,7 +11,7 @@
   let { drafts = $bindable([]), view, anggotaList, bisaPecah = false, onPecah } = $props();
 
   const namaMap = $derived(new Map(anggotaList.map((a) => [a.id, a.nama])));
-  const avatarTone = (nama) => (typeof UI.avatarTone === "function" ? UI.avatarTone(nama) : "");
+  const avatarTone = (nama) => (typeof getRuntimeApi("UI").avatarTone === "function" ? getRuntimeApi("UI").avatarTone(nama) : "");
 
   // Mode Roadmap: tugas terpilih dikelompokkan per tahap. _draftIdx menunjuk posisi asli di daftar draft.
   const terpilihRoadmap = $derived(

@@ -1,4 +1,5 @@
 <script>
+  import { getRuntimeApi } from "../../lib/runtime-api.js";
   import { onMount } from "svelte";
 
   let { user } = $props();
@@ -159,20 +160,20 @@
   function applyDashboard(data) {
     dashboard = data;
     const notifications = Array.isArray(data.notifikasi) ? data.notifikasi : [];
-    window.Topbar.setPengingat?.(
-      window.Topbar.hitungBelumDibaca
-        ? window.Topbar.hitungBelumDibaca(notifications, user.id)
+    getRuntimeApi("Topbar").setPengingat?.(
+      getRuntimeApi("Topbar").hitungBelumDibaca
+        ? getRuntimeApi("Topbar").hitungBelumDibaca(notifications, user.id)
         : notifications.length
     );
   }
 
   async function load(force = false) {
-    const cached = !force ? window.Topbar.dashboardCache?.() : null;
+    const cached = !force ? getRuntimeApi("Topbar").dashboardCache?.() : null;
     if (cached) applyDashboard(cached);
     loading = !cached;
     error = "";
     try {
-      applyDashboard(await window.Topbar.dashboard(force));
+      applyDashboard(await getRuntimeApi("Topbar").dashboard(force));
     } catch (loadError) {
       if (!cached) error = `Dashboard gagal dimuat: ${loadError.message || "Terjadi kesalahan."}`;
     } finally {

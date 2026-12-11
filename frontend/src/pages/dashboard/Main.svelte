@@ -1,4 +1,5 @@
 <script>
+  import { getOptionalRuntimeApi, getRuntimeApi } from "../../lib/runtime-api.js";
   import { onMount } from "svelte";
   import AdminDashboard from "./AdminDashboard.svelte";
   import LecturerDashboard from "./LecturerDashboard.svelte";
@@ -13,9 +14,9 @@
 
     void (async () => {
       try {
-        const user = await window.Topbar.pasang({ aktif: "dashboard" });
+        const user = await getRuntimeApi("Topbar").pasang({ aktif: "dashboard" });
         if (!active) return;
-        window.Tour?.otomatis?.(user);
+        getOptionalRuntimeApi("Tour")?.otomatis?.(user);
         dashboardUser = user;
         dashboardView = user.role === "admin" ? "admin" : user.role === "dosen" ? "lecturer" : "student";
       } catch (error) {

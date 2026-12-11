@@ -1,3 +1,4 @@
+import { getRuntimeApi } from "../../lib/runtime-api.js";
 // Kerangka halaman detail proyek: pemuatan sesi dan data, alamat (id, action, filter), status header,
 // tab aktif, dan daftar tab yang boleh dilihat peran ini. Dipakai Main.svelte, tab, dan dialog.
 import { api } from "../../lib/app.js";
@@ -128,7 +129,7 @@ export async function muat() {
     let user = proyekShell.user;
     if (!user) {
       try {
-        user = await window.Topbar.pasang({ aktif: "proyek" });
+        user = await getRuntimeApi("Topbar").pasang({ aktif: "proyek" });
       } catch (error) {
         throw new Error("Gagal memuat sesi: " + error.message);
       }
@@ -149,7 +150,7 @@ export async function muat() {
     proyekShell.galat = "";
     proyekShell.generasi += 1;
     document.title = project.nama + " — KontribusiQ";
-    window.Topbar.setKonteks(
+    getRuntimeApi("Topbar").setKonteks(
       project.nama,
       project.peran_proyek === "ketua" ? "Ketua pada proyek ini" : project.peran_proyek === "anggota" ? "Anggota" : "Pemantau"
     );

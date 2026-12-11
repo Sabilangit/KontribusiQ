@@ -1,4 +1,5 @@
 <script>
+  import { getOptionalRuntimeApi, getRuntimeApi } from "../../lib/runtime-api.js";
   import { onMount, tick } from "svelte";
   import { api } from "../../lib/app.js";
   import AppShell from "../../components/AppShell.svelte";
@@ -90,7 +91,8 @@
   }
 
   function confirmAction(options) {
-    if (typeof window.UI?.konfirmasi === "function") return window.UI.konfirmasi(options);
+    const ui = getOptionalRuntimeApi("UI");
+    if (typeof ui?.konfirmasi === "function") return ui.konfirmasi(options);
     return Promise.resolve(window.confirm(options.pesan));
   }
 
@@ -169,7 +171,7 @@
         body: { course_id: selectedId },
       });
       updateProject(project.id, { course_id: selectedId });
-      window.UI.toast("Mata kuliah proyek diperbarui.", "success");
+      getRuntimeApi("UI").toast("Mata kuliah proyek diperbarui.", "success");
       await load(true);
     } catch (error) {
       restoreCourseSelection(project);
@@ -225,7 +227,7 @@
       });
       const projectName = targetProject.nama;
       leaderDialog.close();
-      window.UI.toast(`Ketua proyek "${projectName}" dialihkan ke ${result.leader.nama}.`, "success");
+      getRuntimeApi("UI").toast(`Ketua proyek "${projectName}" dialihkan ke ${result.leader.nama}.`, "success");
       await load(true);
     } catch (error) {
       leaderError = error.message || "Gagal mengalihkan ketua proyek.";
@@ -251,13 +253,13 @@
       }
 
       if (!isAdmin) {
-        const dashboard = await window.Topbar.dashboard(force);
+        const dashboard = await getRuntimeApi("Topbar").dashboard(force);
         projects = dashboard.proyek;
         return;
       }
 
       const [dashboardResult, courseResult] = await Promise.allSettled([
-        window.Topbar.dashboard(force),
+        getRuntimeApi("Topbar").dashboard(force),
         api("/api/admin/courses"),
       ]);
       if (dashboardResult.status === "rejected") throw dashboardResult.reason;
@@ -296,7 +298,7 @@
     taskFilter = validTaskFilters.includes(requestedTaskFilter) ? requestedTaskFilter : "";
     if (projectFilters.some((item) => item.key === initialStatus)) filter = initialStatus;
 
-    void window.Topbar.pasang({ aktif: rosterRequested ? "mahasiswa" : "proyek" }).then((user) => {
+    void getRuntimeApi("Topbar").pasang({ aktif: rosterRequested ? "mahasiswa" : "proyek" }).then((user) => {
       if (user.role === "mahasiswa") {
         location.href = "/proyek";
         return;
@@ -320,7 +322,7 @@
       loadError = `Halaman gagal dimuat: ${error.message || "Terjadi kesalahan."}`;
     });
 
-    if (typeof window.UI?.pasangDialog === "function") window.UI.pasangDialog(leaderDialog);
+    getOptionalRuntimeApi("UI")?.pasangDialog?.(leaderDialog);
   });
 </script>
 

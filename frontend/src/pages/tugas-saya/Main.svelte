@@ -1,4 +1,5 @@
 <script>
+  import { getOptionalRuntimeApi, getRuntimeApi } from "../../lib/runtime-api.js";
   import { onMount, tick } from "svelte";
 
   const pageSize = 10;
@@ -159,7 +160,7 @@
   function exportCalendar() {
     const activeTasks = tasks.filter((task) => task.persen < 100 && task.deadline);
     if (!activeTasks.length) {
-      window.UI.toast("Tidak ada tugas proyek aktif dengan deadline untuk diekspor.", "info");
+      getRuntimeApi("UI").toast("Tidak ada tugas proyek aktif dengan deadline untuk diekspor.", "info");
       return;
     }
     const events = activeTasks.map((task) => ({
@@ -168,22 +169,23 @@
       tanggal: task.deadline,
       deskripsi: `Proyek: ${task.project_nama} · Bobot: ${task.bobot} · Progres: ${task.persen}%`,
     }));
-    if (typeof window.K?.eksporIcs === "function") {
-      window.K.eksporIcs("tugas-proyek-kontribusiq.ics", events);
-      window.UI.toast(`${events.length} jadwal tugas proyek diekspor ke file .ics.`, "success");
+    const komponen = getOptionalRuntimeApi("K");
+    if (typeof komponen?.eksporIcs === "function") {
+      komponen.eksporIcs("tugas-proyek-kontribusiq.ics", events);
+      getRuntimeApi("UI").toast(`${events.length} jadwal tugas proyek diekspor ke file .ics.`, "success");
     }
   }
 
   async function loadTasks(force = false) {
     loadError = "";
     const cached =
-      !force && typeof window.Topbar.dashboardCache === "function" ? window.Topbar.dashboardCache() : null;
+      !force && typeof getRuntimeApi("Topbar").dashboardCache === "function" ? getRuntimeApi("Topbar").dashboardCache() : null;
     const hasCache = cached && Array.isArray(cached.tugas_saya);
     if (hasCache) tasks = cached.tugas_saya;
     loading = !hasCache;
 
     try {
-      const data = await window.Topbar.dashboard(force);
+      const data = await getRuntimeApi("Topbar").dashboard(force);
       tasks = data.tugas_saya;
     } catch (error) {
       if (!hasCache) loadError = `Tugas gagal dimuat: ${error.message}`;
@@ -237,7 +239,7 @@
 
     void (async () => {
       try {
-        const user = await window.Topbar.pasang({ aktif: "tugas" });
+        const user = await getRuntimeApi("Topbar").pasang({ aktif: "tugas" });
         if (!active) return;
         if (user.role !== "mahasiswa") {
           window.location.href = "/dashboard.html";

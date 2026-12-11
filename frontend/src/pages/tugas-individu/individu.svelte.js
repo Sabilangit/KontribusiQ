@@ -2,6 +2,7 @@
 // yang dirender sebagai saudara di App.svelte sehingga tidak bisa berbagi context.
 // resetIndividu() dipanggil saat Main.svelte dibuat, supaya tidak ada sisa data dari halaman sebelumnya.
 import { api } from "../../lib/app.js";
+import { getRuntimeApi } from "../../lib/runtime-api.js";
 import {
   LABEL_STATUS,
   PETA_GALAT,
@@ -104,15 +105,16 @@ export async function ubahStatusTugas(tugas, statusBaru) {
         ? ` Jadwal berikutnya otomatis dibuat untuk ${tgl(res.tugas_berikutnya.deadline_tanggal)}.`
         : "";
       const teks = `Tugas "${tugas.judul}" ditandai selesai.${pesanNext}`;
-      if (typeof window.UI.selebrasi === "function") window.UI.selebrasi(teks);
-      else window.UI.toast(teks, "success");
+      const ui = getRuntimeApi("UI");
+      if (typeof ui.selebrasi === "function") ui.selebrasi(teks);
+      else ui.toast(teks, "success");
     } else {
       const label = (LABEL_STATUS[statusBaru] && LABEL_STATUS[statusBaru].label) || statusBaru;
-      window.UI.toast(`Status "${tugas.judul}" diubah ke ${label}.`, "info");
+      getRuntimeApi("UI").toast(`Status "${tugas.judul}" diubah ke ${label}.`, "info");
     }
     await muat();
   } catch (e) {
-    window.UI.toast(e.message || "Gagal memperbarui status tugas.", "error");
+    getRuntimeApi("UI").toast(e.message || "Gagal memperbarui status tugas.", "error");
   } finally {
     delete ind.busy[kunci];
   }
@@ -123,7 +125,7 @@ export function toggleSelesai(tugas) {
 }
 
 export async function hapusTugas(tugas) {
-  const setuju = await window.UI.konfirmasi({
+  const setuju = await getRuntimeApi("UI").konfirmasi({
     judul: "Hapus tugas individu?",
     pesan: `Tugas "${tugas.judul}" akan dihapus dari daftar pribadimu.`,
     catatan: "Tindakan ini permanen dan tidak dapat dibatalkan.",
@@ -136,10 +138,10 @@ export async function hapusTugas(tugas) {
   ind.busy[kunci] = true;
   try {
     await api(`/api/individual-tasks/${tugas.id}`, { method: "DELETE" });
-    window.UI.toast(`Tugas "${tugas.judul}" dihapus.`, "success");
+    getRuntimeApi("UI").toast(`Tugas "${tugas.judul}" dihapus.`, "success");
     await muat();
   } catch (e) {
-    window.UI.toast(e.message || "Gagal menghapus tugas.", "error");
+    getRuntimeApi("UI").toast(e.message || "Gagal menghapus tugas.", "error");
   } finally {
     delete ind.busy[kunci];
   }
@@ -160,7 +162,7 @@ export async function toggleSubtugasInline(tugas, subId, selesaiBaru, checkbox) 
     await muat();
   } catch (e) {
     if (checkbox) checkbox.checked = !selesaiBaru;
-    window.UI.toast(e.message || "Gagal memperbarui sub-tugas.", "error");
+    getRuntimeApi("UI").toast(e.message || "Gagal memperbarui sub-tugas.", "error");
   } finally {
     delete ind.busy[kunci];
   }
@@ -171,7 +173,7 @@ export function tambahSubtugas(teksMentah) {
   const teks = String(teksMentah || "").trim();
   if (!teks) return false;
   if (ind.subtasks.length >= 20) {
-    window.UI.toast("Maksimal 20 langkah sub-tugas.", "warning");
+    getRuntimeApi("UI").toast("Maksimal 20 langkah sub-tugas.", "warning");
     return false;
   }
   ind.subtasks.push({ id: `s_${Date.now()}_${ind.subtasks.length + 1}`, teks, selesai: false });
@@ -229,7 +231,7 @@ export function clearError(kolom) {
 // Menyimpan tugas baru atau perubahan. Mengembalikan { field } bila perlu memindahkan fokus ke kolom tertentu.
 export async function simpanForm(teksSubtugasBaru = "") {
   const f = ind.form;
-  f.tautan_url = window.UI.normalisasiTautan(f.tautan_url);
+  f.tautan_url = getRuntimeApi("UI").normalisasiTautan(f.tautan_url);
   ind.formMessage = "";
 
   const galat = hitungErrorForm(f);
@@ -252,7 +254,7 @@ export async function simpanForm(teksSubtugasBaru = "") {
     const pesanNext = res && res.tugas_berikutnya
       ? ` Jadwal berikutnya otomatis dibuat untuk ${tgl(res.tugas_berikutnya.deadline_tanggal)}.`
       : "";
-    window.UI.toast(
+    getRuntimeApi("UI").toast(
       (isEdit ? "Tugas individu berhasil diperbarui." : "Tugas individu berhasil ditambahkan.") + pesanNext,
       "success"
     );
@@ -287,7 +289,7 @@ export async function buatSubtugasAi() {
     return { field: "judul" };
   }
   if (ind.subtasks.length >= 20) {
-    window.UI.toast("Checklist sub-tugas sudah mencapai batas maksimal 20 langkah.", "warning");
+    getRuntimeApi("UI").toast("Checklist sub-tugas sudah mencapai batas maksimal 20 langkah.", "warning");
     return {};
   }
 
@@ -315,9 +317,9 @@ export async function buatSubtugasAi() {
       ditambahkan++;
     }
     if (ditambahkan > 0) {
-      window.UI.toast(`${ditambahkan} langkah sub-tugas ditambahkan.`, "success");
+      getRuntimeApi("UI").toast(`${ditambahkan} langkah sub-tugas ditambahkan.`, "success");
     } else {
-      window.UI.toast("Seluruh saran langkah sudah ada di daftar.", "info");
+      getRuntimeApi("UI").toast("Seluruh saran langkah sudah ada di daftar.", "info");
     }
   } catch (err) {
     ind.formMessage = err.message;

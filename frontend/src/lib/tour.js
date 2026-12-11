@@ -1,3 +1,4 @@
+import { getOptionalRuntimeApi, registerRuntimeApi } from "./runtime-api.js";
 /* Tur interaktif Blueprint Spotlight untuk pengguna baru (berbasis peran). */
 (() => {
   const PREFIX = "kontribusiq-tour-v1-";
@@ -705,8 +706,9 @@
         aktifLayer.remove();
         aktifLayer = null;
       }
-      if (selesaiPenuh && typeof UI !== "undefined" && typeof UI.selebrasi === "function") {
-        UI.selebrasi(modeDetail ? "Simulasi panduan selesai!" : "Panduan selesai! Selamat berkontribusi di KontribusiQ.");
+      const ui = getOptionalRuntimeApi("UI");
+      if (selesaiPenuh && typeof ui?.selebrasi === "function") {
+        ui.selebrasi(modeDetail ? "Simulasi panduan selesai!" : "Panduan selesai! Selamat berkontribusi di KontribusiQ.");
       }
     }
 
@@ -768,7 +770,8 @@
         btnClose.type = "button";
         btnClose.className = "tour-close";
         btnClose.setAttribute("aria-label", "Tutup panduan");
-        btnClose.append(typeof UI !== "undefined" && UI.ikon ? UI.ikon("x") : "×");
+        const ikon = getOptionalRuntimeApi("UI")?.ikon;
+        btnClose.append(ikon ? ikon("x") : "×");
         btnClose.addEventListener("click", () => tutup(false));
 
         const topRight = document.createElement("div");
@@ -939,5 +942,5 @@
     }
   }
 
-  window.Tour = { mulai, mulaiPanduan, otomatis, lepas };
+  registerRuntimeApi("Tour", { mulai, mulaiPanduan, otomatis, lepas });
 })();

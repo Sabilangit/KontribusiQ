@@ -3,6 +3,7 @@ import App from "./App.svelte";
 import { app } from "./state.svelte.js";
 import { cleanUrl, routeFor } from "./routes.js";
 import { beginScope, endScope } from "./scope.js";
+import { getOptionalRuntimeApi, getRuntimeApi } from "../lib/runtime-api.js";
 
 let token = 0;
 let instance = null;
@@ -64,8 +65,8 @@ export async function prepareCss(list) {
 }
 
 function swapTo(route, loaded) {
-  window.Topbar?.lepas?.();
-  window.Tour?.lepas?.();
+  getOptionalRuntimeApi("Topbar")?.lepas?.();
+  getOptionalRuntimeApi("Tour")?.lepas?.();
   document.title = route.title;
   document.body.className = route.bodyClass || "";
   // Kode halaman lama kadang mengganti seluruh isi <main> (termasuk penanda milik Svelte), jadi blok dinamis
@@ -107,7 +108,7 @@ export async function navigate(rawUrl, { push = true } = {}) {
   swapTo(route, loaded);
   css.commit();
   // ui.js membungkus input password saat dimuat; untuk halaman yang baru dirender, lakukan lagi.
-  window.UI?.pasangTogglePassword?.(document);
+  getRuntimeApi("UI").pasangTogglePassword(document);
   document.activeElement?.blur?.();
   window.scrollTo(0, 0);
   beginScope();

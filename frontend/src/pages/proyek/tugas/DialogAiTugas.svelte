@@ -1,4 +1,5 @@
 <script>
+  import { getRuntimeApi } from "../../../lib/runtime-api.js";
   import { onDestroy, onMount, untrack } from "svelte";
   import { api } from "../../../lib/app.js";
   import { proyekShell } from "../shell.svelte.js";
@@ -76,7 +77,7 @@
     else if (dlg.open) dlg.close();
   });
 
-  onMount(() => UI.pasangDialog(dlg));
+  onMount(() => getRuntimeApi("UI").pasangDialog(dlg));
   onDestroy(() => tutupDialogAiTugas());
 
   function bukaForm() {
@@ -151,7 +152,7 @@
       return;
     }
     pesan = "";
-    UI.sibuk(tombol, true);
+    getRuntimeApi("UI").sibuk(tombol, true);
     try {
       const res = await api(`/api/projects/${proyekShell.id}/tasks/ai-split`, {
         method: "POST",
@@ -186,11 +187,11 @@
         pic_id: sIdx === 0 ? target.pic_id : anggotaList[(index + sIdx) % anggotaList.length].id,
       }));
       drafts.splice(index, 1, ...pengganti);
-      UI.toast(`Tugas dipecah menjadi ${pengganti.length} subtugas spesifik.`, "success");
+      getRuntimeApi("UI").toast(`Tugas dipecah menjadi ${pengganti.length} subtugas spesifik.`, "success");
     } catch (err) {
       pesan = err.message;
     } finally {
-      UI.sibuk(tombol, false);
+      getRuntimeApi("UI").sibuk(tombol, false);
     }
   }
 
@@ -271,7 +272,7 @@
       });
       tutupDialogAiTugas();
       aturTampilan("roadmap");
-      UI.toast(`${res.count || payload.length} tugas berhasil ditambahkan ke Roadmap.`, "success");
+      getRuntimeApi("UI").toast(`${res.count || payload.length} tugas berhasil ditambahkan ke Roadmap.`, "success");
       await muatUtama();
     } catch (err) {
       pesan = err.message;

@@ -1,4 +1,5 @@
 <script>
+  import { getRuntimeApi } from "../lib/runtime-api.js";
   import { onMount } from "svelte";
   import { api } from "../lib/app.js";
   import DialogFrame from "./DialogFrame.svelte";
@@ -72,8 +73,8 @@
       });
       closeDialog();
       resetForm();
-      window.Topbar.hapusCacheDashboard();
-      window.UI.toast(`Proyek "${result.project.nama}" berhasil dibuat.`, "success");
+      getRuntimeApi("Topbar").hapusCacheDashboard();
+      getRuntimeApi("UI").toast(`Proyek "${result.project.nama}" berhasil dibuat.`, "success");
       window.dispatchEvent(new CustomEvent("kontribusiq:proyek-dibuat", { detail: result.project }));
     } catch (error) {
       const field = {
@@ -94,7 +95,7 @@
   }
 
   onMount(() => {
-    window.UI.pasangDialog(dialog);
+    getRuntimeApi("UI").pasangDialog(dialog);
     window.addEventListener("kontribusiq:buka-dialog-proyek", openDialog);
     return () => window.removeEventListener("kontribusiq:buka-dialog-proyek", openDialog);
   });

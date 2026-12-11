@@ -1,4 +1,5 @@
 <script>
+  import { getRuntimeApi } from "../../../lib/runtime-api.js";
   import { tick, untrack } from "svelte";
   import { proyekShell } from "../shell.svelte.js";
   import { muatUtama } from "../aksi-tugas.svelte.js";
@@ -59,7 +60,7 @@
     for (const kolom of Object.keys(g)) {
       const input = kolomEl[kolom];
       if (!input) continue;
-      UI.picuAnimasi(input, "is-shake", 320);
+      getRuntimeApi("UI").picuAnimasi(input, "is-shake", 320);
       if (!pertama) pertama = input;
     }
     if (fokus && pertama) pertama.focus();
@@ -136,7 +137,7 @@
         if (file) {
           e.preventDefault();
           pasangBerkas(file);
-          UI.toast("Screenshot dari clipboard berhasil ditempel.", "info");
+          getRuntimeApi("UI").toast("Screenshot dari clipboard berhasil ditempel.", "info");
           break;
         }
       }
@@ -202,10 +203,10 @@
       }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Terjadi kesalahan.");
-      if (angka === 100 && t.persen < 100 && typeof UI.selebrasi === "function") {
-        UI.selebrasi("Selamat! Tugas selesai 100%.");
+      if (angka === 100 && t.persen < 100 && typeof getRuntimeApi("UI").selebrasi === "function") {
+        getRuntimeApi("UI").selebrasi("Selamat! Tugas selesai 100%.");
       } else {
-        UI.toast("Progres berhasil dikirim.", "success");
+        getRuntimeApi("UI").toast("Progres berhasil dikirim.", "success");
       }
       await muatUtama();
       onSimpan?.();

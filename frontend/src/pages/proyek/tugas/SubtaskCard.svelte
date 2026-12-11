@@ -1,4 +1,5 @@
 <script>
+  import { getRuntimeApi } from "../../../lib/runtime-api.js";
   import { proyekShell } from "../shell.svelte.js";
   import { api } from "../../../lib/app.js";
   import Ikon from "./Ikon.svelte";
@@ -25,7 +26,7 @@
     const nilaiBaru = Boolean(cb.checked);
     sedangDikirim.add(st.id);
     st.selesai = nilaiBaru;
-    if (nilaiBaru && typeof UI.picuAnimasi === "function") UI.picuAnimasi(cb, "is-pop", 260);
+    if (nilaiBaru && typeof getRuntimeApi("UI").picuAnimasi === "function") getRuntimeApi("UI").picuAnimasi(cb, "is-pop", 260);
     try {
       const res = await api(`/api/projects/${proyekShell.id}/tasks/${t.id}/subtasks`, {
         method: "PATCH",
@@ -41,7 +42,7 @@
     } catch (err) {
       cb.checked = nilaiLama;
       st.selesai = nilaiLama;
-      UI.toast(err.message || "Gagal memperbarui subtask.", "error");
+      getRuntimeApi("UI").toast(err.message || "Gagal memperbarui subtask.", "error");
     } finally {
       sedangDikirim.delete(st.id);
     }

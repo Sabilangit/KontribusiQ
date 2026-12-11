@@ -1,4 +1,5 @@
 <script>
+  import { getRuntimeApi } from "../../../lib/runtime-api.js";
   import { onMount } from "svelte";
   import { proyekShell } from "../shell.svelte.js";
   import { api } from "../../../lib/app.js";
@@ -31,7 +32,7 @@
       komentar = data.komentar;
       status = "siap";
     } catch (e) {
-      if (status === "siap") UI.toast(e.message, "error");
+      if (status === "siap") getRuntimeApi("UI").toast(e.message, "error");
       else {
         galat = e.message;
         status = "galat";
@@ -42,7 +43,7 @@
   onMount(muat);
 
   async function hapusKomentar(c, tombol) {
-    const ok = await UI.konfirmasi({
+    const ok = await getRuntimeApi("UI").konfirmasi({
       judul: "Hapus komentar?",
       pesan: "Komentar ini akan dihapus dari diskusi tugas.",
       labelYa: "Hapus",
@@ -52,10 +53,10 @@
     tombol.disabled = true;
     try {
       await api(`${urlKomentar}/${c.id}`, { method: "DELETE" });
-      UI.toast("Komentar dihapus.", "success");
+      getRuntimeApi("UI").toast("Komentar dihapus.", "success");
       await muat();
     } catch (err) {
-      UI.toast(err.message, "error");
+      getRuntimeApi("UI").toast(err.message, "error");
       tombol.disabled = false;
     }
   }
@@ -73,7 +74,7 @@
     try {
       await api(urlKomentar, { method: "POST", body: { isi: teks } });
       teksBaru = "";
-      UI.toast("Komentar terkirim.", "success");
+      getRuntimeApi("UI").toast("Komentar terkirim.", "success");
       await muat();
     } catch (err) {
       galatKirim = err.message;
@@ -85,7 +86,7 @@
 </script>
 
 {#snippet avatar(c)}
-  <span class={("avatar " + (typeof UI.avatarTone === "function" ? UI.avatarTone(c.author_nama) : "")).trim()} aria-hidden="true">
+  <span class={("avatar " + (typeof getRuntimeApi("UI").avatarTone === "function" ? getRuntimeApi("UI").avatarTone(c.author_nama) : "")).trim()} aria-hidden="true">
     {#if typeof c.author_avatar_url === "string" && c.author_avatar_url.startsWith("/") && !c.author_avatar_url.startsWith("//")}
       <img class="avatar-img" src={c.author_avatar_url} alt="" onerror={(e) => { e.currentTarget.replaceWith(document.createTextNode(inisial(c.author_nama))); }} />
     {:else}

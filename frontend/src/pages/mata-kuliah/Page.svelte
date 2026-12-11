@@ -1,4 +1,5 @@
 <script>
+  import { getRuntimeApi } from "../../lib/runtime-api.js";
   import { onMount } from "svelte";
   import { api } from "../../lib/app.js";
   import AppShell from "../../components/AppShell.svelte";
@@ -70,7 +71,7 @@
   }
 
   async function removeCourse(course) {
-    const confirmed = await window.UI.konfirmasi({
+    const confirmed = await getRuntimeApi("UI").konfirmasi({
       judul: "Hapus mata kuliah?",
       pesan: `Hapus mata kuliah ${course.kode} — ${course.nama}?`,
       catatan: "Proyek yang terhubung akan dilepas pemetaannya.",
@@ -83,7 +84,7 @@
     error = "";
     try {
       await api(`/api/admin/courses/${course.id}`, { method: "DELETE" });
-      window.UI.toast("Mata kuliah dihapus.", "success");
+      getRuntimeApi("UI").toast("Mata kuliah dihapus.", "success");
       await load();
     } catch (reason) {
       error = reason.message;
@@ -109,7 +110,7 @@
       if (editId) await api(`/api/admin/courses/${editId}`, { method: "PATCH", body: data });
       else await api("/api/admin/courses", { method: "POST", body: data });
       dialog.close();
-      window.UI.toast("Mata kuliah disimpan.", "success");
+      getRuntimeApi("UI").toast("Mata kuliah disimpan.", "success");
       await load();
     } catch (reason) {
       formError = reason.message;
@@ -119,8 +120,8 @@
   }
 
   onMount(() => {
-    window.UI.pasangDialog(dialog);
-    void window.Topbar.pasang({ aktif: "mata-kuliah", konteks: ["Administrasi", "Mata Kuliah"] }).then((user) => {
+    getRuntimeApi("UI").pasangDialog(dialog);
+    void getRuntimeApi("Topbar").pasang({ aktif: "mata-kuliah", konteks: ["Administrasi", "Mata Kuliah"] }).then((user) => {
       if (user.role !== "admin") {
         location.href = "/dashboard.html";
         return;

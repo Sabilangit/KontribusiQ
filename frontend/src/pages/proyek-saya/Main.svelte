@@ -1,4 +1,5 @@
 <script>
+  import { getRuntimeApi } from "../../lib/runtime-api.js";
   import { onMount, tick } from "svelte";
 
   const pageSize = 10;
@@ -138,13 +139,13 @@
   async function loadProjects(force = false) {
     loadError = "";
     const cached =
-      !force && typeof window.Topbar.dashboardCache === "function" ? window.Topbar.dashboardCache() : null;
+      !force && typeof getRuntimeApi("Topbar").dashboardCache === "function" ? getRuntimeApi("Topbar").dashboardCache() : null;
     const hasCache = cached && Array.isArray(cached.proyek);
     if (hasCache) projects = cached.proyek;
     loading = !hasCache;
 
     try {
-      const data = await window.Topbar.dashboard(force);
+      const data = await getRuntimeApi("Topbar").dashboard(force);
       projects = data.proyek;
     } catch (error) {
       if (!hasCache) loadError = `Proyek gagal dimuat: ${error.message}`;
@@ -202,7 +203,7 @@
 
     void (async () => {
       try {
-        const user = await window.Topbar.pasang({ aktif: "proyek" });
+        const user = await getRuntimeApi("Topbar").pasang({ aktif: "proyek" });
         if (!active) return;
         if (user.role !== "mahasiswa") {
           window.location.href = "/dashboard.html";

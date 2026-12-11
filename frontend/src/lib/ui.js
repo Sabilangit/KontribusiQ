@@ -1,4 +1,6 @@
 /* Fungsi UI bersama KontribusiQ */
+import { registerRuntimeApi } from "./runtime-api.js";
+
 (() => {
   const NS = "http://www.w3.org/2000/svg";
   const THEME_KEY = "kontribusiq-theme";
@@ -493,7 +495,7 @@
     });
   }
 
-  window.UI = {
+  const ui = {
     ikon,
     sibuk,
     toast,
@@ -515,4 +517,5 @@
     canInstall,
     installApp,
   };
+  registerRuntimeApi("UI", ui);
 })();

@@ -1,4 +1,5 @@
 <script>
+  import { getRuntimeApi } from "../../lib/runtime-api.js";
   import {
     ind,
     tutupDialog,
@@ -64,7 +65,7 @@
   }
 
   function onTautanBlur() {
-    f.tautan_url = window.UI.normalisasiTautan(f.tautan_url);
+    f.tautan_url = getRuntimeApi("UI").normalisasiTautan(f.tautan_url);
   }
 
   function onBackdropClick(event) {

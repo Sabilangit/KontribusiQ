@@ -1,5 +1,6 @@
+import { getOptionalRuntimeApi } from "../../../lib/runtime-api.js";
 // Fungsi murni dan konstanta untuk tab Tugas. Dipakai komponen Svelte di folder ini dan dialog tugas
-// (pratinjau "Bantu bagi tugas" dan salinan roadmap WhatsApp). Tidak ada akses DOM kecuali window.UI.
+// (pratinjau "Bantu bagi tugas" dan salinan roadmap WhatsApp).
 
 export const STATUS_TUGAS = {
   belum_dimulai: { label: "Belum dimulai", kelas: "", ikon: null },
@@ -354,8 +355,9 @@ export function ringkasDeskripsiTugas(raw) {
 }
 
 export function rapikanTautan(raw) {
-  if (window.UI && typeof UI.normalisasiTautan === "function") {
-    return UI.normalisasiTautan(raw);
+  const ui = getOptionalRuntimeApi("UI");
+  if (typeof ui?.normalisasiTautan === "function") {
+    return ui.normalisasiTautan(raw);
   }
   const s = String(raw || "").trim();
   if (!s) return "";

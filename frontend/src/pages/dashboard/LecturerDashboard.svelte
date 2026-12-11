@@ -1,4 +1,5 @@
 <script>
+  import { getRuntimeApi } from "../../lib/runtime-api.js";
   import { onMount } from "svelte";
   import { api } from "../../lib/app.js";
 
@@ -46,13 +47,13 @@
     error = "";
     activityError = false;
     try {
-      const data = await window.Topbar.dashboard(force);
+      const data = await getRuntimeApi("Topbar").dashboard(force);
       dashboard = data;
       projects = Array.isArray(data.proyek) ? data.proyek : [];
       flaggedProjects = projects
         .filter((project) => project.tugas_terlambat > 0)
         .sort((a, b) => b.tugas_terlambat - a.tugas_terlambat);
-      if (Array.isArray(data.notifikasi)) window.Topbar.setPengingat?.(data.notifikasi.length);
+      if (Array.isArray(data.notifikasi)) getRuntimeApi("Topbar").setPengingat?.(data.notifikasi.length);
 
       const flagged = flaggedProjects.slice(0, MAX_FLAGGED);
       const candidates = [...flagged, ...projects.filter((project) => !flagged.includes(project))].slice(0, 3);

@@ -1,4 +1,5 @@
 <script>
+  import { getRuntimeApi } from "../../../lib/runtime-api.js";
   import { proyekShell } from "../shell.svelte.js";
   import { api } from "../../../lib/app.js";
   import { salinTeks } from "../aksi-util.js";
@@ -15,9 +16,9 @@
       const res = await api(`/api/projects/${proyekShell.id}/invite-code`, { method: "POST" });
       proyekShell.project.invite_code = res.invite_code;
       proyekShell.project.invite_code_updated_at = res.invite_code_updated_at || null;
-      UI.toast(jenis === "reset" ? "Kode undangan berhasil diperbarui." : "Kode undangan aktif.", "success");
+      getRuntimeApi("UI").toast(jenis === "reset" ? "Kode undangan berhasil diperbarui." : "Kode undangan aktif.", "success");
     } catch (err) {
-      UI.toast(err.message, "error");
+      getRuntimeApi("UI").toast(err.message, "error");
     } finally {
       aktif = "";
     }
@@ -29,9 +30,9 @@
       await api(`/api/projects/${proyekShell.id}/invite-code`, { method: "DELETE" });
       proyekShell.project.invite_code = null;
       proyekShell.project.invite_code_updated_at = null;
-      UI.toast("Kode undangan dinonaktifkan.", "info");
+      getRuntimeApi("UI").toast("Kode undangan dinonaktifkan.", "info");
     } catch (err) {
-      UI.toast(err.message, "error");
+      getRuntimeApi("UI").toast(err.message, "error");
     } finally {
       aktif = "";
     }

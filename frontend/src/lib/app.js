@@ -64,7 +64,4 @@ function formatTanggal(s) {
   const [y, m, d] = s.split("-");
   return `${d}/${m}/${y}`;
 }
-// Fungsi bantu ini dipakai sebagai global oleh skrip halaman yang belum diimpor secara eksplisit.
-Object.assign(globalThis, { api, el, formatTanggal, invalidasiCacheData, bersihkanCacheSesi });
-
-export { api };
+export { api, el, formatTanggal, invalidasiCacheData, bersihkanCacheSesi };

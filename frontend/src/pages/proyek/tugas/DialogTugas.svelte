@@ -1,4 +1,5 @@
 <script>
+  import { getRuntimeApi } from "../../../lib/runtime-api.js";
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import { api } from "../../../lib/app.js";
   import { proyekShell } from "../shell.svelte.js";
@@ -63,7 +64,7 @@
     else if (dlg.open) dlg.close();
   });
 
-  onMount(() => UI.pasangDialog(dlg));
+  onMount(() => getRuntimeApi("UI").pasangDialog(dlg));
   onDestroy(() => tutupDialogTugas());
 
   function bukaForm(t) {
@@ -96,7 +97,7 @@
     const teks = subtaskTeks.replace(/\s+/g, " ").trim();
     if (!teks) return;
     if (draftSubtasks.length >= 20) {
-      UI.toast("Maksimal 20 subtask per tugas.", "warning");
+      getRuntimeApi("UI").toast("Maksimal 20 subtask per tugas.", "warning");
       return;
     }
     draftSubtasks.push({ id: `st-${Date.now()}-${draftSubtasks.length + 1}`, teks: teks.slice(0, 160), selesai: false });
@@ -112,7 +113,7 @@
     for (const kolom of Object.keys(baru)) {
       const el = ref[kolom];
       if (!el) continue;
-      UI.picuAnimasi(el, "is-shake", 320);
+      getRuntimeApi("UI").picuAnimasi(el, "is-shake", 320);
       if (!pertama) pertama = el;
     }
     pertama?.focus();
@@ -172,7 +173,7 @@
       const url = `/api/projects/${proyekShell.id}/tasks` + (editId ? "/" + editId : "");
       await api(url, { method: editId ? "PATCH" : "POST", body: payload });
       tutupDialogTugas();
-      UI.toast(editId ? "Perubahan tugas disimpan." : `Tugas "${judul.trim()}" ditambahkan.`, "success");
+      getRuntimeApi("UI").toast(editId ? "Perubahan tugas disimpan." : `Tugas "${judul.trim()}" ditambahkan.`, "success");
       await muatUtama();
     } catch (err) {
       const kolom = PETA_GALAT_TUGAS[err.message];

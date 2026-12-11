@@ -1,6 +1,10 @@
 /* Shell aplikasi: sidebar + header.
    Dipakai: const user = await Topbar.pasang({ aktif: "dashboard", konteks: ["Semua proyek", "Mahasiswa"] }); */
+import { api, bersihkanCacheSesi, el, formatTanggal, invalidasiCacheData } from "./app.js";
+import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runtime-api.js";
+
 (() => {
+  const UI = getRuntimeApi("UI");
   const norm = (p) => String(p || "").replace(/\.html$/, "");
   const LABEL_PERAN = { mahasiswa: "Mahasiswa", dosen: "Dosen", ketua: "Ketua", admin: "Admin" };
   const LABEL_RUANG = {
@@ -1061,8 +1065,9 @@
         detail: "Tur sorotan interaktif cepat di Dashboard",
         ikon: "info",
         aksi: () => {
-          if (norm(location.pathname) === "/dashboard" && window.Tour) {
-            window.Tour.mulai({ ...user, peranNavigasi }, { paksa: true });
+          const tour = getOptionalRuntimeApi("Tour");
+          if (norm(location.pathname) === "/dashboard" && tour) {
+            tour.mulai({ ...user, peranNavigasi }, { paksa: true });
           } else {
             navigasiDenganWipe("/dashboard.html?tour=1", "Tur Singkat");
           }
@@ -1253,8 +1258,9 @@
     });
     panduanMenu.addEventListener("click", () => {
       aturAkun(false);
-      if (norm(location.pathname) === "/dashboard" && window.Tour) {
-        window.Tour.mulai({ ...user, peranNavigasi }, { paksa: true });
+      const tour = getOptionalRuntimeApi("Tour");
+      if (norm(location.pathname) === "/dashboard" && tour) {
+        tour.mulai({ ...user, peranNavigasi }, { paksa: true });
       } else {
         navigasiDenganWipe("/dashboard.html?tour=1", "Tur Singkat");
       }
@@ -1589,14 +1595,13 @@
     const params = new URLSearchParams(location.search);
     if (!params.has("guide")) return;
     if (norm(location.pathname) === "/dashboard") return;
-    if (window.Tour && typeof window.Tour.otomatis === "function") {
-      window.Tour.otomatis(userLengkap);
+    const tour = getOptionalRuntimeApi("Tour");
+    if (typeof tour?.otomatis === "function") {
+      tour.otomatis(userLengkap);
       return;
     }
     import("./tour.js").then(() => {
-      if (window.Tour && typeof window.Tour.otomatis === "function") {
-        window.Tour.otomatis(userLengkap);
-      }
+      getOptionalRuntimeApi("Tour")?.otomatis?.(userLengkap);
     });
   }
 
@@ -1676,5 +1681,6 @@
     return { ...user, peranNavigasi };
   }
 
-  window.Topbar = { pasang, setKonteks, setPengingat, setAvatar, notifKey, hitungBelumDibaca, dashboard, dashboardCache, hapusCacheDashboard, hapusCacheSesi, bukaFeedback: bukaDialogFeedback, lepas };
+  const topbar = { pasang, setKonteks, setPengingat, setAvatar, notifKey, hitungBelumDibaca, dashboard, dashboardCache, hapusCacheDashboard, hapusCacheSesi, bukaFeedback: bukaDialogFeedback, lepas };
+  registerRuntimeApi("Topbar", topbar);
 })();

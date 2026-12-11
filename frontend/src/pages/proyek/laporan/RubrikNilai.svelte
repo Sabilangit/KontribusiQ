@@ -1,4 +1,5 @@
 <script>
+  import { getOptionalRuntimeApi, getRuntimeApi } from "../../../lib/runtime-api.js";
   import { untrack } from "svelte";
   import { api } from "../../../lib/app.js";
   import { proyekShell } from "../shell.svelte.js";
@@ -30,7 +31,7 @@
     if (arsip) return;
     nilai[kunci] = n;
     tersentuh = true;
-    window.UI?.picuAnimasi?.(event.currentTarget, "is-pop", 260);
+    getOptionalRuntimeApi("UI")?.picuAnimasi?.(event.currentTarget, "is-pop", 260);
   }
 
   // Panah kiri/kanan (atau atas/bawah), Home, dan End memindahkan fokus antar bintang.
@@ -48,7 +49,7 @@
 
   async function simpan() {
     if (rata === null) {
-      window.UI.toast(`Lengkapi skor 3 kriteria rubrik untuk ${r.nama} terlebih dahulu.`, "warning");
+      getRuntimeApi("UI").toast(`Lengkapi skor 3 kriteria rubrik untuk ${r.nama} terlebih dahulu.`, "warning");
       return;
     }
     sibuk = true;
@@ -63,9 +64,9 @@
       skorTersimpan = res.skor;
       tersentuh = true;
       proyekShell.generasiNilai += 1;
-      window.UI.toast(`Penilaian (${res.skor}/5) untuk ${r.nama} tersimpan.`, "success");
+      getRuntimeApi("UI").toast(`Penilaian (${res.skor}/5) untuk ${r.nama} tersimpan.`, "success");
     } catch (e) {
-      window.UI.toast(e.message, "error");
+      getRuntimeApi("UI").toast(e.message, "error");
     } finally {
       sibuk = false;
     }

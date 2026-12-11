@@ -1,3 +1,4 @@
+import { getRuntimeApi } from "../../lib/runtime-api.js";
 // Bantuan bersama halaman detail proyek, dipakai komponen Svelte di folder ini.
 import { muat } from "./shell.svelte.js";
 
@@ -15,9 +16,9 @@ export async function salinTeks(teks, pesanSukses) {
       document.execCommand("copy");
       tmp.remove();
     }
-    UI.toast(pesanSukses, "success");
+    getRuntimeApi("UI").toast(pesanSukses, "success");
   } catch {
-    UI.toast("Gagal menyalin ke clipboard.", "error");
+    getRuntimeApi("UI").toast("Gagal menyalin ke clipboard.", "error");
   }
 }
 

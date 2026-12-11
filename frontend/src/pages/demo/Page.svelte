@@ -1,4 +1,5 @@
 <script>
+  import { getOptionalRuntimeApi, getRuntimeApi } from "../../lib/runtime-api.js";
   import { onMount } from "svelte";
   import {
     DEMO_MEMBERS,
@@ -44,11 +45,11 @@
   let inputJudul = $state(null);
 
   // Tema tampilan.
-  let theme = $state(typeof UI === "undefined" ? "light" : UI.getTheme());
+  let theme = $state(getOptionalRuntimeApi("UI")?.getTheme() ?? "light");
 
   onMount(() => {
     const sinkronTema = () => {
-      theme = UI.getTheme();
+      theme = getRuntimeApi("UI").getTheme();
     };
     window.addEventListener("kontribusiq:theme", sinkronTema);
     return () => window.removeEventListener("kontribusiq:theme", sinkronTema);
@@ -96,7 +97,7 @@
     const hit = ratings.find((r) => r.rater_id === raterId && r.ratee_id === target.id);
     if (hit) hit.skor = skor;
     else ratings.push({ rater_id: raterId, ratee_id: target.id, skor });
-    UI.toast(`Penilaian untuk ${target.nama} diperbarui menjadi ${skor}/5.`, "success");
+    getRuntimeApi("UI").toast(`Penilaian untuk ${target.nama} diperbarui menjadi ${skor}/5.`, "success");
   }
 
   function setPersen(task, persen) {
@@ -122,7 +123,7 @@
     const bobot = Math.max(1, Math.min(10, Math.round(Number(bobotBaru) || 5)));
     const picId = Number(picBaru) || 1;
     if (judul.length < 3) {
-      UI.toast("Tuliskan judul tugas simulasi minimal 3 karakter.", "warning");
+      getRuntimeApi("UI").toast("Tuliskan judul tugas simulasi minimal 3 karakter.", "warning");
       inputJudul?.focus();
       return;
     }
@@ -138,7 +139,7 @@
     });
     judulBaru = "";
     bobotBaru = 6;
-    UI.toast(`Tugas "${judul}" ditambahkan ke simulasi.`, "success");
+    getRuntimeApi("UI").toast(`Tugas "${judul}" ditambahkan ke simulasi.`, "success");
   }
 
   function resetSimulasi() {
@@ -147,7 +148,7 @@
     tasks = salin(INITIAL_TASKS);
     ratings = salin(INITIAL_RATINGS);
     individualTasks = salin(INITIAL_INDIVIDUAL);
-    UI.toast("Data simulasi dikembalikan ke kondisi awal.", "info");
+    getRuntimeApi("UI").toast("Data simulasi dikembalikan ke kondisi awal.", "info");
   }
 
   function unduhCsv() {
@@ -160,11 +161,11 @@
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
-    UI.toast("Ringkasan simulasi CSV diunduh.", "success");
+    getRuntimeApi("UI").toast("Ringkasan simulasi CSV diunduh.", "success");
   }
 
   function unduhIcs() {
-    const ok = K.eksporIcs(
+    const ok = getRuntimeApi("K").eksporIcs(
       "demo-tugas-individu-kontribusiq.ics",
       individualTasks.map((t) => ({
         uid: `demo-ind-${t.id}`,
@@ -174,7 +175,7 @@
         deskripsi: `Status: ${t.status} · Simulasi KontribusiQ`,
       }))
     );
-    if (ok) UI.toast("Contoh file kalender .ics berhasil diunduh.", "success");
+    if (ok) getRuntimeApi("UI").toast("Contoh file kalender .ics berhasil diunduh.", "success");
   }
 </script>
 
@@ -202,7 +203,7 @@
       <span class="badge badge-info demo-pill-tag">Mode Demo · Data Simulasi</span>
     </div>
     <div class="demo-bar-actions">
-      <button class="btn btn-quiet btn-sm" id="btnDemoTema" type="button" aria-label="Ganti tema tampilan" onclick={() => UI.toggleTheme()}>
+      <button class="btn btn-quiet btn-sm" id="btnDemoTema" type="button" aria-label="Ganti tema tampilan" onclick={() => getRuntimeApi("UI").toggleTheme()}>
         <svg class="icon" aria-hidden="true" focusable="false"><use href={`/icons.svg#${theme === "dark" ? "sun" : "moon"}`}></use></svg>
         {LABEL_TEMA[theme] || "Terang"}
       </button>

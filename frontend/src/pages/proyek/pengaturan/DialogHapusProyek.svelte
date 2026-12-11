@@ -1,4 +1,5 @@
 <script>
+  import { getRuntimeApi } from "../../../lib/runtime-api.js";
   import { onMount, untrack } from "svelte";
   import { api } from "../../../lib/app.js";
   import Ikon from "../tugas/Ikon.svelte";
@@ -29,7 +30,7 @@
     }
   });
 
-  onMount(() => UI.pasangDialog(dlg));
+  onMount(() => getRuntimeApi("UI").pasangDialog(dlg));
 
   function siapkanDanBuka() {
     const p = proyekShell.project;
@@ -66,7 +67,7 @@
       await api(`/api/projects/${proyekShell.id}`, { method: "DELETE" });
       tutupDialog();
       hapusCacheDashboard();
-      UI.toast("Proyek berhasil dihapus.", "success");
+      getRuntimeApi("UI").toast("Proyek berhasil dihapus.", "success");
       location.replace("/proyek");
     } catch (err) {
       pesan = err.message;

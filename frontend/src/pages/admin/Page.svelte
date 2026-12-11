@@ -1,4 +1,5 @@
 <script>
+  import { getOptionalRuntimeApi, getRuntimeApi } from "../../lib/runtime-api.js";
   import { onMount, tick } from "svelte";
   import { api } from "../../lib/app.js";
   import AppShell from "../../components/AppShell.svelte";
@@ -56,7 +57,7 @@
   let currentUserId = $state(null);
 
   function notify(message, type = "success") {
-    window.UI.toast(message, type);
+    getRuntimeApi("UI").toast(message, type);
   }
 
   function dateLabel(value) {
@@ -162,7 +163,8 @@
   }
 
   async function confirmAction(options) {
-    if (typeof window.UI?.konfirmasi === "function") return window.UI.konfirmasi(options);
+    const ui = getOptionalRuntimeApi("UI");
+    if (typeof ui?.konfirmasi === "function") return ui.konfirmasi(options);
     return window.confirm(options.pesan);
   }
 
@@ -322,7 +324,7 @@
     const requestedFilter = new URLSearchParams(location.search).get("role");
     if (FILTERS.some((item) => item.key === requestedFilter)) filter = requestedFilter;
 
-    void window.Topbar.pasang({ aktif: "admin" }).then((user) => {
+    void getRuntimeApi("Topbar").pasang({ aktif: "admin" }).then((user) => {
       if (user.role !== "admin") {
         location.href = "/dashboard.html";
         return;

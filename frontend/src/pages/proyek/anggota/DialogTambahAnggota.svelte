@@ -1,4 +1,5 @@
 <script>
+  import { getRuntimeApi } from "../../../lib/runtime-api.js";
   import { onMount, tick, untrack } from "svelte";
   import { api } from "../../../lib/app.js";
   import Ikon from "../tugas/Ikon.svelte";
@@ -38,13 +39,13 @@
     }
   });
 
-  onMount(() => UI.pasangDialog(dlg));
+  onMount(() => getRuntimeApi("UI").pasangDialog(dlg));
 
   // Menandai kolom salah dan menggetarkannya, lalu fokus ke kolom pertama.
   async function tampilkanGalat(g) {
     galat = g;
     await tick();
-    UI.picuAnimasi(inputEmail, "is-shake", 320);
+    getRuntimeApi("UI").picuAnimasi(inputEmail, "is-shake", 320);
     inputEmail.focus();
   }
 
@@ -60,7 +61,7 @@
     try {
       const hasil = await api(`/api/projects/${proyekShell.id}/members`, { method: "POST", body: { email } });
       tutupDialog();
-      UI.toast(`${hasil.anggota.nama} berhasil ditambahkan.`, "success");
+      getRuntimeApi("UI").toast(`${hasil.anggota.nama} berhasil ditambahkan.`, "success");
       await muatUlangProyek();
     } catch (err) {
       const kolom = PETA_GALAT[err.message];

@@ -1,4 +1,5 @@
 <script>
+  import { getRuntimeApi } from "../lib/runtime-api.js";
   import { onMount } from "svelte";
   import { api } from "../lib/app.js";
   import DialogFrame from "./DialogFrame.svelte";
@@ -46,9 +47,9 @@
         method: "POST",
         body: { kode: normalizedCode },
       });
-      window.Topbar.hapusCacheDashboard();
+      getRuntimeApi("Topbar").hapusCacheDashboard();
       closeDialog();
-      UI.toast(result.message || "Berhasil bergabung ke proyek.", "success");
+      getRuntimeApi("UI").toast(result.message || "Berhasil bergabung ke proyek.", "success");
       if (result.project?.id) {
         setTimeout(() => {
           location.href = `/proyek/${encodeURIComponent(String(result.project.id))}`;
@@ -64,7 +65,7 @@
   }
 
   onMount(() => {
-    window.UI.pasangDialog(dialog);
+    getRuntimeApi("UI").pasangDialog(dialog);
     window.addEventListener("kontribusiq:buka-dialog-gabung", requestOpen);
     return () => window.removeEventListener("kontribusiq:buka-dialog-gabung", requestOpen);
   });

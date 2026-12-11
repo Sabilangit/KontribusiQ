@@ -1,4 +1,5 @@
 <script>
+  import { getRuntimeApi } from "../../lib/runtime-api.js";
   import { onMount } from "svelte";
   import { api } from "../../lib/app.js";
 
@@ -24,7 +25,7 @@
     projectError = "";
     const [usersResult, dashboardResult] = await Promise.allSettled([
       api("/api/admin/users/summary"),
-      window.Topbar.dashboard(force),
+      getRuntimeApi("Topbar").dashboard(force),
     ]);
 
     if (usersResult.status === "rejected") {

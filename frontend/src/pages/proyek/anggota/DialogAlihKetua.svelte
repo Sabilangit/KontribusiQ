@@ -1,4 +1,5 @@
 <script>
+  import { getRuntimeApi } from "../../../lib/runtime-api.js";
   import { onMount, untrack } from "svelte";
   import { api } from "../../../lib/app.js";
   import Ikon from "../tugas/Ikon.svelte";
@@ -31,7 +32,7 @@
     }
   });
 
-  onMount(() => UI.pasangDialog(dlg));
+  onMount(() => getRuntimeApi("UI").pasangDialog(dlg));
 
   async function kirim(e) {
     e.preventDefault();
@@ -50,7 +51,7 @@
       });
       tutupDialog();
       hapusCacheDashboard();
-      UI.toast(`Jabatan ketua dialihkan ke ${res.leader.nama}.`, "success");
+      getRuntimeApi("UI").toast(`Jabatan ketua dialihkan ke ${res.leader.nama}.`, "success");
       await muatUlangProyek();
     } catch (err) {
       pesan = err.message;

@@ -1,4 +1,5 @@
 <script>
+  import { getOptionalRuntimeApi, getRuntimeApi } from "../../../lib/runtime-api.js";
   import { tick, untrack } from "svelte";
   import { api } from "../../../lib/app.js";
   import { proyekShell } from "../shell.svelte.js";
@@ -98,7 +99,7 @@
     for (const kolom of Object.keys(g)) {
       const input = formEl.elements[kolom];
       if (!input) continue;
-      UI.picuAnimasi(input, "is-shake", 320);
+      getRuntimeApi("UI").picuAnimasi(input, "is-shake", 320);
       if (fokus) {
         input.focus();
         fokus = false;
@@ -137,11 +138,9 @@
           course_id: courseId ? Number(courseId) : null,
         },
       });
-      UI.toast("Perubahan proyek disimpan.", "success");
+      getRuntimeApi("UI").toast("Perubahan proyek disimpan.", "success");
       await muatUlangProyek();
-      if (typeof window.Topbar?.dashboard === "function") {
-        window.Topbar.dashboard(true).catch(() => {});
-      }
+      getOptionalRuntimeApi("Topbar")?.dashboard?.(true).catch(() => {});
     } catch (err) {
       const kolom = PETA_GALAT[err.message];
       if (kolom) await tampilkanGalat({ [kolom]: err.message });
@@ -153,7 +152,7 @@
 
   async function klikArsip() {
     const sudahArsip = arsip;
-    const ok = await UI.konfirmasi({
+    const ok = await getRuntimeApi("UI").konfirmasi({
       judul: sudahArsip ? "Buka kembali arsip proyek?" : "Arsipkan proyek ini?",
       pesan: sudahArsip
         ? "Proyek akan kembali aktif dan tugas, progres, anggota, serta penilaian bisa diubah lagi."
@@ -169,10 +168,10 @@
         body: { archived: !sudahArsip },
       });
       hapusCacheDashboard();
-      UI.toast(res.message || (sudahArsip ? "Proyek dibuka kembali." : "Proyek diarsipkan."), "success");
+      getRuntimeApi("UI").toast(res.message || (sudahArsip ? "Proyek dibuka kembali." : "Proyek diarsipkan."), "success");
       await muatUlangProyek();
     } catch (err) {
-      UI.toast(err.message || "Gagal memperbarui status arsip proyek.", "error");
+      getRuntimeApi("UI").toast(err.message || "Gagal memperbarui status arsip proyek.", "error");
     } finally {
       sibukArsip = false;
     }
@@ -181,13 +180,13 @@
   async function klikKeluar() {
     const tugasAktifSaya = proyekShell.tugas.filter((t) => t.pic_id === user.id && t.status !== "selesai");
     if (tugasAktifSaya.length > 0) {
-      UI.toast(
+      getRuntimeApi("UI").toast(
         `Kamu masih menjadi PIC pada ${tugasAktifSaya.length} tugas aktif. Minta ketua mengalihkan PIC terlebih dahulu sebelum keluar.`,
         "warning"
       );
       return;
     }
-    const ok = await UI.konfirmasi({
+    const ok = await getRuntimeApi("UI").konfirmasi({
       judul: "Keluar dari proyek ini?",
       pesan: `Kamu akan keluar dari proyek "${proj ? proj.nama : ""}" dan tidak lagi memiliki akses ke proyek ini.`,
       labelYa: "Ya, keluar proyek",
@@ -198,17 +197,18 @@
     try {
       await api(`/api/projects/${proyekShell.id}/members/me`, { method: "DELETE" });
       hapusCacheDashboard();
-      UI.toast("Berhasil keluar dari proyek.", "success");
+      getRuntimeApi("UI").toast("Berhasil keluar dari proyek.", "success");
       location.replace("/proyek");
     } catch (err) {
-      UI.toast(err.message || "Gagal keluar dari proyek.", "error");
+      getRuntimeApi("UI").toast(err.message || "Gagal keluar dari proyek.", "error");
       sibukKeluar = false;
     }
   }
 
   function eksporIcs() {
-    if (!window.K || typeof window.K.eksporIcs !== "function") {
-      UI.toast("Fitur ekspor kalender tidak tersedia.", "error");
+    const komponen = getOptionalRuntimeApi("K");
+    if (typeof komponen?.eksporIcs !== "function") {
+      getRuntimeApi("UI").toast("Fitur ekspor kalender tidak tersedia.", "error");
       return;
     }
     const pr = proyekShell.project;
@@ -231,12 +231,12 @@
       });
     }
     if (!events.length) {
-      UI.toast("Belum ada tanggal deadline untuk diekspor.", "info");
+      getRuntimeApi("UI").toast("Belum ada tanggal deadline untuk diekspor.", "info");
       return;
     }
     const slug = String(pr.nama || "proyek").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32) || "proyek";
-    window.K.eksporIcs(`jadwal-${slug}.ics`, events);
-    UI.toast(`${events.length} jadwal deadline diekspor ke file .ics.`, "success");
+    komponen.eksporIcs(`jadwal-${slug}.ics`, events);
+    getRuntimeApi("UI").toast(`${events.length} jadwal deadline diekspor ke file .ics.`, "success");
   }
 </script>
 

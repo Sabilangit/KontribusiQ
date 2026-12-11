@@ -1,10 +1,11 @@
 <script>
+  import { getRuntimeApi } from "../../../lib/runtime-api.js";
   import { formatRentangTanggal, inisial } from "./tugas-util.js";
 
   // Kartu satu tugas draft, dipakai mode Roadmap (dengan PIC) dan Peta kerja (dengan badge tahap).
   let { d, mode = "roadmap", picNama = "", onPecah = null } = $props();
 
-  const avatarTone = (nama) => (typeof UI.avatarTone === "function" ? UI.avatarTone(nama) : "");
+  const avatarTone = (nama) => (typeof getRuntimeApi("UI").avatarTone === "function" ? getRuntimeApi("UI").avatarTone(nama) : "");
   const tagTahap = $derived(
     d.urutan_tahap && d.tahap
       ? `T${d.urutan_tahap} · ${d.tahap}`

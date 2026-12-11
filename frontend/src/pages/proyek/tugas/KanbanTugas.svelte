@@ -1,4 +1,5 @@
 <script>
+  import { getRuntimeApi } from "../../../lib/runtime-api.js";
   import { SvelteSet } from "svelte/reactivity";
   import { proyekShell } from "../shell.svelte.js";
   import { api } from "../../../lib/app.js";
@@ -40,7 +41,7 @@
 
   const milikSendiri = (t) =>
     !arsip && proyekShell.action !== "resources" && user.role === "mahasiswa" && user.id === t.pic_id;
-  const avatarTone = (nama) => (typeof UI.avatarTone === "function" ? UI.avatarTone(nama) : "");
+  const avatarTone = (nama) => (typeof getRuntimeApi("UI").avatarTone === "function" ? getRuntimeApi("UI").avatarTone(nama) : "");
   const labelTahapTeks = (t) => labelTahap(t);
 
   function kelasKartu(t) {
@@ -95,11 +96,11 @@
         body: { persen: nextPersen, status: targetStatus, catatan },
       });
       sedangSimpan.delete(t.id);
-      if (targetStatus === "selesai" && prevPersen < 100 && typeof UI.selebrasi === "function") {
-        UI.selebrasi("Selamat! Tugas selesai 100%.");
+      if (targetStatus === "selesai" && prevPersen < 100 && typeof getRuntimeApi("UI").selebrasi === "function") {
+        getRuntimeApi("UI").selebrasi("Selamat! Tugas selesai 100%.");
       } else {
         const labelTujuan = (STATUS_TUGAS[targetStatus] && STATUS_TUGAS[targetStatus].label) || targetStatus;
-        UI.toast(`Status "${t.judul}" diubah ke ${labelTujuan} (${nextPersen}%).`, "success");
+        getRuntimeApi("UI").toast(`Status "${t.judul}" diubah ke ${labelTujuan} (${nextPersen}%).`, "success");
       }
       await muatUtama();
     } catch (err) {
@@ -107,7 +108,7 @@
       t.persen = prevPersen;
       sedangSimpan.delete(t.id);
       justDroppedId = null;
-      UI.toast(err.message || "Gagal memperbarui status tugas.", "error");
+      getRuntimeApi("UI").toast(err.message || "Gagal memperbarui status tugas.", "error");
     }
   }
 
