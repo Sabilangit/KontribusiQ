@@ -1,13 +1,14 @@
 <script>
   import AuthForm from "../../components/AuthForm.svelte";
   import AuthThemeButton from "../../components/AuthThemeButton.svelte";
+  import BrandMark from "../../components/BrandMark.svelte";
 </script>
 
 <a class="skip-link" href="#konten">Lewati ke formulir</a>
   <div class="auth">
     <aside class="auth-aside on-dark" aria-label="Tentang KontribusiQ">
       <a class="brand" href="/" aria-label="KontribusiQ, kembali ke beranda">
-        <span class="brand-mark" aria-hidden="true">Q</span><span>Kontribusi<span class="brand-q">Q</span></span>
+        <BrandMark />
       </a>
       <div>
         <p class="auth-kicker">Pemulihan Akun</p>
@@ -22,7 +23,7 @@
     <main class="auth-main" id="konten">
       <div class="auth-bar">
         <a class="brand auth-brand-mobile" href="/" aria-label="KontribusiQ, kembali ke beranda">
-          <span class="brand-mark" aria-hidden="true">Q</span><span>Kontribusi<span class="brand-q">Q</span></span>
+          <BrandMark />
         </a>
         <AuthThemeButton />
         <a class="btn btn-quiet btn-sm" href="masuk.html"><svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-left"/></svg>Kembali masuk</a>

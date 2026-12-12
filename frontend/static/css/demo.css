@@ -42,11 +42,8 @@
   width: 2rem;
   height: 2rem;
   border-radius: 9px;
-  display: grid;
-  place-items: center;
-  background: var(--ink-panel);
-  color: var(--text-on-dark);
-  font-size: 1rem;
+  display: block;
+  object-fit: contain;
 }
 
 .demo-word b {

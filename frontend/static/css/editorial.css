@@ -21,7 +21,7 @@ animation:hdin .9s cubic-bezier(.16,1,.3,1) both;transition:width .5s cubic-bezi
 .hd>*{position:relative;z-index:1}.hd.sm{width:min(1160px,calc(100% - 2rem));padding-block:.3rem;gap:.75rem}.hd.sm nav a:not(.bt){padding:.46rem .72rem}
 .hd.dk{background:linear-gradient(135deg,rgba(12,21,38,.88),rgba(16,29,52,.8));border-color:rgba(255,255,255,.26)}
 .hd.dk::before{background:radial-gradient(200px circle at var(--sx,25%) 0,rgba(159,186,255,.4),transparent 65%)}
-.br{font:800 1.25rem var(--d);letter-spacing:-.03em;flex:none}.br b{color:var(--bl);display:inline-block;transition:transform .5s cubic-bezier(.3,1.6,.5,1)}.br:hover b{transform:rotate(-14deg) scale(1.3)}
+.br{display:inline-flex;align-items:center;gap:.5rem;font:800 1.25rem var(--d);letter-spacing:-.03em;flex:none}.br-logo{width:1.75rem;height:1.75rem;flex:none;display:block}.br b{color:var(--bl);display:inline-block;transition:transform .5s cubic-bezier(.3,1.6,.5,1)}.br:hover b{transform:rotate(-14deg) scale(1.3)}
 .hd nav{margin-left:auto;position:relative;display:flex;gap:.2rem;align-items:center;font-size:.9rem;font-weight:500}
 .hd nav a:not(.bt){padding:.5rem .9rem;z-index:1;position:relative;white-space:nowrap}
 .hd nav .bt{margin-left:.4rem;padding:.6rem 1.15rem;white-space:nowrap}
@@ -31,7 +31,7 @@ animation:hdin .9s cubic-bezier(.16,1,.3,1) both;transition:width .5s cubic-bezi
 .vid-btn:hover .vid-ico{fill:#fff}
 .ind{position:absolute;left:0;top:50%;height:36px;margin-top:-18px;width:0;border-radius:var(--r-btn);background:rgba(31,94,255,.13);box-shadow:inset 0 1px 0 rgba(255,255,255,.7);opacity:0;transition:transform .55s cubic-bezier(.3,1.35,.5,1),width .55s cubic-bezier(.3,1.35,.5,1),opacity .3s}
 .hd.dk .ind{background:rgba(255,255,255,.16)}
-.hd.dk .br,.hd.dk nav a:not(.bt){color:#fff}.hd.dk .bt:not(.p){border-color:#fff;color:#fff}.hd.dk .bt:not(.p):hover{background:#fff;color:var(--ink)}.hd.dk .bt.p:hover{background:#fff;border-color:#fff;color:var(--ink)}.hd.dk .br b{color:#6b97ff}
+.hd.dk .br,.hd.dk nav a:not(.bt){color:#fff}.hd.dk .bt:not(.p){border-color:#fff;color:#fff}.hd.dk .bt:not(.p):hover{background:#fff;color:var(--ink)}.hd.dk .bt.p:hover{background:#fff;border-color:#fff;color:var(--ink)}.hd.dk .br b{color:#60e9d6}
 .hd.dk .vid-btn{background:rgba(107,151,255,.18);border-color:rgba(255,255,255,.38);color:#fff}
 .hd.dk .vid-btn .vid-ico{fill:var(--bl2)}
 .hd.dk .vid-btn:hover{background:#fff;border-color:#fff;color:var(--ink)}
@@ -429,8 +429,8 @@ html.vid-lock,html.vid-lock body{overflow:hidden}
 .vid-ov.is-closing{opacity:0;pointer-events:none;transition:opacity .34s cubic-bezier(.4,0,.2,1)}
 .vid-top{position:absolute;inset:0 0 auto 0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:max(1rem,env(safe-area-inset-top)) max(1.25rem,env(safe-area-inset-right)) 1.5rem max(1.25rem,env(safe-area-inset-left));background:linear-gradient(180deg,rgba(12,21,38,.76) 0%,rgba(12,21,38,0) 100%);pointer-events:none}
 .vid-top>*{pointer-events:auto}
-.vid-brand{font:800 1.15rem var(--d);letter-spacing:-.03em;color:rgba(255,255,255,.92);user-select:none}
-.vid-brand b{color:var(--bl2)}
+.vid-brand{display:inline-flex;align-items:center;gap:.45rem;font:800 1.15rem var(--d);letter-spacing:-.03em;color:rgba(255,255,255,.92);user-select:none}
+.vid-brand b{color:#60e9d6}
 .vid-skip{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:.55rem 1.25rem;border-radius:var(--r-btn);border:1.5px solid rgba(255,255,255,.38);background:rgba(12,21,38,.78);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff;font:600 .9rem Inter,system-ui,sans-serif;letter-spacing:.01em;cursor:pointer;transition:background-color .22s ease,border-color .22s ease,transform .2s cubic-bezier(.3,1.5,.5,1),box-shadow .22s ease}
 .vid-skip:hover{background:var(--bl);border-color:var(--bl);transform:translateY(-1px);box-shadow:0 10px 24px -10px rgba(31,94,255,.75)}
 .vid-skip:active{transform:scale(.95)}
@@ -522,7 +522,8 @@ html.paused *,html.paused *::before,html.paused *::after{animation-play-state:pa
 }
 @media(max-width:520px){
   .hd{width:calc(100% - 1rem);gap:.35rem;padding:.32rem .35rem .32rem .75rem}
-  .br{font-size:.96rem}
+  .br{font-size:.96rem;gap:.38rem}
+  .br-logo{width:1.45rem;height:1.45rem}
   .hd nav{gap:.35rem}
   .hd-ctl{gap:.35rem}
   .hd nav .bt.p{padding:0 .82rem;font-size:.82rem}
