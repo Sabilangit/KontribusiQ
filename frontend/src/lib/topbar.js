@@ -1585,7 +1585,7 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
       "div",
       { class: "bp-wipe", "aria-hidden": "true" },
       h("div", { class: "bp-wipe-bar" }),
-      h("div", { class: "bp-wipe-core" }, h("span", { class: "bp-wipe-mark" }, "Q"), wipeLabelEl)
+      h("div", { class: "bp-wipe-core" }, h("img", { class: "bp-wipe-mark", src: "/logo.svg", alt: "", width: "56", height: "56" }), wipeLabelEl)
     );
     document.body.append(wipeEl);
     return wipeEl;

@@ -197,7 +197,7 @@
   <div class="demo-bar-in">
     <div class="demo-bar-left">
       <a class="demo-brand" href="/" aria-label="KontribusiQ, kembali ke beranda">
-        <span class="demo-mark" aria-hidden="true">Q</span>
+        <img class="demo-mark" src="/logo.svg" alt="" width="32" height="32" aria-hidden="true" />
         <span class="demo-word">Kontribusi<b>Q</b></span>
       </a>
       <span class="badge badge-info demo-pill-tag">Mode Demo · Data Simulasi</span>
