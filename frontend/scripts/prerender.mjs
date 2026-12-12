@@ -58,6 +58,9 @@ function pageHead(html, route) {
     output = output.replace(/<link rel="canonical" href="[^"]*">/, "");
     output = setMeta(output, "property", "og:url", null);
   }
+  // Hanya halaman publik ber-canonical (landing + demo) yang boleh terindeks. Halaman auth/app
+  // noindex: form password di domain baru yang terindeks memicu classifier phishing Safe Browsing.
+  output = setMeta(output, "name", "robots", route.canonical ? "index, follow" : "noindex, nofollow");
   output = setMeta(output, "name", "description", route.description || null);
   output = setMeta(output, "property", "og:title", route.description ? route.title : null);
   output = setMeta(output, "property", "og:description", route.description || null);

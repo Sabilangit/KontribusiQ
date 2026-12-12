@@ -61,6 +61,15 @@ test("SEO metadata, absolute Open Graph URLs, sitemap.xml, robots.txt, and CSP-s
   assert.match(sitemapXml, /<loc>https:\/\/[^<]+\/<\/loc>/);
   assert.match(sitemapXml, /<loc>https:\/\/[^<]+\/demo\.html<\/loc>/);
   assert.match(robotsTxt, /Allow: \/demo\.html/);
+  // Halaman auth tidak boleh terindeks / masuk sitemap: form password terindeks di domain
+  // baru memicu flag phishing Google Safe Browsing (kejadian 2026-12-12).
+  assert.doesNotMatch(sitemapXml, /\/(masuk|daftar)\.html<\/loc>/);
+  for (const page of ["masuk.html", "daftar.html", "lupa-password.html", "reset-password.html"]) {
+    assert.match(readFrontend(page), /<meta name="robots" content="noindex, nofollow">/, `${page} must be noindex`);
+  }
+  for (const [name, html] of [["index.html", indexHtml], ["demo.html", demoHtml]]) {
+    assert.match(html, /<meta name="robots" content="index, follow">/, `${name} stays indexable`);
+  }
   assert.match(robotsTxt, /Sitemap: https:\/\/[^\s]+\/sitemap\.xml/);
 });
 
