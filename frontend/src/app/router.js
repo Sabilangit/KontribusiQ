@@ -9,6 +9,75 @@ let token = 0;
 let instance = null;
 let anchor = null;
 
+// Tirai transisi (bp-wipe di layout.css): menutupi area konten selama halaman tujuan
+// dimuat, supaya klik terasa langsung direspons walau jaringan lelet. Tirai baru
+// dimunculkan bila pemuatan melewati ambang singkat, agar navigasi cepat tidak berkedip.
+const WIPE_DELAY_MS = 120;
+let wipeEl = null;
+let wipeLabelEl = null;
+let wipeTimer = null;
+let wipeOwner = 0;
+
+function ensureWipe() {
+  if (wipeEl?.isConnected) return wipeEl;
+  // Pakai ulang elemen tirai milik topbar.js bila sudah ada, jangan buat duplikat.
+  wipeEl = document.querySelector(".bp-wipe");
+  if (!wipeEl) {
+    wipeEl = document.createElement("div");
+    wipeEl.className = "bp-wipe";
+    wipeEl.setAttribute("aria-hidden", "true");
+    const bar = document.createElement("div");
+    bar.className = "bp-wipe-bar";
+    const core = document.createElement("div");
+    core.className = "bp-wipe-core";
+    const mark = document.createElement("span");
+    mark.className = "bp-wipe-mark";
+    const logo = document.createElement("img");
+    logo.src = "/favicon.svg";
+    logo.alt = "";
+    logo.width = 56;
+    logo.height = 56;
+    mark.append(logo);
+    wipeLabelEl = document.createElement("span");
+    wipeLabelEl.className = "bp-wipe-label";
+    core.append(mark, wipeLabelEl);
+    wipeEl.append(bar, core);
+    document.body.append(wipeEl);
+  } else {
+    wipeLabelEl = wipeEl.querySelector(".bp-wipe-label");
+  }
+  return wipeEl;
+}
+
+function scheduleWipe(label, mine) {
+  wipeOwner = mine;
+  document.body.setAttribute("aria-busy", "true");
+  const el = ensureWipe();
+  if (wipeLabelEl) wipeLabelEl.textContent = label;
+  // Tirai sudah tampil dari navigasi sebelumnya yang belum selesai: cukup ganti label.
+  if (el.dataset.phase === "in" || el.dataset.phase === "hold") return;
+  clearTimeout(wipeTimer);
+  wipeTimer = setTimeout(() => {
+    if (mine !== token || wipeOwner !== mine) return;
+    el.removeAttribute("data-phase");
+    void el.offsetWidth;
+    el.dataset.phase = "in";
+  }, WIPE_DELAY_MS);
+}
+
+function hideWipe(mine) {
+  if (wipeOwner !== mine) return;
+  wipeOwner = 0;
+  clearTimeout(wipeTimer);
+  document.body.removeAttribute("aria-busy");
+  const el = wipeEl;
+  if (!el?.isConnected || !el.dataset.phase) return;
+  el.dataset.phase = "out";
+  setTimeout(() => {
+    if (el.dataset.phase === "out") el.removeAttribute("data-phase");
+  }, 220);
+}
+
 export async function loadRoute(route) {
   for (const load of route.setup || []) await load();
   if (route.page) {
@@ -79,7 +148,7 @@ function swapTo(route, loaded) {
   flushSync();
 }
 
-export async function navigate(rawUrl, { push = true } = {}) {
+export async function navigate(rawUrl, { push = true, label = "" } = {}) {
   // Bentuk alamat lama (mis. /proyek.html?id=5) diubah ke bentuk barunya sebelum rute dicari.
   const url = cleanUrl(rawUrl);
   const route = routeFor(url.pathname);
@@ -88,12 +157,15 @@ export async function navigate(rawUrl, { push = true } = {}) {
     return;
   }
   const mine = ++token;
+  const labelTirai = label && label.length <= 28 ? label : route.title.split(" — ")[0];
+  scheduleWipe(labelTirai, mine);
   let loaded;
   let css;
   try {
     loaded = await loadRoute(route);
     css = await prepareCss(route.css);
   } catch (error) {
+    // Tirai dibiarkan tampil: halaman akan dimuat ulang penuh oleh browser.
     console.error("Gagal memuat halaman, memuat ulang penuh.", error);
     location.href = url.href;
     return;
@@ -107,6 +179,7 @@ export async function navigate(rawUrl, { push = true } = {}) {
   if (push) history.pushState(null, "", url.href);
   swapTo(route, loaded);
   css.commit();
+  hideWipe(mine);
   // ui.js membungkus input password saat dimuat; untuk halaman yang baru dirender, lakukan lagi.
   getRuntimeApi("UI").pasangTogglePassword(document);
   document.activeElement?.blur?.();
@@ -146,8 +219,18 @@ export async function startRouter(mounted, loaded) {
       if (!link) return;
       const url = shouldHandle(event, link);
       if (!url) return;
+      // Form belum tersimpan: biarkan browser bernavigasi penuh agar peringatan
+      // beforeunload tampil, jangan ditelan perpindahan SPA.
+      if (getOptionalRuntimeApi("UI")?.hasDirtyForm?.()) return;
       event.preventDefault();
-      navigate(url);
+      // Keadaan aktif optimistis pada sidebar agar klik langsung terasa direspons.
+      const sidebar = link.closest(".sidebar");
+      if (sidebar) {
+        sidebar.querySelectorAll('[aria-current="page"]').forEach((node) => node.removeAttribute("aria-current"));
+        link.setAttribute("aria-current", "page");
+      }
+      const label = (link.getAttribute("title") || link.textContent || "").replace(/\s+/g, " ").trim();
+      navigate(url, { label });
     },
     true
   );
