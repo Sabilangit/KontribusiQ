@@ -1580,6 +1580,12 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
 
   function pastikanWipeEl() {
     if (wipeEl && wipeEl.isConnected) return wipeEl;
+    // Pakai ulang elemen tirai milik router SPA bila sudah ada, jangan buat duplikat.
+    wipeEl = document.querySelector(".bp-wipe");
+    if (wipeEl) {
+      wipeLabelEl = wipeEl.querySelector(".bp-wipe-label");
+      return wipeEl;
+    }
     wipeLabelEl = h("span", { class: "bp-wipe-label" }, "MEMUAT HALAMAN");
     wipeEl = h(
       "div",
@@ -1768,7 +1774,8 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
     shellNodes = [];
     document.querySelectorAll("body > dialog.cmd-dialog").forEach((node) => node.remove());
     document.body.classList.remove("no-scroll");
-    wipeListenersReady = false;
+    // Listener klik tirai terpasang sekali di document dan tidak dilepas di sini;
+    // mereset penandanya akan menumpuk listener duplikat tiap pindah halaman SPA.
   }
 
   async function pasang({ aktif, konteks } = {}) {

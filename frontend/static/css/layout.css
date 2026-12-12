@@ -442,12 +442,6 @@ body.sidebar-collapsed .bp-wipe { left: 4.5rem; }
   object-fit: contain;
   box-shadow: 0 0 0 1px rgb(107 151 255 / 0.45), 0 14px 36px rgb(31 94 255 / 0.38);
 }
-.bp-wipe-mark img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: inherit;
-}
 .bp-wipe[data-phase="in"] .bp-wipe-mark,
 .bp-wipe[data-phase="hold"] .bp-wipe-mark {
   animation: bp-pulse 1.1s ease-in-out infinite;
