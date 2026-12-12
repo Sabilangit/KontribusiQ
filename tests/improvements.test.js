@@ -175,7 +175,7 @@ test("Persistent cross-device event notifications, @mentions, and read-state syn
     const evKomen = d1.notifikasi.find((n) => n.jenis === "komentar" && n.task_id === tugas.id);
     assert.ok(evTugas, "PIC should receive tugas_baru notification");
     assert.ok(evKomen, "PIC should receive komentar notification");
-    assert.equal(evTugas.href, `/proyek.html?id=${project.id}&task=${tugas.id}#tugas`);
+    assert.equal(evTugas.href, `/proyek/${project.id}?task=${tugas.id}#tugas`);
     assert.deepEqual(d1.notifikasi_dibaca, []);
 
     // 4. Citra checks dashboard -> sees @mention komentar notification
@@ -611,8 +611,8 @@ test("Notification events store TTL expiresAt, structured logger echoes X-Reques
   const topbarJs = fs.readFileSync(path.join(__dirname, "..", "frontend", "src", "lib", "topbar.js"), "utf8");
   const adminStart = topbarJs.indexOf("admin: [", topbarJs.indexOf("PROFIL_ADMIN"));
   const adminBlock = topbarJs.slice(adminStart, topbarJs.indexOf("\n    ],", adminStart));
-  assert.match(adminBlock, /href:\s*"\/daftar-proyek\.html"/);
-  assert.match(adminBlock, /href:\s*"\/laporan\.html"/);
+  assert.match(adminBlock, /href:\s*"\/daftar-proyek"/);
+  assert.match(adminBlock, /href:\s*"\/laporan"/);
   // Alih ketua kini di DialogAlihKetua.svelte; endpoint berubah dari /api/admin/projects/:id/leader
   // menjadi /api/projects/:id/leader (tanpa awalan /admin/).
   const alihKetua = fs.readFileSync(path.join(__dirname, "..", "frontend", "src", "pages", "proyek", "anggota", "DialogAlihKetua.svelte"), "utf8");

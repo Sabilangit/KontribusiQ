@@ -242,7 +242,7 @@
         const user = await getRuntimeApi("Topbar").pasang({ aktif: "tugas" });
         if (!active) return;
         if (user.role !== "mahasiswa") {
-          window.location.href = "/dashboard.html";
+          window.location.href = "/dashboard";
           return;
         }
         navigationRole = user.peranNavigasi;

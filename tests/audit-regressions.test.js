@@ -716,3 +716,30 @@ test("Workspace performance fixes: parallel project access, isolated projectList
   assert.match(routerSrc, /hideWipe\(mine\)/);
   assert.match(routerSrc, /hasDirtyForm/);
 });
+
+test("Clean URL semua halaman + transisi selesai penuh (issue #11)", () => {
+  const server = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
+  const guard = fs.readFileSync(path.join(__dirname, "..", "lib", "auth-middleware.js"), "utf8");
+  const router = fs.readFileSync(path.join(__dirname, "..", "frontend", "src", "app", "router.js"), "utf8");
+  const topbar = readFrontend("topbar.js");
+
+  // Alamat bersih admin ada, ditulis ulang ke berkasnya hanya setelah guard.
+  assert.match(server, /ADMIN_CLEAN_PAGES = new Set\(\["\/admin", "\/mata-kuliah", "\/hak-akses"\]\)/);
+  assert.ok(server.indexOf("createAdminPageGuard()") < server.indexOf("ADMIN_CLEAN_PAGES.has(req.path)"));
+  // Bentuk lama .html dialihkan permanen ke bentuk bersih.
+  assert.match(server, /CLEAN_PAGE_PATHS\.has\(req\.path\.slice\(0, -"\.html"\.length\)\)/);
+  assert.match(server, /res\.redirect\(301, `\$\{req\.path\.slice\(0, -"\.html"\.length\)\}\$\{search\}`\)/);
+  // Guard mengenal bentuk bersih dan lama.
+  for (const p of ["/admin", "/mata-kuliah", "/hak-akses", "/admin.html", "/mata-kuliah.html", "/hak-akses.html"]) {
+    assert.ok(guard.includes(`"${p}"`), `guard must recognize ${p}`);
+  }
+  // Tidak ada link internal .html tersisa di topbar.
+  assert.doesNotMatch(topbar, /href: "\/[a-z-]+\.html"/);
+
+  // Transisi: sekali tampil, durasi minimum tampil ditegakkan sebelum keluar (SPA),
+  // dan jalur full-reload berangkat setelah animasi masuk selesai + reveal ditahan.
+  assert.match(router, /WIPE_MIN_VISIBLE_MS = 480/);
+  assert.match(router, /WIPE_MIN_VISIBLE_MS - \(performance\.now\(\) - wipeShownAt\)/);
+  assert.match(topbar, /location\.href = target;\n    \}, 240\);/);
+  assert.match(topbar, /\}, 260\);/);
+});

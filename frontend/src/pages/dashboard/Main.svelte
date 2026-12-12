@@ -37,7 +37,7 @@
   <div class="alert alert-error" role="alert">
     <svg class="icon" aria-hidden="true"><use href="/icons.svg#alert-circle" /></svg>
     <p>{loadError}</p>
-    <a class="btn btn-secondary btn-sm" href="/dashboard.html">Coba lagi</a>
+    <a class="btn btn-secondary btn-sm" href="/dashboard">Coba lagi</a>
   </div>
 {:else if dashboardView === "admin"}
   <AdminDashboard />

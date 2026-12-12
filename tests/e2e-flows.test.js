@@ -291,7 +291,7 @@ test("WCAG 2.2 AA accessibility invariants across public pages and design tokens
 test("PWA manifest, icons, service worker safety rules, and HTML links are valid", () => {
   const manifest = JSON.parse(readFrontend("manifest.webmanifest"));
   assert.equal(manifest.display, "standalone");
-  assert.equal(manifest.start_url, "/dashboard.html");
+  assert.equal(manifest.start_url, "/dashboard");
   assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 3);
 
   const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);

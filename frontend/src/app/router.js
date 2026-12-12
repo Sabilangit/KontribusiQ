@@ -13,10 +13,15 @@ let anchor = null;
 // dimuat, supaya klik terasa langsung direspons walau jaringan lelet. Tirai baru
 // dimunculkan bila pemuatan melewati ambang singkat, agar navigasi cepat tidak berkedip.
 const WIPE_DELAY_MS = 120;
+// Sekali tirai tampil, ia tidak boleh hilang di tengah animasi hanya karena halaman
+// selesai dimuat lebih dulu: animasi masuk 220ms (layout.css) diselesaikan, ditahan
+// sesaat, baru animasi keluar. Total tampil minimum dihitung dari tirai muncul.
+const WIPE_MIN_VISIBLE_MS = 480;
 let wipeEl = null;
 let wipeLabelEl = null;
 let wipeTimer = null;
 let wipeOwner = 0;
+let wipeShownAt = 0;
 
 function ensureWipe() {
   if (wipeEl?.isConnected) return wipeEl;
@@ -60,6 +65,7 @@ function scheduleWipe(label, mine) {
     el.removeAttribute("data-phase");
     void el.offsetWidth;
     el.dataset.phase = "in";
+    wipeShownAt = performance.now();
   }, WIPE_DELAY_MS);
 }
 
@@ -70,10 +76,16 @@ function hideWipe(mine) {
   document.body.removeAttribute("aria-busy");
   const el = wipeEl;
   if (!el?.isConnected || !el.dataset.phase) return;
-  el.dataset.phase = "out";
+  // Tunggu sisa durasi minimum tampil supaya animasi masuk selesai penuh;
+  // bila navigasi baru mengambil alih tirai (phase kembali "in"), jangan ditutup.
+  const wait = Math.max(0, WIPE_MIN_VISIBLE_MS - (performance.now() - wipeShownAt));
   setTimeout(() => {
-    if (el.dataset.phase === "out") el.removeAttribute("data-phase");
-  }, 220);
+    if (!el.isConnected || el.dataset.phase !== "in") return;
+    el.dataset.phase = "out";
+    setTimeout(() => {
+      if (el.dataset.phase === "out") el.removeAttribute("data-phase");
+    }, 220);
+  }, wait);
 }
 
 export async function loadRoute(route) {

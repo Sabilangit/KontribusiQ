@@ -239,7 +239,7 @@ test("daily reminder cron enforces CRON_SECRET, opt-in + verified filter, idempo
   assert.equal(sent.length, 1);
   assert.equal(sent[0].to, "ok@gmail.com");
   assert.match(sent[0].text, /Kuis Basis Data/);
-  assert.match(sent[0].text, /https:\/\/kontribusiq\.example\.com\/notifikasi\.html/);
+  assert.match(sent[0].text, /https:\/\/kontribusiq\.example\.com\/notifikasi/);
 
   // 5. Panggilan kedua di hari yang sama -> idempotent, tidak kirim ganda
   res = await fetch(`${baseUrl}/api/cron/daily-reminders`, {

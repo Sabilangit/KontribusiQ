@@ -61,7 +61,7 @@
 
         <AuthForm mode="register" />
 
-        <p class="auth-switch">Sudah punya akun? <a href="masuk.html">Masuk</a></p>
+        <p class="auth-switch">Sudah punya akun? <a href="masuk">Masuk</a></p>
       </div>
     </main>
   </div>

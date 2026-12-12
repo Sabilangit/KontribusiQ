@@ -64,10 +64,10 @@
         <p class="dash-lead" id="guideLead">{activeData ? "Pilih kartu mana saja lalu klik 'Mulai Simulasi Tur' untuk langsung dipandu dengan sorotan interaktif di halaman aslinya." : "Pelajari alur kerja langkah demi langkah dan coba simulasi interaktif di setiap kartu."}</p>
       </div>
       <div class="guide-hero-actions">
-        <a class="btn btn-primary btn-sm" href="/dashboard.html?tour=1">
+        <a class="btn btn-primary btn-sm" href="/dashboard?tour=1">
           <svg class="icon" aria-hidden="true"><use href="/icons.svg#book-open"/></svg>Putar Tur Singkat
         </a>
-        <a class="btn btn-secondary btn-sm" href="/dashboard.html">
+        <a class="btn btn-secondary btn-sm" href="/dashboard">
           <svg class="icon" aria-hidden="true"><use href="/icons.svg#layout-dashboard"/></svg>Ke Dashboard
         </a>
       </div>

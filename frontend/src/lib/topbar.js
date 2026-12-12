@@ -19,11 +19,11 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
     dosen: ["Semua proyek", "Akses pemantauan"],
     admin: ["Administrasi sistem", "Data pengguna"],
   };
-  const DASH = { kunci: "dashboard", href: "/dashboard.html", ikon: "layout-dashboard" };
+  const DASH = { kunci: "dashboard", href: "/dashboard", ikon: "layout-dashboard" };
   const PROFIL = {
     kunci: "profil",
     teks: "Profil Saya",
-    href: "/profil.html",
+    href: "/profil",
     ikon: "user",
   };
   const PROFIL_ADMIN = {
@@ -34,43 +34,43 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
     mahasiswa: [
       { ...DASH, teks: "Dashboard" },
       { kunci: "proyek", teks: "Proyek Saya", href: "/proyek", ikon: "folder-kanban" },
-      { kunci: "tugas", teks: "Tugas Kelompok", href: "/tugas-saya.html", ikon: "clipboard-check" },
-      { kunci: "tugas-individu", teks: "Tugas Individu", href: "/tugas-individu.html", ikon: "check-square" },
+      { kunci: "tugas", teks: "Tugas Kelompok", href: "/tugas-saya", ikon: "clipboard-check" },
+      { kunci: "tugas-individu", teks: "Tugas Individu", href: "/tugas-individu", ikon: "check-square" },
     ],
     ketua: [
       { ...DASH, teks: "Dashboard" },
       { kunci: "proyek", teks: "Proyek Saya", href: "/proyek", ikon: "folder-kanban" },
-      { kunci: "tugas", teks: "Tugas Kelompok", href: "/tugas-saya.html", ikon: "clipboard-check" },
-      { kunci: "tugas-individu", teks: "Tugas Individu", href: "/tugas-individu.html", ikon: "check-square" },
+      { kunci: "tugas", teks: "Tugas Kelompok", href: "/tugas-saya", ikon: "clipboard-check" },
+      { kunci: "tugas-individu", teks: "Tugas Individu", href: "/tugas-individu", ikon: "check-square" },
     ],
     dosen: [
       { ...DASH, teks: "Dashboard" },
       {
-        kunci: "proyek", teks: "Daftar Proyek", href: "/daftar-proyek.html", ikon: "folder-kanban",
+        kunci: "proyek", teks: "Daftar Proyek", href: "/daftar-proyek", ikon: "folder-kanban",
         submenu: [
-          { teks: "Semua Proyek", href: "/daftar-proyek.html" },
-          { teks: "Perlu Perhatian", href: "/daftar-proyek.html?status=telat", query: ["status", "telat"] },
+          { teks: "Semua Proyek", href: "/daftar-proyek" },
+          { teks: "Perlu Perhatian", href: "/daftar-proyek?status=telat", query: ["status", "telat"] },
         ],
       },
-      { kunci: "mahasiswa", teks: "Daftar Mahasiswa", href: "/daftar-proyek.html?view=mahasiswa", ikon: "users" },
-      { kunci: "laporan", teks: "Laporan Kontribusi", href: "/laporan.html", ikon: "file-chart" },
+      { kunci: "mahasiswa", teks: "Daftar Mahasiswa", href: "/daftar-proyek?view=mahasiswa", ikon: "users" },
+      { kunci: "laporan", teks: "Laporan Kontribusi", href: "/laporan", ikon: "file-chart" },
     ],
     admin: [
       { ...DASH, teks: "Dashboard Admin" },
       {
-        kunci: "admin", teks: "Kelola Pengguna", href: "/admin.html", ikon: "users",
+        kunci: "admin", teks: "Kelola Pengguna", href: "/admin", ikon: "users",
         submenu: [
-          { teks: "Semua Pengguna", href: "/admin.html" },
-          { teks: "Tambah Dosen", href: "/admin.html?action=add", query: ["action", "add"] },
+          { teks: "Semua Pengguna", href: "/admin" },
+          { teks: "Tambah Dosen", href: "/admin?action=add", query: ["action", "add"] },
         ],
       },
-      { kunci: "mata-kuliah", teks: "Kelola Mata Kuliah", href: "/mata-kuliah.html", ikon: "book-open" },
-      { kunci: "proyek", teks: "Daftar Proyek", href: "/daftar-proyek.html", ikon: "folder-kanban" },
-      { kunci: "laporan", teks: "Laporan Kontribusi", href: "/laporan.html", ikon: "file-chart" },
-      { kunci: "hak-akses", teks: "Kelola Hak Akses", href: "/hak-akses.html", ikon: "shield" },
+      { kunci: "mata-kuliah", teks: "Kelola Mata Kuliah", href: "/mata-kuliah", ikon: "book-open" },
+      { kunci: "proyek", teks: "Daftar Proyek", href: "/daftar-proyek", ikon: "folder-kanban" },
+      { kunci: "laporan", teks: "Laporan Kontribusi", href: "/laporan", ikon: "file-chart" },
+      { kunci: "hak-akses", teks: "Kelola Hak Akses", href: "/hak-akses", ikon: "shield" },
     ],
   };
-  const NOTIF = { kunci: "notifikasi", teks: "Notifikasi", href: "/notifikasi.html", ikon: "bell" };
+  const NOTIF = { kunci: "notifikasi", teks: "Notifikasi", href: "/notifikasi", ikon: "bell" };
   const JENIS_PENGINGAT = {
     terlambat: ["Terlambat", "badge-error"],
     segera: ["Segera", "badge-warning"],
@@ -280,13 +280,13 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
       cacheDash = fetch("/api/dashboard").then(async (res) => {
         if (res.status === 401) {
           hapusCacheSesi();
-          location.href = "/masuk.html?lanjut=1";
+          location.href = "/masuk?lanjut=1";
           return new Promise(() => {});
         }
         const data = await res.json().catch(() => ({}));
         if (res.status === 403 && data.error === "Akun ini tidak aktif.") {
           hapusCacheSesi();
-          location.href = "/masuk.html?nonaktif=1";
+          location.href = "/masuk?nonaktif=1";
           return new Promise(() => {});
         }
         if (!res.ok) throw new Error(data.error || "Dashboard gagal dimuat.");
@@ -588,13 +588,13 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
         });
         if (res.status === 401) {
           hapusCacheSesi();
-          location.href = "/masuk.html?lanjut=1";
+          location.href = "/masuk?lanjut=1";
           return;
         }
         const data = await res.json().catch(() => ({}));
         if (res.status === 403 && data.error === "Akun ini tidak aktif.") {
           hapusCacheSesi();
-          location.href = "/masuk.html?nonaktif=1";
+          location.href = "/masuk?nonaktif=1";
           return;
         }
         if (!res.ok) {
@@ -631,7 +631,7 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
   }
 
   function buat(user, aktif, konteks, peranNavigasi) {
-    const brand = h("a", { class: "brand", href: "/dashboard.html", "aria-label": "KontribusiQ, ke dashboard" },
+    const brand = h("a", { class: "brand", href: "/dashboard", "aria-label": "KontribusiQ, ke dashboard" },
       h("span", { class: "brand-mark", "aria-hidden": "true" },
         h("img", { class: "brand-logo", src: "/logo.svg", alt: "", width: "32", height: "32" })),
       h("span", { class: "brand-text" }, "Kontribusi", h("span", { class: "brand-q" }, "Q")));
@@ -854,13 +854,13 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
         const data = await fetch(`/api/search?q=${encodeURIComponent(q)}`).then(async (res) => {
           if (res.status === 401) {
             hapusCacheSesi();
-            location.href = "/masuk.html?lanjut=1";
+            location.href = "/masuk?lanjut=1";
             return null;
           }
           const body = await res.json().catch(() => ({}));
           if (res.status === 403 && body.error === "Akun ini tidak aktif.") {
             hapusCacheSesi();
-            location.href = "/masuk.html?nonaktif=1";
+            location.href = "/masuk?nonaktif=1";
             return null;
           }
           if (!res.ok) throw new Error(body.error || "Pencarian gagal.");
@@ -948,7 +948,7 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
       panelNotif = h("aside", { class: "notif-panel", id: "panelNotif", role: "dialog", "aria-label": "Pengingat", hidden: "" },
         h("div", { class: "np-head" }, h("strong", {}, "Pengingat"), h("div", { class: "np-head-aksi" }, npSemua, npTutup)),
         npDaftar,
-        h("div", { class: "np-foot" }, h("a", { class: "btn btn-secondary btn-sm", href: "/notifikasi.html" }, "Lihat semua pengingat")));
+        h("div", { class: "np-foot" }, h("a", { class: "btn btn-secondary btn-sm", href: "/notifikasi" }, "Lihat semua pengingat")));
       let dataNotif = [];
       const npTerbuka = () => belEl.getAttribute("aria-expanded") === "true";
       const npPesan = (teks) => npDaftar.replaceChildren(h("p", { class: "np-kosong" }, teks));
@@ -1086,7 +1086,7 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
           label: "Tambah tugas individu",
           detail: "Catat tugas akademik pribadimu di Tugas Individu",
           ikon: "check-square",
-          href: "/tugas-individu.html?action=add",
+          href: "/tugas-individu?action=add",
         }
       );
     }
@@ -1105,7 +1105,7 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
         label: "Buka Panduan Lengkap",
         detail: "Tutorial detail langkah demi langkah untuk semua peran",
         ikon: "book-open",
-        href: "/panduan.html",
+        href: "/panduan",
       },
       {
         grup: "Aksi cepat",
@@ -1117,7 +1117,7 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
           if (norm(location.pathname) === "/dashboard" && tour) {
             tour.mulai({ ...user, peranNavigasi }, { paksa: true });
           } else {
-            navigasiDenganWipe("/dashboard.html?tour=1", "Tur Singkat");
+            navigasiDenganWipe("/dashboard?tour=1", "Tur Singkat");
           }
         },
       },
@@ -1248,13 +1248,13 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
           const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
           if (res.status === 401) {
             hapusCacheSesi();
-            location.href = "/masuk.html?lanjut=1";
+            location.href = "/masuk?lanjut=1";
             return;
           }
           const data = await res.json().catch(() => ({ results: [] }));
           if (res.status === 403 && data.error === "Akun ini tidak aktif.") {
             hapusCacheSesi();
-            location.href = "/masuk.html?nonaktif=1";
+            location.href = "/masuk?nonaktif=1";
             return;
           }
           if (id !== cmdReq) return;
@@ -1344,8 +1344,8 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
       h("div", {}, h("strong", {}, user.nama), h("span", { class: "peran" }, labelPeran)));
     sidebarBottom.append(tombolAkun);
     const keluarMenu = h("button", { class: "menu-item", type: "button" }, UI.ikon("log-out"), "Keluar");
-    const passwordMenu = h("a", { class: "menu-item", href: "/profil.html#password" }, UI.ikon("settings"), "Pengaturan Akun");
-    const panduanLengkapMenu = h("a", { class: "menu-item", href: "/panduan.html" }, UI.ikon("book-open"), "Panduan Lengkap");
+    const passwordMenu = h("a", { class: "menu-item", href: "/profil#password" }, UI.ikon("settings"), "Pengaturan Akun");
+    const panduanLengkapMenu = h("a", { class: "menu-item", href: "/panduan" }, UI.ikon("book-open"), "Panduan Lengkap");
     const panduanMenu = h("button", { class: "menu-item", type: "button" }, UI.ikon("info"), "Tur Singkat");
     const feedbackMenu = h("button", { class: "menu-item", type: "button" }, UI.ikon("message-square"), "Lapor Bug / Masukan");
     const instalMenu = h("button", { class: "menu-item", type: "button", hidden: "" }, UI.ikon("download"), "Instal Aplikasi");
@@ -1364,7 +1364,7 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
       if (norm(location.pathname) === "/dashboard" && tour) {
         tour.mulai({ ...user, peranNavigasi }, { paksa: true });
       } else {
-        navigasiDenganWipe("/dashboard.html?tour=1", "Tur Singkat");
+        navigasiDenganWipe("/dashboard?tour=1", "Tur Singkat");
       }
     });
     feedbackMenu.addEventListener("click", () => {
@@ -1565,12 +1565,12 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
     const res = await fetch("/api/me");
     if (res.status === 401) {
       hapusCacheSesi();
-      location.href = "/masuk.html?lanjut=1";
+      location.href = "/masuk?lanjut=1";
       return null;
     }
     if (res.status === 403) {
       hapusCacheSesi();
-      location.href = "/masuk.html?nonaktif=1";
+      location.href = "/masuk?nonaktif=1";
       return null;
     }
     if (!res.ok) throw new Error("Gagal memuat akun.");
@@ -1619,7 +1619,9 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
     const main = document.getElementById("konten");
     if (main) main.classList.add("bp-page-enter");
 
-    requestAnimationFrame(() => {
+    // Tahan tirai sesaat di halaman tujuan sebelum keluar, supaya transisi terasa
+    // selesai penuh dan tidak hilang mendadak begitu halaman selesai dimuat.
+    setTimeout(() => {
       requestAnimationFrame(() => {
         if (!elWipe.isConnected) return;
         elWipe.setAttribute("data-phase", "out");
@@ -1635,7 +1637,7 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
         elWipe.addEventListener("transitionend", tutup, { once: true });
         setTimeout(tutup, 380);
       });
-    });
+    }, 260);
   }
 
   function navigasiDenganWipe(href, labelTeks) {
@@ -1667,9 +1669,10 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
     void elWipe.offsetWidth;
     elWipe.setAttribute("data-phase", "in");
 
+    // Berangkat setelah animasi masuk tirai (220ms) selesai, bukan di tengahnya.
     setTimeout(() => {
       location.href = target;
-    }, 150);
+    }, 240);
     // Pemulihan otomatis bila navigasi dibatalkan user (mis. dialog beforeunload).
     setTimeout(() => {
       if (wipeNavigating) {
@@ -1707,7 +1710,7 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
       if (tujuan.origin !== location.origin) return;
       if (tujuan.pathname.startsWith("/api/")) return;
       if (norm(tujuan.pathname) === norm(location.pathname) && tujuan.search === location.search) return;
-      if (!tujuan.pathname.endsWith(".html") && tujuan.pathname !== "/" && !/^\/proyek(\/\d+)?$/.test(tujuan.pathname)) return;
+      if (!/^\/(dashboard|proyek(\/\d+)?|daftar-proyek|tugas-saya|tugas-individu|notifikasi|laporan|profil|panduan|admin|mata-kuliah|hak-akses|masuk|daftar|lupa-password|reset-password|demo)?$/.test(tujuan.pathname)) return;
 
       // Optimistic active state pada sidebar agar terasa langsung merespons.
       const sidebar = link.closest(".sidebar");

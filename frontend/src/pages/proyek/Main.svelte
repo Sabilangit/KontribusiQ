@@ -1,6 +1,6 @@
 
     <nav class="breadcrumb" aria-label="Breadcrumb">
-      <a href="/dashboard.html">Dashboard</a>
+      <a href="/dashboard">Dashboard</a>
       <svg class="icon" aria-hidden="true"><use href="/icons.svg#chevron-right"/></svg>
       <span aria-current="page">{project?.nama || "Proyek"}</span>
     </nav>

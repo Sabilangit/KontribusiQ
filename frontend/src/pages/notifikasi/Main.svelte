@@ -175,7 +175,7 @@
       });
       notification.onclick = () => {
         window.focus();
-        window.location.href = "/notifikasi.html";
+        window.location.href = "/notifikasi";
       };
     } catch {
       // Some browser environments restrict the Notification constructor.
@@ -302,7 +302,7 @@
         const user = await getRuntimeApi("Topbar").pasang({ aktif: "notifikasi" });
         if (!active) return;
         if (user.role !== "mahasiswa" && user.role !== "dosen") {
-          window.location.href = "/dashboard.html";
+          window.location.href = "/dashboard";
           return;
         }
         userRole = user.role;

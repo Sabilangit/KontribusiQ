@@ -123,7 +123,7 @@
     getRuntimeApi("UI").pasangDialog(dialog);
     void getRuntimeApi("Topbar").pasang({ aktif: "mata-kuliah", konteks: ["Administrasi", "Mata Kuliah"] }).then((user) => {
       if (user.role !== "admin") {
-        location.href = "/dashboard.html";
+        location.href = "/dashboard";
         return;
       }
       void load();

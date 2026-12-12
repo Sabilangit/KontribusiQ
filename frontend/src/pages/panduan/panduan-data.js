@@ -6,10 +6,10 @@ export const PERAN_DATA = {
       judul: "Alur Kerja Mahasiswa (Anggota Kelompok)",
       ringkas: "Fokus pada tugas yang menjadi tanggung jawabmu (PIC), kirim progres beserta bukti, dan beri penilaian rekan secara jujur serta anonim.",
       aksiLabel: "Buka Tugas Kelompok",
-      aksiHref: "/tugas-saya.html",
+      aksiHref: "/tugas-saya",
       langkah: [
         {
-          tourUrl: "/dashboard.html?guide=mhs-kpi",
+          tourUrl: "/dashboard?guide=mhs-kpi",
           judul: "Pantau Dashboard & Kartu KPI",
           isi: "Setiap kali masuk, Dashboard menampilkan proyek aktif, jumlah tugas kelompokmu, tugas terlambat, rata-rata progresmu, serta panel Fokus & deadline terdekat.",
           poin: [
@@ -19,7 +19,7 @@ export const PERAN_DATA = {
           tip: "Tip: Angka progres di Dashboard menunjukkan kemajuan pekerjaanmu, bukan skor kontribusi akhir.",
         },
         {
-          tourUrl: "/tugas-saya.html?guide=mhs-kalender",
+          tourUrl: "/tugas-saya?guide=mhs-kalender",
           judul: "Gunakan Mini-Kalender di Tugas Kelompok",
           isi: "Buka menu Tugas Kelompok untuk melihat seluruh tanggung jawabmu lintas proyek sekaligus kalender deadline visual.",
           poin: [
@@ -29,7 +29,7 @@ export const PERAN_DATA = {
           tip: "Tip: Gunakan filter status (Belum dimulai, Sedang dikerjakan, Terlambat) untuk fokus menyelesaikan prioritas utama.",
         },
         {
-          tourUrl: "/tugas-individu.html?guide=mhs-individu",
+          tourUrl: "/tugas-individu?guide=mhs-individu",
           judul: "Kelola Tugas Individu, Kanban & Ekspor .ics",
           isi: "Buka menu Tugas Individu untuk mencatat, menjadwalkan, dan memantau tugas akademik pribadimu di luar proyek kelompok.",
           poin: [
@@ -82,7 +82,7 @@ export const PERAN_DATA = {
           tip: "Catatan: Anggota hanya melihat ringkasan skor pribadinya, sedangkan rincian seluruh kelompok dilihat Ketua dan Dosen.",
         },
         {
-          tourUrl: "/profil.html?guide=akun-profil",
+          tourUrl: "/profil?guide=akun-profil",
           judul: "Profil, Verifikasi Email, Pengingat Harian & PWA",
           isi: "Lengkapi identitas akademik, amankan akun dengan email asli, aktifkan pengingat harian otomatis, dan pasang KontribusiQ di HP.",
           poin: [
@@ -104,7 +104,7 @@ export const PERAN_DATA = {
       aksiHref: "/proyek?peran=ketua",
       langkah: [
         {
-          tourUrl: "/dashboard.html?guide=ketua-proyek",
+          tourUrl: "/dashboard?guide=ketua-proyek",
           judul: "Buat Proyek Baru & Pilih Mata Kuliah",
           isi: "Klik tombol Proyek baru di Dashboard. Pembuat proyek otomatis menjadi Ketua Kelompok.",
           poin: [
@@ -164,10 +164,10 @@ export const PERAN_DATA = {
       judul: "Alur Kerja Dosen Pengampu",
       ringkas: "Pantau progres seluruh kelompok pada mata kuliah yang diampu, tinjau bukti nyata, dan gunakan laporan 40/20/40 sebagai bahan pertimbangan nilai.",
       aksiLabel: "Buka Laporan Kontribusi",
-      aksiHref: "/laporan.html",
+      aksiHref: "/laporan",
       langkah: [
         {
-          tourUrl: "/dashboard.html?guide=dosen-dash",
+          tourUrl: "/dashboard?guide=dosen-dash",
           judul: "Deteksi Dini dari Dashboard Dosen",
           isi: "Dashboard Dosen langsung merangkum total proyek, tugas selesai, kelompok yang perlu perhatian, dan aktivitas terbaru.",
           poin: [
@@ -177,7 +177,7 @@ export const PERAN_DATA = {
           tip: "Tip: Pemantauan berkala di tengah semester membantu mencegah ketimpangan kerja di minggu terakhir.",
         },
         {
-          tourUrl: "/daftar-proyek.html?guide=dosen-daftar",
+          tourUrl: "/daftar-proyek?guide=dosen-daftar",
           judul: "Jelajahi Daftar Proyek & Daftar Mahasiswa",
           isi: "Gunakan menu Daftar Proyek untuk memfilter kelompok (Berjalan, Ada keterlambatan, Selesai) dan Daftar Mahasiswa untuk melihat keikutsertaan tiap mahasiswa.",
           poin: [
@@ -187,7 +187,7 @@ export const PERAN_DATA = {
           tip: "Tip: Tekan Ctrl+K untuk langsung mencari nama mahasiswa atau nama kelompok dari halaman mana saja.",
         },
         {
-          tourUrl: "/daftar-proyek.html?guide=dosen-grafik",
+          tourUrl: "/daftar-proyek?guide=dosen-grafik",
           judul: "Tinjau Grafik 40/20/40 & Peringatan Anomali",
           isi: "Buka detail proyek lalu tab Kontribusi untuk melihat grafik Donut 40/20/40 dan perbandingan seluruh anggota.",
           poin: [
@@ -197,7 +197,7 @@ export const PERAN_DATA = {
           tip: "Catatan: Skor 40/20/40 bersifat rekomendasi; dosen memiliki kewenangan penuh atas nilai akhir.",
         },
         {
-          tourUrl: "/daftar-proyek.html?guide=dosen-bukti",
+          tourUrl: "/daftar-proyek?guide=dosen-bukti",
           judul: "Verifikasi Bukti Progres, Diskusi & Riwayat Aktivitas",
           isi: "Di tab Tugas dan tab Aktivitas, Anda dapat memeriksa catatan progres, diskusi tim, tautan bukti, serta screenshot yang diunggah mahasiswa.",
           poin: [
@@ -207,7 +207,7 @@ export const PERAN_DATA = {
           tip: "Tip: Gunakan bukti progres dan catatan diskusi sebagai bahan klarifikasi bila terdapat lencana 'Perlu diperiksa'.",
         },
         {
-          tourUrl: "/laporan.html?guide=dosen-ekspor",
+          tourUrl: "/laporan?guide=dosen-ekspor",
           judul: "Ekspor Laporan PDF & Excel",
           isi: "Buka menu Laporan Kontribusi untuk mengunduh laporan PDF atau Excel dari setiap proyek dalam satu halaman.",
           poin: [
@@ -217,7 +217,7 @@ export const PERAN_DATA = {
           tip: "Tip: Anda dapat meninjau skor langsung lewat tombol 'Lihat skor' sebelum mengunduh berkas.",
         },
         {
-          tourUrl: "/profil.html?guide=akun-profil",
+          tourUrl: "/profil?guide=akun-profil",
           judul: "Profil, Verifikasi Email, Pengingat Harian & PWA",
           isi: "Atur alamat email aktif, pengingat tenggat otomatis, preferensi tema, serta pasang KontribusiQ di HP atau desktop.",
           poin: [
@@ -236,10 +236,10 @@ export const PERAN_DATA = {
       judul: "Alur Kerja Administrator Sistem",
       ringkas: "Kelola akun pengguna, mata kuliah, pemetaan proyek ke dosen pengampu, dan keamanan hak akses aplikasi.",
       aksiLabel: "Buka Kelola Pengguna",
-      aksiHref: "/admin.html",
+      aksiHref: "/admin",
       langkah: [
         {
-          tourUrl: "/admin.html?guide=admin-user",
+          tourUrl: "/admin?guide=admin-user",
           judul: "Kelola Pengguna & Tambah Akun Dosen",
           isi: "Buka menu Kelola Pengguna untuk melihat daftar Mahasiswa, Dosen, dan Admin serta membuat akun Dosen baru.",
           poin: [
@@ -249,7 +249,7 @@ export const PERAN_DATA = {
           tip: "Catatan: Sistem otomatis memutus sesi aktif pengguna saat status dinonaktifkan atau peran diubah.",
         },
         {
-          tourUrl: "/admin.html?guide=admin-ketua",
+          tourUrl: "/admin?guide=admin-ketua",
           judul: "Aturan Aman Pengalihan Ketua & Admin Terakhir",
           isi: "KontribusiQ mencegah proyek kehilangan ketua maupun sistem kehilangan admin terakhir.",
           poin: [
@@ -259,7 +259,7 @@ export const PERAN_DATA = {
           tip: "Tip: Riwayat tugas dan kontribusi lama tetap terjaga utuh saat pengalihan ketua dilakukan.",
         },
         {
-          tourUrl: "/mata-kuliah.html?guide=admin-map",
+          tourUrl: "/mata-kuliah?guide=admin-map",
           judul: "Kelola Mata Kuliah & Pemetaan Proyek",
           isi: "Buka menu Kelola Mata Kuliah untuk menambah mata kuliah baru, menugaskan dosen pengampu, atau menonaktifkan mata kuliah lama.",
           poin: [
@@ -269,7 +269,7 @@ export const PERAN_DATA = {
           tip: "Tip: Cek filter 'Belum dipetakan' di Daftar Proyek agar tidak ada proyek mahasiswa yang terlewat.",
         },
         {
-          tourUrl: "/hak-akses.html?guide=admin-akses",
+          tourUrl: "/hak-akses?guide=admin-akses",
           judul: "Tinjau Ringkasan Hak Akses",
           isi: "Buka menu Kelola Hak Akses untuk meninjau matriks kewenangan masing-masing peran (Mahasiswa, Ketua, Dosen, Admin).",
           poin: [
@@ -278,7 +278,7 @@ export const PERAN_DATA = {
           tip: "Tip: Gunakan Ctrl+K untuk berpindah cepat antar halaman administrasi.",
         },
         {
-          tourUrl: "/profil.html?guide=akun-profil",
+          tourUrl: "/profil?guide=akun-profil",
           judul: "Keamanan Profil, Ganti Email & PWA",
           isi: "Pastikan akun admin memakai email aktif terverifikasi agar pemulihan Lupa password selalu tersedia.",
           poin: [

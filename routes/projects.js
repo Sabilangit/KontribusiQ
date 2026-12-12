@@ -335,7 +335,7 @@ function createRouter({
           actor_id: req.user.id,
           project_id: joined.id,
           jenis: "anggota_baru",
-          href: `/proyek.html?id=${joined.id}#anggota`,
+          href: `/proyek/${joined.id}#anggota`,
           pesan: `${req.user.nama || "Mahasiswa"} bergabung ke proyek "${joined.nama}" melalui kode undangan.`,
         });
       }
@@ -595,7 +595,7 @@ function createRouter({
             actor_id: req.user.id,
             project_id: akses.project.id,
             jenis: "proyek_arsip",
-            href: `/proyek.html?id=${akses.project.id}`,
+            href: `/proyek/${akses.project.id}`,
             pesan: wantArchive
               ? `${req.user.nama || "Ketua"} mengarsipkan proyek "${akses.project.nama}" (mode hanya-baca).`
               : `${req.user.nama || "Ketua"} membuka kembali proyek "${akses.project.nama}".`,
@@ -680,7 +680,7 @@ function createRouter({
             actor_id: req.user.id,
             project_id: akses.project.id,
             jenis: "tinjauan_dosen",
-            href: `/proyek.html?id=${akses.project.id}`,
+            href: `/proyek/${akses.project.id}`,
             pesan: `Dosen ${updated.reviewed_by_nama} memperbarui tinjauan proyek "${akses.project.nama}" menjadi ${labelStatus}${ringkasNote}.`,
           });
         } catch {}
@@ -1062,7 +1062,7 @@ function createRouter({
         actor_id: req.user.id,
         project_id: akses.project.id,
         jenis: "anggota_baru",
-        href: `/proyek.html?id=${akses.project.id}`,
+        href: `/proyek/${akses.project.id}`,
         pesan: `${req.user.nama || "Ketua"} menambahkanmu ke proyek "${akses.project.nama}".`,
       });
       res.status(201).json({ anggota });

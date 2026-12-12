@@ -497,13 +497,13 @@ test("Security regressions: CSRF cookie guard, admin HTML guard, IPv6/email rate
   // L-2: Admin HTML route redirects unauthenticated & non-admin, serves active admin
   const anonAdmin = await fetch(`${baseUrl}/admin.html`, { redirect: "manual" });
   assert.equal(anonAdmin.status, 302);
-  assert.equal(anonAdmin.headers.get("location"), "/masuk.html?lanjut=1");
+  assert.equal(anonAdmin.headers.get("location"), "/masuk?lanjut=1");
 
   const mhsAgent = createAgent(baseUrl);
   assert.equal((await mhsAgent("/api/login", { method: "POST", body: { email: "m@x.com", password: "Password123" } })).status, 200);
   const mhsAdminPage = await mhsAgent("/admin.html");
   assert.equal(mhsAdminPage.status, 302);
-  assert.equal(mhsAdminPage.headers.get("location"), "/dashboard.html");
+  assert.equal(mhsAdminPage.headers.get("location"), "/dashboard");
 
   // NV-3: Cookie-bearing mutating request without Origin/Referer/X-Requested-With blocked 403; allowed with X-Requested-With: fetch
   const bareCookieFail = await mhsAgent("/api/profile", {

@@ -58,8 +58,8 @@
     <p class="dash-lead">Kelola akun pengguna, mata kuliah, dan pantau ringkasan proyek secara hanya-baca.</p>
   </div>
   <div class="dash-head-actions">
-    <a class="btn btn-secondary" href="/mata-kuliah.html">Mata kuliah</a>
-    <a class="btn btn-primary" href="/admin.html?action=add">
+    <a class="btn btn-secondary" href="/mata-kuliah">Mata kuliah</a>
+    <a class="btn btn-primary" href="/admin?action=add">
       <svg class="icon" aria-hidden="true"><use href="/icons.svg#plus"/></svg>Tambah dosen
     </a>
   </div>
@@ -81,11 +81,11 @@
   </div>
 {:else}
   <div class="kpis kpis-admin" aria-label="Ringkasan sistem">
-    <a class="kpi kpi-link" href="/admin.html"><div class="kpi-top"><span class="kpi-label">Total pengguna</span><span class="kpi-ico" aria-hidden="true"><svg class="icon"><use href="/icons.svg#users"/></svg></span></div><div class="kpi-val">{counts.total}</div></a>
-    <a class="kpi kpi-link" href="/admin.html?role=mahasiswa"><div class="kpi-top"><span class="kpi-label">Mahasiswa</span><span class="kpi-ico" aria-hidden="true"><svg class="icon"><use href="/icons.svg#user"/></svg></span></div><div class="kpi-val">{counts.mahasiswa}</div></a>
-    <a class="kpi kpi-link" href="/admin.html?role=dosen"><div class="kpi-top"><span class="kpi-label">Dosen</span><span class="kpi-ico" aria-hidden="true"><svg class="icon"><use href="/icons.svg#book-open"/></svg></span></div><div class="kpi-val">{counts.dosen}</div></a>
-    <a class="kpi kpi-link" href="/admin.html?role=admin"><div class="kpi-top"><span class="kpi-label">Admin</span><span class="kpi-ico" aria-hidden="true"><svg class="icon"><use href="/icons.svg#shield"/></svg></span></div><div class="kpi-val">{counts.admin}</div></a>
-    <a class="kpi kpi-link" href="/admin.html"><div class="kpi-top"><span class="kpi-label">Pengguna baru 7 hari</span><span class="kpi-ico" aria-hidden="true"><svg class="icon"><use href="/icons.svg#clock"/></svg></span></div><div class="kpi-val">{counts.baru_7_hari}</div></a>
+    <a class="kpi kpi-link" href="/admin"><div class="kpi-top"><span class="kpi-label">Total pengguna</span><span class="kpi-ico" aria-hidden="true"><svg class="icon"><use href="/icons.svg#users"/></svg></span></div><div class="kpi-val">{counts.total}</div></a>
+    <a class="kpi kpi-link" href="/admin?role=mahasiswa"><div class="kpi-top"><span class="kpi-label">Mahasiswa</span><span class="kpi-ico" aria-hidden="true"><svg class="icon"><use href="/icons.svg#user"/></svg></span></div><div class="kpi-val">{counts.mahasiswa}</div></a>
+    <a class="kpi kpi-link" href="/admin?role=dosen"><div class="kpi-top"><span class="kpi-label">Dosen</span><span class="kpi-ico" aria-hidden="true"><svg class="icon"><use href="/icons.svg#book-open"/></svg></span></div><div class="kpi-val">{counts.dosen}</div></a>
+    <a class="kpi kpi-link" href="/admin?role=admin"><div class="kpi-top"><span class="kpi-label">Admin</span><span class="kpi-ico" aria-hidden="true"><svg class="icon"><use href="/icons.svg#shield"/></svg></span></div><div class="kpi-val">{counts.admin}</div></a>
+    <a class="kpi kpi-link" href="/admin"><div class="kpi-top"><span class="kpi-label">Pengguna baru 7 hari</span><span class="kpi-ico" aria-hidden="true"><svg class="icon"><use href="/icons.svg#clock"/></svg></span></div><div class="kpi-val">{counts.baru_7_hari}</div></a>
   </div>
 
   <div class="dash-cols">
@@ -104,7 +104,7 @@
               <span class="act-text">Akun {roleLabels[account.role] || account.role} dibuat: {account.nama}</span>
             </div>
           {/each}
-          <a class="btn btn-secondary btn-sm mt-3" href="/admin.html">Kelola pengguna</a>
+          <a class="btn btn-secondary btn-sm mt-3" href="/admin">Kelola pengguna</a>
         {:else}
           <p>Belum ada pengguna.</p>
         {/if}
@@ -121,7 +121,7 @@
             <div class="grp">
               <div class="angka-besar">{projectSummary.proyek}</div>
               <p class="grp-help">{projectSummary.tugas} tugas, {projectSummary.tugas_selesai} selesai, {projectSummary.tugas_terlambat} terlambat</p>
-              <a class="btn btn-secondary btn-sm mt-3" href="/daftar-proyek.html">Daftar proyek</a>
+              <a class="btn btn-secondary btn-sm mt-3" href="/daftar-proyek">Daftar proyek</a>
             </div>
             {#if overdueProjects.length}
               <h3 class="mt-4">{overdueProjects.length} proyek bermasalah</h3>
