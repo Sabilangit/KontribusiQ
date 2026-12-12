@@ -22,7 +22,7 @@
     try {
       const user = await getRuntimeApi("Topbar").pasang({ aktif: "laporan" });
       if (user.role === "mahasiswa") {
-        location.href = "/dashboard.html";
+        location.href = "/dashboard";
         return;
       }
 

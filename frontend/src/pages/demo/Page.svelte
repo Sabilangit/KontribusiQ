@@ -208,8 +208,8 @@
         {LABEL_TEMA[theme] || "Terang"}
       </button>
       <button class="btn btn-secondary btn-sm" id="btnResetDemo" type="button" onclick={resetSimulasi}>Reset simulasi</button>
-      <a class="btn btn-quiet btn-sm" href="/masuk.html">Masuk</a>
-      <a class="btn btn-primary btn-sm" href="/daftar.html">Buat akun</a>
+      <a class="btn btn-quiet btn-sm" href="/masuk">Masuk</a>
+      <a class="btn btn-primary btn-sm" href="/daftar">Buat akun</a>
     </div>
   </div>
 </header>
@@ -507,7 +507,7 @@
       <p>Daftar gratis dalam 30 detik untuk mulai mencatat progres berbukti, komentar tugas, dan laporan PDF/Excel asli.</p>
     </div>
     <div class="demo-cta-acts">
-      <a class="btn btn-primary" href="/daftar.html">Buat akun gratis</a>
+      <a class="btn btn-primary" href="/daftar">Buat akun gratis</a>
       <a class="btn btn-secondary" href="/">Kembali ke beranda</a>
     </div>
   </section>

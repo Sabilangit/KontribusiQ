@@ -59,7 +59,7 @@
     return {
       source: "individu",
       title: task.judul,
-      href: "/tugas-individu.html",
+      href: "/tugas-individu",
       sourceLabel: task.mata_kuliah ? `Individu · ${task.mata_kuliah}` : "Tugas Individu",
       detail: subtasks,
       date: task.deadline_tanggal || "",
@@ -98,8 +98,8 @@
   );
   let lateCount = $derived(lateGroupCount + lateIndividualCount);
   let lateHref = $derived(lateGroupCount > 0
-    ? "/tugas-saya.html?filter=terlambat"
-    : lateIndividualCount > 0 ? "/tugas-individu.html?status=terlambat" : "/tugas-saya.html");
+    ? "/tugas-saya?filter=terlambat"
+    : lateIndividualCount > 0 ? "/tugas-individu?status=terlambat" : "/tugas-saya");
   let weightedProgress = $derived.by(() => {
     const weight = groupTasks.reduce((sum, task) => sum + (Number(task.bobot) || 0), 0);
     if (!weight) return null;
@@ -243,7 +243,7 @@
         <strong>Gabung via Kode Undangan</strong>
         <span>Masukkan kode 6 karakter dari ketua kelompok untuk langsung bergabung.</span>
       </button>
-      <a class="onboard-item" href="/tugas-individu.html?action=add">
+      <a class="onboard-item" href="/tugas-individu?action=add">
         <span class="onboard-ico" aria-hidden="true"><svg class="icon"><use href="/icons.svg#check-square"/></svg></span>
         <strong>Catat Tugas Individu</strong>
         <span>Kelola tugas kuliah pribadi dengan sub-tugas, Kanban, dan pengingat.</span>
@@ -257,7 +257,7 @@
       <div class="kpi-top"><span class="kpi-label">Proyek aktif</span><span class="kpi-ico" aria-hidden="true"><svg class="icon"><use href="/icons.svg#folder"/></svg></span></div>
       <div class="kpi-val">{activeProjects}</div><span class="kpi-sub">{projects.length} total proyek</span>
     </a>
-    <a class="kpi kpi-link" href="/tugas-saya.html">
+    <a class="kpi kpi-link" href="/tugas-saya">
       <div class="kpi-top"><span class="kpi-label">Tugas kelompok</span><span class="kpi-ico" aria-hidden="true"><svg class="icon"><use href="/icons.svg#clipboard-list"/></svg></span></div>
       <div class="kpi-val">{activeTasks.filter((task) => task.persen < 100).length}</div><span class="kpi-sub">{groupTasks.filter((task) => task.persen >= 100).length} dari {groupTasks.length} selesai</span>
     </a>
@@ -289,11 +289,11 @@
       </div>
       <div class="panel-body">
         {#if focusTab === "individu" && !focusItems.length}
-          <div class="empty"><svg class="icon"><use href="/icons.svg#check-square"/></svg><p>{individualSummary?.selesai > 0 ? "Semua tugas individumu sudah selesai." : "Belum ada tugas individu aktif."}</p><a class="btn btn-secondary btn-sm" href="/tugas-individu.html?action=add">Tambah tugas individu</a></div>
+          <div class="empty"><svg class="icon"><use href="/icons.svg#check-square"/></svg><p>{individualSummary?.selesai > 0 ? "Semua tugas individumu sudah selesai." : "Belum ada tugas individu aktif."}</p><a class="btn btn-secondary btn-sm" href="/tugas-individu?action=add">Tambah tugas individu</a></div>
         {:else if focusTab === "kelompok" && !focusItems.length}
           <div class="empty"><svg class="icon"><use href="/icons.svg#file-text"/></svg><p>Belum ada tugas kelompok yang diberikan kepadamu.</p></div>
         {:else if focusTab === "semua" && !focusItems.length}
-          <div class="empty"><svg class="icon"><use href="/icons.svg#check-circle"/></svg><p>{groupTasks.length ? "Semua tugas aktif sudah selesai." : "Belum ada tugas aktif untuk dikerjakan."}</p><a class="btn btn-secondary btn-sm" href="/tugas-individu.html?action=add">Tambah tugas individu</a></div>
+          <div class="empty"><svg class="icon"><use href="/icons.svg#check-circle"/></svg><p>{groupTasks.length ? "Semua tugas aktif sudah selesai." : "Belum ada tugas aktif untuk dikerjakan."}</p><a class="btn btn-secondary btn-sm" href="/tugas-individu?action=add">Tambah tugas individu</a></div>
         {:else}
           {#each (focusTab === "individu" ? (showAllIndividual ? focusItems : focusItems.slice(0, FOCUS_LIMIT)) : (showAllFocus ? focusItems : focusItems.slice(0, FOCUS_LIMIT))) as item, index (`${item.source}-${item.title}-${index}`)}
             {@const state = urgencyBadge(item)}
@@ -317,7 +317,7 @@
           {/if}
         {/if}
       </div>
-      <div class="panel-foot"><a class="dash-foot-link" href="/tugas-saya.html">Semua tugas kelompok →</a><a class="dash-foot-link" href="/tugas-individu.html">Kelola tugas individu →</a></div>
+      <div class="panel-foot"><a class="dash-foot-link" href="/tugas-saya">Semua tugas kelompok →</a><a class="dash-foot-link" href="/tugas-individu">Kelola tugas individu →</a></div>
     </section>
 
     <div class="dash-side">
@@ -341,7 +341,7 @@
       </section>
 
       <section class="panel" aria-labelledby="hPerhatian">
-        <div class="panel-head"><div class="panel-head-title"><h2 id="hPerhatian">Perlu perhatian</h2>{#if dashboard.notifikasi?.length}<span class="badge badge-error">{dashboard.notifikasi.length} pengingat</span>{/if}</div><a class="btn btn-quiet btn-sm" href="/notifikasi.html">Semua</a></div>
+        <div class="panel-head"><div class="panel-head-title"><h2 id="hPerhatian">Perlu perhatian</h2>{#if dashboard.notifikasi?.length}<span class="badge badge-error">{dashboard.notifikasi.length} pengingat</span>{/if}</div><a class="btn btn-quiet btn-sm" href="/notifikasi">Semua</a></div>
         <div class="panel-body">
           {#if dashboard.notifikasi?.length}
             {#each dashboard.notifikasi.slice(0, REMINDER_LIMIT) as reminder, index (`${reminder.id || reminder.project_id}-${reminder.jenis}-${index}`)}
@@ -351,7 +351,7 @@
                 <span class="rem-text">{reminder.pesan}</span>
               </a>
             {/each}
-            {#if dashboard.notifikasi.length > REMINDER_LIMIT}<a class="btn btn-quiet btn-sm lipat" href="/notifikasi.html">Lihat semua ({dashboard.notifikasi.length} pengingat)</a>{/if}
+            {#if dashboard.notifikasi.length > REMINDER_LIMIT}<a class="btn btn-quiet btn-sm lipat" href="/notifikasi">Lihat semua ({dashboard.notifikasi.length} pengingat)</a>{/if}
           {:else}
             <div class="rem-ok"><svg class="icon" aria-hidden="true"><use href="/icons.svg#check-circle"/></svg><span>Semua tugas aman — tidak ada pengingat mendesak.</span></div>
           {/if}

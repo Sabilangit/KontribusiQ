@@ -4,7 +4,7 @@
     <h1>Halaman tidak ditemukan.</h1>
     <p>Alamat yang kamu buka mungkin sudah dipindahkan, salah ketik, atau tidak tersedia di ruang kerja KontribusiQ.</p>
     <div class="nf-actions">
-      <a class="btn btn-primary" href="/dashboard.html">Ke Dashboard</a>
+      <a class="btn btn-primary" href="/dashboard">Ke Dashboard</a>
       <a class="btn btn-secondary" href="/">Kembali ke Beranda</a>
     </div>
   </main>

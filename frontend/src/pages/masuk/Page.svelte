@@ -56,7 +56,7 @@
 
         <AuthForm mode="login" />
 
-        <p class="auth-switch">Belum punya akun? <a href="daftar.html">Daftar</a></p>
+        <p class="auth-switch">Belum punya akun? <a href="daftar">Daftar</a></p>
       </div>
     </main>
   </div>

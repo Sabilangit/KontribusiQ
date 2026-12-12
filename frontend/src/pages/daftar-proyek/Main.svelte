@@ -304,7 +304,7 @@
       }
       isAdmin = user.role === "admin";
       if (rosterView && user.role !== "dosen") {
-        location.href = "/dashboard.html";
+        location.href = "/dashboard";
         return;
       }
       if (rosterView) {
@@ -411,7 +411,7 @@
             {:else}
               <p class="muted">Tidak ada proyek dalam lingkup pengampuan.</p>
             {/if}
-            <a class="btn btn-secondary btn-sm" href="/daftar-proyek.html?view=mahasiswa"><svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-left"/></svg>Kembali ke daftar mahasiswa</a>
+            <a class="btn btn-secondary btn-sm" href="/daftar-proyek?view=mahasiswa"><svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-left"/></svg>Kembali ke daftar mahasiswa</a>
           </div>
         </section>
       {:else}
@@ -435,7 +435,7 @@
                     <span class="avatar" aria-hidden="true">
                       {#if student.avatar_url}<img class="avatar-img" src={student.avatar_url} alt="">{:else}{studentInitials(student.nama)}{/if}
                     </span>
-                    <a href={`/daftar-proyek.html?view=mahasiswa&student=${encodeURIComponent(student.id)}`}>{student.nama}</a>
+                    <a href={`/daftar-proyek?view=mahasiswa&student=${encodeURIComponent(student.id)}`}>{student.nama}</a>
                   </div>
                 </th>
                 <td data-label="Email">{student.email}</td>

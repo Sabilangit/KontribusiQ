@@ -96,8 +96,8 @@ async function recordNotificationEvent(
     typeof href === "string" && href.startsWith("/") && !href.startsWith("//")
       ? href.slice(0, 200)
       : projNum
-        ? `/proyek.html?id=${projNum}${taskNum ? `&task=${taskNum}` : ""}#tugas`
-        : "/notifikasi.html";
+        ? `/proyek/${projNum}${taskNum ? `&task=${taskNum}` : ""}#tugas`
+        : "/notifikasi";
 
   const targets = [...new Set((Array.isArray(userIds) ? userIds : []).map(validIdFn).filter(Boolean))].filter(
     (uid) => uid !== actorNum
@@ -201,8 +201,8 @@ async function loadUserNotificationData(userId, deps = store) {
         typeof e.href === "string" && e.href.startsWith("/") && !e.href.startsWith("//")
           ? e.href
           : e.project_id
-            ? `/proyek.html?id=${e.project_id}${e.task_id ? `&task=${e.task_id}` : ""}#tugas`
-            : "/notifikasi.html",
+            ? `/proyek/${e.project_id}${e.task_id ? `&task=${e.task_id}` : ""}#tugas`
+            : "/notifikasi",
       pesan: e.pesan,
       created_at: e.created_at || null,
     }));

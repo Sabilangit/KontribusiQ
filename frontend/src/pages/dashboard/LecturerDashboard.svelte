@@ -89,8 +89,8 @@
     <p class="dash-lead">Pantau progres kelompok di mata kuliah Anda. Skor 40/20/40 hanya rekomendasi — keputusan nilai tetap pada dosen.</p>
   </div>
   <div class="dash-head-actions">
-    <a class="btn btn-secondary" href="/laporan.html">Laporan kontribusi</a>
-    <a class="btn btn-primary" href="/daftar-proyek.html">Semua proyek</a>
+    <a class="btn btn-secondary" href="/laporan">Laporan kontribusi</a>
+    <a class="btn btn-primary" href="/daftar-proyek">Semua proyek</a>
   </div>
 </div>
 
@@ -110,19 +110,19 @@
   </div>
 {:else}
   <div class="kpis" aria-label="Ringkasan pengampuan">
-    <a class="kpi kpi-link" href="/daftar-proyek.html">
+    <a class="kpi kpi-link" href="/daftar-proyek">
       <div class="kpi-top"><span class="kpi-label">Proyek</span><span class="kpi-ico" aria-hidden="true"><svg class="icon"><use href="/icons.svg#folder"/></svg></span></div>
       <div class="kpi-val">{summary.proyek}</div><span class="kpi-sub">{summary.proyek ? "Total proyek terpantau" : "Belum ada proyek"}</span>
     </a>
-    <a class="kpi kpi-link" href="/daftar-proyek.html">
+    <a class="kpi kpi-link" href="/daftar-proyek">
       <div class="kpi-top"><span class="kpi-label">Tugas</span><span class="kpi-ico" aria-hidden="true"><svg class="icon"><use href="/icons.svg#clipboard-list"/></svg></span></div>
       <div class="kpi-val">{summary.tugas}</div><span class="kpi-sub">{summary.tugas_selesai} tugas selesai</span>
     </a>
-    <a class="kpi kpi-link kpi-success" href="/daftar-proyek.html?status=selesai">
+    <a class="kpi kpi-link kpi-success" href="/daftar-proyek?status=selesai">
       <div class="kpi-top"><span class="kpi-label">Selesai</span><span class="kpi-ico" aria-hidden="true"><svg class="icon"><use href="/icons.svg#check-circle"/></svg></span></div>
       <div class="kpi-val">{summary.tugas_selesai}</div><span class="kpi-sub">Tugas tuntas 100%</span>
     </a>
-    <a class={"kpi kpi-link" + (flaggedProjects.length ? " kpi-alert" : "")} href="/daftar-proyek.html?status=telat">
+    <a class={"kpi kpi-link" + (flaggedProjects.length ? " kpi-alert" : "")} href="/daftar-proyek?status=telat">
       <div class="kpi-top"><span class="kpi-label">Perlu perhatian</span><span class="kpi-ico" aria-hidden="true"><svg class="icon"><use href="/icons.svg#alert-triangle"/></svg></span></div>
       <div class="kpi-val">{flaggedProjects.length}</div><span class="kpi-sub">{flaggedProjects.length ? "Melewati deadline" : "Semua sesuai jadwal"}</span>
     </a>
@@ -134,7 +134,7 @@
         <div class="panel-head-title"><h2 id="hKelompok">Kelompok &amp; status proyek</h2>
           {#if flaggedProjects.length}<span class="badge badge-error">{flaggedProjects.length} perlu perhatian</span>{/if}
         </div>
-        <a class="btn btn-quiet btn-sm" href="/daftar-proyek.html">Semua</a>
+        <a class="btn btn-quiet btn-sm" href="/daftar-proyek">Semua</a>
       </div>
       <div class="panel-body">
         {#if !projects.length}
@@ -154,7 +154,7 @@
               <div class="proj-card-meta"><span>{project.tugas_selesai}/{project.jumlah_tugas} tugas · {project.jumlah_anggota} anggota</span><span>{shortDate(project.deadline)}</span></div>
             </a>
           {/each}
-          {#if projects.length > MAX_PROJECTS}<a class="btn btn-quiet btn-sm lipat" href="/daftar-proyek.html">Lihat semua ({projects.length} proyek)<svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-right"/></svg></a>{/if}
+          {#if projects.length > MAX_PROJECTS}<a class="btn btn-quiet btn-sm lipat" href="/daftar-proyek">Lihat semua ({projects.length} proyek)<svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-right"/></svg></a>{/if}
         {:else}
           {#each flaggedProjects.slice(0, MAX_FLAGGED) as project (project.id)}
             {@const report = reports.get(project.id)}
@@ -185,7 +185,7 @@
               <div class="proj-card-meta"><span>{project.tugas_selesai}/{project.jumlah_tugas} tugas · {project.jumlah_anggota} anggota</span><span>{shortDate(project.deadline)}</span></div>
             </a>
           {/each}
-          {#if flaggedProjects.length > MAX_FLAGGED}<a class="btn btn-quiet btn-sm lipat" href="/daftar-proyek.html?status=telat">Lihat semua ({flaggedProjects.length} perlu perhatian)<svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-right"/></svg></a>{/if}
+          {#if flaggedProjects.length > MAX_FLAGGED}<a class="btn btn-quiet btn-sm lipat" href="/daftar-proyek?status=telat">Lihat semua ({flaggedProjects.length} perlu perhatian)<svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-right"/></svg></a>{/if}
         {/if}
       </div>
     </section>

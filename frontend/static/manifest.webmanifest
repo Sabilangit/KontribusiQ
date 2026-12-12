@@ -2,7 +2,7 @@
   "name": "KontribusiQ — Ruang Kerja Akademik",
   "short_name": "KontribusiQ",
   "description": "Catat kontribusi proyek kelompok dan kelola tugas individu mahasiswa secara terukur.",
-  "start_url": "/dashboard.html",
+  "start_url": "/dashboard",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
@@ -40,25 +40,25 @@
     {
       "name": "Dashboard",
       "short_name": "Beranda",
-      "url": "/dashboard.html",
+      "url": "/dashboard",
       "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
       "name": "Tugas Individu",
       "short_name": "Individu",
-      "url": "/tugas-individu.html",
+      "url": "/tugas-individu",
       "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
       "name": "Tugas Saya",
       "short_name": "Tugas",
-      "url": "/tugas-saya.html",
+      "url": "/tugas-saya",
       "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
       "name": "Notifikasi",
       "short_name": "Notif",
-      "url": "/notifikasi.html",
+      "url": "/notifikasi",
       "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]

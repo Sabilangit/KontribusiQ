@@ -33,13 +33,13 @@ async function api(url, opsi = {}) {
   });
   if (res.status === 401) {
     bersihkanCacheSesi();
-    location.href = "/masuk.html?lanjut=1";
+    location.href = "/masuk?lanjut=1";
     throw new Error("Belum login.");
   }
   const data = await res.json().catch(() => ({}));
   if (res.status === 403 && data.error === "Akun ini tidak aktif.") {
     bersihkanCacheSesi();
-    location.href = "/masuk.html?nonaktif=1";
+    location.href = "/masuk?nonaktif=1";
     throw new Error(data.error);
   }
   if (!res.ok) throw new Error(data.error || "Terjadi kesalahan.");

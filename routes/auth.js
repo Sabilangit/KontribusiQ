@@ -473,7 +473,7 @@ function createRouter({
           expires_at_ms: expMs,
           expiresAt: Timestamp.fromMillis(expMs),
         });
-        const verifyLink = `${resolveAppOrigin(req)}/profil.html?verify_token=${rawToken}`;
+        const verifyLink = `${resolveAppOrigin(req)}/profil?verify_token=${rawToken}`;
         const safeVerifyLink = escapeHtml(verifyLink);
         const mailRes = await mailer.sendEmail({
           to: emailBaru,
@@ -836,7 +836,7 @@ function createRouter({
           expires_at_ms: expMs,
           expiresAt: Timestamp.fromMillis(expMs),
         });
-        const resetLink = `${appOrigin}/reset-password.html?token=${rawToken}`;
+        const resetLink = `${appOrigin}/reset-password?token=${rawToken}`;
         const safeResetLink = escapeHtml(resetLink);
         try {
           await mailer.sendEmail({
@@ -957,7 +957,7 @@ function createRouter({
       expiresAt: Timestamp.fromMillis(expMs),
     });
 
-    const verifyLink = `${resolveAppOrigin(req)}/profil.html?verify_token=${rawToken}`;
+    const verifyLink = `${resolveAppOrigin(req)}/profil?verify_token=${rawToken}`;
     const safeVerifyLink = escapeHtml(verifyLink);
     let mailRes = { sent: false, reason: "unconfigured" };
     try {

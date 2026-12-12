@@ -5,7 +5,7 @@
 
   onMount(() => {
     void getRuntimeApi("Topbar").pasang({ aktif: "hak-akses", konteks: ["Administrasi", "Hak Akses"] }).then((user) => {
-      if (user.role !== "admin") location.href = "/dashboard.html";
+      if (user.role !== "admin") location.href = "/dashboard";
     });
   });
 </script>
