@@ -51,13 +51,7 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
     ],
     admin: [
       { ...DASH, teks: "Dashboard Admin" },
-      {
-        kunci: "admin", teks: "Kelola Pengguna", href: "/admin", ikon: "users",
-        submenu: [
-          { teks: "Semua Pengguna", href: "/admin" },
-          { teks: "Tambah Dosen", href: "/admin?action=add", query: ["action", "add"] },
-        ],
-      },
+      { kunci: "admin", teks: "Kelola Pengguna", href: "/admin", ikon: "users" },
       { kunci: "mata-kuliah", teks: "Kelola Mata Kuliah", href: "/mata-kuliah", ikon: "book-open" },
       { kunci: "proyek", teks: "Daftar Proyek", href: "/daftar-proyek", ikon: "folder-kanban" },
       { kunci: "laporan", teks: "Laporan Kontribusi", href: "/laporan", ikon: "file-chart" },
@@ -632,35 +626,8 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
 
     const navigasi = MENU[peranNavigasi] || MENU[user.role] || MENU.mahasiswa;
     const route = new URL(location.href);
-    const cocokRoute = (item) => {
-      if (!item.href) return false;
-      const target = new URL(item.href, location.origin);
-      if (
-        /^\/proyek\/\d+\/?$/.test(route.pathname) &&
-        ["/proyek", "/daftar-proyek"].includes(norm(target.pathname)) &&
-        (target.searchParams.has("focus") || target.searchParams.has("action"))
-      ) {
-        const focus = target.searchParams.get("focus");
-        if (focus && route.hash.slice(1) !== focus) return false;
-        for (const key of ["action", "filter"]) {
-          const value = target.searchParams.get(key);
-          if ((value || route.searchParams.has(key)) && route.searchParams.get(key) !== value) return false;
-        }
-        return true;
-      }
-      if (norm(target.pathname) !== norm(route.pathname)) return false;
-      if (item.query) {
-        const conditions = Array.isArray(item.query[0]) ? item.query : [item.query];
-        const valuesMatch = ["status", "peran", "focus", "action", "filter"]
-          .every((key) => route.searchParams.get(key) === target.searchParams.get(key));
-        return valuesMatch && conditions.every(([key, value]) => route.searchParams.get(key) === value) &&
-          [...target.searchParams].every(([key, value]) => route.searchParams.get(key) === value);
-      }
-      if (target.hash) return route.hash === target.hash;
-      return !route.search && !route.hash;
-    };
-    // Item tanpa submenu hanya aktif bila path dan parameternya sama persis (bukan sekadar satu halaman).
-    const cocokTanpaSubmenu = (item) => {
+    // Item menu hanya aktif bila path dan parameternya sama persis (bukan sekadar satu halaman).
+    const cocokMenu = (item) => {
       if (!item.href) return false;
       const target = new URL(item.href, location.origin);
       if (norm(target.pathname) !== norm(route.pathname)) return false;
@@ -694,58 +661,12 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
     });
 
     const navItems = navigasi.map((item) => {
-      const currentChild = (item.submenu || []).find(cocokRoute);
-      const selected = item.kunci === aktif || Boolean(currentChild) ||
-        (!item.submenu && cocokTanpaSubmenu(item));
+      const selected = item.kunci === aktif || cocokMenu(item);
       const entry = h("div", { class: "side-entry" });
       const link = h("a", { class: "side-link", href: item.href, title: item.teks },
         UI.ikon(item.ikon), h("span", { class: "side-link-text" }, item.teks));
       if (selected) link.setAttribute("aria-current", "page");
       entry.append(link);
-
-      if (item.submenu) {
-        const groupId = "submenu-" + item.kunci;
-        const openInit = Boolean(selected || currentChild);
-        // Chevron menyatu di baris menu yang sama, bukan tombol terpisah:
-        // klik baris menavigasi ke halaman induk (submenu terbuka setibanya);
-        // klik lagi saat sudah di halaman itu membuka/menutup submenu.
-        link.setAttribute("aria-expanded", String(openInit));
-        link.setAttribute("aria-controls", groupId);
-        link.append(h("span", { class: "side-chevron", "aria-hidden": "true" }, UI.ikon("chevron-down")));
-        const inner = h("div", { class: "side-subnav-in" });
-        const children = h("div", {
-          class: "side-subnav",
-          id: groupId,
-          role: "group",
-          "aria-label": item.teks,
-          "data-open": String(openInit),
-        }, inner);
-        children.inert = !openInit;
-        for (const child of item.submenu) {
-          if (child.href) {
-            const childLink = h("a", { class: "side-sublink", href: child.href, title: child.teks }, child.teks);
-            if (cocokRoute(child)) childLink.setAttribute("aria-current", "page");
-            inner.append(childLink);
-          } else {
-            inner.append(h("span", {
-              class: "side-sublink is-disabled",
-              title: child.alasan || "Fitur tidak tersedia",
-              "aria-disabled": "true",
-            }, child.teks));
-          }
-        }
-        link.addEventListener("click", (event) => {
-          const wasCollapsed = document.body.classList.contains("sidebar-collapsed");
-          if (!selected) return; // navigasi biasa; submenu terbuka di halaman tujuan
-          event.preventDefault();
-          if (wasCollapsed) aturCollapse(false);
-          const buka = wasCollapsed ? true : link.getAttribute("aria-expanded") !== "true";
-          link.setAttribute("aria-expanded", String(buka));
-          children.setAttribute("data-open", String(buka));
-          children.inert = !buka;
-        });
-        entry.append(children);
-      }
       return entry;
     });
     // Profil dan Pengingat tidak ada di sidebar (ada di menu akun dan ikon lonceng), tapi tetap halaman yang sah.
@@ -753,10 +674,8 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
     const halamanLain = [peranNavigasi === "admin" ? PROFIL_ADMIN : PROFIL, ...(adaPengingat ? [NOTIF] : [])];
     const tautanAktif = navigasi.find((item) => item.kunci === aktif) ||
       halamanLain.find((item) => item.kunci === aktif) ||
-      navigasi.find((item) => (item.submenu || []).some(cocokRoute)) ||
       navigasi.find((item) => item.href && norm(new URL(item.href, location.origin).pathname) === norm(route.pathname));
-    const childAktif = tautanAktif && (tautanAktif.submenu || []).find(cocokRoute);
-    const namaKonteks = childAktif ? childAktif.teks : tautanAktif ? tautanAktif.teks : "";
+    const namaKonteks = tautanAktif ? tautanAktif.teks : "";
     const tutup = h("button", { class: "icon-btn side-close", type: "button", "aria-label": "Tutup menu" }, UI.ikon("x"));
     // Tombol akun (avatar + nama) ada di dasar sidebar; menunya muncul di sebelah kanan (lihat "Menu akun").
     const sideAvatar = h("span", { class: "avatar", "aria-hidden": "true" });
@@ -1042,17 +961,6 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
           ikon: item.ikon || "arrow-right",
           href: item.href,
         });
-      }
-      for (const sub of item.submenu || []) {
-        if (sub.href && sub.href !== item.href) {
-          itemStatis.push({
-            grup: "Halaman",
-            label: `${item.teks} · ${sub.teks}`,
-            detail: sub.href,
-            ikon: item.ikon || "arrow-right",
-            href: sub.href,
-          });
-        }
       }
     }
     if (user.role === "mahasiswa") {
@@ -1538,7 +1446,7 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
       .filter((item) => Boolean(item.href))
       .slice(0, 4)
       .map((item) => {
-        const selected = item.kunci === aktif || Boolean((item.submenu || []).find(cocokRoute)) || (!item.submenu && cocokTanpaSubmenu(item));
+        const selected = item.kunci === aktif || cocokMenu(item);
         const a = h("a", { class: "mob-bnav-link", href: item.href, title: item.teks },
           UI.ikon(item.ikon),
           h("span", {}, LABEL_PENDEK_MOB[item.kunci] || item.teks));
