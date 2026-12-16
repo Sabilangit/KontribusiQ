@@ -45,7 +45,7 @@ test("SEO metadata, absolute Open Graph URLs, sitemap.xml, robots.txt, and CSP-s
   }
 
   // Landing page includes structured data rendered by Svelte.
-  assert.match(indexHtml, /href="demo\.html"/);
+  assert.match(indexHtml, /href="demo"/);
   assert.match(indexSource, /<script type="module" src="\/src\/app\/main\.js"><\/script>/);
   assert.deepEqual(fs.readdirSync(FRONTEND).filter((file) => file.endsWith(".html")), ["index.html"]);
   assert.doesNotMatch(fs.readFileSync(path.join(FRONTEND, "src", "app", "routes.js"), "utf8"), /pages\/index\/seo-schema\.js/);
@@ -59,8 +59,8 @@ test("SEO metadata, absolute Open Graph URLs, sitemap.xml, robots.txt, and CSP-s
   // Sitemap & robots.txt
   assert.match(sitemapXml, /<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">/);
   assert.match(sitemapXml, /<loc>https:\/\/[^<]+\/<\/loc>/);
-  assert.match(sitemapXml, /<loc>https:\/\/[^<]+\/demo\.html<\/loc>/);
-  assert.match(robotsTxt, /Allow: \/demo\.html/);
+  assert.match(sitemapXml, /<loc>https:\/\/[^<]+\/demo<\/loc>/);
+  assert.match(robotsTxt, /Allow: \/demo/);
   // Halaman auth tidak boleh terindeks / masuk sitemap: form password terindeks di domain
   // baru memicu flag phishing Google Safe Browsing (kejadian 2026-12-12).
   assert.doesNotMatch(sitemapXml, /\/(masuk|daftar)\.html<\/loc>/);

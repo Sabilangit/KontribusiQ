@@ -175,12 +175,12 @@
       body: JSON.stringify(body),
     });
     if (response.status === 401) {
-      location.href = "/masuk.html?lanjut=1";
+      location.href = "/masuk?lanjut=1";
       throw new Error("Belum login.");
     }
     const data = await response.json().catch(() => ({}));
     if (response.status === 403 && data.error === "Akun ini tidak aktif.") {
-      location.href = "/masuk.html?nonaktif=1";
+      location.href = "/masuk?nonaktif=1";
       throw new Error(data.error);
     }
     if (!response.ok) {
@@ -326,7 +326,7 @@
 
     void getRuntimeApi("Topbar").pasang({ aktif: "admin" }).then((user) => {
       if (user.role !== "admin") {
-        location.href = "/dashboard.html";
+        location.href = "/dashboard";
         return;
       }
       currentUserId = user.id;

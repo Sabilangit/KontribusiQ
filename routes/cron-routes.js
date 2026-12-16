@@ -72,7 +72,7 @@ function createRouter({
 
     const rawBaseUrl = String(env.APP_BASE_URL || "").trim().replace(/\/+$/, "");
     const appBaseUrl = isSafeHttpUrl(rawBaseUrl, 500) ? rawBaseUrl : "";
-    const notifUrl = appBaseUrl ? `${appBaseUrl}/notifikasi.html` : null;
+    const notifUrl = appBaseUrl ? `${appBaseUrl}/notifikasi` : null;
 
     const startedAt = Date.now();
     let checked = 0;

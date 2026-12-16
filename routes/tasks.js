@@ -360,7 +360,7 @@ function createRouter({
         project_id: akses.project.id,
         task_id: task.id,
         jenis: "tugas_baru",
-        href: `/proyek.html?id=${akses.project.id}&task=${task.id}#tugas`,
+        href: `/proyek/${akses.project.id}?task=${task.id}#tugas`,
         pesan: `${req.user.nama || "Ketua"} menugaskan "${task.judul}" kepadamu di proyek "${akses.project.nama}".`,
         created_at: task.created_at,
       });
@@ -839,7 +839,7 @@ function createRouter({
           project_id: akses.project.id,
           task_id: taskId,
           jenis: "tugas_baru",
-          href: `/proyek.html?id=${akses.project.id}&task=${taskId}#tugas`,
+          href: `/proyek/${akses.project.id}?task=${taskId}#tugas`,
           pesan: `${req.user.nama || "Ketua"} mengalihkan tugas "${txOutcome.judul}" kepadamu di proyek "${akses.project.nama}".`,
           created_at: txOutcome.timestamp,
         });
@@ -1177,7 +1177,7 @@ function createRouter({
             project_id: akses.project.id,
             task_id: taskId,
             jenis: "komentar",
-            href: `/proyek.html?id=${akses.project.id}&task=${taskId}#tugas`,
+            href: `/proyek/${akses.project.id}?task=${taskId}#tugas`,
             pesan: `${prefixRole}${created.komentar.author_nama} mengomentari "${created.taskJudul}" (${akses.project.nama}): "${ringkas}"`,
             created_at: created.komentar.created_at,
           });

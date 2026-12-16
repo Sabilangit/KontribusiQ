@@ -63,7 +63,7 @@ function createRouter({
         const user = doc.data();
         if (!seenUserIds.has(user.id)) {
           seenUserIds.add(user.id);
-          matchedUsers.push({ type: "Pengguna", label: user.nama, detail: user.email, href: "/admin.html" });
+          matchedUsers.push({ type: "Pengguna", label: user.nama, detail: user.email, href: "/admin" });
         }
       }
       for (const doc of scanSnap.docs.slice(0, ADMIN_USER_SCAN_LIMIT)) {
@@ -71,7 +71,7 @@ function createRouter({
         if (seenUserIds.has(user.id)) continue;
         if (`${user.nama || ""} ${user.email || ""}`.toLowerCase().includes(q)) {
           seenUserIds.add(user.id);
-          matchedUsers.push({ type: "Pengguna", label: user.nama, detail: user.email, href: "/admin.html" });
+          matchedUsers.push({ type: "Pengguna", label: user.nama, detail: user.email, href: "/admin" });
         }
       }
     }
@@ -112,7 +112,7 @@ function createRouter({
             type: "Tugas Individu",
             label: task.judul,
             detail: detailParts.join(" · ") || "Tugas pribadi",
-            href: "/tugas-individu.html",
+            href: "/tugas-individu",
           });
         }
       }

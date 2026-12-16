@@ -4,8 +4,7 @@
       "where": {
         "or": [
           { "href_matches": "/" },
-          { "href_matches": "/index.html" },
-          { "href_matches": "/demo.html" }
+          { "href_matches": "/demo" }
         ]
       },
       "eagerness": "moderate"
@@ -15,17 +14,17 @@
     {
       "where": {
         "and": [
-          { "href_matches": "/*.html" },
+          { "href_matches": "/*" },
           { "not": { "href_matches": "/api/*" } },
-          { "not": { "href_matches": "/admin.html*" } },
-          { "not": { "href_matches": "/mata-kuliah.html*" } },
-          { "not": { "href_matches": "/hak-akses.html*" } },
-          { "not": { "href_matches": "/notifikasi.html*" } },
-          { "not": { "href_matches": "/profil.html*" } },
-          { "not": { "href_matches": "/masuk.html*" } },
-          { "not": { "href_matches": "/daftar.html*" } },
-          { "not": { "href_matches": "/lupa-password.html*" } },
-          { "not": { "href_matches": "/reset-password.html*" } },
+          { "not": { "href_matches": "/admin*" } },
+          { "not": { "href_matches": "/mata-kuliah*" } },
+          { "not": { "href_matches": "/hak-akses*" } },
+          { "not": { "href_matches": "/notifikasi*" } },
+          { "not": { "href_matches": "/profil*" } },
+          { "not": { "href_matches": "/masuk*" } },
+          { "not": { "href_matches": "/daftar*" } },
+          { "not": { "href_matches": "/lupa-password*" } },
+          { "not": { "href_matches": "/reset-password*" } },
           { "not": { "href_matches": "/offline.html*" } },
           { "not": { "href_matches": "/404.html*" } }
         ]

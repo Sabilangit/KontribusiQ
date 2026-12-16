@@ -439,7 +439,7 @@
       });
       if (response.status === 401) {
         getOptionalRuntimeApi("Topbar")?.hapusCacheSesi?.();
-        location.href = "/masuk.html?lanjut=1";
+        location.href = "/masuk?lanjut=1";
         return;
       }
       const result = await response.json().catch(() => ({}));
@@ -647,11 +647,11 @@
       } catch {
         verifyOutcome = { ok: false, message: "Gagal memverifikasi email. Periksa koneksimu lalu coba lagi." };
       }
-      history.replaceState({}, "", "/profil.html");
+      history.replaceState({}, "", "/profil");
       if (verifyOutcome.ok) getOptionalRuntimeApi("Topbar")?.hapusCacheSesi?.();
       const currentUser = await fetch("/api/me").catch(() => null);
       if (currentUser?.status === 401) {
-        location.href = verifyOutcome.ok ? "/masuk.html?verified=1" : "/masuk.html?lanjut=1";
+        location.href = verifyOutcome.ok ? "/masuk?verified=1" : "/masuk?lanjut=1";
         return;
       }
     }

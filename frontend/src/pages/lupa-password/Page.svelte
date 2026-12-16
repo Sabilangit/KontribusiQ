@@ -26,7 +26,7 @@
           <BrandMark />
         </a>
         <AuthThemeButton />
-        <a class="btn btn-quiet btn-sm" href="masuk.html"><svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-left"/></svg>Kembali masuk</a>
+        <a class="btn btn-quiet btn-sm" href="masuk"><svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-left"/></svg>Kembali masuk</a>
       </div>
 
       <div class="auth-card">
@@ -35,7 +35,7 @@
 
         <AuthForm mode="forgot" />
 
-        <p class="auth-switch">Ingat passwordmu? <a href="masuk.html">Masuk kembali</a></p>
+        <p class="auth-switch">Ingat passwordmu? <a href="masuk">Masuk kembali</a></p>
       </div>
     </main>
   </div>

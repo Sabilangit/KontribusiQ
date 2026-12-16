@@ -122,7 +122,7 @@ export const routes = {
     name: "demo",
     title: "Mode Demo Interaktif — KontribusiQ",
     description: "Coba langsung simulasi Dashboard, pembagian tugas berbobot, penilaian rekan anonim, Tugas Individu, dan perhitungan skor kontribusi 40/20/40 KontribusiQ tanpa perlu mendaftar akun.",
-    canonical: "https://kontribusiq.web.id/demo.html",
+    canonical: "https://kontribusiq.web.id/demo",
     css: ["/css/design.css", "/css/demo.css"],
     setup: [() => import("../lib/app.js"), () => import("../lib/komponen.js")],
     page: () => import("../pages/demo/Page.svelte"),

@@ -324,7 +324,7 @@ test("Tugas Individu enforces strict student ownership, role boundaries, and inp
   const searchA = await (await fetch(`${baseUrl}/api/search?q=rahasia`, { headers: { "x-user-id": "1" } })).json();
   assert.equal(searchA.results.length, 1);
   assert.equal(searchA.results[0].type, "Tugas Individu");
-  assert.equal(searchA.results[0].href, "/tugas-individu.html");
+  assert.equal(searchA.results[0].href, "/tugas-individu");
 
   const searchB = await (await fetch(`${baseUrl}/api/search?q=rahasia`, { headers: { "x-user-id": "2" } })).json();
   assert.equal(searchB.results.length, 0);
@@ -412,9 +412,9 @@ test("Dashboard integrates student Tugas Individu notifications and summary with
   const indNotifs = dashA.notifikasi.filter((n) => n.sumber === "tugas_individu");
   assert.equal(indNotifs.length, 2);
   assert.equal(indNotifs[0].jenis, "terlambat");
-  assert.equal(indNotifs[0].href, "/tugas-individu.html");
+  assert.equal(indNotifs[0].href, "/tugas-individu");
   assert.equal(indNotifs[1].jenis, "segera");
-  assert.equal(indNotifs[1].href, "/tugas-individu.html");
+  assert.equal(indNotifs[1].href, "/tugas-individu");
 
   // Student B sees zero of Student A's personal tasks
   const dashB = await (await fetch(`${baseUrl}/api/dashboard`, { headers: { "x-user-id": "2" } })).json();
@@ -527,12 +527,12 @@ test("Tugas Individu static page and topbar navigation wiring stay role-scoped",
   // dan prerender dashboard.html kosong (butuh sesi login). Dicek di sumber StudentDashboard.
   const studentDashboard = readFrontend("StudentDashboard.svelte", "dashboard");
   assert.match(studentDashboard, /id:\s*"individu", label:\s*"Individu"/);
-  assert.match(studentDashboard, /href="\/tugas-individu\.html"/);
+  assert.match(studentDashboard, /href="\/tugas-individu"/);
   assert.match(notifHtml, /id="filterSumber"/);
   assert.match(notifHtml, /id="filterBaca"/);
   assert.match(notifHtml, /id="btnTandaiSemua"/);
   assert.match(topbar, /kunci:\s*"tugas-individu"/);
-  assert.match(topbar, /href:\s*"\/tugas-individu\.html"/);
+  assert.match(topbar, /href:\s*"\/tugas-individu"/);
   assert.match(panduan, /Tugas Individu/);
   assert.match(tour, /Tugas Individu/);
 });

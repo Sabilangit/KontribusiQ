@@ -859,13 +859,13 @@ import { getOptionalRuntimeApi, registerRuntimeApi } from "./runtime-api.js";
         if (modeDetail) {
           const linkBalik = document.createElement("a");
           linkBalik.className = "tour-detail-link";
-          linkBalik.href = "/panduan.html";
+          linkBalik.href = "/panduan";
           linkBalik.textContent = "← Kembali ke daftar Panduan Lengkap";
           isi.push(linkBalik);
         } else if (idx === 0 || akhir) {
           const linkDetail = document.createElement("a");
           linkDetail.className = "tour-detail-link";
-          linkDetail.href = "/panduan.html";
+          linkDetail.href = "/panduan";
           linkDetail.textContent = "Ingin penjelasan lengkap? Buka Panduan Lengkap →";
           linkDetail.addEventListener("click", () => tandaiSelesai(user));
           isi.push(linkDetail);

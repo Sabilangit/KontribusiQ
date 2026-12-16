@@ -265,7 +265,7 @@ function createRouter({
             jenis,
             project_id: task.project_id,
             task_id: task.id,
-            href: `/proyek.html?id=${task.project_id}&task=${task.id}#tugas`,
+            href: `/proyek/${task.project_id}?task=${task.id}#tugas`,
             pesan,
           });
         }
@@ -281,7 +281,7 @@ function createRouter({
               jenis: "terlambat",
               sumber: "tugas_individu",
               individual_task_id: item.id,
-              href: "/tugas-individu.html",
+              href: "/tugas-individu",
               pesan: `Tugas individu "${item.judul}"${labelMk} sudah lewat ${lewat}.`,
             });
           } else if (item.is_segera) {
@@ -297,7 +297,7 @@ function createRouter({
               jenis: "segera",
               sumber: "tugas_individu",
               individual_task_id: item.id,
-              href: "/tugas-individu.html",
+              href: "/tugas-individu",
               pesan: `Tugas individu "${item.judul}"${labelMk}: ${frase}.`,
             });
           }

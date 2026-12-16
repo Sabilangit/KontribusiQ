@@ -139,7 +139,7 @@
         password = "";
         konfirmasi = "";
         showMessage(result.message || "Password berhasil diatur ulang. Mengarahkan ke halaman masuk...", "success");
-        setTimeout(() => { location.href = "/masuk.html"; }, 1400);
+        setTimeout(() => { location.href = "/masuk"; }, 1400);
         return;
       }
 
@@ -149,7 +149,7 @@
       } catch {
         // Storage is optional in private browsing contexts.
       }
-      location.href = "/dashboard.html";
+      location.href = "/dashboard";
     } catch {
       showMessage("Tidak bisa terhubung ke server. Periksa koneksimu lalu coba lagi.");
     } finally {
@@ -167,7 +167,7 @@
     if (mode !== "reset") {
       fetch("/api/me")
         .then((response) => {
-          if (response.ok) location.href = "/dashboard.html";
+          if (response.ok) location.href = "/dashboard";
         })
         .catch(() => {});
     }
@@ -204,7 +204,7 @@
     <div class="field">
       <div class="field-label-row">
         <label class="field-label" for="password">{mode === "reset" ? "Password baru" : "Password"}</label>
-        {#if mode === "login"}<a class="auth-forgot" href="lupa-password.html">Lupa password?</a>{/if}
+        {#if mode === "login"}<a class="auth-forgot" href="lupa-password">Lupa password?</a>{/if}
       </div>
       <input bind:this={inputs.password} bind:value={password} class="input" id="password" name="password" type="password" autocomplete={mode === "login" ? "current-password" : "new-password"} required aria-invalid={fieldErrors.password ? "true" : undefined} aria-describedby={fieldErrors.password ? "passwordError" : mode === "register" || mode === "reset" ? "petunjuk-password" : undefined} onblur={() => checkField("password")} oninput={() => clearFieldError("password")}>
       {#if mode === "register" || mode === "reset"}<p class="field-hint" id="petunjuk-password">Minimal 8 karakter.</p>{/if}

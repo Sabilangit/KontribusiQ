@@ -198,7 +198,7 @@
         body: fd,
       });
       if (res.status === 401) {
-        location.href = "/masuk.html?lanjut=1";
+        location.href = "/masuk?lanjut=1";
         return;
       }
       const data = await res.json().catch(() => ({}));

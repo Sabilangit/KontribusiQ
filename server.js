@@ -98,7 +98,8 @@ app.get("/api/health", (req, res) => {
 });
 
 // Alamat bersih halaman SPA: /dashboard dilayani dari dashboard.html. Daftar ini sengaja eksplisit (bukan
-// express.static extensions) agar halaman admin yang dijaga sesi (/admin.html dst.) tidak bisa dibuka tanpa penjaga.
+// express.static extensions) agar halaman admin yang dijaga sesi tidak bisa dibuka tanpa penjaga:
+// alamat bersih admin ditulis ulang ke berkasnya SETELAH guard (lihat di bawah), bukan di sini.
 // Harus sama dengan kunci di frontend/src/app/routes.js (dicek oleh tes).
 const SPA_CLEAN_PAGES = new Set([
   "/dashboard",
@@ -118,6 +119,13 @@ app.SPA_CLEAN_PAGES = SPA_CLEAN_PAGES;
 const PUBLIC_CLEAN_PAGES = new Set(["/masuk", "/daftar", "/lupa-password", "/reset-password", "/demo"]);
 app.PUBLIC_CLEAN_PAGES = PUBLIC_CLEAN_PAGES;
 
+// Alamat bersih halaman admin: dilayani dari berkas .html-nya hanya setelah lolos guard sesi+peran.
+const ADMIN_CLEAN_PAGES = new Set(["/admin", "/mata-kuliah", "/hak-akses"]);
+app.ADMIN_CLEAN_PAGES = ADMIN_CLEAN_PAGES;
+
+// Semua halaman dikenal: bentuk lama .html dialihkan permanen ke bentuk bersihnya.
+const CLEAN_PAGE_PATHS = new Set([...SPA_CLEAN_PAGES, ...PUBLIC_CLEAN_PAGES, ...ADMIN_CLEAN_PAGES]);
+
 // Alamat proyek: daftar di /proyek, detail di /proyek/{id}. Detail dilayani dari proyek-detail.html.
 // Alamat lama (/proyek-saya, /proyek.html?id=5) dialihkan permanen ke bentuk barunya.
 const PROJECT_DETAIL_PATH = /^\/proyek\/[1-9]\d*\/?$/;
@@ -136,6 +144,12 @@ app.use((req, res, next) => {
       const rest = query.toString();
       return res.redirect(301, `/proyek/${id}${rest ? `?${rest}` : ""}`);
     }
+  }
+  if (req.path === "/index.html") {
+    return res.redirect(301, `/${search}`);
+  }
+  if (req.path.endsWith(".html") && CLEAN_PAGE_PATHS.has(req.path.slice(0, -".html".length))) {
+    return res.redirect(301, `${req.path.slice(0, -".html".length)}${search}`);
   }
   if (PROJECT_DETAIL_PATH.test(req.path)) {
     req.url = `/proyek-detail.html${search}`;
@@ -217,6 +231,12 @@ app.use("/api/courses", courseReportRoutes);
 
 // Lindungi halaman HTML admin (butuh session) lalu sajikan file HTML-nya dari frontend/dist bila lolos.
 app.use(createAdminPageGuard());
+app.use((req, res, next) => {
+  if ((req.method === "GET" || req.method === "HEAD") && ADMIN_CLEAN_PAGES.has(req.path)) {
+    req.url = req.url.replace(req.path, `${req.path}.html`);
+  }
+  next();
+});
 app.use(staticFiles);
 
 app.use((req, res) => {
