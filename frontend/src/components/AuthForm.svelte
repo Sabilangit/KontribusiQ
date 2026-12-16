@@ -1,5 +1,6 @@
 <script>
   import { onMount } from "svelte";
+  import { emitUtEvent } from "../lib/app.js";
 
   let { mode } = $props();
   let nama = $state("");
@@ -142,6 +143,12 @@
         setTimeout(() => { location.href = "/masuk"; }, 1400);
         return;
       }
+
+      emitUtEvent({
+        kind: "auth",
+        action: mode === "register" ? "register" : "login",
+        email: data.email,
+      });
 
       try {
         sessionStorage.removeItem("kontribusiq-shell-v1");

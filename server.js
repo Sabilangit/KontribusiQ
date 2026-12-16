@@ -24,6 +24,7 @@ const searchRoutes = require("./routes/search-routes");
 const individualTaskRoutes = require("./routes/individual-tasks");
 const feedbackRoutes = require("./routes/feedback");
 const cronRoutes = require("./routes/cron-routes");
+const utSandboxRoutes = require("./routes/ut-sandbox");
 const notificationRoutes = require("./routes/notifications");
 const courseReportRoutes = require("./routes/course-reports");
 const { compressionMiddleware } = require("./lib/compression-middleware");
@@ -192,6 +193,7 @@ app.use((req, res, next) => {
   next();
 });
 app.use("/api/cron", cronRoutes);
+app.use("/api/ut-sandbox", utSandboxRoutes);
 app.use(
   session({
     store: new FirestoreSessionStore(),
