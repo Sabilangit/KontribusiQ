@@ -25,3 +25,16 @@ test("semua rute kecuali 404/offline adalah SPA dengan URL bersih", () => {
     }
   }
 });
+
+// Masuk/daftar kini SPA, jadi navigasi dari landing melewati guard server
+// (createAuthPageGuard). Cerminnya di klien: AuthForm mengecek /api/me saat
+// mount dan mengalihkan sesi valid ke /dashboard. /api/me sendiri menolak
+// sesi yang dicabut dan akun nonaktif, jadi tidak ada pantulan masuk<->dashboard.
+test("halaman auth SPA tetap mengalihkan pengguna yang sudah login", () => {
+  const form = fs.readFileSync(
+    path.join(FRONTEND, "src", "components", "AuthForm.svelte"),
+    "utf8"
+  );
+  assert.match(form, /fetch\("\/api\/me"\)/);
+  assert.match(form, /if \(response\.ok\) location\.href = "\/dashboard";/);
+});
