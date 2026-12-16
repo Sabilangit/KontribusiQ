@@ -22,6 +22,16 @@ function invalidasiCacheData(url) {
   }
 }
 
+function emitUtEvent(payload) {
+  try {
+    if (window.opener && !window.opener.closed) {
+      window.opener.postMessage({ type: "KQ_UT_EVENT", ...payload }, "*");
+    }
+  } catch {
+    // Abaikan jika postMessage tidak diizinkan.
+  }
+}
+
 async function api(url, opsi = {}) {
   const method = (opsi.method || "GET").toUpperCase();
   const headers = { "X-Requested-With": "fetch" };
@@ -43,6 +53,7 @@ async function api(url, opsi = {}) {
     throw new Error(data.error);
   }
   if (!res.ok) throw new Error(data.error || "Terjadi kesalahan.");
+  emitUtEvent({ kind: "api", method, url, pathname: location.pathname });
   if (method !== "GET" && method !== "HEAD") {
     invalidasiCacheData(url);
   }
@@ -64,4 +75,4 @@ function formatTanggal(s) {
   const [y, m, d] = s.split("-");
   return `${d}/${m}/${y}`;
 }
-export { api, el, formatTanggal, invalidasiCacheData, bersihkanCacheSesi };
+export { api, el, emitUtEvent, formatTanggal, invalidasiCacheData, bersihkanCacheSesi };

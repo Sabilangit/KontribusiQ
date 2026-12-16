@@ -4,6 +4,7 @@ import { app } from "./state.svelte.js";
 import { cleanUrl, routeFor } from "./routes.js";
 import { beginScope, endScope } from "./scope.js";
 import { getOptionalRuntimeApi, getRuntimeApi } from "../lib/runtime-api.js";
+import { emitUtEvent } from "../lib/app.js";
 
 let token = 0;
 let instance = null;
@@ -113,6 +114,7 @@ export async function navigate(rawUrl, { push = true } = {}) {
   window.scrollTo(0, 0);
   beginScope();
   await runLogic(loaded.logic);
+  emitUtEvent({ kind: "route", pathname: location.pathname, search: location.search });
 }
 
 function shouldHandle(event, link) {
@@ -158,4 +160,5 @@ export async function startRouter(mounted, loaded) {
   });
   beginScope();
   await runLogic(loaded.logic);
+  emitUtEvent({ kind: "route", pathname: location.pathname, search: location.search });
 }
