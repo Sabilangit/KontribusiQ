@@ -121,12 +121,13 @@
 
   onMount(() => {
     getRuntimeApi("UI").pasangDialog(dialog);
+    // Sama seperti halaman admin: data paralel dengan validasi topbar.
+    void load();
     void getRuntimeApi("Topbar").pasang({ aktif: "mata-kuliah", konteks: ["Administrasi", "Mata Kuliah"] }).then((user) => {
       if (user.role !== "admin") {
         location.href = "/dashboard";
         return;
       }
-      void load();
       if (new URLSearchParams(location.search).get("action") === "add") openCreate();
     });
   });

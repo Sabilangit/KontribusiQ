@@ -324,19 +324,24 @@
     const requestedFilter = new URLSearchParams(location.search).get("role");
     if (FILTERS.some((item) => item.key === requestedFilter)) filter = requestedFilter;
 
+    // Data dimuat paralel dengan validasi sesi topbar, tidak menunggu
+    // /api/auth/me selesai. API admin tetap dijaga role di server, jadi
+    // non-admin tetap diarahkan ke /dashboard seperti sebelumnya.
+    void load();
     void getRuntimeApi("Topbar").pasang({ aktif: "admin" }).then((user) => {
       if (user.role !== "admin") {
         location.href = "/dashboard";
         return;
       }
       currentUserId = user.id;
-      void load();
       if (new URLSearchParams(location.search).get("action") === "add") {
         setTimeout(() => document.getElementById("dosenNama")?.focus(), 0);
       }
     }).catch((error) => {
-      loading = false;
-      loadError = `Halaman Admin gagal dimuat: ${error.message || "Terjadi kesalahan."}`;
+      if (!users.length && !loadError) {
+        loading = false;
+        loadError = `Halaman Admin gagal dimuat: ${error.message || "Terjadi kesalahan."}`;
+      }
     });
 
     return () => clearTimeout(searchTimer);
