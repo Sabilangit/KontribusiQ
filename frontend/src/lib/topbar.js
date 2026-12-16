@@ -45,13 +45,7 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
     ],
     dosen: [
       { ...DASH, teks: "Dashboard" },
-      {
-        kunci: "proyek", teks: "Daftar Proyek", href: "/daftar-proyek", ikon: "folder-kanban",
-        submenu: [
-          { teks: "Semua Proyek", href: "/daftar-proyek" },
-          { teks: "Perlu Perhatian", href: "/daftar-proyek?status=telat", query: ["status", "telat"] },
-        ],
-      },
+      { kunci: "proyek", teks: "Daftar Proyek", href: "/daftar-proyek", ikon: "folder-kanban" },
       { kunci: "mahasiswa", teks: "Daftar Mahasiswa", href: "/daftar-proyek?view=mahasiswa", ikon: "users" },
       { kunci: "laporan", teks: "Laporan Kontribusi", href: "/laporan", ikon: "file-chart" },
     ],
@@ -674,8 +668,6 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
       return ["status", "peran", "focus", "action", "filter", "view", "role"]
         .every((key) => route.searchParams.get(key) === target.searchParams.get(key));
     };
-    const labelSubmenu = (button, label) =>
-      `${button.getAttribute("aria-expanded") === "true" ? "Tutup" : "Buka"} submenu ${label}`;
     const tombolCollapse = h("button", {
       class: "icon-btn sidebar-collapse",
       type: "button",
@@ -714,14 +706,12 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
       if (item.submenu) {
         const groupId = "submenu-" + item.kunci;
         const openInit = Boolean(selected || currentChild);
-        const toggle = h("button", {
-          class: "side-toggle",
-          type: "button",
-          "aria-label": `${openInit ? "Tutup" : "Buka"} submenu ${item.teks}`,
-          "aria-expanded": String(openInit),
-          "aria-controls": groupId,
-          title: `${openInit ? "Tutup" : "Buka"} submenu ${item.teks}`,
-        }, UI.ikon("chevron-down"));
+        // Chevron menyatu di baris menu yang sama, bukan tombol terpisah:
+        // klik baris menavigasi ke halaman induk (submenu terbuka setibanya);
+        // klik lagi saat sudah di halaman itu membuka/menutup submenu.
+        link.setAttribute("aria-expanded", String(openInit));
+        link.setAttribute("aria-controls", groupId);
+        link.append(h("span", { class: "side-chevron", "aria-hidden": "true" }, UI.ikon("chevron-down")));
         const inner = h("div", { class: "side-subnav-in" });
         const children = h("div", {
           class: "side-subnav",
@@ -744,17 +734,17 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
             }, child.teks));
           }
         }
-        toggle.addEventListener("click", () => {
+        link.addEventListener("click", (event) => {
           const wasCollapsed = document.body.classList.contains("sidebar-collapsed");
+          if (!selected) return; // navigasi biasa; submenu terbuka di halaman tujuan
+          event.preventDefault();
           if (wasCollapsed) aturCollapse(false);
-          const buka = wasCollapsed ? true : toggle.getAttribute("aria-expanded") !== "true";
-          toggle.setAttribute("aria-expanded", String(buka));
-          toggle.setAttribute("aria-label", labelSubmenu(toggle, item.teks));
-          toggle.title = labelSubmenu(toggle, item.teks);
+          const buka = wasCollapsed ? true : link.getAttribute("aria-expanded") !== "true";
+          link.setAttribute("aria-expanded", String(buka));
           children.setAttribute("data-open", String(buka));
           children.inert = !buka;
         });
-        entry.append(toggle, children);
+        entry.append(children);
       }
       return entry;
     });

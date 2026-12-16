@@ -60,9 +60,8 @@ body.sidebar-collapsed .sidebar-collapse .icon { transform: rotate(180deg); }
 }
 .side-nav { display: grid; gap: 2px; }
 .side-entry {
-  display: grid; grid-template-columns: minmax(0, 1fr) 2.75rem;
+  display: grid; grid-template-columns: minmax(0, 1fr);
   align-items: center; position: relative;
-  transition: grid-template-columns 320ms var(--ease-fluid);
 }
 .side-link {
   display: flex; align-items: center; gap: var(--s-3);
@@ -77,7 +76,6 @@ body.sidebar-collapsed .sidebar-collapse .icon { transform: rotate(180deg); }
   max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   transition: opacity 200ms var(--ease-fluid), transform 260ms var(--ease-fluid), max-width 320ms var(--ease-fluid);
 }
-.side-entry > .side-link:only-child { grid-column: 1 / -1; }
 @media (hover: hover) {
   .side-link:hover { background: var(--surface-sunken); color: var(--text); }
 }
@@ -90,15 +88,12 @@ body.sidebar-collapsed .sidebar-collapse .icon { transform: rotate(180deg); }
   transition: opacity 200ms var(--ease-fluid);
 }
 body.sidebar-collapsed .side-link[aria-current="page"]::before { opacity: 0; }
-.side-toggle {
-  display: grid; place-items: center; width: 2.75rem; height: 2.75rem; overflow: hidden;
-  background: transparent; border: 0; border-radius: var(--r-control); color: var(--text-2); cursor: pointer;
-  transition: opacity 200ms var(--ease-fluid), width 320ms var(--ease-fluid),
-              background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+.side-chevron {
+  display: grid; place-items: center; margin-left: auto; flex-shrink: 0;
+  transition: opacity 200ms var(--ease-fluid);
 }
-.side-toggle:hover { background: var(--surface-sunken); color: var(--text); }
-.side-toggle .icon { width: 1rem; height: 1rem; transition: transform 280ms var(--ease-fluid); }
-.side-toggle[aria-expanded="true"] .icon { transform: rotate(180deg); }
+.side-chevron .icon { width: 1rem; height: 1rem; transition: transform 280ms var(--ease-fluid); }
+.side-link[aria-expanded="true"] .side-chevron .icon { transform: rotate(180deg); }
 .side-subnav {
   grid-column: 1 / -1; display: grid; grid-template-rows: 0fr; opacity: 0; overflow: hidden;
   transition: grid-template-rows 280ms var(--ease-fluid), opacity 220ms var(--ease-fluid);
@@ -222,12 +217,11 @@ body.sidebar-collapsed .brand-text { display: none; }
 body.sidebar-collapsed .sidebar-label {
   opacity: 0; transform: translateX(-6px); max-height: 0; margin-bottom: 0; pointer-events: none;
 }
-body.sidebar-collapsed .side-entry { grid-template-columns: minmax(0, 1fr) 0px; }
 body.sidebar-collapsed .side-link { gap: 0; padding-inline: 1.1875rem; }
 body.sidebar-collapsed .side-link-text {
   opacity: 0; transform: translateX(-6px); max-width: 0; pointer-events: none;
 }
-body.sidebar-collapsed .side-toggle { opacity: 0; width: 0; pointer-events: none; }
+body.sidebar-collapsed .side-chevron { opacity: 0; }
 body.sidebar-collapsed .side-subnav { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }
 body.sidebar-collapsed .sidebar-top-actions { flex-direction: column; }
 body.sidebar-collapsed .side-user { gap: 0; padding-inline: 0.6875rem; }
@@ -353,13 +347,12 @@ body.sidebar-collapsed .side-user > div {
   body.sidebar-collapsed .sidebar-label {
     opacity: 1; transform: none; max-height: 1.5rem; margin-bottom: var(--s-2); pointer-events: auto;
   }
-  body.sidebar-collapsed .side-entry { grid-template-columns: minmax(0, 1fr) 2.75rem; }
   body.sidebar-collapsed .side-link { gap: var(--s-3); padding-inline: var(--s-3); }
   body.sidebar-collapsed .side-link[aria-current="page"]::before { opacity: 1; }
   body.sidebar-collapsed .side-link-text {
     opacity: 1; transform: none; max-width: 12rem; pointer-events: auto;
   }
-  body.sidebar-collapsed .side-toggle { opacity: 1; width: 2.75rem; pointer-events: auto; }
+  body.sidebar-collapsed .side-chevron { opacity: 1; }
   body.sidebar-collapsed .side-subnav { pointer-events: auto; }
   body.sidebar-collapsed .side-subnav[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
   body.sidebar-collapsed .side-user { gap: var(--s-3); padding-inline: var(--s-3); }
