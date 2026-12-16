@@ -1,7 +1,7 @@
 <script>
   import { getOptionalRuntimeApi, getRuntimeApi } from "../../lib/runtime-api.js";
   import { onMount, tick } from "svelte";
-  import { api } from "../../lib/app.js";
+  import { api, emitUtEvent } from "../../lib/app.js";
   import {
     buildProjectDetailHref,
     filterAndSortProjects,
@@ -342,7 +342,10 @@
   {#if !rosterView}
     <div class="pills" role="group" aria-label="Filter berdasarkan status">
       {#each visibleFilters as item (item.key)}
-        <button class="pill" type="button" aria-pressed={filter === item.key} onclick={() => filter = item.key}>
+        <button class="pill" type="button" aria-pressed={filter === item.key} onclick={() => {
+          filter = item.key;
+          if (item.key === "telat") emitUtEvent({ kind: "ui", action: "filter_overdue" });
+        }}>
           {item.label} ({visibleCount(item.key)})
         </button>
       {/each}

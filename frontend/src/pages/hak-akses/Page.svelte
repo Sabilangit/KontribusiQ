@@ -1,11 +1,13 @@
 <script>
   import { getRuntimeApi } from "../../lib/runtime-api.js";
   import { onMount } from "svelte";
+  import { emitUtEvent } from "../../lib/app.js";
   import AppShell from "../../components/AppShell.svelte";
 
   onMount(() => {
     void getRuntimeApi("Topbar").pasang({ aktif: "hak-akses", konteks: ["Administrasi", "Hak Akses"] }).then((user) => {
       if (user.role !== "admin") location.href = "/dashboard";
+      else emitUtEvent({ kind: "ui", action: "permissions_viewed" });
     });
   });
 </script>

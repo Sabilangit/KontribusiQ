@@ -1,4 +1,6 @@
 // Keadaan tab Tugas. Dipakai komponen Svelte di folder ini dan dialog tugas (DialogTugas, DialogAiTugas).
+import { emitUtEvent } from "../../../lib/app.js";
+
 const KUNCI_VIEW = "kontribusiq-tugas-view";
 const VIEW_VALID = ["tabel", "kanban", "roadmap"];
 
@@ -45,6 +47,9 @@ export function aturTampilan(v) {
   if (!VIEW_VALID.includes(v) || tugasUi.view === v) return;
   tugasUi.view = v;
   simpanView(v);
+  if (v === "kanban") {
+    emitUtEvent({ kind: "ui", action: "kanban_view" });
+  }
 }
 
 // Tombol "Detail & Progres" di kanban dan roadmap: pindah ke tabel lalu menggulir ke baris tugas.

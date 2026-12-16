@@ -11,8 +11,48 @@
   let message = $state("");
   let messageType = $state("error");
   let submitting = $state(false);
+  let utRole = $state("");
   let inputs = {};
   let query;
+
+  const UT_SANDBOX_ACCOUNTS = {
+    ketua: { label: "Ketua", email: "ut.ketua@ut.kq.id" },
+    anggota: { label: "Anggota", email: "ut.anggota@ut.kq.id", altEmail: "ut.kandidat@ut.kq.id" },
+    dosen: { label: "Dosen", email: "ut.dosen@ut.kq.id" },
+    admin: { label: "Admin", email: "ut.admin@ut.kq.id" },
+  };
+
+  async function quickUtLogin(targetEmail) {
+    email = targetEmail;
+    password = "UtLab2026!";
+    message = "";
+    fieldErrors = {};
+    submitting = true;
+    try {
+      const response = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Requested-With": "fetch" },
+        body: JSON.stringify({ email: targetEmail, password: "UtLab2026!" }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        showMessage(result.error || "Gagal masuk dengan akun sandbox UT.");
+        return;
+      }
+      emitUtEvent({ kind: "auth", action: "login", email: targetEmail });
+      try {
+        sessionStorage.removeItem("kontribusiq-shell-v1");
+        sessionStorage.removeItem("kontribusiq-dash-v1");
+      } catch {
+        // ignore
+      }
+      location.href = "/dashboard";
+    } catch {
+      showMessage("Tidak bisa terhubung ke server. Periksa koneksimu lalu coba lagi.");
+    } finally {
+      submitting = false;
+    }
+  }
 
   function values() {
     return { nama, email, password, konfirmasi };
@@ -167,6 +207,12 @@
   onMount(() => {
     query = new URLSearchParams(window.location.search);
     if (mode === "login") {
+      const reqRole = (query.get("ut_role") || "").toLowerCase();
+      if (UT_SANDBOX_ACCOUNTS[reqRole]) {
+        utRole = reqRole;
+        email = UT_SANDBOX_ACCOUNTS[reqRole].email;
+        password = "UtLab2026!";
+      }
       if (query.has("nonaktif")) showMessage("Akun ini tidak aktif. Hubungi admin.");
       else if (query.has("verified")) showMessage("Email berhasil diverifikasi. Silakan masuk ke akunmu.", "success");
       else if (query.has("lanjut")) showMessage("Silakan masuk untuk melanjutkan.", "info");
@@ -182,6 +228,31 @@
 </script>
 
 <div id="pesan" aria-live="polite">
+  {#if mode === "login" && utRole && UT_SANDBOX_ACCOUNTS[utRole]}
+    <div class="alert alert-info" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
+      <p><strong>Mode Usability Testing ({UT_SANDBOX_ACCOUNTS[utRole].label}):</strong> Akun sandbox siap digunakan.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button
+          type="button"
+          class="btn btn-primary btn-sm"
+          disabled={submitting}
+          onclick={() => quickUtLogin(UT_SANDBOX_ACCOUNTS[utRole].email)}
+        >
+          Masuk Cepat ({UT_SANDBOX_ACCOUNTS[utRole].email})
+        </button>
+        {#if UT_SANDBOX_ACCOUNTS[utRole].altEmail}
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            disabled={submitting}
+            onclick={() => quickUtLogin(UT_SANDBOX_ACCOUNTS[utRole].altEmail)}
+          >
+            Masuk Kandidat ({UT_SANDBOX_ACCOUNTS[utRole].altEmail})
+          </button>
+        {/if}
+      </div>
+    </div>
+  {/if}
   {#if message}
     <div class={"alert alert-" + messageType} role="alert">
       <svg class="icon" aria-hidden="true">

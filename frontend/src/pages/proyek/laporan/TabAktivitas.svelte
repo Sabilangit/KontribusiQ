@@ -1,6 +1,6 @@
 <script>
   import { untrack } from "svelte";
-  import { api } from "../../../lib/app.js";
+  import { api, emitUtEvent } from "../../../lib/app.js";
   import { proyekShell } from "../shell.svelte.js";
   import Galat from "./Galat.svelte";
   import Kosong from "./Kosong.svelte";
@@ -38,6 +38,7 @@
       semua = lap.aktivitas;
       tampil = JUMLAH_AKTIVITAS;
       status = "siap";
+      emitUtEvent({ kind: "ui", action: "view_activity" });
     } catch (e) {
       if (nomor !== nomorMuat) return;
       galat = e.message;
