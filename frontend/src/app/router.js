@@ -135,8 +135,10 @@ export async function prepareCss(list) {
   );
   return {
     commit() {
-      for (const link of drop) link.remove();
+      // Aktifkan CSS baru sebelum melepas yang lama: tidak ada celah tanpa CSS
+      // halaman yang bisa terlukis sebagai kedipan latar putih.
       for (const link of added) link.media = "all";
+      for (const link of drop) link.remove();
     },
     abort() {
       for (const link of added) link.remove();
@@ -188,8 +190,10 @@ export async function navigate(rawUrl, { push = true, label = "" } = {}) {
 
   endScope();
   if (push) history.pushState(null, "", url.href);
-  swapTo(route, loaded);
+  // CSS tujuan aktif dulu, baru DOM diganti: halaman baru tidak pernah
+  // dirender di bawah set CSS halaman lama.
   css.commit();
+  swapTo(route, loaded);
   hideWipe(mine);
   // ui.js membungkus input password saat dimuat; untuk halaman yang baru dirender, lakukan lagi.
   getRuntimeApi("UI").pasangTogglePassword(document);
