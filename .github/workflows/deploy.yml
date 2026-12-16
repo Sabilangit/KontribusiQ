@@ -46,11 +46,9 @@ jobs:
         run: npm ci --ignore-scripts
 
       - name: Test (gate)
-        # pretest menjalankan `npm run build`, jadi frontend/dist ikut terbangun.
+        # pretest menjalankan `npm run build`, jadi frontend/dist yang dideploy
+        # adalah hasil build yang sama; build ulang terpisah tidak perlu.
         run: npm test
-
-      - name: Build frontend
-        run: npm run build
 
       - name: Set up SSH
         run: |
