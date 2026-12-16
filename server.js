@@ -75,7 +75,14 @@ const staticFiles = express.static(PUBLIC_DIR, {
     } else if (path.basename(filePath).toLowerCase() === "sw.js") {
       res.setHeader("Cache-Control", "no-cache");
     } else if (CODE_ASSET_EXTS.has(ext)) {
-      res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
+      // Chunk Vite di /assets/ ber-hash pada namanya (berubah tiap build), jadi
+      // aman di-cache selamanya; CSS/JS statis tanpa hash tetap revalidate.
+      const rel = path.relative(PUBLIC_DIR, filePath).split(path.sep).join("/");
+      const hashedAsset = rel.startsWith("assets/") && /-[A-Za-z0-9_-]{8}\.[^.]+$/.test(rel);
+      res.setHeader(
+        "Cache-Control",
+        hashedAsset ? "public, max-age=31536000, immutable" : "public, max-age=0, must-revalidate"
+      );
     } else if (CACHEABLE_MEDIA_EXTS.has(ext)) {
       res.setHeader("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
     }
