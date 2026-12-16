@@ -7,6 +7,7 @@ const cloudinaryStorage = require("../lib/cloudinary-storage");
 const defaultMailer = require("../lib/mailer");
 const store = require("../lib/store");
 const { createRequireLogin, clearSession, getCachedUser, invalidateUserCache } = require("../lib/auth-middleware");
+const { getUtLogoutScope, resetUtSandboxScope: defaultResetUtSandboxScope } = require("../lib/ut-sandbox");
 const { getAccessibleProjects } = require("../lib/access");
 const {
   getSessionCookieOptions,
@@ -107,11 +108,28 @@ function createRouter({
   mailer = defaultMailer,
   requireLogin = createRequireLogin({ get }),
   limiters = createAppLimiters(),
+  resetUtSandboxScope,
 } = {}) {
   const useUserCache = get === store.get;
+  const effectiveResetUtSandboxScope =
+    resetUtSandboxScope !== undefined ? resetUtSandboxScope : useUserCache ? defaultResetUtSandboxScope : null;
   const useAvatarCache = storage === cloudinaryStorage;
   const accessDeps = { get, getMany, list, listIn, validId, getMember };
   const router = express.Router();
+
+  async function maybeResetUtSandboxForUser(userId) {
+    if (!userId || typeof effectiveResetUtSandboxScope !== "function") {
+      return { reset: false, scope: null };
+    }
+    const user = await get("users", userId);
+    const scope = user ? getUtLogoutScope(user) : null;
+    if (!scope) {
+      return { reset: false, scope: null };
+    }
+    await effectiveResetUtSandboxScope(scope);
+    invalidateUserCache(userId);
+    return { reset: true, scope };
+  }
 
   function masuk(req, res, user, status) {
     invalidateUserCache(user.id);
@@ -214,34 +232,57 @@ function createRouter({
 
   router.post("/logout", (req, res) => {
     const cookieOpts = getSessionCookieOptions();
+    const logoutUserId = req.session && req.session.userId ? req.session.userId : null;
     const hasSessionCookie = typeof req.get === "function" && String(req.get("cookie") || "").includes("connect.sid=");
     if (!req.session || (!req.session.userId && !hasSessionCookie)) {
       res.clearCookie("connect.sid", cookieOpts);
       return res.json({ ok: true });
     }
-    req.session.destroy((err) => {
+    req.session.destroy(async (err) => {
       if (err) {
         console.error("Gagal menghapus sesi:", err);
         return res.status(500).json({ error: "Gagal mengakhiri sesi." });
       }
       res.clearCookie("connect.sid", cookieOpts);
-      res.json({ ok: true });
+      let utResult = { reset: false, scope: null };
+      if (logoutUserId) {
+        try {
+          utResult = await maybeResetUtSandboxForUser(logoutUserId);
+        } catch (resetErr) {
+          console.error("[ut-sandbox] Gagal auto-reset saat logout:", resetErr);
+        }
+      }
+      res.json({
+        ok: true,
+        ...(utResult.reset ? { ut_reset: true, ut_scope: utResult.scope } : {}),
+      });
     });
   });
 
   router.post("/logout-all", requireLogin, limiters.passwordUser, async (req, res) => {
+    const logoutUserId = req.user.id;
     try {
       await transaction(async (tx) => {
-        const userRef = ref("users", req.user.id);
+        const userRef = ref("users", logoutUserId);
         const snap = await tx.get(userRef);
         if (!snap.exists) return;
         const cur = snap.data();
         const nextVer = (cur.session_version || 1) + 1;
         tx.update(userRef, { session_version: nextVer });
       });
-      if (useUserCache) invalidateUserCache(req.user.id);
+      if (useUserCache) invalidateUserCache(logoutUserId);
       await clearSession(req, res);
-      res.json({ ok: true, message: "Semua sesi di seluruh perangkat telah dikeluarkan." });
+      let utResult = { reset: false, scope: null };
+      try {
+        utResult = await maybeResetUtSandboxForUser(logoutUserId);
+      } catch (resetErr) {
+        console.error("[ut-sandbox] Gagal auto-reset saat logout-all:", resetErr);
+      }
+      res.json({
+        ok: true,
+        message: "Semua sesi di seluruh perangkat telah dikeluarkan.",
+        ...(utResult.reset ? { ut_reset: true, ut_scope: utResult.scope } : {}),
+      });
     } catch (error) {
       console.error("Gagal mengeluarkan semua sesi:", error);
       res.status(500).json({ error: "Gagal mengeluarkan semua sesi." });

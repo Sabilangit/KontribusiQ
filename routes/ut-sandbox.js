@@ -1,6 +1,6 @@
 const crypto = require("crypto");
 const express = require("express");
-const { resetUtSandbox } = require("../lib/ut-sandbox");
+const { UT_SCOPES, resetUtSandbox } = require("../lib/ut-sandbox");
 
 const RATE_WINDOW_MS = 60 * 1000;
 const RATE_MAX_REQUESTS = 10;
@@ -78,8 +78,14 @@ function createUtSandboxRouter() {
       return res.status(401).json({ error: "Reset key tidak valid." });
     }
 
+    const rawScope = (req.body && req.body.scope) || (req.query && req.query.scope) || "all";
+    const scope = typeof rawScope === "string" ? rawScope.trim().toLowerCase() : "";
+    if (scope !== "all" && !UT_SCOPES.includes(scope)) {
+      return res.status(400).json({ error: `Scope tidak valid. Gunakan: all, ${UT_SCOPES.join(", ")}.` });
+    }
+
     try {
-      const result = await resetUtSandbox();
+      const result = await resetUtSandbox({ scope });
       return res.json(result);
     } catch (error) {
       console.error("[ut-sandbox] Gagal reset sandbox UT:", error);

@@ -2,6 +2,7 @@ const express = require("express");
 const store = require("../lib/store");
 const { createRequireLogin } = require("../lib/auth-middleware");
 const { getAccessibleProjects } = require("../lib/access");
+const { isUtAdminUser, isAdminSandboxUserDoc } = require("../lib/ut-sandbox");
 const { readString } = require("../lib/security");
 const { createAppLimiters } = require("../lib/rate-limit");
 
@@ -55,12 +56,14 @@ function createRouter({
 
     if (isAdmin && adminQueries) {
       const [emailSnap, scanSnap] = adminQueries;
+      const sandboxAdmin = isUtAdminUser(req.user);
       const seenUserIds = new Set();
       emailLimitReached = emailSnap.docs.length > MAX_RESULTS;
       nameScanTruncated = scanSnap.docs.length > ADMIN_USER_SCAN_LIMIT;
 
       for (const doc of emailSnap.docs.slice(0, MAX_RESULTS)) {
         const user = doc.data();
+        if (sandboxAdmin && !isAdminSandboxUserDoc(user)) continue;
         if (!seenUserIds.has(user.id)) {
           seenUserIds.add(user.id);
           matchedUsers.push({ type: "Pengguna", label: user.nama, detail: user.email, href: "/admin" });
@@ -68,6 +71,7 @@ function createRouter({
       }
       for (const doc of scanSnap.docs.slice(0, ADMIN_USER_SCAN_LIMIT)) {
         const user = doc.data();
+        if (sandboxAdmin && !isAdminSandboxUserDoc(user)) continue;
         if (seenUserIds.has(user.id)) continue;
         if (`${user.nama || ""} ${user.email || ""}`.toLowerCase().includes(q)) {
           seenUserIds.add(user.id);

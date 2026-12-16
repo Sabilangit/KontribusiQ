@@ -16,10 +16,10 @@
   let query;
 
   const UT_SANDBOX_ACCOUNTS = {
-    ketua: { label: "Ketua", email: "ut.ketua@ut.kq.id" },
-    anggota: { label: "Anggota", email: "ut.anggota@ut.kq.id", altEmail: "ut.kandidat@ut.kq.id" },
-    dosen: { label: "Dosen", email: "ut.dosen@ut.kq.id" },
-    admin: { label: "Admin", email: "ut.admin@ut.kq.id" },
+    anggota: { label: "Mahasiswa Anggota", email: "ut.anggota@ut.kq.id" },
+    ketua: { label: "Mahasiswa Ketua", email: "ut.ketua@ut.kq.id" },
+    dosen: { label: "Dosen Pengampu", email: "ut.dosen@ut.kq.id" },
+    admin: { label: "Admin Sistem", email: "ut.admin@ut.kq.id" },
   };
 
   async function quickUtLogin(targetEmail) {
@@ -215,6 +215,7 @@
       }
       if (query.has("nonaktif")) showMessage("Akun ini tidak aktif. Hubungi admin.");
       else if (query.has("verified")) showMessage("Email berhasil diverifikasi. Silakan masuk ke akunmu.", "success");
+      else if (query.has("ut_reset")) showMessage("Sesi berakhir dan progres akun uji telah direset otomatis. Siap dipakai responden berikutnya.", "success");
       else if (query.has("lanjut")) showMessage("Silakan masuk untuk melanjutkan.", "info");
     }
     if (mode !== "reset") {
