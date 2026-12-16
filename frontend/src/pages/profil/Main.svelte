@@ -16,9 +16,9 @@
     { key: "amber", label: "Amber" },
   ];
   const roleLabels = {
-    admin: "Administrator",
-    dosen: "Dosen Pengampu",
-    ketua: "Mahasiswa · Ketua Proyek",
+    admin: "Admin",
+    dosen: "Dosen",
+    ketua: "Mahasiswa",
     mahasiswa: "Mahasiswa",
   };
 

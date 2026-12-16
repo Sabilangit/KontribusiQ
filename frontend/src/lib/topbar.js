@@ -9,13 +9,13 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
   const LABEL_PERAN = { mahasiswa: "Mahasiswa", dosen: "Dosen", ketua: "Ketua", admin: "Admin" };
   const LABEL_RUANG = {
     mahasiswa: "Ruang mahasiswa",
-    ketua: "Ruang Ketua / Mahasiswa · Ketua proyek",
+    ketua: "Ruang mahasiswa",
     dosen: "Dosen pengampu",
     admin: "Administrasi sistem",
   };
   const KONTEKS_AWAL = {
     mahasiswa: ["Semua proyek", "Mahasiswa"],
-    ketua: ["Proyek yang dikelola", "Ketua proyek"],
+    ketua: ["Proyek yang dikelola", "Mahasiswa"],
     dosen: ["Semua proyek", "Akses pemantauan"],
     admin: ["Administrasi sistem", "Data pengguna"],
   };
@@ -1335,7 +1335,7 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
     const avTone = typeof UI.avatarTone === "function" ? UI.avatarTone(user.nama) : "";
     const topAvatar = h("span", { class: ("avatar " + avTone).trim(), "aria-hidden": "true" });
     isiAvatar(topAvatar, user.nama, user.avatar_url);
-    const labelPeran = peranNavigasi === "ketua" ? "Mahasiswa · Ketua Proyek" : LABEL_PERAN[user.role] || user.role;
+    const labelPeran = LABEL_PERAN[user.role] || user.role;
     const tombolAkun = h("button", {
       class: "side-user", type: "button", title: user.nama,
       "aria-haspopup": "menu", "aria-expanded": "false", "aria-controls": "menuPengguna",
