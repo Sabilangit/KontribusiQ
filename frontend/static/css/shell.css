@@ -196,7 +196,15 @@
 .dialog[open] { animation: dlg-masuk var(--t-base) var(--ease-expo); }
 @keyframes dlg-masuk { from { opacity: 0; transform: translateY(8px) scale(0.985); } }
 @keyframes dlg-sheet-up { from { opacity: 0.6; transform: translateY(28px); } }
-.dialog::backdrop { background: rgb(12 21 38 / 0.52); }
+@keyframes dlg-sheet-down { to { opacity: 0.6; transform: translateY(28px); } }
+.dialog::backdrop { background: rgb(12 21 38 / 0.52); animation: dlg-backdrop-masuk var(--t-base) var(--ease-expo); }
+@keyframes dlg-backdrop-masuk { from { opacity: 0; } }
+/* Animasi keluar: kelas dipasang sebelum dialog.close() dipanggil,
+   jadi modal memudar turun, bukan hilang mendadak. */
+.dialog.is-closing { animation: dlg-keluar var(--t-base) var(--ease-expo) forwards; }
+.dialog.is-closing::backdrop { animation: dlg-backdrop-keluar var(--t-base) var(--ease-expo) forwards; }
+@keyframes dlg-keluar { to { opacity: 0; transform: translateY(8px) scale(0.985); } }
+@keyframes dlg-backdrop-keluar { to { opacity: 0; } }
 .dialog-head {
   position: sticky; top: 0; z-index: 2;
   display: flex; align-items: center; justify-content: space-between; gap: var(--s-3);
@@ -224,6 +232,9 @@
   .dialog:not(.lightbox-dialog)[open] {
     animation: dlg-sheet-up 220ms var(--ease-expo);
   }
+  .dialog:not(.lightbox-dialog).is-closing {
+    animation: dlg-sheet-down var(--t-base) var(--ease-expo) forwards;
+  }
   .dialog:not(.lightbox-dialog) .dialog-head {
     padding-top: var(--s-5);
   }
@@ -245,7 +256,11 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .dialog[open],
-  .dialog:not(.lightbox-dialog)[open] { animation: none; }
+  .dialog:not(.lightbox-dialog)[open],
+  .dialog.is-closing,
+  .dialog:not(.lightbox-dialog).is-closing,
+  .dialog::backdrop,
+  .dialog.is-closing::backdrop { animation: none; }
 }
 .icon-btn {
   display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin: -0.5rem -0.75rem -0.5rem 0;

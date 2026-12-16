@@ -1,4 +1,5 @@
-// Semua halaman dirender dari satu entry HTML; hanya rute app-shell yang berpindah tanpa reload.
+// Semua halaman dirender dari satu entry HTML dan berpindah tanpa reload (SPA),
+// kecuali 404/offline yang memang halaman tujuan akhir dari server/service worker.
 export const routes = {
   "/dashboard.html": {
     name: "dashboard",
@@ -113,6 +114,8 @@ export const routes = {
   "/index.html": {
     name: "index",
     title: "KontribusiQ — Ruang Kerja Akademik: Proyek Kelompok & Tugas Individu",
+    spa: true,
+    clean: true,
     description: "KontribusiQ menyatukan proyek kelompok berbobot, rekomendasi skor 40/20/40, dan tugas individu mahasiswa (Kanban, sub-tugas, kalender .ics) dalam satu ruang kerja akademik.",
     canonical: "https://kontribusiq.web.id/",
     css: ["/css/editorial.css"],
@@ -121,6 +124,8 @@ export const routes = {
   "/demo.html": {
     name: "demo",
     title: "Mode Demo Interaktif — KontribusiQ",
+    spa: true,
+    clean: true,
     description: "Coba langsung simulasi Dashboard, pembagian tugas berbobot, penilaian rekan anonim, Tugas Individu, dan perhitungan skor kontribusi 40/20/40 KontribusiQ tanpa perlu mendaftar akun.",
     canonical: "https://kontribusiq.web.id/demo",
     css: ["/css/design.css", "/css/demo.css"],
@@ -130,6 +135,7 @@ export const routes = {
   "/masuk.html": {
     name: "masuk",
     title: "Masuk — KontribusiQ",
+    spa: true,
     clean: true,
     css: ["/css/design.css", "/css/auth-page.css"],
     page: () => import("../pages/masuk/Page.svelte"),
@@ -137,6 +143,7 @@ export const routes = {
   "/daftar.html": {
     name: "daftar",
     title: "Daftar — KontribusiQ",
+    spa: true,
     clean: true,
     css: ["/css/design.css", "/css/auth-page.css"],
     page: () => import("../pages/daftar/Page.svelte"),
@@ -144,6 +151,7 @@ export const routes = {
   "/lupa-password.html": {
     name: "lupa-password",
     title: "Lupa Password — KontribusiQ",
+    spa: true,
     clean: true,
     css: ["/css/design.css", "/css/auth-page.css"],
     page: () => import("../pages/lupa-password/Page.svelte"),
@@ -151,6 +159,7 @@ export const routes = {
   "/reset-password.html": {
     name: "reset-password",
     title: "Atur Ulang Password — KontribusiQ",
+    spa: true,
     clean: true,
     css: ["/css/design.css", "/css/auth-page.css"],
     page: () => import("../pages/reset-password/Page.svelte"),
@@ -158,6 +167,8 @@ export const routes = {
   "/admin.html": {
     name: "admin",
     title: "Kelola Pengguna — KontribusiQ",
+    spa: true,
+    clean: true,
     bodyClass: "app-shell",
     css: ["/css/design.css", "/css/shell.css", "/css/layout.css", "/css/dash.css", "/css/daftar.css", "/css/admin.css"],
     setup: [() => import("../lib/app.js"), () => import("../lib/topbar.js"), () => import("../lib/komponen.js")],
@@ -166,6 +177,8 @@ export const routes = {
   "/mata-kuliah.html": {
     name: "mata-kuliah",
     title: "Mata Kuliah — KontribusiQ",
+    spa: true,
+    clean: true,
     bodyClass: "app-shell",
     css: ["/css/design.css", "/css/shell.css", "/css/layout.css", "/css/dash.css", "/css/daftar.css"],
     setup: [() => import("../lib/app.js"), () => import("../lib/topbar.js"), () => import("../lib/komponen.js")],
@@ -174,6 +187,8 @@ export const routes = {
   "/hak-akses.html": {
     name: "hak-akses",
     title: "Hak Akses — KontribusiQ",
+    spa: true,
+    clean: true,
     bodyClass: "app-shell",
     css: ["/css/design.css", "/css/shell.css", "/css/layout.css", "/css/dash.css", "/css/daftar.css"],
     setup: [() => import("../lib/app.js"), () => import("../lib/topbar.js")],

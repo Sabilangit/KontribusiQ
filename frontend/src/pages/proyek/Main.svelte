@@ -7,7 +7,10 @@
 
     <div id="statusMuat" role="status">
       {#if proyekShell.status === "memuat"}
-        <p class="panel-sub">Memuat detail proyek...</p>
+        <div class="skeleton-list" aria-hidden="true">
+          {#each [1, 2, 3, 4, 5, 6] as item (item)}<span class="skeleton"></span>{/each}
+        </div>
+        <span class="sr-only">Memuat detail proyek…</span>
       {:else if proyekShell.status === "galat" || proyekShell.status === "tanpa-id"}
         <div class="alert alert-error">
           <svg class="icon" aria-hidden="true"><use href="/icons.svg#alert-circle"/></svg>
