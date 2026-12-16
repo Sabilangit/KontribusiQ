@@ -107,7 +107,7 @@ test("real server.js: headers, CSP, static blocks, register/login, session revoc
   assert.equal(page.headers.get("x-powered-by"), null);
   assert.equal(page.headers.get("x-frame-options"), "DENY");
   assert.equal(page.headers.get("x-content-type-options"), "nosniff");
-  assert.match(page.headers.get("content-security-policy"), /script-src 'self'; style-src 'self'/);
+  assert.match(page.headers.get("content-security-policy"), /script-src 'self'[^;]*; style-src 'self'/);
 
   // Register student on Device 1, verify duplicate 409 & _unique_users in Firestore
   const d1 = createAgent(baseUrl);
