@@ -1,5 +1,6 @@
 /* Fungsi UI bersama KontribusiQ */
 import { registerRuntimeApi } from "./runtime-api.js";
+import { bukaDialog, tutupDialog, pasangDialogAnimasi } from "./dialog-animasi.js";
 
 (() => {
   const NS = "http://www.w3.org/2000/svg";
@@ -299,12 +300,10 @@ import { registerRuntimeApi } from "./runtime-api.js";
     if (fokus && pertama) pertama.focus();
   }
 
-  // Dialog bawaan browser (<dialog>): fokus terkunci dan Esc menutup secara otomatis.
-  // Tambahan: klik di area gelap menutup dialog.
+  // Dialog bawaan browser (<dialog>): fokus terkunci; Escape dan klik area
+  // gelap menutup dengan animasi keluar (dialog-animasi.js).
   function pasangDialog(dialog) {
-    dialog.addEventListener("click", (e) => {
-      if (e.target === dialog) dialog.close();
-    });
+    pasangDialogAnimasi(dialog);
   }
 
   // Dialog konfirmasi aksesibel (pengganti window.confirm).
@@ -314,14 +313,19 @@ import { registerRuntimeApi } from "./runtime-api.js";
   let fokusAsalKonf = null;
 
   function tutupKonf(hasil) {
-    if (dlgKonf && dlgKonf.open) dlgKonf.close();
     const cb = selesaiKonf;
     selesaiKonf = null;
-    if (fokusAsalKonf && typeof fokusAsalKonf.focus === "function" && fokusAsalKonf.isConnected) {
-      fokusAsalKonf.focus();
-    }
+    const fokusAsal = fokusAsalKonf;
     fokusAsalKonf = null;
-    if (cb) cb(hasil);
+    const selesai = () => {
+      if (fokusAsal && typeof fokusAsal.focus === "function" && fokusAsal.isConnected) {
+        fokusAsal.focus();
+      }
+      if (cb) cb(hasil);
+    };
+    // Animasi keluar dulu, baru hasil konfirmasi diteruskan ke pemanggil.
+    if (dlgKonf && dlgKonf.open) void tutupDialog(dlgKonf).then(selesai);
+    else selesai();
   }
 
   function siapkanKonf() {
@@ -402,7 +406,7 @@ import { registerRuntimeApi } from "./runtime-api.js";
     fokusAsalKonf = document.activeElement;
     return new Promise((resolve) => {
       selesaiKonf = resolve;
-      dlgKonf.showModal();
+      bukaDialog(dlgKonf);
       (bahaya ? konfElems.btnBatal : konfElems.btnYa).focus();
     });
   }

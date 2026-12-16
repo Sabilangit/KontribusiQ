@@ -84,3 +84,9 @@
     min-height: var(--h-control);
   }
 }
+/* Laporan: seluruh baris menuju tab Kontribusi proyek */
+.table tbody tr.row-link { cursor: pointer; }
+.table tbody tr.row-link:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+@media (hover: hover) {
+  .table tbody tr.row-link:hover .row-main-link { text-decoration: underline; }
+}

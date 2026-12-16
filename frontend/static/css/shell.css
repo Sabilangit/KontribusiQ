@@ -284,3 +284,60 @@ textarea.input { min-height: 5rem; resize: vertical; }
 @media (max-width: 767px), (pointer: coarse) {
   .menu-item { min-height: 2.75rem; }
 }
+/* ---------- Menu aksi baris tabel (kebab) ---------- */
+.row-action-menu { position: relative; display: inline-flex; }
+td .row-action-menu { margin-left: auto; }
+.row-action-trigger {
+  display: grid; place-items: center; width: 2.25rem; height: 2.25rem;
+  margin: 0; padding: 0; border: 0; border-radius: var(--r-control);
+  background: transparent; color: var(--text-2); cursor: pointer;
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.row-action-trigger:hover:not(:disabled),
+.row-action-trigger[aria-expanded="true"] { background: var(--surface-sunken); color: var(--primary); }
+.row-action-trigger:disabled { opacity: 0.4; cursor: not-allowed; }
+.row-action-trigger .icon { width: 1.25rem; height: 1.25rem; }
+.row-action-trigger:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.row-action-pop {
+  position: fixed; z-index: 70; width: 13rem; max-width: calc(100vw - 1rem);
+  max-height: calc(100dvh - 1rem); overflow: auto; overscroll-behavior: contain;
+  display: grid; gap: 2px; padding: var(--s-1);
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--r-panel); box-shadow: var(--shadow-pop);
+  transform-origin: top right;
+  animation: row-action-masuk 160ms var(--ease-expo);
+}
+.row-action-pop.is-up { transform-origin: bottom right; }
+.row-action-pop.is-closing {
+  animation: row-action-keluar 150ms var(--ease-expo) forwards;
+  pointer-events: none;
+}
+@keyframes row-action-masuk { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+.row-action-pop.is-up { animation-name: row-action-masuk-atas; }
+@keyframes row-action-masuk-atas { from { opacity: 0; transform: translateY(4px) scale(0.98); } }
+@keyframes row-action-keluar { to { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+.row-action-pop.is-up.is-closing { animation-name: row-action-keluar-atas; }
+@keyframes row-action-keluar-atas { to { opacity: 0; transform: translateY(4px) scale(0.98); } }
+.row-action-item {
+  display: flex; align-items: center; gap: var(--s-2); width: 100%;
+  min-height: 2.5rem; padding: 0 var(--s-3);
+  background: transparent; border: 0; border-radius: var(--r-control);
+  color: var(--text); font-size: var(--fs-sm); font-weight: 500;
+  text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer;
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.row-action-item:hover:not(:disabled),
+.row-action-item:focus-visible { background: var(--surface-sunken); outline: none; }
+.row-action-item:disabled { opacity: 0.45; cursor: not-allowed; }
+.row-action-item .icon { width: 1rem; height: 1rem; color: var(--text-2); flex-shrink: 0; }
+.row-action-item .row-action-check { margin-left: auto; color: var(--primary); }
+.row-action-item.is-danger { color: var(--error); }
+.row-action-item.is-danger .icon { color: var(--error); }
+.row-action-item.is-danger:hover:not(:disabled) { background: var(--error-bg); }
+@media (max-width: 767px), (pointer: coarse) {
+  .row-action-trigger { width: 2.75rem; height: 2.75rem; }
+  .row-action-item { min-height: 2.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .row-action-pop, .row-action-pop.is-closing { animation: none; }
+}

@@ -2,6 +2,10 @@
   import { getOptionalRuntimeApi, getRuntimeApi } from "../../lib/runtime-api.js";
   import { onMount, tick } from "svelte";
   import { api, emitUtEvent } from "../../lib/app.js";
+  import MenuAksi from "../../components/MenuAksi.svelte";
+  import FilterPopover from "../../components/FilterPopover.svelte";
+  import KotakCari from "../../components/KotakCari.svelte";
+  import { bukaDialog, tutupDialog, pasangDialogAnimasi } from "../../lib/dialog-animasi.js";
   import {
     buildProjectDetailHref,
     filterAndSortProjects,
@@ -187,7 +191,7 @@
     leaderError = "";
     leaderInfo = `Memuat daftar anggota proyek "${project.nama}"...`;
     leaderLoading = true;
-    if (leaderDialog && !leaderDialog.open) leaderDialog.showModal();
+    bukaDialog(leaderDialog);
     try {
       const { anggota = [] } = await api(`/api/projects/${project.id}`);
       const currentLeader = anggota.find((member) => member.peran_proyek === "ketua");
@@ -225,7 +229,7 @@
         body: { new_leader_id: newLeaderId },
       });
       const projectName = targetProject.nama;
-      leaderDialog.close();
+      void tutupDialog(leaderDialog);
       getRuntimeApi("UI").toast(`Ketua proyek "${projectName}" dialihkan ke ${result.leader.nama}.`, "success");
       await load(true);
     } catch (error) {
@@ -321,7 +325,7 @@
       loadError = `Halaman gagal dimuat: ${error.message || "Terjadi kesalahan."}`;
     });
 
-    getOptionalRuntimeApi("UI")?.pasangDialog?.(leaderDialog);
+    pasangDialogAnimasi(leaderDialog, () => !leaderSaving);
   });
 </script>
 
@@ -339,33 +343,23 @@
     <p class="dash-lead" id="deskripsiHalaman">Semua proyek kelompok mahasiswa. Buka proyek untuk melihat tugas, skor kontribusi, dan riwayat aktivitas.</p>
   {/if}
 
-  {#if !rosterView}
-    <div class="pills" role="group" aria-label="Filter berdasarkan status">
-      {#each visibleFilters as item (item.key)}
-        <button class="pill" type="button" aria-pressed={filter === item.key} onclick={() => {
-          filter = item.key;
-          if (item.key === "telat") emitUtEvent({ kind: "ui", action: "filter_overdue" });
-        }}>
-          {item.label} ({visibleCount(item.key)})
-        </button>
-      {/each}
-    </div>
-  {/if}
-
   <div class="toolbar">
+    {#if !rosterView}
+      <FilterPopover label="Filter status proyek" aktif={filter !== "semua"}>
+        <div class="filter-pills" role="group" aria-label="Filter berdasarkan status">
+          {#each visibleFilters as item (item.key)}
+            <button type="button" class="pill filter-choice" aria-pressed={filter === item.key} onclick={() => {
+              filter = item.key;
+              if (item.key === "telat") emitUtEvent({ kind: "ui", action: "filter_overdue" });
+            }}>
+              <span class="filter-choice-label">{item.label}</span><span class="filter-choice-count">{visibleCount(item.key)}</span>
+            </button>
+          {/each}
+        </div>
+      </FilterPopover>
+    {/if}
     {#if !studentId}
-      <div class="search">
-        <label class="sr-only" for="cari">{rosterView ? "Cari mahasiswa" : "Cari proyek"}</label>
-        <svg class="icon" aria-hidden="true"><use href="/icons.svg#search"/></svg>
-        <input
-          class="input"
-          id="cari"
-          type="search"
-          placeholder={rosterView ? "Cari nama atau email mahasiswa..." : "Cari proyek..."}
-          autocomplete="off"
-          bind:value={query}
-        >
-      </div>
+      <KotakCari bind:value={query} id="cari" label={rosterView ? "Cari mahasiswa" : "Cari proyek"} placeholder={rosterView ? "Cari nama atau email mahasiswa..." : "Cari proyek..."} />
     {/if}
     {#if !rosterView}
       <div>
@@ -510,12 +504,13 @@
               <td data-label="Deadline">{dateLabel(project.deadline)}</td>
               <td data-label="Status"><span class={statusClass(status)}>{status.label}</span></td>
               <td data-label="Aksi">
-                <div class="table-actions">
-                  <a class="btn btn-quiet btn-sm" href={projectHref(project.id)} aria-label={`Detail proyek ${project.nama}`}>Detail<svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-right"/></svg></a>
-                  {#if isAdmin}
-                    <button class="btn btn-quiet btn-sm" type="button" aria-label={`Alihkan ketua proyek ${project.nama}`} onclick={() => openLeaderDialog(project)}>Alih ketua</button>
-                  {/if}
-                </div>
+                <MenuAksi
+                  label={`Aksi proyek ${project.nama}`}
+                  items={[
+                    { label: "Detail", icon: "eye", href: projectHref(project.id), aria: `Detail proyek ${project.nama}` },
+                    ...(isAdmin ? [{ label: "Alih ketua", icon: "users", aria: `Alihkan ketua proyek ${project.nama}`, onclick: () => openLeaderDialog(project) }] : []),
+                  ]}
+                />
               </td>
             </tr>
           {/each}
@@ -537,7 +532,7 @@
   <dialog class="dialog" bind:this={leaderDialog} aria-labelledby="judulAdminAlihKetua" aria-modal="true">
     <div class="dialog-head">
       <h2 id="judulAdminAlihKetua">Alihkan ketua proyek</h2>
-      <button class="icon-btn" type="button" aria-label="Tutup" onclick={() => leaderDialog.close()}><svg class="icon" aria-hidden="true"><use href="/icons.svg#x"/></svg></button>
+      <button class="icon-btn" type="button" aria-label="Tutup" onclick={() => tutupDialog(leaderDialog)}><svg class="icon" aria-hidden="true"><use href="/icons.svg#x"/></svg></button>
     </div>
     <form novalidate onsubmit={submitLeaderTransfer}>
       <div class="dialog-body">
@@ -555,7 +550,7 @@
         {/if}
       </div>
       <div class="dialog-foot">
-        <button class="btn btn-secondary" type="button" onclick={() => leaderDialog.close()}>Batal</button>
+        <button class="btn btn-secondary" type="button" onclick={() => tutupDialog(leaderDialog)}>Batal</button>
         <button class="btn btn-primary" type="submit" disabled={leaderLoading || leaderSaving || !leaderCandidates.length}>
           {leaderSaving ? "Mengalihkan..." : "Alihkan ketua"}
         </button>

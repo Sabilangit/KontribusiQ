@@ -4,6 +4,9 @@
   import { api } from "../../lib/app.js";
   import AppShell from "../../components/AppShell.svelte";
   import DialogBuatDosen from "./DialogBuatDosen.svelte";
+  import MenuAksi from "../../components/MenuAksi.svelte";
+  import FilterPopover from "../../components/FilterPopover.svelte";
+  import KotakCari from "../../components/KotakCari.svelte";
   import {
     buildUsersUrl,
     buildLeaderTransfers,
@@ -34,18 +37,13 @@
   let loadError = $state("");
   let actionError = $state("");
   let dialogDosen;
-  let filterTerbuka = $state(false);
-  let filterTampil = $state(false);
-  let filterAnimasi = $state(false);
-  let filterBox;
-  let filterTimer = null;
   let busyUserId = $state(null);
-  let roleSelections = $state({});
   let blockedChange = $state(null);
   let leaderSelections = $state({});
   let transferring = $state(false);
 
-  let visibleUsers = $derived(filterLoadedUsers(users, query));
+  let kataKunci = $derived(query.trim().toLowerCase());
+  let visibleUsers = $derived(filterLoadedUsers(users, kataKunci));
   let totalScope = $derived(getTotalScope(counts, filter, users.length));
   let mayHaveMoreUsers = $derived(hasMore || users.length < totalScope);
 
@@ -76,14 +74,14 @@
   }
 
   function searchSummary() {
-    if (!users.length && query.length < 2) return "";
-    if (query.length >= 2) {
+    if (!users.length && kataKunci.length < 2) return "";
+    if (kataKunci.length >= 2) {
       const base = hasMore
         ? `Menampilkan ${visibleUsers.length} hasil pencarian (masih ada hasil berikutnya)`
         : `Menampilkan ${visibleUsers.length} hasil pencarian`;
       return notice ? `${base} (${notice})` : base;
     }
-    if (query.length === 1) {
+    if (kataKunci.length === 1) {
       return mayHaveMoreUsers
         ? `Menampilkan ${visibleUsers.length} kecocokan pada ${users.length} pengguna yang dimuat (ketik minimal 2 karakter untuk mencari seluruh ${totalScope} pengguna)`
         : `Menampilkan ${visibleUsers.length} dari ${users.length} pengguna`;
@@ -92,6 +90,7 @@
   }
 
   async function load({ append = false } = {}) {
+    const kataKunci = query.trim().toLowerCase();
     const version = append ? loadVersion : ++loadVersion;
     if (append) {
       loadingMore = true;
@@ -103,7 +102,7 @@
 
     try {
       if (append) {
-        const result = await api(buildUsersUrl({ filter, query, cursor: nextCursor, pageSize: PAGE_SIZE }));
+        const result = await api(buildUsersUrl({ filter, query: kataKunci, cursor: nextCursor, pageSize: PAGE_SIZE }));
         if (version !== loadVersion) return;
         users = appendUniqueUsers(users, result.users || []);
         hasMore = Boolean(result.has_more);
@@ -113,7 +112,7 @@
       }
 
       const [usersResult, summaryResult] = await Promise.allSettled([
-        api(buildUsersUrl({ filter, query, pageSize: PAGE_SIZE })),
+        api(buildUsersUrl({ filter, query: kataKunci, pageSize: PAGE_SIZE })),
         api("/api/admin/users/summary"),
       ]);
       if (version !== loadVersion) return;
@@ -146,10 +145,11 @@
   }
 
   function searchChanged(value) {
-    const previousQuery = query;
-    query = value.trim().toLowerCase();
+    const previousQuery = query.trim().toLowerCase();
+    query = value;
+    const nextQuery = value.trim().toLowerCase();
     clearTimeout(searchTimer);
-    if (query.length === 1 && previousQuery.length < 2) return;
+    if (nextQuery.length === 1 && previousQuery.length < 2) return;
     searchTimer = setTimeout(() => void load(), 300);
   }
 
@@ -206,7 +206,6 @@
     });
     if (!confirmed) return;
 
-    roleSelections[user.id] = nextRole;
     busyUserId = user.id;
     actionError = "";
     const url = `/api/admin/users/${user.id}/role`;
@@ -221,7 +220,6 @@
         actionError = error.message || "Role pengguna gagal diperbarui.";
       }
     } finally {
-      delete roleSelections[user.id];
       busyUserId = null;
     }
   }
@@ -293,40 +291,6 @@
     }
   }
 
-  // Panel filter peran: buka dan tutup dengan animasi, lalu sembunyikan
-  // setelah transisi selesai (pola yang sama dengan Tugas Individu).
-  function bukaFilter() {
-    clearTimeout(filterTimer);
-    filterTampil = true;
-    filterTerbuka = true;
-    filterAnimasi = false;
-    requestAnimationFrame(() => {
-      filterAnimasi = true;
-    });
-    requestAnimationFrame(() => {
-      filterBox?.querySelector("#pillsPeran [aria-pressed='true']")?.focus();
-    });
-  }
-
-  function tutupFilter(kembalikanFokus = false) {
-    clearTimeout(filterTimer);
-    filterTerbuka = false;
-    filterAnimasi = false;
-    filterTimer = setTimeout(() => {
-      if (!filterTerbuka) filterTampil = false;
-    }, 180);
-    if (kembalikanFokus) filterBox?.querySelector("#btnFilterPeran")?.focus();
-  }
-
-  function toggleFilter() {
-    if (filterTerbuka) tutupFilter();
-    else bukaFilter();
-  }
-
-  function onDokumenKlik(event) {
-    if (filterTerbuka && !event.target.closest(".project-filter")) tutupFilter();
-  }
-
   onMount(() => {
     const requestedFilter = new URLSearchParams(location.search).get("role");
     if (FILTERS.some((item) => item.key === requestedFilter)) filter = requestedFilter;
@@ -351,11 +315,9 @@
       }
     });
 
-    return () => { clearTimeout(searchTimer); clearTimeout(filterTimer); };
+    return () => { clearTimeout(searchTimer); };
   });
 </script>
-
-<svelte:document onclick={onDokumenKlik} />
 
 <AppShell>
   <nav class="crumbs" aria-label="Breadcrumb">
@@ -425,44 +387,16 @@
   {/if}
 
   <div class="toolbar">
-    <div class="project-filter" bind:this={filterBox}>
-      <button
-        class:is-active={filter !== "semua"}
-        class="icon-btn project-filter-trigger"
-        id="btnFilterPeran"
-        type="button"
-        aria-label={filter !== "semua" ? "Filter peran aktif" : "Buka filter peran"}
-        aria-expanded={filterTerbuka}
-        aria-controls="panelFilterPeran"
-        onclick={toggleFilter}
-      >
-        <svg class="icon" aria-hidden="true"><use href="/icons.svg#filter"/></svg>
-      </button>
-      <div
-        class="project-filter-panel"
-        id="panelFilterPeran"
-        role="group"
-        aria-label="Filter berdasarkan peran"
-        aria-hidden={!filterTerbuka}
-        data-open={filterAnimasi ? "true" : "false"}
-        hidden={!filterTampil}
-        inert={!filterTerbuka}
-        onkeydown={(e) => { if (e.key === "Escape") tutupFilter(true); }}
-      >
-        <div class="filter-pills" id="pillsPeran" role="group" aria-label="Filter berdasarkan peran">
-          {#each FILTERS as item (item.key)}
-            <button type="button" class="pill filter-choice" aria-pressed={filter === item.key} onclick={() => selectFilter(item.key)}>
-              <span class="filter-choice-label">{item.label}</span><span class="filter-choice-count">{userCount(item.key)}</span>
-            </button>
-          {/each}
-        </div>
+    <FilterPopover label="Filter peran" aktif={filter !== "semua"}>
+      <div class="filter-pills" role="group" aria-label="Filter berdasarkan peran">
+        {#each FILTERS as item (item.key)}
+          <button type="button" class="pill filter-choice" aria-pressed={filter === item.key} onclick={() => selectFilter(item.key)}>
+            <span class="filter-choice-label">{item.label}</span><span class="filter-choice-count">{userCount(item.key)}</span>
+          </button>
+        {/each}
       </div>
-    </div>
-    <div class="search">
-      <label class="sr-only" for="cari">Cari pengguna</label>
-      <svg class="icon" aria-hidden="true"><use href="/icons.svg#search"/></svg>
-      <input class="input" id="cari" type="search" placeholder="Cari nama atau email..." autocomplete="off" value={query} oninput={(event) => searchChanged(event.currentTarget.value)}>
-    </div>
+    </FilterPopover>
+    <KotakCari bind:value={query} id="cari" label="Cari pengguna" placeholder="Cari nama atau email..." oninput={searchChanged} onclear={() => searchChanged("")} />
   </div>
 
   <section class="panel table-panel" aria-label="Daftar pengguna">
@@ -470,7 +404,7 @@
       <div class="panel-body" role="status">
         <div class="skeleton-list" aria-hidden="true">{#each [1, 2, 3, 4] as item (item)}<span class="skeleton"></span>{/each}</div>
       </div>
-    {:else if !users.length && query.length < 2}
+    {:else if !users.length && kataKunci.length < 2}
       <div class="empty">
         <svg class="icon" aria-hidden="true"><use href="/icons.svg#users"/></svg><p>Belum ada pengguna.</p>
       </div>
@@ -478,7 +412,7 @@
       <div class="empty">
         <svg class="icon" aria-hidden="true"><use href="/icons.svg#search"/></svg>
         <p>
-          {query.length === 1 && mayHaveMoreUsers
+          {kataKunci.length === 1 && mayHaveMoreUsers
             ? `Belum ditemukan pada ${users.length} pengguna yang dimuat. Ketik minimal 2 karakter untuk mencari di seluruh pengguna.`
             : notice || "Tidak ada pengguna yang cocok dengan filter atau kata kunci."}
         </p>
@@ -498,32 +432,40 @@
                 <small>{user.email}</small>
               </th>
               <td data-label="Peran">
-                <select
-                  class="input"
-                  aria-label={`Role ${user.nama}`}
-                  value={roleSelections[user.id] || user.role}
-                  disabled={user.id === currentUserId || busyUserId === user.id}
-                  onchange={(event) => changeRole(user, event.currentTarget.value)}
-                >
-                  {#each ["mahasiswa", "dosen", "admin"] as role (role)}
-                    <option value={role}>{ROLE_LABELS[role]}</option>
-                  {/each}
-                </select>
+                <span class="badge">{ROLE_LABELS[user.role] || user.role}</span>
               </td>
               <td data-label="Status">
                 <span class={"badge " + (userStatus(user) === "aktif" ? "badge-success" : "badge-error")}>{userStatus(user) === "aktif" ? "Aktif" : "Nonaktif"}</span>
               </td>
               <td data-label="Dibuat">{dateLabel(user.created_at)}</td>
               <td data-label="Aksi">
-                <button class="btn btn-quiet btn-sm" type="button" disabled={user.id === currentUserId || busyUserId === user.id} onclick={() => changeStatus(user)}>
-                  {busyUserId === user.id ? "Memproses..." : userStatus(user) === "aktif" ? "Nonaktifkan" : "Aktifkan"}
-                </button>
+                <MenuAksi
+                  label={`Aksi pengguna ${user.nama}`}
+                  disabled={user.id === currentUserId || busyUserId === user.id}
+                  items={[
+                    ...["mahasiswa", "dosen", "admin"].map((role) => ({
+                      label: `Jadikan ${ROLE_LABELS[role]}`,
+                      icon: "user",
+                      aktif: user.role === role,
+                      disabled: user.role === role,
+                      aria: `Ubah role ${user.nama} menjadi ${ROLE_LABELS[role]}`,
+                      onclick: () => changeRole(user, role),
+                    })),
+                    {
+                      label: busyUserId === user.id ? "Memproses..." : userStatus(user) === "aktif" ? "Nonaktifkan" : "Aktifkan",
+                      icon: userStatus(user) === "aktif" ? "x" : "check",
+                      danger: userStatus(user) === "aktif",
+                      aria: `${userStatus(user) === "aktif" ? "Nonaktifkan" : "Aktifkan"} akun ${user.nama}`,
+                      onclick: () => changeStatus(user),
+                    },
+                  ]}
+                />
               </td>
             </tr>
           {/each}
         </tbody>
       </table>
-      {#if hasMore && query.length !== 1}
+      {#if hasMore && kataKunci.length !== 1}
         <div class="panel-body">
           <button class="btn btn-secondary btn-sm" type="button" disabled={loadingMore} onclick={() => load({ append: true })}>
             {loadingMore ? "Memuat..." : "Muat lebih banyak"}

@@ -25,15 +25,19 @@ test("sidebar tanpa submenu di semua peran", () => {
 test("tambah dosen lewat modal beranimasi masuk dan keluar", () => {
   const page = fs.readFileSync(path.join(FRONTEND, "src", "pages", "admin", "Page.svelte"), "utf8");
   const dialog = fs.readFileSync(path.join(FRONTEND, "src", "pages", "admin", "DialogBuatDosen.svelte"), "utf8");
+  const animasi = fs.readFileSync(path.join(FRONTEND, "src", "lib", "dialog-animasi.js"), "utf8");
   const shell = fs.readFileSync(path.join(FRONTEND, "static", "css", "shell.css"), "utf8");
 
   assert.match(page, /<DialogBuatDosen bind:this=\{dialogDosen\}/);
   assert.match(page, /onclick=\{\(\) => dialogDosen\?\.buka\(\)\}/);
   assert.match(page, /action"\) === "add"[\s\S]*?dialogDosen\?\.buka\(\)/);
   assert.doesNotMatch(page, /admin-grid|hBuat/);
-  assert.match(dialog, /<dialog[\s\S]*?class:is-closing=\{closing\}/);
-  assert.match(dialog, /oncancel=\{onCancel\}/);
-  assert.match(dialog, /event\.target === dialog/);
+  assert.match(dialog, /pasangDialogAnimasi\(dialog, \(\) => !saving\)/);
+  assert.match(dialog, /bukaDialog\(dialog\)/);
+  assert.match(dialog, /tutupDialog\(dialog\)/);
+  assert.match(animasi, /classList\.add\("is-closing"\)/);
+  assert.match(animasi, /addEventListener\("cancel"/);
+  assert.match(animasi, /event\.target === dialog/);
   assert.match(shell, /\.dialog\[open\] \{ animation: dlg-masuk/);
   assert.match(shell, /\.dialog\.is-closing \{ animation: dlg-keluar/);
   assert.match(shell, /@keyframes dlg-keluar/);
@@ -43,10 +47,13 @@ test("tambah dosen lewat modal beranimasi masuk dan keluar", () => {
 // tombol ikon filter membuka popover pill peran berhitungan.
 test("filter peran admin berupa popover di samping search", () => {
   const page = fs.readFileSync(path.join(FRONTEND, "src", "pages", "admin", "Page.svelte"), "utf8");
+  const popover = fs.readFileSync(path.join(FRONTEND, "src", "components", "FilterPopover.svelte"), "utf8");
 
-  assert.match(page, /class="project-filter"/);
-  assert.match(page, /id="btnFilterPeran"[\s\S]*?aria-controls="panelFilterPeran"/);
-  assert.match(page, /id="panelFilterPeran"/);
+  assert.match(page, /<FilterPopover label="Filter peran"/);
+  assert.match(popover, /class="project-filter"/);
+  assert.match(popover, /aria-expanded=\{terbuka\}/);
+  assert.match(popover, /aria-controls=\{panelId\}/);
+  assert.match(popover, /class="project-filter-panel"/);
   assert.match(page, /class="pill filter-choice" aria-pressed=\{filter === item\.key\}/);
   assert.match(page, /filter-choice-count">\{userCount\(item\.key\)\}/);
   assert.doesNotMatch(page, /class="pills"/);
