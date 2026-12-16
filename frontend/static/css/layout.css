@@ -217,7 +217,7 @@ body.sidebar-collapsed .sidebar-top {
   flex-direction: column; align-items: center; justify-content: center;
   gap: var(--s-2); padding: var(--s-1) 0 var(--s-4);
 }
-body.sidebar-collapsed .brand-mark { display: grid; animation: mark-masuk 260ms var(--ease-fluid); }
+body.sidebar-collapsed .brand-mark { width: 2.25rem; height: 2.25rem; animation: mark-masuk 260ms var(--ease-fluid); }
 body.sidebar-collapsed .brand-text { display: none; }
 body.sidebar-collapsed .sidebar-label {
   opacity: 0; transform: translateX(-6px); max-height: 0; margin-bottom: 0; pointer-events: none;
@@ -348,7 +348,7 @@ body.sidebar-collapsed .side-user > div {
   body.sidebar-collapsed .sidebar { width: min(18rem, 85vw); padding: var(--s-4) var(--s-3); }
   body.sidebar-collapsed .sidebar-top { flex-direction: row; justify-content: space-between; padding: var(--s-1) var(--s-2) var(--s-5); }
   body.sidebar-collapsed .sidebar-top-actions { flex-direction: row; }
-  body.sidebar-collapsed .brand-mark { display: none; animation: none; }
+  body.sidebar-collapsed .brand-mark { width: 2rem; height: 2rem; animation: none; }
   body.sidebar-collapsed .brand-text { display: initial; }
   body.sidebar-collapsed .sidebar-label {
     opacity: 1; transform: none; max-height: 1.5rem; margin-bottom: var(--s-2); pointer-events: auto;
@@ -435,18 +435,16 @@ body.sidebar-collapsed .bp-wipe { left: 4.5rem; }
 }
 .bp-wipe-mark {
   position: relative;
-  display: grid;
-  place-items: center;
+  display: block;
   width: 3.5rem;
   height: 3.5rem;
   border-radius: 14px;
-  background: var(--primary);
-  color: var(--on-primary, #ffffff);
-  font-family: var(--font-display);
-  font-size: 1.65rem;
-  font-weight: 800;
-  letter-spacing: -0.04em;
+  object-fit: contain;
   box-shadow: 0 0 0 1px rgb(107 151 255 / 0.45), 0 14px 36px rgb(31 94 255 / 0.38);
+}
+.bp-wipe[data-phase="in"] .bp-wipe-mark,
+.bp-wipe[data-phase="hold"] .bp-wipe-mark {
+  animation: bp-pulse 1.1s ease-in-out infinite;
 }
 .bp-wipe-label {
   font-size: var(--fs-xs);
@@ -670,17 +668,12 @@ body.sidebar-collapsed .bp-wipe { left: 4.5rem; }
   font-variant-numeric: tabular-nums;
 }
 .tour-hero-mark {
-  display: inline-grid;
-  place-items: center;
+  display: block;
   width: 2.75rem;
   height: 2.75rem;
   margin-bottom: var(--s-3);
   border-radius: 12px;
-  background: var(--primary);
-  color: var(--on-primary, #ffffff);
-  font-family: var(--font-display);
-  font-size: 1.35rem;
-  font-weight: 800;
+  object-fit: contain;
   box-shadow: 0 10px 24px -8px rgb(31 94 255 / 0.55);
 }
 .tour-card h3 {

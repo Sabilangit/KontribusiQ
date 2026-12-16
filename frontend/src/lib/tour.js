@@ -38,7 +38,7 @@ import { getOptionalRuntimeApi, registerRuntimeApi } from "./runtime-api.js";
       return [
         {
           badge: "Panduan Dosen",
-          hero: "Q",
+          hero: "/logo.svg",
           judul: `Selamat datang, ${namaDepan}!`,
           isi: "KontribusiQ membantu Anda memantau proses kerja tiap kelompok secara transparan. Skor 40/20/40 hanya rekomendasi — keputusan nilai akhir tetap berada di tangan dosen.",
           chips: ["40% Tugas", "20% Ketepatan Waktu", "40% Penilaian Rekan"],
@@ -75,7 +75,7 @@ import { getOptionalRuntimeApi, registerRuntimeApi } from "./runtime-api.js";
       return [
         {
           badge: "Panduan Admin",
-          hero: "Q",
+          hero: "/logo.svg",
           judul: `Halo, ${namaDepan}!`,
           isi: "Dari ruang administrasi ini Anda mengelola akun pengguna, mata kuliah, pemetaan proyek ke dosen pengampu, serta pengaturan hak akses sistem.",
           chips: ["Kelola Pengguna", "Mata Kuliah", "Hak Akses"],
@@ -106,7 +106,7 @@ import { getOptionalRuntimeApi, registerRuntimeApi } from "./runtime-api.js";
     return [
       {
         badge: labelPeran,
-        hero: "Q",
+        hero: "/logo.svg",
         judul: `Selamat datang, ${namaDepan}!`,
         isi: "Di KontribusiQ, setiap kerja kelompok tercatat rapi dengan bukti progres dan penilaian rekan yang anonim supaya kontribusi tiap anggota terlihat adil.",
         chips: ["40% Tugas Berbobot", "20% Ketepatan Waktu", "40% Penilaian Rekan"],
@@ -834,10 +834,13 @@ import { getOptionalRuntimeApi, registerRuntimeApi } from "./runtime-api.js";
 
         const isi = [top];
         if (step.hero) {
-          const mark = document.createElement("div");
+          const mark = document.createElement("img");
           mark.className = "tour-hero-mark";
           mark.setAttribute("aria-hidden", "true");
-          mark.textContent = step.hero;
+          mark.alt = "";
+          mark.width = 44;
+          mark.height = 44;
+          mark.src = step.hero;
           isi.push(mark);
         }
         isi.push(h3, p);

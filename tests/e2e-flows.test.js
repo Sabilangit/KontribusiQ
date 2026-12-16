@@ -295,9 +295,25 @@ test("PWA manifest, icons, service worker safety rules, and HTML links are valid
   assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 3);
 
   const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-  for (const iconFile of ["icon-192.png", "icon-512.png", "icon-maskable-512.png"]) {
+  const expectedPngSizes = [
+    ["icon-192.png", 192, 192],
+    ["icon-512.png", 512, 512],
+    ["icon-maskable-512.png", 512, 512],
+    ["apple-touch-icon.png", 180, 180],
+    ["og-image.png", 1200, 630],
+  ];
+  for (const [iconFile, expectedWidth, expectedHeight] of expectedPngSizes) {
     const buf = readFrontendBuffer(iconFile);
     assert.ok(buf.subarray(0, 8).equals(PNG_SIG), `${iconFile} must be a valid PNG`);
+    assert.equal(buf.readUInt32BE(16), expectedWidth, `${iconFile} width must be ${expectedWidth}`);
+    assert.equal(buf.readUInt32BE(20), expectedHeight, `${iconFile} height must be ${expectedHeight}`);
+  }
+
+  for (const svgFile of ["logo.svg", "favicon.svg"]) {
+    const svg = readFrontend(svgFile);
+    assert.match(svg, /#2563eb/i, `${svgFile} must use official brand blue #2563eb`);
+    assert.match(svg, /#60e9d6/i, `${svgFile} must use official brand mint #60e9d6`);
+    assert.doesNotMatch(svg, /#4b7bff/i, `${svgFile} must not use legacy placeholder blue`);
   }
 
   const sw = readFrontend("sw.js");

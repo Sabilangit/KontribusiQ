@@ -632,7 +632,8 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
 
   function buat(user, aktif, konteks, peranNavigasi) {
     const brand = h("a", { class: "brand", href: "/dashboard.html", "aria-label": "KontribusiQ, ke dashboard" },
-      h("span", { class: "brand-mark", "aria-hidden": "true" }, "Q"),
+      h("span", { class: "brand-mark", "aria-hidden": "true" },
+        h("img", { class: "brand-logo", src: "/logo.svg", alt: "", width: "32", height: "32" })),
       h("span", { class: "brand-text" }, "Kontribusi", h("span", { class: "brand-q" }, "Q")));
 
     const navigasi = MENU[peranNavigasi] || MENU[user.role] || MENU.mahasiswa;
@@ -1579,12 +1580,18 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
 
   function pastikanWipeEl() {
     if (wipeEl && wipeEl.isConnected) return wipeEl;
+    // Pakai ulang elemen tirai milik router SPA bila sudah ada, jangan buat duplikat.
+    wipeEl = document.querySelector(".bp-wipe");
+    if (wipeEl) {
+      wipeLabelEl = wipeEl.querySelector(".bp-wipe-label");
+      return wipeEl;
+    }
     wipeLabelEl = h("span", { class: "bp-wipe-label" }, "MEMUAT HALAMAN");
     wipeEl = h(
       "div",
       { class: "bp-wipe", "aria-hidden": "true" },
       h("div", { class: "bp-wipe-bar" }),
-      h("div", { class: "bp-wipe-core" }, h("span", { class: "bp-wipe-mark" }, "Q"), wipeLabelEl)
+      h("div", { class: "bp-wipe-core" }, h("img", { class: "bp-wipe-mark", src: "/logo.svg", alt: "", width: "56", height: "56" }), wipeLabelEl)
     );
     document.body.append(wipeEl);
     return wipeEl;
@@ -1767,7 +1774,8 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
     shellNodes = [];
     document.querySelectorAll("body > dialog.cmd-dialog").forEach((node) => node.remove());
     document.body.classList.remove("no-scroll");
-    wipeListenersReady = false;
+    // Listener klik tirai terpasang sekali di document dan tidak dilepas di sini;
+    // mereset penandanya akan menumpuk listener duplikat tiap pindah halaman SPA.
   }
 
   async function pasang({ aktif, konteks } = {}) {

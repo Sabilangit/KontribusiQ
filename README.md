@@ -48,6 +48,8 @@ For frontend development with hot reload, run `npm start` (API on port 3000) and
 
 The app listens on the port in `PORT` (3000 by default). It requires Firebase credentials; the local SQLite file is no longer used by the running app.
 
+Brand assets (favicon, PWA icons, OG image) are generated from `frontend/static/logo.svg` with `npm run brand:generate`. That script needs a local Chrome, Edge, or Chromium; if it cannot find one, point `CHROME_PATH` at the browser executable.
+
 ## Migrate existing SQLite data
 
 Stop the old app and back up `data/kontribusiq.db` and `data/uploads/` first. With Firebase credentials and both Firebase and Cloudinary environment variables configured, run:

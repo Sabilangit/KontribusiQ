@@ -708,4 +708,11 @@ test("Workspace performance fixes: parallel project access, isolated projectList
   const topbarSrc = fs.readFileSync(path.join(__dirname, "..", "frontend", "src", "lib", "topbar.js"), "utf8");
   assert.match(topbarSrc, /navigasiDenganWipe\(tujuan\.pathname \+ tujuan\.search \+ tujuan\.hash,\s*rawLabel\)/);
   assert.doesNotMatch(topbarSrc, /navigasiDenganWipe\(tujuan\.href,\s*rawLabel\)/);
+
+  // 6. Router SPA harus menampilkan tirai transisi selama halaman tujuan dimuat
+  // (klik tidak boleh terasa diam di jaringan lelet) dan tidak menelan form kotor.
+  const routerSrc = fs.readFileSync(path.join(__dirname, "..", "frontend", "src", "app", "router.js"), "utf8");
+  assert.match(routerSrc, /scheduleWipe\(labelTirai, mine\)/);
+  assert.match(routerSrc, /hideWipe\(mine\)/);
+  assert.match(routerSrc, /hasDirtyForm/);
 });
