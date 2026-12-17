@@ -18,6 +18,13 @@ const {
   resolveAppOrigin,
 } = require("../lib/security");
 const { createAppLimiters } = require("../lib/rate-limit");
+const {
+  createGoogleAuthFromEnv,
+  safeNextPath,
+  randomToken,
+  pkceChallenge,
+  timingSafeEqualString,
+} = require("../lib/google-auth");
 
 // Hash dummy bcrypt valid (cost 10) untuk menyamakan waktu komputasi saat email tidak ditemukan.
 const DUMMY_PASSWORD_HASH = "$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
@@ -36,6 +43,15 @@ function hashToken(raw) {
 function uniqueEmailKey(email) {
   return Buffer.from(String(email)).toString("base64url");
 }
+
+// Indeks unik google_sub mengikuti pola _unique_users (kunci base64url ->
+// { id }), di koleksi terpisah agar satu akun Google tidak bisa tertaut ke
+// dua akun KontribusiQ walau callback berjalan bersamaan.
+function uniqueGoogleKey(sub) {
+  return Buffer.from(String(sub)).toString("base64url");
+}
+
+const GOOGLE_OAUTH_TTL_MS = 10 * 60 * 1000;
 
 function getCachedAvatar(publicId) {
   const hit = avatarCache.get(publicId);
@@ -109,7 +125,21 @@ function createRouter({
   requireLogin = createRequireLogin({ get }),
   limiters = createAppLimiters(),
   resetUtSandboxScope,
+  // undefined = baca GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET dari env saat
+  // pertama dipakai; null = login Google dimatikan (feature flag).
+  googleAuth,
 } = {}) {
+  let resolvedGoogleAuth = googleAuth;
+  function getGoogleAuth() {
+    if (resolvedGoogleAuth === undefined) {
+      resolvedGoogleAuth = createGoogleAuthFromEnv();
+    }
+    return resolvedGoogleAuth;
+  }
+  function googleLoginEnabled() {
+    const auth = getGoogleAuth();
+    return Boolean(auth && auth.enabled);
+  }
   const useUserCache = get === store.get;
   const effectiveResetUtSandboxScope =
     resetUtSandboxScope !== undefined ? resetUtSandboxScope : useUserCache ? defaultResetUtSandboxScope : null;
@@ -138,14 +168,20 @@ function createRouter({
     return { reset: true, scope };
   }
 
-  function masuk(req, res, user, status) {
+  // Sesi yang sama untuk login password, daftar, dan login Google. Bila
+  // redirectTo diisi (callback Google), responsnya redirect, bukan JSON.
+  function masuk(req, res, user, status, redirectTo) {
     invalidateUserCache(user.id);
     req.session.regenerate((err) => {
-      if (err) return res.status(500).json({ error: "Gagal membuat sesi." });
+      if (err) {
+        if (redirectTo) return res.redirect(302, "/masuk?google=gagal");
+        return res.status(500).json({ error: "Gagal membuat sesi." });
+      }
       req.session.userId = user.id;
       req.session.sessionVersion = user.session_version || 1;
-      const sendResponse = () =>
-        res.status(status).json({
+      const sendResponse = () => {
+        if (redirectTo) return res.redirect(302, redirectTo);
+        return res.status(status).json({
           user: {
             id: user.id,
             nama: user.nama,
@@ -154,9 +190,13 @@ function createRouter({
             avatar_url: buildAvatarUrl(user),
           },
         });
+      };
       if (typeof req.session.save === "function") {
         return req.session.save((saveErr) => {
-          if (saveErr) return res.status(500).json({ error: "Gagal menyimpan sesi." });
+          if (saveErr) {
+            if (redirectTo) return res.redirect(302, "/masuk?google=gagal");
+            return res.status(500).json({ error: "Gagal menyimpan sesi." });
+          }
           sendResponse();
         });
       }
@@ -199,6 +239,7 @@ function createRouter({
         nama,
         email,
         password_hash: hash,
+        auth_provider: "password",
         role: "mahasiswa",
         status: "aktif",
         email_verified: false,
@@ -227,14 +268,257 @@ function createRouter({
     }
 
     const user = await find("users", [["email", "==", email]]);
-    const passwordMatch = await bcrypt.compare(password, user ? user.password_hash : DUMMY_PASSWORD_HASH);
-    if (!user || !passwordMatch) {
+    // Akun Google tanpa password tidak punya password_hash: bandingkan ke
+    // hash dummy (waktu komputasi sama) dan balas 401 normal.
+    const passwordMatch = await bcrypt.compare(
+      password,
+      user && user.password_hash ? user.password_hash : DUMMY_PASSWORD_HASH
+    );
+    if (!user || !user.password_hash || !passwordMatch) {
       return res.status(401).json({ error: "Email atau password salah." });
     }
     if (user.status === "nonaktif") {
       return res.status(403).json({ error: "Akun ini tidak aktif." });
     }
     masuk(req, res, user, 200);
+  });
+
+  const googleAuthIpLimiter = limiters.googleAuthIp || ((_req, _res, next) => next());
+  const googleCallbackIpLimiter = limiters.googleCallbackIp || ((_req, _res, next) => next());
+
+  function googleRedirectUri(req) {
+    return `${resolveAppOrigin(req)}/api/auth/google/callback`;
+  }
+
+  // Konfigurasi publik untuk frontend: hanya flag aktif/tidak, tanpa
+  // client_id apalagi secret.
+  router.get("/auth/config", (_req, res) => {
+    res.json({ google_login: googleLoginEnabled() });
+  });
+
+  router.get("/auth/google", googleAuthIpLimiter, (req, res) => {
+    if (!googleLoginEnabled()) {
+      return res.status(503).json({ error: "Login dengan Google belum tersedia." });
+    }
+    if (!req.session) {
+      return res.status(503).json({ error: "Login dengan Google belum tersedia." });
+    }
+    let authorizationUrl;
+    const state = randomToken();
+    const nonce = randomToken();
+    const codeVerifier = randomToken(48);
+    try {
+      authorizationUrl = getGoogleAuth().buildAuthorizationUrl({
+        redirectUri: googleRedirectUri(req),
+        state,
+        nonce,
+        codeChallenge: pkceChallenge(codeVerifier),
+      });
+    } catch (error) {
+      console.error("Login Google belum bisa dimulai:", error.message);
+      return res.status(503).json({ error: "Login dengan Google belum tersedia." });
+    }
+    // State/nonce/verifier hanya hidup di sesi server dan sekali pakai:
+    // callback menghapusnya sebelum menukar code.
+    req.session.googleOAuth = {
+      state,
+      nonce,
+      codeVerifier,
+      next: safeNextPath(typeof req.query.next === "string" ? req.query.next : ""),
+      createdAt: Date.now(),
+    };
+    if (typeof req.session.save === "function") {
+      return req.session.save((saveErr) => {
+        if (saveErr) return res.redirect(302, "/masuk?google=gagal");
+        return res.redirect(302, authorizationUrl);
+      });
+    }
+    return res.redirect(302, authorizationUrl);
+  });
+
+  async function kirimEmailPenautanGoogle(req, user) {
+    const emailConfigured =
+      typeof mailer.isEmailConfigured === "function" ? mailer.isEmailConfigured() : false;
+    if (!emailConfigured) return;
+    try {
+      const resetLink = `${resolveAppOrigin(req)}/lupa-password`;
+      await mailer.sendEmail({
+        to: user.email,
+        subject: "Akun Google ditautkan ke KontribusiQ",
+        text: `Halo ${user.nama},\n\nAkun Google dengan email ini baru saja ditautkan ke akun KontribusiQ Anda. Karena email akun sebelumnya belum terverifikasi, sesi lama di perangkat lain telah dikeluarkan.\n\nJika ini bukan Anda, segera atur ulang password melalui ${resetLink} dan hubungi admin.`,
+        html: `<p>Halo <strong>${escapeHtml(user.nama)}</strong>,</p><p>Akun Google dengan email ini baru saja ditautkan ke akun KontribusiQ Anda. Karena email akun sebelumnya belum terverifikasi, sesi lama di perangkat lain telah dikeluarkan.</p><p>Jika ini bukan Anda, segera atur ulang password melalui <a href="${escapeHtml(resetLink)}">${escapeHtml(resetLink)}</a> dan hubungi admin.</p>`,
+      });
+    } catch (error) {
+      console.error("Gagal mengirim email notifikasi penautan Google:", error.message);
+    }
+  }
+
+  // Akun yang sudah tertaut (ditemukan lewat google_sub): pastikan indeks
+  // uniknya ada dan email yang sama dengan email Google terverifikasi.
+  // Role/status tidak pernah diubah di sini.
+  async function pastikanTautanGoogle(user, claims) {
+    if (user.status === "nonaktif") return { nonaktif: true };
+    return transaction(async (tx) => {
+      const userRef = ref("users", user.id);
+      const googleUniqueRef = ref("_unique_users_google", uniqueGoogleKey(claims.sub));
+      const [userSnap, googleUniqueSnap] = await Promise.all([
+        tx.get(userRef),
+        tx.get(googleUniqueRef),
+      ]);
+      const fresh = userSnap.exists ? userSnap.data() : null;
+      if (!fresh || fresh.google_sub !== claims.sub) return { konflik: true };
+      if (fresh.status === "nonaktif") return { nonaktif: true };
+      if (googleUniqueSnap.exists && googleUniqueSnap.data().id !== fresh.id) {
+        return { konflik: true };
+      }
+      const patch = {};
+      const authProvider = fresh.password_hash ? "password+google" : "google";
+      if (fresh.auth_provider !== authProvider) patch.auth_provider = authProvider;
+      if (String(fresh.email || "").toLowerCase() === claims.email && !fresh.email_verified) {
+        patch.email_verified = true;
+        patch.email_verified_at = now();
+      }
+      if (!googleUniqueSnap.exists) tx.create(googleUniqueRef, { id: fresh.id });
+      if (Object.keys(patch).length) tx.update(userRef, patch);
+      return { user: { ...fresh, ...patch } };
+    });
+  }
+
+  // Email Google sama dengan akun lama (mahasiswa/dosen/admin): tautkan
+  // tanpa mengubah role/status. Bila email lama belum terverifikasi, akun
+  // itu bisa saja dibuat orang lain memakai email pemilik Google, jadi
+  // session_version dinaikkan (sesi lama mati; sesi Google ini memakai
+  // versi baru) dan pemilik email diberi notifikasi.
+  async function tautkanAkunLama(user, claims) {
+    return transaction(async (tx) => {
+      const userRef = ref("users", user.id);
+      const googleUniqueRef = ref("_unique_users_google", uniqueGoogleKey(claims.sub));
+      const [userSnap, googleUniqueSnap] = await Promise.all([
+        tx.get(userRef),
+        tx.get(googleUniqueRef),
+      ]);
+      const fresh = userSnap.exists ? userSnap.data() : null;
+      if (!fresh) return { konflik: true };
+      if (fresh.status === "nonaktif") return { nonaktif: true };
+      if (String(fresh.email || "").toLowerCase() !== claims.email) return { konflik: true };
+      if (fresh.google_sub && fresh.google_sub !== claims.sub) return { konflik: true };
+      if (googleUniqueSnap.exists && googleUniqueSnap.data().id !== fresh.id) {
+        return { konflik: true };
+      }
+      if (fresh.google_sub === claims.sub) return { user: fresh };
+      const belumTerverifikasi = !fresh.email_verified;
+      const patch = {
+        google_sub: claims.sub,
+        auth_provider: fresh.password_hash ? "password+google" : "google",
+        email_verified: true,
+        email_verified_at: now(),
+        google_linked_at: now(),
+      };
+      if (belumTerverifikasi) {
+        patch.session_version = (fresh.session_version || 1) + 1;
+      }
+      tx.update(userRef, patch);
+      if (!googleUniqueSnap.exists) tx.create(googleUniqueRef, { id: fresh.id });
+      return {
+        user: { ...fresh, ...patch },
+        tautanBaruBelumTerverifikasi: belumTerverifikasi,
+      };
+    });
+  }
+
+  // Email baru: mahasiswa aktif langsung, tanpa password_hash. Kedua indeks
+  // unik (email + google_sub) dan counter ditulis dalam satu transaksi
+  // mengikuti pola createUnique di lib/store.js.
+  async function buatAkunGoogle(claims) {
+    return transaction(async (tx) => {
+      const emailUniqueRef = ref("_unique_users", uniqueEmailKey(claims.email));
+      const googleUniqueRef = ref("_unique_users_google", uniqueGoogleKey(claims.sub));
+      const counterRef = ref("_meta", "counter_users");
+      const [emailUniqueSnap, googleUniqueSnap, counterSnap] = await Promise.all([
+        tx.get(emailUniqueRef),
+        tx.get(googleUniqueRef),
+        tx.get(counterRef),
+      ]);
+      if (emailUniqueSnap.exists || googleUniqueSnap.exists) return { ulang: true };
+      const id = (counterSnap.exists ? counterSnap.data().value : 0) + 1;
+      const user = {
+        id,
+        nama: claims.name || claims.email.split("@")[0].slice(0, 100),
+        email: claims.email,
+        google_sub: claims.sub,
+        auth_provider: "google",
+        google_linked_at: now(),
+        role: "mahasiswa",
+        status: "aktif",
+        email_verified: true,
+        email_verified_at: now(),
+        session_version: 1,
+        created_at: now(),
+      };
+      tx.set(counterRef, { value: id });
+      tx.create(ref("users", id), user);
+      tx.create(emailUniqueRef, { id });
+      tx.create(googleUniqueRef, { id });
+      return { user };
+    });
+  }
+
+  async function selesaikanAkunGoogle(claims) {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const bySub = await find("users", [["google_sub", "==", claims.sub]]);
+      if (bySub) return pastikanTautanGoogle(bySub, claims);
+      const byEmail = await find("users", [["email", "==", claims.email]]);
+      if (byEmail) {
+        if (byEmail.google_sub && byEmail.google_sub !== claims.sub) return { konflik: true };
+        if (byEmail.status === "nonaktif") return { nonaktif: true };
+        return tautkanAkunLama(byEmail, claims);
+      }
+      const dibuat = await buatAkunGoogle(claims);
+      if (!dibuat.ulang) return dibuat;
+      // Balapan dengan register/callback lain: cari ulang akunnya sekali.
+    }
+    return { konflik: true };
+  }
+
+  router.get("/auth/google/callback", googleCallbackIpLimiter, async (req, res) => {
+    if (!googleLoginEnabled()) {
+      return res.status(503).json({ error: "Login dengan Google belum tersedia." });
+    }
+    const gagal = () => res.redirect(302, "/masuk?google=gagal");
+    const oauth = req.session ? req.session.googleOAuth : null;
+    if (req.session) delete req.session.googleOAuth;
+    try {
+      const code = typeof req.query.code === "string" ? req.query.code : "";
+      const state = typeof req.query.state === "string" ? req.query.state : "";
+      if (
+        req.query.error ||
+        !oauth ||
+        !code ||
+        code.length > 2048 ||
+        Date.now() - (oauth.createdAt || 0) > GOOGLE_OAUTH_TTL_MS ||
+        !timingSafeEqualString(state, oauth.state)
+      ) {
+        return gagal();
+      }
+      const auth = getGoogleAuth();
+      const idToken = await auth.exchangeCode({
+        code,
+        codeVerifier: oauth.codeVerifier,
+        redirectUri: googleRedirectUri(req),
+      });
+      const claims = await auth.verifyIdToken(idToken, { nonce: oauth.nonce });
+      const hasil = await selesaikanAkunGoogle(claims);
+      if (hasil.nonaktif) return res.redirect(302, "/masuk?nonaktif=1");
+      if (!hasil.user) return gagal();
+      if (hasil.tautanBaruBelumTerverifikasi) {
+        await kirimEmailPenautanGoogle(req, hasil.user);
+      }
+      return masuk(req, res, hasil.user, 200, safeNextPath(oauth.next));
+    } catch (error) {
+      // Detail error/token Google tidak diteruskan ke browser.
+      console.error("Login Google gagal:", error.message);
+      return gagal();
+    }
   });
 
   router.post("/logout", (req, res) => {
@@ -333,6 +617,8 @@ function createRouter({
         peran_navigasi: peranNavigasi,
         avatar_url: buildAvatarUrl(user),
         email_verified: Boolean(user.email_verified),
+        has_password: Boolean(user.password_hash),
+        google_linked: Boolean(user.google_sub),
         email_reminder_enabled: Boolean(user.email_reminder_enabled),
         nim: user.nim || "",
         prodi: user.prodi || "",
@@ -428,16 +714,23 @@ function createRouter({
     if (!isValidEmail(emailBaru)) {
       return res.status(400).json({ error: "Format email baru tidak valid." });
     }
+
+    const currentUser = await get("users", req.user.id);
+    if (!currentUser || currentUser.status === "nonaktif") {
+      return res.status(403).json({ error: "Akun tidak ditemukan atau tidak aktif." });
+    }
+    // Ganti email tetap mewajibkan konfirmasi password; akun Google tanpa
+    // password diarahkan mengatur password pertama kali di profil.
+    if (!currentUser.password_hash) {
+      return res
+        .status(400)
+        .json({ error: "Atur password dulu di Keamanan akun untuk mengganti email." });
+    }
     if (!password) {
       return res.status(400).json({ error: "Password saat ini wajib diisi untuk mengganti email." });
     }
     if (Buffer.byteLength(password, "utf8") > 72) {
       return res.status(400).json({ error: "Password saat ini salah." });
-    }
-
-    const currentUser = await get("users", req.user.id);
-    if (!currentUser || currentUser.status === "nonaktif") {
-      return res.status(403).json({ error: "Akun tidak ditemukan atau tidak aktif." });
     }
     const passwordMatch = await bcrypt.compare(password, currentUser.password_hash);
     if (!passwordMatch) {
@@ -798,11 +1091,8 @@ function createRouter({
     }
     const lama = lamaRes.value;
     const baru = baruRes.value;
-    if (!lama || !baru) {
+    if (!baru) {
       return res.status(400).json({ error: "Password lama dan password baru wajib diisi." });
-    }
-    if (Buffer.byteLength(lama, "utf8") > 72) {
-      return res.status(400).json({ error: "Password lama tidak benar." });
     }
     if (baru.length < 8) return res.status(400).json({ error: "Password baru minimal 8 karakter." });
     if (Buffer.byteLength(baru, "utf8") > 72) {
@@ -810,8 +1100,23 @@ function createRouter({
     }
 
     const user = await get("users", req.user.id);
-    if (!user || !(await bcrypt.compare(lama, user.password_hash))) {
+    if (!user) {
       return res.status(400).json({ error: "Password lama tidak benar." });
+    }
+    // Akun Google tanpa password mengatur password pertama kali tanpa
+    // password lama (sesi login Google yang mengautentikasi); akun yang
+    // sudah punya password tetap wajib membuktikan password lamanya.
+    const aturPertamaKali = !user.password_hash;
+    if (!aturPertamaKali) {
+      if (!lama) {
+        return res.status(400).json({ error: "Password lama dan password baru wajib diisi." });
+      }
+      if (Buffer.byteLength(lama, "utf8") > 72) {
+        return res.status(400).json({ error: "Password lama tidak benar." });
+      }
+      if (!(await bcrypt.compare(lama, user.password_hash))) {
+        return res.status(400).json({ error: "Password lama tidak benar." });
+      }
     }
     const password_hash = await bcrypt.hash(baru, 10);
     let nextVersion;
@@ -830,8 +1135,17 @@ function createRouter({
           err.status = 403;
           throw err;
         }
+        if (aturPertamaKali && cur.password_hash) {
+          const err = new Error("Password lama tidak benar.");
+          err.status = 400;
+          throw err;
+        }
         const nextVer = (cur.session_version || 1) + 1;
-        tx.update(userRef, { password_hash, session_version: nextVer });
+        tx.update(userRef, {
+          password_hash,
+          auth_provider: cur.google_sub ? "password+google" : "password",
+          session_version: nextVer,
+        });
         return nextVer;
       });
     } catch (error) {
@@ -962,7 +1276,13 @@ function createRouter({
           throw err;
         }
         const nextVer = currentVer + 1;
-        tx.update(userRef, { password_hash, session_version: nextVer });
+        // User Google-only yang lupa password bisa membuat password lewat
+        // tautan email ini, lalu masuk dengan Google maupun password.
+        tx.update(userRef, {
+          password_hash,
+          auth_provider: user.google_sub ? "password+google" : "password",
+          session_version: nextVer,
+        });
         tx.update(tokenRef, { used: true, used_at: now() });
         return user.id;
       });
