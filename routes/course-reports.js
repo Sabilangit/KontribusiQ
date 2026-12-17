@@ -3,6 +3,7 @@ const ExcelJS = require("exceljs");
 const store = require("../lib/store");
 const { createRequireLogin } = require("../lib/auth-middleware");
 const { isProjectArchived } = require("../lib/access");
+const { isUtAdminUser, isAdminSandboxEntity } = require("../lib/ut-sandbox");
 const { hitungKontribusi: defaultHitungKontribusi, hasCompleteTaskProgress } = require("../lib/skor");
 const { sanitizeExcelCell } = require("../lib/security");
 const { createAppLimiters } = require("../lib/rate-limit");
@@ -342,6 +343,10 @@ function createRouter({
       res.status(404).json({ error: "Mata kuliah tidak ditemukan." });
       return null;
     }
+    if (isUtAdminUser(req.user) && !isAdminSandboxEntity(course)) {
+      res.status(404).json({ error: "Mata kuliah tidak ditemukan." });
+      return null;
+    }
     return course;
   }
 
@@ -349,10 +354,11 @@ function createRouter({
     if (req.user.role !== "dosen" && req.user.role !== "admin") {
       return res.status(403).json({ error: "Hanya dosen dan admin yang dapat melihat daftar mata kuliah ini." });
     }
-    const courses =
+    const rawCourses =
       req.user.role === "admin"
         ? await list("courses")
         : await list("courses", [["dosen_id", "==", req.user.id]]);
+    const courses = isUtAdminUser(req.user) ? rawCourses.filter(isAdminSandboxEntity) : rawCourses;
     const courseIds = courses.map((c) => c.id);
     const projects = courseIds.length ? await listIn("projects", "course_id", courseIds) : [];
     const countMap = new Map();

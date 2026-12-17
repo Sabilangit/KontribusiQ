@@ -3,6 +3,7 @@ const bcrypt = require("bcryptjs");
 const store = require("../lib/store");
 const { createRequireLogin, requireRole: defaultRequireRole, invalidateUserCache } = require("../lib/auth-middleware");
 const { readString, isValidEmail } = require("../lib/security");
+const { isUtAdminUser, isAdminSandboxUserDoc, isAdminSandboxEntity } = require("../lib/ut-sandbox");
 
 function uniqueCodeKey(code) {
   return Buffer.from(String(code)).toString("base64url");
@@ -64,6 +65,7 @@ function createRouter({
         target_id: target_id !== undefined && target_id !== null ? target_id : null,
         summary: String(summary || "").slice(0, 260),
         details: details || null,
+        ...(isUtAdminUser(req.user) ? { ut_sandbox_scope: "admin" } : {}),
         created_at: now(),
       });
     } catch (error) {
@@ -320,11 +322,49 @@ function createRouter({
     });
   }
 
+  async function ensureSandboxTransferTargets(rawTransfers) {
+    if (!Array.isArray(rawTransfers) || !rawTransfers.length) return;
+    for (const item of rawTransfers) {
+      const pid = validId(item && item.project_id);
+      const newLeaderId = validId(item && item.new_leader_id);
+      if (pid) {
+        const proj = await get("projects", pid);
+        if (proj && !isAdminSandboxEntity(proj)) {
+          throw httpError(403, "Akun sandbox admin hanya dapat mengelola proyek sandbox.");
+        }
+      }
+      if (newLeaderId) {
+        const cand = await get("users", newLeaderId);
+        if (cand && !isAdminSandboxUserDoc(cand)) {
+          throw httpError(403, "Akun sandbox admin hanya dapat menunjuk mahasiswa sandbox.");
+        }
+      }
+    }
+  }
+
   router.get("/users/summary", async (req, res) => {
     const sevenDaysAgoIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
       .toISOString()
       .replace("T", " ")
       .slice(0, 19);
+    if (isUtAdminUser(req.user)) {
+      const allUsers = await list("users");
+      const sandboxUsers = allUsers.filter(isAdminSandboxUserDoc);
+      const terbaru = [...sandboxUsers]
+        .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")) || b.id - a.id)
+        .slice(0, 5)
+        .map(serializeAdminUser);
+      return res.json({
+        counts: {
+          total: sandboxUsers.length,
+          mahasiswa: sandboxUsers.filter((u) => u.role === "mahasiswa").length,
+          dosen: sandboxUsers.filter((u) => u.role === "dosen").length,
+          admin: sandboxUsers.filter((u) => u.role === "admin").length,
+          baru_7_hari: sandboxUsers.filter((u) => String(u.created_at || "") >= sevenDaysAgoIso).length,
+        },
+        terbaru,
+      });
+    }
     const usersCol = collection("users");
     const [totalSnap, mhsSnap, dosenSnap, adminSnap, recentCountSnap, terbaruSnap] = await Promise.all([
       usersCol.count().get(),
@@ -369,6 +409,29 @@ function createRouter({
     const rawCursor = hasCursor ? validId(cursorQ.value) : null;
     if (hasCursor && !rawCursor) {
       return res.status(400).json({ error: "Cursor tidak valid." });
+    }
+
+    if (isUtAdminUser(req.user)) {
+      if (rawQ) {
+        if (rawQ.length < 2) return res.status(400).json({ error: "Kata kunci pencarian minimal 2 karakter." });
+        if (rawQ.length > 100) return res.status(400).json({ error: "Kata kunci maksimal 100 karakter." });
+      }
+      const records = (await list("users")).filter(isAdminSandboxUserDoc);
+      let filtered = records.filter((u) => {
+        if (rawRole && u.role !== rawRole) return false;
+        if (rawQ && !`${u.nama || ""} ${u.email || ""}`.toLowerCase().includes(rawQ)) return false;
+        return true;
+      });
+      filtered = filtered.map(serializeAdminUser).sort((a, b) => a.id - b.id);
+      if (!rawRole && !rawQ && !hasLimit && !hasCursor) {
+        return res.json({ users: filtered });
+      }
+      if (rawCursor) filtered = filtered.filter((u) => u.id > rawCursor);
+      const limitNum = rawLimit || 50;
+      const hasMore = filtered.length > limitNum;
+      const users = hasMore ? filtered.slice(0, limitNum) : filtered;
+      const nextCursor = hasMore ? users[users.length - 1].id : null;
+      return res.json({ users, has_more: hasMore, next_cursor: nextCursor });
     }
 
     // Legacy caller compatibility when no query parameters are supplied
@@ -491,6 +554,14 @@ function createRouter({
     }
 
     try {
+      if (isUtAdminUser(req.user)) {
+        const target = await get("users", id);
+        if (!target) return res.status(404).json({ error: "Pengguna tidak ditemukan." });
+        if (!isAdminSandboxUserDoc(target)) {
+          return res.status(403).json({ error: "Akun sandbox admin hanya dapat mengelola data sandbox." });
+        }
+        await ensureSandboxTransferTargets(body.leader_transfers);
+      }
       const updated = await applyUserChangeWithLeaderTransfers({
         actorId: req.user.id,
         targetId: id,
@@ -527,6 +598,14 @@ function createRouter({
     }
 
     try {
+      if (isUtAdminUser(req.user)) {
+        const target = await get("users", id);
+        if (!target) return res.status(404).json({ error: "Pengguna tidak ditemukan." });
+        if (!isAdminSandboxUserDoc(target)) {
+          return res.status(403).json({ error: "Akun sandbox admin hanya dapat mengelola data sandbox." });
+        }
+        await ensureSandboxTransferTargets(body.leader_transfers);
+      }
       const updated = await applyUserChangeWithLeaderTransfers({
         actorId: req.user.id,
         targetId: id,
@@ -586,6 +665,7 @@ function createRouter({
         role: "dosen",
         status: "aktif",
         session_version: 1,
+        ...(isUtAdminUser(req.user) ? { ut_sandbox_scope: "admin" } : {}),
         created_at: now(),
       },
       "email"
@@ -605,7 +685,8 @@ function createRouter({
   });
 
   router.get("/courses", async (req, res) => {
-    const rawCourses = await list("courses");
+    const allCourses = await list("courses");
+    const rawCourses = isUtAdminUser(req.user) ? allCourses.filter(isAdminSandboxEntity) : allCourses;
     const dosenMap = await getMany("users", rawCourses.map((c) => c.dosen_id));
     const courses = rawCourses.map((course) => ({
       ...course,
@@ -658,6 +739,9 @@ function createRouter({
           if (!dosen || dosen.role !== "dosen" || dosen.status === "nonaktif") {
             throw httpError(400, "Dosen pengampu tidak valid atau tidak aktif.");
           }
+          if (isUtAdminUser(req.user) && !isAdminSandboxUserDoc(dosen)) {
+            throw httpError(403, "Akun sandbox admin hanya dapat menugaskan dosen sandbox.");
+          }
         }
         if (uniqueSnap.exists) {
           throw httpError(409, "Kode mata kuliah sudah digunakan.");
@@ -672,6 +756,7 @@ function createRouter({
           semester,
           tahun,
           aktif,
+          ...(isUtAdminUser(req.user) ? { ut_sandbox_scope: "admin" } : {}),
           created_at: now(),
         };
         tx.set(counterRef, { value: id });
@@ -748,13 +833,19 @@ function createRouter({
         if (values.dosen_id) reads.push(tx.get(ref("users", values.dosen_id)));
         const [courseSnap, dosenSnap] = await Promise.all(reads);
         if (!courseSnap.exists) throw httpError(404, "Mata kuliah tidak ditemukan.");
+        const current = courseSnap.data();
+        if (isUtAdminUser(req.user) && !isAdminSandboxEntity(current)) {
+          throw httpError(403, "Akun sandbox admin hanya dapat mengelola mata kuliah sandbox.");
+        }
         if (values.dosen_id) {
           const dosen = dosenSnap && dosenSnap.exists ? dosenSnap.data() : null;
           if (!dosen || dosen.role !== "dosen" || dosen.status === "nonaktif") {
             throw httpError(400, "Dosen pengampu tidak valid atau tidak aktif.");
           }
+          if (isUtAdminUser(req.user) && !isAdminSandboxUserDoc(dosen)) {
+            throw httpError(403, "Akun sandbox admin hanya dapat menugaskan dosen sandbox.");
+          }
         }
-        const current = courseSnap.data();
 
         let oldUniqueRef = null;
         let oldUniqueSnap = null;
@@ -806,10 +897,13 @@ function createRouter({
           tx.get(collection("projects").where("course_id", "==", id).limit(1)),
         ]);
         if (!snap.exists) throw httpError(404, "Mata kuliah tidak ditemukan.");
+        const course = snap.data();
+        if (isUtAdminUser(req.user) && !isAdminSandboxEntity(course)) {
+          throw httpError(403, "Akun sandbox admin hanya dapat mengelola mata kuliah sandbox.");
+        }
         if (!referencingSnap.empty) {
           throw httpError(409, "Mata kuliah masih digunakan oleh proyek dan tidak bisa dihapus.");
         }
-        const course = snap.data();
         const uniqueRef = course.kode ? ref("_unique_courses", uniqueCodeKey(course.kode)) : null;
         const uniqueSnap = uniqueRef ? await tx.get(uniqueRef) : null;
         tx.delete(courseRef);
@@ -851,8 +945,14 @@ function createRouter({
         const [projectSnap, courseSnap] = await Promise.all(reads);
 
         if (!projectSnap.exists) throw httpError(404, "Proyek tidak ditemukan.");
+        if (isUtAdminUser(req.user) && !isAdminSandboxEntity(projectSnap.data())) {
+          throw httpError(403, "Akun sandbox admin hanya dapat mengelola proyek sandbox.");
+        }
         if (courseId && (!courseSnap.exists || courseSnap.data().aktif === false)) {
           throw httpError(400, "Mata kuliah tidak ditemukan atau tidak aktif.");
+        }
+        if (isUtAdminUser(req.user) && courseId && !isAdminSandboxEntity(courseSnap.data())) {
+          throw httpError(403, "Akun sandbox admin hanya dapat memetakan ke mata kuliah sandbox.");
         }
 
         tx.update(projectRef, { course_id: courseId });
@@ -898,12 +998,18 @@ function createRouter({
         ]);
 
         if (!projectSnap.exists) throw httpError(404, "Proyek tidak ditemukan.");
+        if (isUtAdminUser(req.user) && !isAdminSandboxEntity(projectSnap.data())) {
+          throw httpError(403, "Akun sandbox admin hanya dapat mengelola proyek sandbox.");
+        }
         const members = membersSnap.docs.map((d) => d.data());
         const newMember = members.find((m) => m.user_id === newLeaderId);
         if (!newMember) throw httpError(400, "Ketua pengganti harus anggota proyek ini.");
         const newUser = newUserSnap.exists ? newUserSnap.data() : null;
         if (!isActiveStudent(newUser)) {
           throw httpError(400, "Ketua pengganti harus akun mahasiswa aktif.");
+        }
+        if (isUtAdminUser(req.user) && !isAdminSandboxUserDoc(newUser)) {
+          throw httpError(403, "Akun sandbox admin hanya dapat menunjuk mahasiswa sandbox.");
         }
 
         const otherKetuas = members.filter((m) => m.peran_proyek === "ketua" && m.user_id !== newLeaderId);
@@ -949,6 +1055,15 @@ function createRouter({
     const rawAction = req.query && typeof req.query.action === "string" ? req.query.action.trim() : "";
 
     let items = [];
+    if (isUtAdminUser(req.user)) {
+      items = (await list("admin_audit_logs"))
+        .filter((item) => item && (item.ut_sandbox_scope === "admin" || item.actor_id === req.user.id))
+        .sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
+      if (rawAction) {
+        items = items.filter((item) => item.action === rawAction);
+      }
+      return res.json({ logs: items.slice(0, limit) });
+    }
     try {
       const query = rawAction
         ? collection("admin_audit_logs").where("action", "==", rawAction).orderBy("id", "desc").limit(limit)

@@ -3,6 +3,7 @@ const express = require("express");
 const store = require("../lib/store");
 const { createRequireLogin, requireRole: defaultRequireRole } = require("../lib/auth-middleware");
 const { getProjectAccess, getAccessibleProjects, isStudentRole, isProjectArchived, ARCHIVED_PROJECT_ERROR } = require("../lib/access");
+const { isUtEmail, getUtUserScope } = require("../lib/ut-sandbox");
 const { readString, isValidCalendarDate } = require("../lib/security");
 const { createAppLimiters } = require("../lib/rate-limit");
 const cloudinaryStorage = require("../lib/cloudinary-storage");
@@ -102,8 +103,14 @@ function createRouter({
 
   router.get("/courses", async (req, res) => {
     const rawCourses = await list("courses");
+    const isUt = isUtEmail(req.user.email);
+    const utScope = isUt ? getUtUserScope(req.user) : null;
     const courses = rawCourses
-      .filter((c) => c.aktif !== false)
+      .filter((c) => {
+        if (c.aktif === false) return false;
+        if (isUt) return Boolean(utScope && c.ut_sandbox_scope === utScope);
+        return !c.ut_sandbox_scope;
+      })
       .map((c) => ({ id: c.id, kode: c.kode, nama: c.nama, semester: c.semester || null, tahun: c.tahun || null }))
       .sort((a, b) => String(a.kode).localeCompare(String(b.kode)));
     res.json({ courses });

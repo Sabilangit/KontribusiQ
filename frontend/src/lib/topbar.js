@@ -1,6 +1,6 @@
 /* Shell aplikasi: sidebar + header.
    Dipakai: const user = await Topbar.pasang({ aktif: "dashboard", konteks: ["Semua proyek", "Mahasiswa"] }); */
-import { api, bersihkanCacheSesi, el, formatTanggal, invalidasiCacheData } from "./app.js";
+import { api, bersihkanCacheSesi, el, emitUtEvent, formatTanggal, invalidasiCacheData } from "./app.js";
 import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runtime-api.js";
 
 (() => {
@@ -1423,7 +1423,29 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
         if (!res.ok && res.status !== 401) {
           throw new Error("Gagal keluar dari sesi. Coba lagi.");
         }
+        const data = await res.json().catch(() => ({}));
         hapusCacheSesi();
+        try {
+          for (let i = localStorage.length - 1; i >= 0; i--) {
+            const key = localStorage.key(i);
+            if (key && key.startsWith(NOTIF_READ_PREFIX)) {
+              localStorage.removeItem(key);
+            }
+          }
+        } catch {
+          // Abaikan bila localStorage tidak tersedia.
+        }
+        emitUtEvent({
+          kind: "auth",
+          action: "logout",
+          ut_reset: Boolean(data && data.ut_reset),
+          ut_scope: (data && data.ut_scope) || null,
+        });
+        if (data && data.ut_reset) {
+          const scopeParam = data.ut_scope ? `ut_role=${encodeURIComponent(data.ut_scope)}&` : "";
+          location.href = `/masuk?${scopeParam}ut_reset=1`;
+          return;
+        }
         location.href = "/";
       } catch (err) {
         UI.sibuk(tombol, false);
