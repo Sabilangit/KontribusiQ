@@ -641,9 +641,11 @@ test("UI contracts: proyek, proyek-saya, and daftar-proyek expose new dialogs, a
   assert.doesNotMatch(proyekHtml, /id="projOverflowWrap"/);
   assert.match(tabPengaturan, /id="labelArsipProyek"/);
   assert.match(readFrontend("Main.svelte", "proyek"), /class="alert alert-warning proj-archive-banner"/);
-  assert.match(proyekHtml, /id="tugasSubtaskInput"/);
-  assert.match(proyekHtml, /id="dlgKeluarkanAnggota"/);
-  assert.match(proyekHtml, /id="dlgAlihKetua"/);
+  // Dialog tugas/anggota dimuat malas (chunk terpisah): id dicek di sumber
+  // komponennya, bukan prerender halaman.
+  assert.match(readFrontend("DialogTugas.svelte", "proyek/tugas"), /id="tugasSubtaskInput"/);
+  assert.match(readFrontend("DialogKeluarkanAnggota.svelte", "proyek/anggota"), /id="dlgKeluarkanAnggota"/);
+  assert.match(readFrontend("DialogAlihKetua.svelte", "proyek/anggota"), /id="dlgAlihKetua"/);
 
   const daftarPage = readFrontend("Main.svelte", "daftar-proyek");
   assert.match(daftarPage, /id="judulAdminAlihKetua"/);
