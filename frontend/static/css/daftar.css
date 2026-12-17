@@ -63,6 +63,7 @@ button.pill { font-family: inherit; cursor: pointer; }
 .project-role-option[aria-pressed="true"] .project-role-count { background: var(--primary-soft); color: var(--primary); }
 .project-filter-panel label { display: block; margin-bottom: var(--s-1); color: var(--text-2); font-size: var(--fs-xs); font-weight: 700; }
 .project-filter-panel .input { min-width: 0; }
+.project-filter-panel .filter-group-label { margin: 0 0 var(--s-2); color: var(--text-2); font-size: var(--fs-xs); font-weight: 700; }
 .project-filter-panel .filter-pills { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0; }
 .project-filter-panel .filter-choice {
   display: inline-flex; align-items: center; gap: var(--s-2); min-height: 2.4rem;
@@ -225,4 +226,28 @@ button.pill { font-family: inherit; cursor: pointer; }
   font-weight: 700;
   letter-spacing: 0.18em;
   text-transform: uppercase;
+}
+/* Pencarian: transisi fokus + tombol bersihkan beranimasi masuk/keluar */
+.search .input {
+  padding-right: 2.5rem;
+  transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+.search .icon { transition: color var(--t-fast) var(--ease); }
+.search:focus-within .icon { color: var(--primary); }
+.search-clear {
+  position: absolute; right: 6px; top: 50%;
+  display: grid; place-items: center; width: 2rem; height: 2rem;
+  margin: 0; padding: 0; border: 0; border-radius: var(--r-control);
+  background: transparent; color: var(--text-2); cursor: pointer;
+  transform: translateY(-50%);
+  animation: search-clear-masuk 160ms var(--ease-expo);
+}
+.search-clear:hover { background: var(--surface-sunken); color: var(--text); }
+.search-clear:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.search-clear .icon { position: static; width: 1rem; height: 1rem; transform: none; }
+.search-clear.is-leaving { animation: search-clear-keluar 140ms var(--ease-expo) forwards; pointer-events: none; }
+@keyframes search-clear-masuk { from { opacity: 0; transform: translateY(-50%) scale(0.8); } }
+@keyframes search-clear-keluar { to { opacity: 0; transform: translateY(-50%) scale(0.8); } }
+@media (prefers-reduced-motion: reduce) {
+  .search-clear, .search-clear.is-leaving { animation: none; }
 }

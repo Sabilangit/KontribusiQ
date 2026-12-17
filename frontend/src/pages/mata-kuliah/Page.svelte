@@ -3,9 +3,14 @@
   import { onMount } from "svelte";
   import { api } from "../../lib/app.js";
   import AppShell from "../../components/AppShell.svelte";
+  import MenuAksi from "../../components/MenuAksi.svelte";
+  import FilterPopover from "../../components/FilterPopover.svelte";
+  import KotakCari from "../../components/KotakCari.svelte";
+  import { bukaDialog, tutupDialog, pasangDialogAnimasi } from "../../lib/dialog-animasi.js";
 
   let dialog = $state();
   let query = $state("");
+  let statusFilter = $state("semua");
   let courses = $state([]);
   let lecturers = $state([]);
   let loading = $state(true);
@@ -21,9 +26,23 @@
   let saving = $state(false);
   let deletingId = $state(null);
 
+  const STATUS_FILTERS = [
+    { key: "semua", label: "Semua" },
+    { key: "aktif", label: "Aktif" },
+    { key: "nonaktif", label: "Nonaktif" },
+  ];
+
   let visibleCourses = $derived(
-    courses.filter((course) => !query.trim() || `${course.kode} ${course.nama}`.toLowerCase().includes(query.trim().toLowerCase()))
+    courses.filter((course) =>
+      (statusFilter === "semua" || (statusFilter === "aktif") === (course.aktif !== false))
+      && (!query.trim() || `${course.kode} ${course.nama}`.toLowerCase().includes(query.trim().toLowerCase()))
+    )
   );
+
+  function statusCount(key) {
+    if (key === "semua") return courses.length;
+    return courses.filter((course) => (key === "aktif") === (course.aktif !== false)).length;
+  }
 
   async function load() {
     loading = true;
@@ -55,7 +74,7 @@
 
   function openCreate() {
     resetForm();
-    dialog.showModal();
+    bukaDialog(dialog);
   }
 
   function openEdit(course) {
@@ -67,7 +86,7 @@
     tahun = course.tahun || "";
     aktif = course.aktif !== false ? "true" : "false";
     formError = "";
-    dialog.showModal();
+    bukaDialog(dialog);
   }
 
   async function removeCourse(course) {
@@ -109,7 +128,7 @@
     try {
       if (editId) await api(`/api/admin/courses/${editId}`, { method: "PATCH", body: data });
       else await api("/api/admin/courses", { method: "POST", body: data });
-      dialog.close();
+      void tutupDialog(dialog);
       getRuntimeApi("UI").toast("Mata kuliah disimpan.", "success");
       await load();
     } catch (reason) {
@@ -120,7 +139,7 @@
   }
 
   onMount(() => {
-    getRuntimeApi("UI").pasangDialog(dialog);
+    pasangDialogAnimasi(dialog, () => !saving);
     // Sama seperti halaman admin: data paralel dengan validasi topbar.
     void load();
     void getRuntimeApi("Topbar").pasang({ aktif: "mata-kuliah", konteks: ["Administrasi", "Mata Kuliah"] }).then((user) => {
@@ -140,11 +159,16 @@
     <button class="btn btn-primary" type="button" onclick={openCreate}>Tambah mata kuliah</button>
   </div>
   <div class="toolbar">
-    <div class="search">
-      <label class="sr-only" for="cari">Cari mata kuliah</label>
-      <svg class="icon" aria-hidden="true"><use href="/icons.svg#search"/></svg>
-      <input bind:value={query} class="input" id="cari" type="search" placeholder="Cari kode atau nama..." autocomplete="off">
-    </div>
+    <FilterPopover label="Filter status" aktif={statusFilter !== "semua"}>
+      <div class="filter-pills" role="group" aria-label="Filter berdasarkan status">
+        {#each STATUS_FILTERS as item (item.key)}
+          <button type="button" class="pill filter-choice" aria-pressed={statusFilter === item.key} onclick={() => statusFilter = item.key}>
+            <span class="filter-choice-label">{item.label}</span><span class="filter-choice-count">{statusCount(item.key)}</span>
+          </button>
+        {/each}
+      </div>
+    </FilterPopover>
+    <KotakCari bind:value={query} id="cari" label="Cari mata kuliah" placeholder="Cari kode atau nama..." />
   </div>
   {#if error}
     <div class="alert alert-error" role="alert">
@@ -165,7 +189,7 @@
       </div>
     {:else}
       <table class="table">
-        <thead><tr><th scope="col">Kode</th><th scope="col">Nama</th><th scope="col">Dosen</th><th scope="col">Semester</th><th scope="col">Status</th><th scope="col">Aksi</th></tr></thead>
+        <thead><tr><th scope="col">Kode</th><th scope="col">Nama</th><th scope="col">Dosen</th><th scope="col">Semester</th><th scope="col">Status</th><th scope="col" aria-label="Aksi"></th></tr></thead>
         <tbody>
           {#each visibleCourses as course (course.id)}
             <tr>
@@ -174,11 +198,14 @@
               <td data-label="Dosen">{course.dosen_nama || "Belum ditentukan"}</td>
               <td data-label="Semester">{course.semester || "-"}</td>
               <td data-label="Status"><span class={"badge " + (course.aktif !== false ? "badge-success" : "")}>{course.aktif !== false ? "Aktif" : "Nonaktif"}</span></td>
-              <td data-label="Aksi">
-                <div class="table-actions">
-                  <button class="btn btn-quiet btn-sm" type="button" onclick={() => openEdit(course)}>Edit</button>
-                  <button class="btn btn-quiet btn-sm btn-danger" type="button" disabled={deletingId === course.id} onclick={() => removeCourse(course)}>Hapus</button>
-                </div>
+              <td>
+                <MenuAksi
+                  label={`Aksi mata kuliah ${course.kode}`}
+                  items={[
+                    { label: "Edit", icon: "settings", aria: `Edit mata kuliah ${course.kode}`, onclick: () => openEdit(course) },
+                    { label: deletingId === course.id ? "Menghapus..." : "Hapus", icon: "x", danger: true, disabled: deletingId === course.id, aria: `Hapus mata kuliah ${course.kode}`, onclick: () => removeCourse(course) },
+                  ]}
+                />
               </td>
             </tr>
           {/each}
@@ -190,7 +217,7 @@
   <dialog bind:this={dialog} class="dialog" aria-labelledby="judulCourse" aria-modal="true">
     <div class="dialog-head">
       <h2 id="judulCourse">{editId ? "Edit mata kuliah" : "Tambah mata kuliah"}</h2>
-      <button class="icon-btn" type="button" aria-label="Tutup" onclick={() => dialog.close()}><svg class="icon" aria-hidden="true"><use href="/icons.svg#x"/></svg></button>
+      <button class="icon-btn" type="button" aria-label="Tutup" onclick={() => tutupDialog(dialog)}><svg class="icon" aria-hidden="true"><use href="/icons.svg#x"/></svg></button>
     </div>
     <form novalidate onsubmit={saveCourse}>
       <div class="dialog-body">
@@ -209,7 +236,7 @@
         <div class="field"><label class="field-label" for="aktif">Status</label><select bind:value={aktif} class="input" id="aktif"><option value="true">Aktif</option><option value="false">Nonaktif</option></select></div>
       </div>
       <div class="dialog-foot">
-        <button class="btn btn-secondary" type="button" onclick={() => dialog.close()}>Batal</button>
+        <button class="btn btn-secondary" type="button" onclick={() => tutupDialog(dialog)}>Batal</button>
         <button class="btn btn-primary" type="submit" disabled={saving} aria-busy={saving}>Simpan</button>
       </div>
     </form>

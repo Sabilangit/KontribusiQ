@@ -44,11 +44,12 @@
   margin-bottom: var(--s-4);
 }
 
-/* Baris tabel tugas individu */
-.table tbody tr.row-late {
+/* Baris tabel tugas individu: aksen kiri pada sel pertama supaya terpotong
+   mengikuti radius sudut panel (bayangan pada tr tetap kotak). */
+.table tbody tr.row-late > :first-child {
   box-shadow: inset 3px 0 0 var(--error);
 }
-.table tbody tr.row-soon {
+.table tbody tr.row-soon > :first-child {
   box-shadow: inset 3px 0 0 var(--warning);
 }
 .table tbody tr.row-done td,
@@ -403,10 +404,22 @@ button.cal-task {
   border-color: var(--primary);
 }
 
+/* Panel ini overflow visible supaya dropdown kebab (absolute) tidak terpotong,
+   jadi radius sudut tabel dijaga sendiri: border-collapse separate agar
+   radius sel sudut benar-benar berlaku, header menyatu di atas, baris
+   terakhir mengikuti radius bawah, hover pada sel bukan baris kotak. */
 .individual-task-panel { overflow: visible; }
+.individual-task-panel .table { border-collapse: separate; border-spacing: 0; }
+.individual-task-panel .table thead th:first-child { border-top-left-radius: calc(var(--r-panel) - 1px); }
+.individual-task-panel .table thead th:last-child { border-top-right-radius: calc(var(--r-panel) - 1px); }
+.individual-task-panel .table tbody tr:last-child > :first-child { border-bottom-left-radius: calc(var(--r-panel) - 1px); }
+.individual-task-panel .table tbody tr:last-child > :last-child { border-bottom-right-radius: calc(var(--r-panel) - 1px); }
+@media (hover: hover) {
+  .individual-task-panel .table tbody tr:hover { background: transparent; }
+  .individual-task-panel .table tbody tr:hover > * { background: var(--surface-hover); }
+}
 .table td.cell-aksi,
 .table th[aria-label="Tindakan"] { text-align: right; }
-.table td.cell-aksi { min-width: 3.5rem; }
 .task-action-menu { position: relative; display: inline-flex; }
 .task-action-trigger {
   display: grid; place-items: center;
@@ -455,6 +468,20 @@ button.cal-task {
 }
 
 @media (max-width: 767px) {
+  /* Baris jadi kartu bertumpuk: aksen kembali ke baris (sel pertama di dalam
+     padding), sudut baris pertama/terakhir mengikuti radius panel. */
+  .individual-task-panel .table tbody tr:first-child {
+    border-top-left-radius: calc(var(--r-panel) - 1px);
+    border-top-right-radius: calc(var(--r-panel) - 1px);
+  }
+  .individual-task-panel .table tbody tr:last-child {
+    border-bottom-left-radius: calc(var(--r-panel) - 1px);
+    border-bottom-right-radius: calc(var(--r-panel) - 1px);
+  }
+  .table tbody tr.row-late { box-shadow: inset 3px 0 0 var(--error); }
+  .table tbody tr.row-soon { box-shadow: inset 3px 0 0 var(--warning); }
+  .table tbody tr.row-late > :first-child,
+  .table tbody tr.row-soon > :first-child { box-shadow: none; }
   .status-stack {
     align-items: flex-end;
   }

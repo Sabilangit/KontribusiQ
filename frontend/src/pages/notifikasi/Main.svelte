@@ -301,7 +301,7 @@
       try {
         const user = await getRuntimeApi("Topbar").pasang({ aktif: "notifikasi" });
         if (!active) return;
-        if (user.role !== "mahasiswa" && user.role !== "dosen") {
+        if (user.role !== "mahasiswa" && user.role !== "dosen" && user.role !== "admin") {
           window.location.href = "/dashboard";
           return;
         }
@@ -329,7 +329,7 @@
 </script>
 
 <nav class="crumbs" aria-label="Breadcrumb">
-  <span>{userRole === "dosen" ? "Dosen pengampu" : navigationRole === "ketua" ? "Ruang Ketua / Mahasiswa" : "Ruang mahasiswa"}</span>
+  <span>{userRole === "admin" ? "Administrasi sistem" : userRole === "dosen" ? "Dosen pengampu" : navigationRole === "ketua" ? "Ruang Ketua / Mahasiswa" : "Ruang mahasiswa"}</span>
   <span aria-hidden="true">/</span><span aria-current="page">Notifikasi</span>
 </nav>
 <div class="head-row">
@@ -346,9 +346,11 @@
       <svg class="icon" aria-hidden="true"><use href="/icons.svg#bell"/></svg>
       {browserNotificationEnabled ? "Pengingat browser aktif" : "Aktifkan pengingat browser"}
     </button>
-    <button class="btn btn-secondary btn-sm" id="btnEmailDigest" type="button" disabled={emailBusy} onclick={sendEmailDigest}>
-      {emailBusy ? "Mengirim ringkasan..." : "Kirim ringkasan email"}
-    </button>
+    {#if userRole === "mahasiswa" || userRole === "dosen"}
+      <button class="btn btn-secondary btn-sm" id="btnEmailDigest" type="button" disabled={emailBusy} onclick={sendEmailDigest}>
+        {emailBusy ? "Mengirim ringkasan..." : "Kirim ringkasan email"}
+      </button>
+    {/if}
     {#if unreadCount > 0}
       <button class="btn btn-secondary btn-sm" id="btnTandaiSemua" type="button" onclick={markAllRead}>
         <svg class="icon" aria-hidden="true"><use href="/icons.svg#check"/></svg>Tandai semua dibaca

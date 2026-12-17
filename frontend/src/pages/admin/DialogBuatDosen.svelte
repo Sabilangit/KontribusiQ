@@ -1,11 +1,11 @@
 <script>
   import { getRuntimeApi } from "../../lib/runtime-api.js";
+  import { onMount } from "svelte";
   import { api } from "../../lib/app.js";
   import { validateDosen } from "./admin-utils.js";
+  import { bukaDialog, tutupDialog, pasangDialogAnimasi } from "../../lib/dialog-animasi.js";
 
-  // Modal Buat akun dosen. Animasi masuk dari .dialog[open] (shell.css);
-  // animasi keluar lewat kelas .is-closing: dialog baru benar-benar
-  // ditutup setelah animasi selesai, bukan hilang mendadak.
+  // Modal Buat akun dosen, animasi masuk/keluar via dialog-animasi.js.
   let { oncreated } = $props();
 
   const FIELD_ERRORS = {
@@ -13,7 +13,6 @@
     "Email sudah terdaftar.": "email",
     "Password minimal 8 karakter.": "password",
   };
-  const DURASI_KELUAR = 180;
 
   let dialog;
   let namaInput;
@@ -21,41 +20,20 @@
   let errors = $state({});
   let message = $state("");
   let saving = $state(false);
-  let closing = $state(false);
-  let closeTimer = null;
+
+  onMount(() => pasangDialogAnimasi(dialog, () => !saving));
 
   export function buka() {
     form = { nama: "", email: "", password: "" };
     errors = {};
     message = "";
-    closing = false;
-    clearTimeout(closeTimer);
-    if (!dialog.open) dialog.showModal();
+    bukaDialog(dialog);
     namaInput?.focus();
   }
 
   export function tutup() {
-    if (!dialog.open || closing || saving) return;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced) {
-      dialog.close();
-      return;
-    }
-    closing = true;
-    closeTimer = setTimeout(() => {
-      closing = false;
-      if (dialog.open) dialog.close();
-    }, DURASI_KELUAR);
-  }
-
-  function onCancel(event) {
-    // Escape: jangan tutup seketika, jalankan animasi keluar dulu.
-    event.preventDefault();
-    tutup();
-  }
-
-  function onBackdropClick(event) {
-    if (event.target === dialog) tutup();
+    if (!dialog.open || saving) return;
+    void tutupDialog(dialog);
   }
 
   async function submit(event) {
@@ -83,11 +61,8 @@
 <dialog
   bind:this={dialog}
   class="dialog"
-  class:is-closing={closing}
   aria-labelledby="judulBuatDosen"
   aria-modal="true"
-  oncancel={onCancel}
-  onclick={onBackdropClick}
 >
   <div class="dialog-head">
     <h2 id="judulBuatDosen">Buat akun dosen</h2>

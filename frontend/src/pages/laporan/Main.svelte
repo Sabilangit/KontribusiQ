@@ -12,6 +12,27 @@
     projects.filter((project) => !query.trim() || project.nama.toLowerCase().includes(query.trim().toLowerCase()))
   );
 
+  // Klik baris membuka tab Kontribusi proyek (tujuan lama kolom Skor).
+  // Elemen interaktif di dalam baris (unduh PDF/Excel, tautan nama) tidak
+  // ikut ter-hijack; tautan nama tetap ada untuk keyboard/screen reader.
+  function bukaKontribusi(event, project) {
+    if (event.target.closest("a, button, select, input, textarea, [role='menu']")) return;
+    if (window.getSelection()?.toString()) return;
+    const href = `/proyek/${project.id}#kontribusi`;
+    if (event.metaKey || event.ctrlKey) {
+      window.open(href, "_blank", "noopener");
+      return;
+    }
+    event.currentTarget.querySelector(".row-main-link")?.click();
+  }
+
+  function barisKeydown(event, project) {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    if (event.target !== event.currentTarget) return;
+    event.preventDefault();
+    event.currentTarget.querySelector(".row-main-link")?.click();
+  }
+
   function progressWidth(value) {
     return Math.max(0, Math.min(100, Number(value) || 0));
   }
@@ -95,16 +116,21 @@
             <th scope="col" class="col-progres">Progres</th>
             <th scope="col">Status</th>
             <th scope="col">Unduh laporan</th>
-            <th scope="col">Skor</th>
           </tr>
         </thead>
         <tbody>
           {#each filteredProjects as project (project.id)}
             {@const status = project.projectStatus}
             {@const progress = progressWidth(project.progres_persen)}
-            <tr>
+            <tr
+              class="row-link"
+              tabindex="0"
+              aria-label={`Lihat skor kontribusi proyek ${project.nama}`}
+              onclick={(event) => bukaKontribusi(event, project)}
+              onkeydown={(event) => barisKeydown(event, project)}
+            >
               <th scope="row" class="cell-nama">
-                <a href={"/proyek/" + project.id}>{project.nama}</a>
+                <a class="row-main-link" href={`/proyek/${project.id}#kontribusi`}>{project.nama}</a>
                 <small>{project.jumlah_anggota} anggota · {project.jumlah_tugas} tugas</small>
               </th>
               <td data-label="Progres">
@@ -151,16 +177,6 @@
                     <svg class="icon" aria-hidden="true"><use href="/icons.svg#download"/></svg>Excel
                   </a>
                 </div>
-              </td>
-              <td data-label="Skor">
-                <a
-                  class="btn btn-quiet btn-sm"
-                  href={`/proyek/${project.id}#kontribusi`}
-                  aria-label={"Lihat skor proyek " + project.nama}
-                >
-                  Lihat skor
-                  <svg class="icon" aria-hidden="true"><use href="/icons.svg#arrow-right"/></svg>
-                </a>
               </td>
             </tr>
           {/each}

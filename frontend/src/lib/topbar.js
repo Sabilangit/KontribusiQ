@@ -80,6 +80,12 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
   const NOTIF_READ_PREFIX = "kontribusiq-notif-read-v1-";
   const SHELL_TTL_MS = 5 * 60 * 1000;
 
+  // Semua peran punya lonceng pengingat, termasuk admin.
+  function punyaPengingat(peranNavigasi, user) {
+    return peranNavigasi === "mahasiswa" || peranNavigasi === "ketua" ||
+      peranNavigasi === "admin" || user.role === "dosen" || user.role === "admin";
+  }
+
   function notifKey(n) {
     if (!n || typeof n !== "object") return "";
     if (n.event_id) return `ev:${n.event_id}`;
@@ -670,7 +676,7 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
       return entry;
     });
     // Profil dan Pengingat tidak ada di sidebar (ada di menu akun dan ikon lonceng), tapi tetap halaman yang sah.
-    const adaPengingat = peranNavigasi === "mahasiswa" || peranNavigasi === "ketua" || user.role === "dosen";
+    const adaPengingat = punyaPengingat(peranNavigasi, user);
     const halamanLain = [peranNavigasi === "admin" ? PROFIL_ADMIN : PROFIL, ...(adaPengingat ? [NOTIF] : [])];
     const tautanAktif = navigasi.find((item) => item.kunci === aktif) ||
       halamanLain.find((item) => item.kunci === aktif) ||
@@ -838,7 +844,7 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
 
     hitungEl = null;
     belEl = null;
-    if (peranNavigasi === "mahasiswa" || peranNavigasi === "ketua" || user.role === "dosen") {
+    if (punyaPengingat(peranNavigasi, user)) {
       hitungEl = h("span", { class: "count", hidden: "" }, "0");
       belEl = h("button", {
         class: "icon-link", type: "button", "aria-label": "Pengingat",
@@ -1676,7 +1682,7 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
     if (typeof notifCount === "number" && notifCount > 0) {
       setPengingat(notifCount);
     }
-    if (peranNavigasi === "mahasiswa" || peranNavigasi === "ketua" || user.role === "dosen") {
+    if (punyaPengingat(peranNavigasi, user)) {
       const dashCached = dashboardCache();
       if (dashCached && Array.isArray(dashCached.notifikasi)) {
         setPengingat(hitungBelumDibaca(dashCached.notifikasi, user.id));
