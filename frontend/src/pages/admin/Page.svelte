@@ -421,7 +421,7 @@
     {:else}
       <table class="table">
         <thead>
-          <tr><th scope="col">Pengguna</th><th scope="col">Peran</th><th scope="col">Status</th><th scope="col">Dibuat</th><th scope="col">Aksi</th></tr>
+          <tr><th scope="col">Pengguna</th><th scope="col">Peran</th><th scope="col">Status</th><th scope="col">Dibuat</th><th scope="col" aria-label="Aksi"></th></tr>
         </thead>
         <tbody>
           {#each visibleUsers as user (user.id)}
@@ -438,7 +438,7 @@
                 <span class={"badge " + (userStatus(user) === "aktif" ? "badge-success" : "badge-error")}>{userStatus(user) === "aktif" ? "Aktif" : "Nonaktif"}</span>
               </td>
               <td data-label="Dibuat">{dateLabel(user.created_at)}</td>
-              <td data-label="Aksi">
+              <td>
                 <MenuAksi
                   label={`Aksi pengguna ${user.nama}`}
                   disabled={user.id === currentUserId || busyUserId === user.id}

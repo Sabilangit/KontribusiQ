@@ -189,7 +189,7 @@
       </div>
     {:else}
       <table class="table">
-        <thead><tr><th scope="col">Kode</th><th scope="col">Nama</th><th scope="col">Dosen</th><th scope="col">Semester</th><th scope="col">Status</th><th scope="col">Aksi</th></tr></thead>
+        <thead><tr><th scope="col">Kode</th><th scope="col">Nama</th><th scope="col">Dosen</th><th scope="col">Semester</th><th scope="col">Status</th><th scope="col" aria-label="Aksi"></th></tr></thead>
         <tbody>
           {#each visibleCourses as course (course.id)}
             <tr>
@@ -198,7 +198,7 @@
               <td data-label="Dosen">{course.dosen_nama || "Belum ditentukan"}</td>
               <td data-label="Semester">{course.semester || "-"}</td>
               <td data-label="Status"><span class={"badge " + (course.aktif !== false ? "badge-success" : "")}>{course.aktif !== false ? "Aktif" : "Nonaktif"}</span></td>
-              <td data-label="Aksi">
+              <td>
                 <MenuAksi
                   label={`Aksi mata kuliah ${course.kode}`}
                   items={[

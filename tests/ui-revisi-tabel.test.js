@@ -85,3 +85,37 @@ test("laporan: kolom Skor hilang, klik baris ke tab Kontribusi", () => {
   assert.match(laporan, /report\/pdf/);
   assert.match(laporan, /report\/excel/);
 });
+
+test("tirai transisi mengikuti tema dan header Aksi bersih", () => {
+  const layoutCss = read("frontend/static/css/layout.css");
+  const wipe = layoutCss.match(/\.bp-wipe \{([^}]*)\}/)[1];
+  assert.match(wipe, /background: var\(--surface-sunken\)/);
+  assert.doesNotMatch(wipe, /--ink-panel/);
+  assert.match(layoutCss, /\.bp-wipe-core \{[^}]*color: var\(--text\)/);
+  assert.match(layoutCss, /\.bp-wipe-label \{[^}]*color: var\(--text-2\)/);
+  assert.doesNotMatch(layoutCss, /\.bp-wipe[^{]*\{[^}]*--text-on-dark/);
+
+  for (const rel of [
+    "frontend/src/pages/admin/Page.svelte",
+    "frontend/src/pages/mata-kuliah/Page.svelte",
+    "frontend/src/pages/daftar-proyek/Main.svelte",
+  ]) {
+    const page = read(rel);
+    assert.doesNotMatch(page, /<th scope="col">Aksi<\/th>/, rel);
+    assert.doesNotMatch(page, /data-label="Aksi"/, rel);
+    assert.match(page, /<th scope="col" aria-label="Aksi"><\/th>/, rel);
+  }
+});
+
+test("daftar proyek: urutan di dalam popover filter, tanpa select terpisah", () => {
+  const daftar = read("frontend/src/pages/daftar-proyek/Main.svelte");
+  assert.doesNotMatch(daftar, /id="urut"/);
+  assert.doesNotMatch(daftar, /Urutkan: deadline/);
+  assert.match(daftar, /label="Filter dan urutan proyek"/);
+  assert.match(daftar, /aria-label="Urutkan proyek"/);
+  for (const key of ["deadline", "nama", "progres"]) {
+    assert.match(daftar, new RegExp(`key: "${key}"`));
+  }
+  assert.match(daftar, /aria-pressed=\{sort === item\.key\}/);
+  assert.match(daftar, /filterAndSortProjects\(projects, filter, query, sort\)/);
+});

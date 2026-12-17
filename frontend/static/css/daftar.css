@@ -63,6 +63,7 @@ button.pill { font-family: inherit; cursor: pointer; }
 .project-role-option[aria-pressed="true"] .project-role-count { background: var(--primary-soft); color: var(--primary); }
 .project-filter-panel label { display: block; margin-bottom: var(--s-1); color: var(--text-2); font-size: var(--fs-xs); font-weight: 700; }
 .project-filter-panel .input { min-width: 0; }
+.project-filter-panel .filter-group-label { margin: 0 0 var(--s-2); color: var(--text-2); font-size: var(--fs-xs); font-weight: 700; }
 .project-filter-panel .filter-pills { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0; }
 .project-filter-panel .filter-choice {
   display: inline-flex; align-items: center; gap: var(--s-2); min-height: 2.4rem;

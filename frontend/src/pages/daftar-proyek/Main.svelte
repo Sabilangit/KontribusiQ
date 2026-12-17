@@ -23,6 +23,11 @@
     { key: "kosong", label: "Belum ada tugas" },
     { key: "arsip", label: "Diarsipkan" },
   ];
+  const sortOptions = [
+    { key: "deadline", label: "Deadline terdekat" },
+    { key: "nama", label: "Nama A–Z" },
+    { key: "progres", label: "Progres terendah" },
+  ];
   const validFocus = ["tugas", "anggota", "penilaian", "kontribusi", "aktivitas"];
   const validActions = ["progress", "logs", "resources", "history", "invite", "add-task"];
   const validTaskFilters = ["belum_dimulai", "sedang_dikerjakan", "selesai", "terlambat"];
@@ -345,31 +350,34 @@
 
   <div class="toolbar">
     {#if !rosterView}
-      <FilterPopover label="Filter status proyek" aktif={filter !== "semua"}>
-        <div class="filter-pills" role="group" aria-label="Filter berdasarkan status">
-          {#each visibleFilters as item (item.key)}
-            <button type="button" class="pill filter-choice" aria-pressed={filter === item.key} onclick={() => {
-              filter = item.key;
-              if (item.key === "telat") emitUtEvent({ kind: "ui", action: "filter_overdue" });
-            }}>
-              <span class="filter-choice-label">{item.label}</span><span class="filter-choice-count">{visibleCount(item.key)}</span>
-            </button>
-          {/each}
+      <FilterPopover label="Filter dan urutan proyek" aktif={filter !== "semua" || sort !== "deadline"}>
+        <div>
+          <p class="filter-group-label" aria-hidden="true">Status</p>
+          <div class="filter-pills" role="group" aria-label="Filter berdasarkan status">
+            {#each visibleFilters as item (item.key)}
+              <button type="button" class="pill filter-choice" aria-pressed={filter === item.key} onclick={() => {
+                filter = item.key;
+                if (item.key === "telat") emitUtEvent({ kind: "ui", action: "filter_overdue" });
+              }}>
+                <span class="filter-choice-label">{item.label}</span><span class="filter-choice-count">{visibleCount(item.key)}</span>
+              </button>
+            {/each}
+          </div>
+        </div>
+        <div>
+          <p class="filter-group-label" aria-hidden="true">Urutkan</p>
+          <div class="filter-pills" role="group" aria-label="Urutkan proyek">
+            {#each sortOptions as item (item.key)}
+              <button type="button" class="pill filter-choice" aria-pressed={sort === item.key} onclick={() => sort = item.key}>
+                <span class="filter-choice-label">{item.label}</span>
+              </button>
+            {/each}
+          </div>
         </div>
       </FilterPopover>
     {/if}
     {#if !studentId}
       <KotakCari bind:value={query} id="cari" label={rosterView ? "Cari mahasiswa" : "Cari proyek"} placeholder={rosterView ? "Cari nama atau email mahasiswa..." : "Cari proyek..."} />
-    {/if}
-    {#if !rosterView}
-      <div>
-        <label class="sr-only" for="urut">Urutkan</label>
-        <select class="input" id="urut" bind:value={sort}>
-          <option value="deadline">Urutkan: deadline terdekat</option>
-          <option value="nama">Urutkan: nama A–Z</option>
-          <option value="progres">Urutkan: progres terendah</option>
-        </select>
-      </div>
     {/if}
   </div>
 
@@ -460,7 +468,7 @@
           <tr>
             <th scope="col">Proyek</th>
             {#if isAdmin && coursesLoaded}<th scope="col">Mata kuliah</th>{/if}
-            <th scope="col" class="col-progres">Progres</th><th scope="col">Tugas</th><th scope="col">Deadline</th><th scope="col">Status</th><th scope="col">Aksi</th>
+            <th scope="col" class="col-progres">Progres</th><th scope="col">Tugas</th><th scope="col">Deadline</th><th scope="col">Status</th><th scope="col" aria-label="Aksi"></th>
           </tr>
         </thead>
         <tbody>
@@ -503,7 +511,7 @@
               <td data-label="Tugas">{project.tugas_selesai} dari {project.jumlah_tugas} selesai</td>
               <td data-label="Deadline">{dateLabel(project.deadline)}</td>
               <td data-label="Status"><span class={statusClass(status)}>{status.label}</span></td>
-              <td data-label="Aksi">
+              <td>
                 <MenuAksi
                   label={`Aksi proyek ${project.nama}`}
                   items={[
