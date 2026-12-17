@@ -77,7 +77,9 @@ const staticFiles = express.static(PUBLIC_DIR, {
     } else if (CODE_ASSET_EXTS.has(ext)) {
       // Chunk Vite di /assets/ dan CSS di /css/ ber-hash isi pada namanya
       // (berubah tiap build/isi berubah), jadi aman di-cache selamanya;
-      // JS/CSS statis tanpa hash tetap revalidate.
+      // JS/CSS statis tanpa hash tetap revalidate. Itu juga berlaku untuk
+      // alias transisi satu release (CSS nama polos + theme-init.js) yang
+      // hanya diminta tab lama dari sebelum deploy CSS ber-hash.
       const rel = path.relative(PUBLIC_DIR, filePath).split(path.sep).join("/");
       const hashedAsset =
         (rel.startsWith("assets/") || rel.startsWith("css/")) && /-[A-Za-z0-9_-]{8}\.[^.]+$/.test(rel);

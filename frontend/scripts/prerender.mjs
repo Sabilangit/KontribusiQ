@@ -1,8 +1,8 @@
 // Pasca-build: satu template sumber menghasilkan HTML prerender untuk tiap rute.
-import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createServer } from "vite";
+import { petaCssBerHash } from "./css-ber-hash.mjs";
 
 const root = join(import.meta.dirname, "..");
 const dist = join(root, "dist");
@@ -92,45 +92,45 @@ function pageHead(html, route) {
   return output;
 }
 
-// CSS statis diberi hash isi pada namanya (css/design-<hash8>.css) agar server
+// CSS statis disalin ke nama ber-hash isi (css/design-<hash8>.css) agar server
 // dan service worker dapat menyajikannya immutable/cache-first seperti chunk
-// JS ber-hash, tanpa revalidasi jaringan tiap kunjungan. Sumber routes.js dan
-// sw.js tetap memakai nama polos (dev server); hanya hasil build yang ditulis
-// ulang: berkas CSS diganti namanya dan semua rujukan "/css/<nama>.css" di
-// HTML, bundle JS, dan sw.js diganti ke nama ber-hash yang sama, sehingga
-// pasangan HTML/CSS/JS pasca-deploy selalu sinkron.
+// JS ber-hash, tanpa revalidasi jaringan tiap kunjungan. Rujukan di bundle JS
+// sudah diganti ke nama ber-hash oleh plugin Vite sebelum chunk dinamai dari
+// isinya (scripts/css-ber-hash.mjs) — bundle JS TIDAK ditulis ulang di sini,
+// karena menulis ulang isi chunk pasca-build membatalkan hash namanya.
+// Di sini hanya rujukan HTML prerender dan sw.js yang diganti ke nama
+// ber-hash yang sama, sehingga pasangan HTML/CSS/JS pasca-deploy sinkron.
+//
+// Salinan nama polos dipertahankan satu release sebagai alias transisi: tab
+// yang terbuka sebelum deploy masih menunjuk /css/<nama>.css (dan
+// /theme-init.js) dari HTML lama. Server menyajikan nama polos
+// must-revalidate dan SW network-first, jadi alias tidak ikut immutable/
+// cache-first; klien baru tidak pernah memintanya. Hapus alias (salinan nama
+// polos + static/theme-init.js) pada release berikutnya.
 function hashCssAssets() {
   const cssDir = join(dist, "css");
   if (!existsSync(cssDir)) return 0;
-  const peta = new Map();
-  for (const nama of readdirSync(cssDir)) {
-    if (!nama.endsWith(".css")) continue;
-    const isi = readFileSync(join(cssDir, nama));
-    const hash = createHash("sha256").update(isi).digest("hex").slice(0, 8);
-    const baru = nama.replace(/\.css$/, `-${hash}.css`);
-    renameSync(join(cssDir, nama), join(cssDir, baru));
-    peta.set(`/css/${nama}`, `/css/${baru}`);
+  const peta = petaCssBerHash(cssDir);
+  for (const [polos, berHash] of peta) {
+    copyFileSync(join(cssDir, polos.slice("/css/".length)), join(cssDir, berHash.slice("/css/".length)));
   }
   if (!peta.size) return 0;
-  const tulisUlang = (dir) => {
-    for (const entri of readdirSync(dir, { withFileTypes: true })) {
-      const jalur = join(dir, entri.name);
-      if (entri.isDirectory()) {
-        if (entri.name !== "css") tulisUlang(jalur);
-      } else if (/\.(html|js|json|webmanifest)$/.test(entri.name)) {
-        let teks = readFileSync(jalur, "utf8");
-        let berubah = false;
-        for (const [lama, baru] of peta) {
-          if (teks.includes(lama)) {
-            teks = teks.split(lama).join(baru);
-            berubah = true;
-          }
-        }
-        if (berubah) writeFileSync(jalur, teks);
+  const tulisUlang = (jalur) => {
+    let teks = readFileSync(jalur, "utf8");
+    let berubah = false;
+    for (const [lama, baru] of peta) {
+      if (teks.includes(lama)) {
+        teks = teks.split(lama).join(baru);
+        berubah = true;
       }
     }
+    if (berubah) writeFileSync(jalur, teks);
   };
-  tulisUlang(dist);
+  for (const entri of readdirSync(dist, { withFileTypes: true })) {
+    if (entri.isFile() && (entri.name.endsWith(".html") || entri.name === "sw.js")) {
+      tulisUlang(join(dist, entri.name));
+    }
+  }
   return peta.size;
 }
 

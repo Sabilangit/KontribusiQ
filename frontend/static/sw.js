@@ -6,7 +6,8 @@
      build/isi berubah dan server memberi HTTP cache immutable setahun,
      jadi tidak perlu revalidasi. HTML network-first selalu menunjuk nama
      ber-hash dari build yang sama, sehingga pasangan HTML/CSS/JS sinkron.
-   - Aset kode statis tanpa hash (.js/.css): Network-First dengan fallback cache.
+   - Aset kode statis tanpa hash (.js/.css, termasuk alias transisi nama
+     polos untuk tab lama): Network-First, bukan cache-first.
    - Aset media/ikon/font: Stale-While-Revalidate untuk kecepatan render. */
 const CACHE_NAME = "kontribusiq-static-v15";
 const PRECACHE_ASSETS = [
@@ -28,7 +29,7 @@ const PRECACHE_ASSETS = [
 const BUILD_ASSETS = [];
 const CODE_ASSET_RE = /\.(css|js)$/i;
 // Cermin deteksi hash di server.js: /assets/<nama>-<hash8>.js|css dan
-// /css/<nama>-<hash8>.css (hash isi dari scripts/prerender.mjs).
+// /css/<nama>-<hash8>.css (hash isi dari scripts/css-ber-hash.mjs).
 const HASHED_ASSET_RE = /^\/(assets|css)\/.+-[A-Za-z0-9_-]{8}\.(css|js)$/;
 const MEDIA_ASSET_RE = /\.(svg|png|jpg|jpeg|webp|ico|woff2|webmanifest)$/i;
 

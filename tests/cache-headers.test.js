@@ -37,32 +37,49 @@ test("service worker cache-first untuk aset ber-hash", () => {
 });
 
 // Hasil build: semua CSS ber-hash isi, dan HTML/bundle JS/sw.js menunjuk nama
-// ber-hash yang sama (pasangan pasca-deploy sinkron, tanpa rujukan nama polos).
-test("hasil build: CSS ber-hash dan semua rujukan sinkron", () => {
+// ber-hash yang sama (pasangan pasca-deploy sinkron, tanpa rujukan nama polos
+// dari klien baru). Salinan nama polos + theme-init.js dipertahankan satu
+// release sebagai alias transisi untuk tab yang terbuka sebelum deploy:
+// isinya identik dengan pasangan ber-hash-nya, tetapi tidak dirujuk HTML/
+// bundle/sw.js baru, dan server/SW menyajikannya must-revalidate/network-first
+// (nama polos tidak cocok deteksi hash di atas).
+test("hasil build: CSS ber-hash, rujukan sinkron, alias nama polos satu release", () => {
   const crypto = require("node:crypto");
   const dist = path.join(__dirname, "..", "frontend", "dist");
   const cssFiles = fs.readdirSync(path.join(dist, "css"));
-  assert.ok(cssFiles.length >= 10);
-  for (const nama of cssFiles) {
+  const berHash = cssFiles.filter((nama) => /-[a-f0-9]{8}\.css$/.test(nama));
+  const polos = cssFiles.filter((nama) => !/-[a-f0-9]{8}\.css$/.test(nama));
+  assert.ok(berHash.length >= 10);
+  assert.equal(polos.length, berHash.length, "tiap CSS ber-hash punya alias nama polos");
+  for (const nama of berHash) {
     const cocok = nama.match(/^(.+)-([a-f0-9]{8})\.css$/);
-    assert.ok(cocok, `${nama} ber-hash`);
     const isi = fs.readFileSync(path.join(dist, "css", nama));
     const hash = crypto.createHash("sha256").update(isi).digest("hex").slice(0, 8);
     assert.equal(cocok[2], hash, `hash ${nama} adalah hash isinya`);
+    const alias = `${cocok[1]}.css`;
+    assert.ok(polos.includes(alias), `alias ${alias} ada untuk tab lama`);
+    assert.ok(
+      fs.readFileSync(path.join(dist, "css", alias)).equals(isi),
+      `alias ${alias} identik dengan ${nama}`
+    );
   }
   const jalan = (dir) =>
     fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
       e.isDirectory() ? jalan(path.join(dir, e.name)) : [path.join(dir, e.name)]
     );
   for (const berkas of jalan(dist).filter((f) => /\.(html|js)$/.test(f))) {
+    if (path.basename(berkas) === "theme-init.js") continue;
     const teks = fs.readFileSync(berkas, "utf8");
-    for (const rujukan of teks.matchAll(/\/css\/([a-z-]+\.css)/g)) {
+    for (const rujukan of teks.matchAll(/\/css\/([a-z0-9-]+\.css)/g)) {
       assert.ok(
-        cssFiles.includes(rujukan[1]),
-        `${path.relative(dist, berkas)} menunjuk ${rujukan[1]} yang ada di dist/css`
+        berHash.includes(rujukan[1]),
+        `${path.relative(dist, berkas)} menunjuk nama ber-hash ${rujukan[1]} (bukan alias polos)`
       );
     }
+    assert.doesNotMatch(teks, /theme-init\.js/, `${path.relative(dist, berkas)} tidak merujuk alias theme-init`);
   }
+  // Alias theme-init.js ada di dist untuk tab lama, tetapi tidak di-precache SW.
+  assert.ok(fs.existsSync(path.join(dist, "theme-init.js")), "alias theme-init.js tersedia satu release");
   const sw = fs.readFileSync(path.join(dist, "sw.js"), "utf8");
   assert.match(sw, /kontribusiq-static-v15/);
   assert.doesNotMatch(sw, /theme-init/);
