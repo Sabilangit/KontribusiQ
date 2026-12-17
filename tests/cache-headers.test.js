@@ -3,12 +3,12 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 
-// Chunk Vite di /assets/ ber-hash pada namanya, jadi boleh di-cache immutable
-// setahun. CSS/JS statis tanpa hash harus tetap revalidate agar perubahan
-// langsung terlihat sesudah deploy.
-test("aset ber-hash di /assets/ immutable, kode statis tetap revalidate", () => {
+// Chunk Vite di /assets/ dan CSS di /css/ ber-hash pada namanya, jadi boleh
+// di-cache immutable setahun. Kode statis tanpa hash harus tetap revalidate
+// agar perubahan langsung terlihat sesudah deploy.
+test("aset ber-hash di /assets/ dan /css/ immutable, kode statis tetap revalidate", () => {
   const source = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
-  assert.match(source, /rel\.startsWith\("assets\/"\)/);
+  assert.match(source, /rel\.startsWith\("assets\/"\) \|\| rel\.startsWith\("css\/"\)/);
   assert.match(source, /-\[A-Za-z0-9_-\]\{8\}/, "deteksi hash pada nama berkas");
   assert.match(source, /public, max-age=31536000, immutable/);
   assert.match(source, /public, max-age=0, must-revalidate/);
@@ -23,7 +23,7 @@ test("service worker cache-first untuk aset ber-hash", () => {
     path.join(__dirname, "..", "frontend", "static", "sw.js"),
     "utf8"
   );
-  assert.match(sw, /HASHED_ASSET_RE = \/\^\\\/assets\\\//, "deteksi aset ber-hash di SW");
+  assert.match(sw, /HASHED_ASSET_RE = \/\^\\\/\(assets\|css\)\\\//, "deteksi aset ber-hash di SW");
   const hashedBranch = sw.indexOf("if (HASHED_ASSET_RE.test(url.pathname)) {");
   const codeBranch = sw.indexOf("if (CODE_ASSET_RE.test(url.pathname)");
   assert.ok(hashedBranch >= 0, "cabang aset ber-hash ada");
@@ -34,4 +34,36 @@ test("service worker cache-first untuk aset ber-hash", () => {
     "cabang ber-hash tidak boleh revalidasi jaringan"
   );
   assert.match(sw, /cache: "no-cache"/, "kode statis tetap bypass HTTP cache");
+});
+
+// Hasil build: semua CSS ber-hash isi, dan HTML/bundle JS/sw.js menunjuk nama
+// ber-hash yang sama (pasangan pasca-deploy sinkron, tanpa rujukan nama polos).
+test("hasil build: CSS ber-hash dan semua rujukan sinkron", () => {
+  const crypto = require("node:crypto");
+  const dist = path.join(__dirname, "..", "frontend", "dist");
+  const cssFiles = fs.readdirSync(path.join(dist, "css"));
+  assert.ok(cssFiles.length >= 10);
+  for (const nama of cssFiles) {
+    const cocok = nama.match(/^(.+)-([a-f0-9]{8})\.css$/);
+    assert.ok(cocok, `${nama} ber-hash`);
+    const isi = fs.readFileSync(path.join(dist, "css", nama));
+    const hash = crypto.createHash("sha256").update(isi).digest("hex").slice(0, 8);
+    assert.equal(cocok[2], hash, `hash ${nama} adalah hash isinya`);
+  }
+  const jalan = (dir) =>
+    fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory() ? jalan(path.join(dir, e.name)) : [path.join(dir, e.name)]
+    );
+  for (const berkas of jalan(dist).filter((f) => /\.(html|js)$/.test(f))) {
+    const teks = fs.readFileSync(berkas, "utf8");
+    for (const rujukan of teks.matchAll(/\/css\/([a-z-]+\.css)/g)) {
+      assert.ok(
+        cssFiles.includes(rujukan[1]),
+        `${path.relative(dist, berkas)} menunjuk ${rujukan[1]} yang ada di dist/css`
+      );
+    }
+  }
+  const sw = fs.readFileSync(path.join(dist, "sw.js"), "utf8");
+  assert.match(sw, /kontribusiq-static-v15/);
+  assert.doesNotMatch(sw, /theme-init/);
 });

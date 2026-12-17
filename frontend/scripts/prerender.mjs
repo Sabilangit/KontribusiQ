@@ -1,5 +1,6 @@
 // Pasca-build: satu template sumber menghasilkan HTML prerender untuk tiap rute.
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createServer } from "vite";
 
@@ -69,6 +70,48 @@ function pageHead(html, route) {
   return output;
 }
 
+// CSS statis diberi hash isi pada namanya (css/design-<hash8>.css) agar server
+// dan service worker dapat menyajikannya immutable/cache-first seperti chunk
+// JS ber-hash, tanpa revalidasi jaringan tiap kunjungan. Sumber routes.js dan
+// sw.js tetap memakai nama polos (dev server); hanya hasil build yang ditulis
+// ulang: berkas CSS diganti namanya dan semua rujukan "/css/<nama>.css" di
+// HTML, bundle JS, dan sw.js diganti ke nama ber-hash yang sama, sehingga
+// pasangan HTML/CSS/JS pasca-deploy selalu sinkron.
+function hashCssAssets() {
+  const cssDir = join(dist, "css");
+  if (!existsSync(cssDir)) return 0;
+  const peta = new Map();
+  for (const nama of readdirSync(cssDir)) {
+    if (!nama.endsWith(".css")) continue;
+    const isi = readFileSync(join(cssDir, nama));
+    const hash = createHash("sha256").update(isi).digest("hex").slice(0, 8);
+    const baru = nama.replace(/\.css$/, `-${hash}.css`);
+    renameSync(join(cssDir, nama), join(cssDir, baru));
+    peta.set(`/css/${nama}`, `/css/${baru}`);
+  }
+  if (!peta.size) return 0;
+  const tulisUlang = (dir) => {
+    for (const entri of readdirSync(dir, { withFileTypes: true })) {
+      const jalur = join(dir, entri.name);
+      if (entri.isDirectory()) {
+        if (entri.name !== "css") tulisUlang(jalur);
+      } else if (/\.(html|js|json|webmanifest)$/.test(entri.name)) {
+        let teks = readFileSync(jalur, "utf8");
+        let berubah = false;
+        for (const [lama, baru] of peta) {
+          if (teks.includes(lama)) {
+            teks = teks.split(lama).join(baru);
+            berubah = true;
+          }
+        }
+        if (berubah) writeFileSync(jalur, teks);
+      }
+    }
+  };
+  tulisUlang(dist);
+  return peta.size;
+}
+
 const server = await createServer({ root, appType: "custom", logLevel: "error", server: { middlewareMode: true } });
 try {
   const { render } = await server.ssrLoadModule("svelte/server");
@@ -106,8 +149,9 @@ try {
   const sw = readFileSync(swPath, "utf8");
   if (!sw.includes("const BUILD_ASSETS = [];")) throw new Error("sw.js: penanda BUILD_ASSETS tidak ditemukan");
   writeFileSync(swPath, sw.replace("const BUILD_ASSETS = [];", `const BUILD_ASSETS = ${JSON.stringify([...new Set(assets)])};`));
+  const jumlahCss = hashCssAssets();
   rmSync(join(dist, ".vite"), { recursive: true, force: true });
-  console.log(`prerender: ${Object.keys(routes).length} halaman dari satu entry, ${assets.length} aset offline`);
+  console.log(`prerender: ${Object.keys(routes).length} halaman dari satu entry, ${assets.length} aset offline, ${jumlahCss} CSS ber-hash`);
 } finally {
   await server.close();
 }
