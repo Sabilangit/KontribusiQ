@@ -8,8 +8,10 @@ const test = require("node:test");
 // agar perubahan langsung terlihat sesudah deploy.
 test("aset ber-hash di /assets/ dan /css/ immutable, kode statis tetap revalidate", () => {
   const source = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
-  assert.match(source, /rel\.startsWith\("assets\/"\) \|\| rel\.startsWith\("css\/"\)/);
-  assert.match(source, /-\[A-Za-z0-9_-\]\{8\}/, "deteksi hash pada nama berkas");
+  // Cabang /assets/ charset chunk Vite; cabang /css/ hanya hash heksadesimal
+  // (lihat tes deteksi di bawah: alias polos tugas-individu.css).
+  assert.match(source, /rel\.startsWith\("assets\/"\) && \/-\[A-Za-z0-9_-\]\{8\}/);
+  assert.match(source, /rel\.startsWith\("css\/"\) && \/-\[a-f0-9\]\{8\}\\\.css\$\//);
   assert.match(source, /public, max-age=31536000, immutable/);
   assert.match(source, /public, max-age=0, must-revalidate/);
 });
@@ -23,7 +25,8 @@ test("service worker cache-first untuk aset ber-hash", () => {
     path.join(__dirname, "..", "frontend", "static", "sw.js"),
     "utf8"
   );
-  assert.match(sw, /HASHED_ASSET_RE = \/\^\\\/\(assets\|css\)\\\//, "deteksi aset ber-hash di SW");
+  assert.match(sw, /HASHED_ASSET_RE = \/\^\(\\\/assets\\\//, "deteksi aset ber-hash di SW");
+  assert.match(sw, /\\\/css\\\/.+\-\[a-f0-9\]\{8\}\\\.css/, "cabang /css/ SW hanya hash heksadesimal");
   const hashedBranch = sw.indexOf("if (HASHED_ASSET_RE.test(url.pathname)) {");
   const codeBranch = sw.indexOf("if (CODE_ASSET_RE.test(url.pathname)");
   assert.ok(hashedBranch >= 0, "cabang aset ber-hash ada");
@@ -83,4 +86,60 @@ test("hasil build: CSS ber-hash, rujukan sinkron, alias nama polos satu release"
   const sw = fs.readFileSync(path.join(dist, "sw.js"), "utf8");
   assert.match(sw, /kontribusiq-static-v15/);
   assert.doesNotMatch(sw, /theme-init/);
+});
+
+// Regresi: deteksi hash charset longgar -[A-Za-z0-9_-]{8} cocok dengan
+// segmen nama polos 8 karakter (tugas-individu.css -> "-individu"), sehingga
+// alias polos ikut immutable di server dan cache-first di SW. Tes ini
+// mengambil regex deteksi ASLI dari server.js dan sw.js lalu menerapkannya
+// ke SEMUA nama berkas kode di dist: nama polos tidak boleh terdeteksi
+// ber-hash (server: must-revalidate; SW: network-first), nama ber-hash
+// wajib terdeteksi (immutable; cache-first).
+test("deteksi hash server+SW: semua nama polos dist lolos revalidate, ber-hash immutable", () => {
+  const regexDari = (sumber, pola, label) => {
+    const cocok = sumber.match(pola);
+    assert.ok(cocok, label);
+    return new RegExp(cocok[1]);
+  };
+  const server = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
+  const reAssets = regexDari(server, /rel\.startsWith\("assets\/"\) && \/(.+?)\/\.test\(rel\)/, "regex cabang assets server");
+  const reCss = regexDari(server, /rel\.startsWith\("css\/"\) && \/(.+?)\/\.test\(rel\)/, "regex cabang css server");
+  const terdeteksiServer = (rel) =>
+    (rel.startsWith("assets/") && reAssets.test(rel)) ||
+    (rel.startsWith("css/") && reCss.test(rel));
+  const sw = fs.readFileSync(path.join(__dirname, "..", "frontend", "static", "sw.js"), "utf8");
+  const reSw = regexDari(sw, /HASHED_ASSET_RE = \/(.+)\/;/, "regex HASHED_ASSET_RE SW");
+
+  const dist = path.join(__dirname, "..", "frontend", "dist");
+  const jalan = (dir) =>
+    fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory() ? jalan(path.join(dir, e.name)) : [path.join(dir, e.name)]
+    );
+  let polos = 0;
+  let berHash = 0;
+  for (const berkas of jalan(dist).filter((f) => /\.(css|js)$/.test(f))) {
+    const rel = path.relative(dist, berkas).split(path.sep).join("/");
+    // Klasifikasi menurut kontrak build: CSS ber-hash = -<8 heksadesimal>.css
+    // di /css/ (css-ber-hash.mjs), chunk ber-hash = -<8 charset Vite> di
+    // /assets/. Sisanya nama polos (alias CSS, theme-init.js, sw.js, dst).
+    const hashBuild =
+      (rel.startsWith("css/") && /-[a-f0-9]{8}\.css$/.test(rel)) ||
+      (rel.startsWith("assets/") && /-[A-Za-z0-9_-]{8}\.(css|js)$/.test(rel));
+    if (hashBuild) berHash += 1;
+    else polos += 1;
+    assert.equal(terdeteksiServer(rel), hashBuild, `server: ${rel} ${hashBuild ? "immutable" : "must-revalidate"}`);
+    assert.equal(reSw.test(`/${rel}`), hashBuild, `SW: /${rel} ${hashBuild ? "cache-first" : "network-first"}`);
+  }
+  assert.ok(polos >= 10 && berHash >= 10, `dist terklasifikasi (polos=${polos}, ber-hash=${berHash})`);
+
+  // Kasus regresi eksplisit + nama polos sintetis berakhiran -<8 karakter>
+  // non-heksadesimal tidak boleh lolos, pasangan ber-hash-nya wajib lolos.
+  for (const rel of ["css/tugas-individu.css", "css/foo-abcdefgh.css", "css/design.css", "theme-init.js"]) {
+    assert.equal(terdeteksiServer(rel), false, `server must-revalidate: ${rel}`);
+    assert.equal(reSw.test(`/${rel}`), false, `SW network-first: /${rel}`);
+  }
+  for (const rel of ["css/tugas-individu-df5df6ca.css", "assets/DialogTugas-CW0C9dbC.js"]) {
+    assert.equal(terdeteksiServer(rel), true, `server immutable: ${rel}`);
+    assert.equal(reSw.test(`/${rel}`), true, `SW cache-first: /${rel}`);
+  }
 });

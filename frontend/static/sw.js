@@ -28,9 +28,13 @@ const PRECACHE_ASSETS = [
 // Diisi saat build (scripts/prerender.mjs) dengan aset hash yang dipakai offline.html.
 const BUILD_ASSETS = [];
 const CODE_ASSET_RE = /\.(css|js)$/i;
-// Cermin deteksi hash di server.js: /assets/<nama>-<hash8>.js|css dan
-// /css/<nama>-<hash8>.css (hash isi dari scripts/css-ber-hash.mjs).
-const HASHED_ASSET_RE = /^\/(assets|css)\/.+-[A-Za-z0-9_-]{8}\.(css|js)$/;
+// Cermin deteksi hash di server.js: /assets/<nama>-<hash8>.js|css (charset
+// chunk Vite) dan /css/<nama>-<hash8>.css dengan hash heksadesimal saja
+// (hash isi dari scripts/css-ber-hash.mjs). Charset longgar di /css/ akan
+// menganggap alias nama polos berakhiran -<8 karakter> (mis.
+// tugas-individu.css) ber-hash dan menyajikannya cache-first selamanya;
+// alias polos harus tetap network-first di cabang kode statis bawah.
+const HASHED_ASSET_RE = /^(\/assets\/.+-[A-Za-z0-9_-]{8}\.(css|js)|\/css\/.+-[a-f0-9]{8}\.css)$/;
 const MEDIA_ASSET_RE = /\.(svg|png|jpg|jpeg|webp|ico|woff2|webmanifest)$/i;
 
 self.addEventListener("install", (event) => {

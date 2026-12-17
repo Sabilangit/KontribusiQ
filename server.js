@@ -80,9 +80,15 @@ const staticFiles = express.static(PUBLIC_DIR, {
       // JS/CSS statis tanpa hash tetap revalidate. Itu juga berlaku untuk
       // alias transisi satu release (CSS nama polos + theme-init.js) yang
       // hanya diminta tab lama dari sebelum deploy CSS ber-hash.
+      // Hash CSS adalah 8 digit heksadesimal (sha256, css-ber-hash.mjs),
+      // jadi cabang /css/ dibatasi heksadesimal: charset chunk Vite yang
+      // longgar akan menganggap segmen nama polos 8 karakter (mis.
+      // tugas-individu.css, "-individu") sebagai hash dan alias polos itu
+      // ikut immutable setahun. Chunk /assets/ tetap charset Vite.
       const rel = path.relative(PUBLIC_DIR, filePath).split(path.sep).join("/");
       const hashedAsset =
-        (rel.startsWith("assets/") || rel.startsWith("css/")) && /-[A-Za-z0-9_-]{8}\.[^.]+$/.test(rel);
+        (rel.startsWith("assets/") && /-[A-Za-z0-9_-]{8}\.[^.]+$/.test(rel)) ||
+        (rel.startsWith("css/") && /-[a-f0-9]{8}\.css$/.test(rel));
       res.setHeader(
         "Cache-Control",
         hashedAsset ? "public, max-age=31536000, immutable" : "public, max-age=0, must-revalidate"
