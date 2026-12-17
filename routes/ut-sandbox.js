@@ -1,6 +1,7 @@
 const crypto = require("crypto");
 const express = require("express");
-const { UT_SCOPES, resetUtSandbox } = require("../lib/ut-sandbox");
+const { UT_SCOPES, resetUtSandbox: defaultResetUtSandbox } = require("../lib/ut-sandbox");
+const { invalidateUserCache: defaultInvalidateUserCache } = require("../lib/auth-middleware");
 
 const RATE_WINDOW_MS = 60 * 1000;
 const RATE_MAX_REQUESTS = 10;
@@ -53,7 +54,10 @@ function applyCors(req, res) {
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-UT-Reset-Key");
 }
 
-function createUtSandboxRouter() {
+function createUtSandboxRouter({
+  resetUtSandbox = defaultResetUtSandbox,
+  invalidateUserCache = defaultInvalidateUserCache,
+} = {}) {
   const router = express.Router();
 
   router.options("/reset", (req, res) => {
@@ -86,6 +90,9 @@ function createUtSandboxRouter() {
 
     try {
       const result = await resetUtSandbox({ scope });
+      // Reset membuat ulang akun-akun scope; record user ter-cache (peran/
+      // status/session_version lama) tidak boleh melayani request berikutnya.
+      invalidateUserCache();
       return res.json(result);
     } catch (error) {
       console.error("[ut-sandbox] Gagal reset sandbox UT:", error);

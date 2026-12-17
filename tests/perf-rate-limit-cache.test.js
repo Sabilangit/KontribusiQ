@@ -211,3 +211,97 @@ test("dokumen sesi kedaluwarsa tidak dilayani dari cache", async () => {
   );
   assert.equal(val, null);
 });
+
+// Race invalidasi vs pembacaan berjalan: record basi yang sedang dibaca saat
+// invalidasi terjadi tidak boleh ditulis ke cache sesudahnya.
+test("cache user: invalidasi saat pembacaan berjalan mencegah record basi ter-cache", async () => {
+  let peran = "mahasiswa";
+  let bacaan = 0;
+  let lepasBacaan;
+  const cache = createUserCache(async () => {
+    bacaan += 1;
+    const hasil = { id: 8, nama: "Dina", role: peran, status: "aktif", session_version: 1 };
+    if (bacaan === 1) await new Promise((resolve) => { lepasBacaan = resolve; });
+    return hasil;
+  });
+
+  const berjalan = cache.get(8);
+  peran = "dosen"; // perubahan + invalidasi di tengah pembacaan
+  cache.invalidate(8);
+  lepasBacaan();
+  assert.equal((await berjalan).role, "mahasiswa", "pemanggil berjalan menerima hasil bacaannya");
+
+  // Pembacaan berikutnya wajib membaca ulang, bukan record basi dari race.
+  assert.equal((await cache.get(8)).role, "dosen");
+  assert.equal(bacaan, 2);
+  // Dan hasil segar itu ter-cache seperti biasa.
+  assert.equal((await cache.get(8)).role, "dosen");
+  assert.equal(bacaan, 2);
+
+  // Epoch global: invalidate() tanpa argumen juga membatalkan penulisan berjalan.
+  let lepasKedua;
+  const cache2 = createUserCache(async () => {
+    const hasil = { id: 9, role: peran };
+    await new Promise((resolve) => { lepasKedua = resolve; });
+    return hasil;
+  });
+  const berjalan2 = cache2.get(9);
+  cache2.invalidate();
+  lepasKedua();
+  await berjalan2;
+  peran = "admin";
+  const ketiga = cache2.get(9);
+  lepasKedua();
+  assert.equal((await ketiga).role, "admin", "sesudah invalidate() global pembacaan berikutnya segar");
+});
+
+test("cache sesi: SESSION_CACHE_TTL_MS di-clamp maks 15000", () => {
+  const fakeDb = { collection: () => ({ doc: () => ({}) }) };
+  assert.equal(new FirestoreSessionStore(fakeDb, { cacheTtlMs: 60 * 60 * 1000 }).cacheTtlMs, 15000);
+  assert.equal(new FirestoreSessionStore(fakeDb, { cacheTtlMs: 5000 }).cacheTtlMs, 5000);
+  assert.equal(new FirestoreSessionStore(fakeDb, { cacheTtlMs: -5 }).cacheTtlMs, 0);
+  assert.equal(FirestoreSessionStore.MAX_CACHE_TTL_MS, 15000);
+});
+
+// Reset UT sandbox membuat ulang akun scope: cache user wajib dikosongkan
+// sesudah reset, baik lewat route reset maupun jalur logout yang mereset scope.
+test("reset UT sandbox menginvalidasi seluruh cache user sesudah reset", async (t) => {
+  const express = require("express");
+  const { listen } = require("./mock-store.helper");
+  const utSandboxModule = require("../routes/ut-sandbox");
+
+  const urutan = [];
+  const app = express();
+  app.use(express.json());
+  app.use("/api/ut-sandbox", utSandboxModule.createUtSandboxRouter({
+    resetUtSandbox: async ({ scope }) => { urutan.push(`reset:${scope}`); return { ok: true, scope }; },
+    invalidateUserCache: () => { urutan.push("invalidate"); },
+  }));
+  const base = await listen(t, app);
+
+  const sebelum = process.env.UT_RESET_SECRET;
+  process.env.UT_RESET_SECRET = "kunci-uji";
+  t.after(() => {
+    if (sebelum === undefined) delete process.env.UT_RESET_SECRET;
+    else process.env.UT_RESET_SECRET = sebelum;
+  });
+  const res = await fetch(`${base}/api/ut-sandbox/reset`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-ut-reset-key": "kunci-uji" },
+    body: JSON.stringify({ scope: "anggota" }),
+  });
+  assert.equal(res.status, 200);
+  assert.deepEqual(urutan, ["reset:anggota", "invalidate"]);
+
+  // Jalur logout/logout-all (maybeResetUtSandboxForUser) mengosongkan seluruh
+  // cache, bukan hanya user yang logout, karena semua akun scope dibuat ulang.
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const auth = fs.readFileSync(path.join(__dirname, "..", "routes", "auth.js"), "utf8");
+  const blok = auth.slice(auth.indexOf("async function maybeResetUtSandboxForUser"));
+  assert.match(
+    blok.slice(0, blok.indexOf("return { reset: true")),
+    /await effectiveResetUtSandboxScope\(scope\);[\s\S]*invalidateUserCache\(\);/,
+    "sesudah reset scope saat logout, invalidateUserCache() tanpa argumen"
+  );
+});

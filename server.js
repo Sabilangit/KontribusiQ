@@ -211,7 +211,8 @@ app.use(
     // (destroy), dan requireLogin tetap memeriksa user (peran/status/
     // session_version) sehingga revokasi lewat perubahan user tidak tertahan
     // cache sesi. Logout murni di instance lain berlaku paling lambat 5 detik.
-    // Atur SESSION_CACHE_TTL_MS=0 untuk menonaktifkan.
+    // Atur SESSION_CACHE_TTL_MS=0 untuk menonaktifkan; nilai di atas
+    // 15000 di-clamp ke 15000 oleh FirestoreSessionStore.
     store: new FirestoreSessionStore(undefined, {
       cacheTtlMs: Number(process.env.SESSION_CACHE_TTL_MS ?? 5000) || 0,
     }),
