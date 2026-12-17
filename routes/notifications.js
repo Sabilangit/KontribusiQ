@@ -3,6 +3,12 @@ const { Timestamp } = require("firebase-admin/firestore");
 const store = require("../lib/store");
 const { createRequireLogin } = require("../lib/auth-middleware");
 const { createAppLimiters } = require("../lib/rate-limit");
+const { getAccessibleProjects, isProjectArchived } = require("../lib/access");
+const {
+  getNowParts,
+  enrichIndividualTask,
+  compareByNearestDeadline,
+} = require("./individual-tasks");
 
 const NOTIFICATION_EVENT_TTL_MS = 90 * 24 * 60 * 60 * 1000; // 90 hari
 
@@ -210,8 +216,235 @@ async function loadUserNotificationData(userId, deps = store) {
   return { readKeys, events };
 }
 
+const BATAS_SEGERA = 3;
+const BATAS_DIAM = 3;
+
+function hariSelisih(a, b) {
+  return Math.round((Date.parse(a + "T00:00:00Z") - Date.parse(b + "T00:00:00Z")) / 86400000);
+}
+
+// Kunci status dibaca; cermin notifKey di frontend/src/lib/topbar.js.
+function kunciNotifikasi(n) {
+  if (!n || typeof n !== "object") return "";
+  if (n.event_id) return `ev:${n.event_id}`;
+  if (n.sumber === "tugas_individu") {
+    return `ind:${n.individual_task_id || ""}:${n.jenis || ""}`;
+  }
+  return `proj:${n.project_id || ""}:task:${n.task_id || ""}:${n.jenis || ""}`;
+}
+
+// Penyusun notifikasi tunggal untuk dashboard dan endpoint ringkasan topbar,
+// agar hasil keduanya identik untuk semua peran (termasuk admin).
+// tasks sudah diperkaya pic_nama/persen/aktivitas_terakhir; tugasIndividu
+// sudah diperkaya enrichIndividualTask dan terurut tenggat terdekat.
+function susunNotifikasi({ user, projects, tasks, tugasIndividu = [], notifData, hariIni, dateInTimezone }) {
+  const namaProyek = new Map(projects.map((project) => [project.id, project.nama]));
+  const archivedProjectIds = new Set(projects.filter(isProjectArchived).map((project) => project.id));
+  const accessibleProjectIdSet = new Set(projects.map((project) => project.id));
+  const ketuaDi = new Set(projects.filter((project) => project.peran_proyek === "ketua").map((project) => project.id));
+  const notifikasi = [];
+
+  for (const task of tasks) {
+    if (task.persen >= 100 || archivedProjectIds.has(task.project_id)) continue;
+    const milik = task.pic_id === user.id;
+    if (user.role !== "dosen" && user.role !== "admin" && !milik && !ketuaDi.has(task.project_id)) continue;
+
+    const projectName = namaProyek.get(task.project_id);
+    const sebut = user.role === "dosen" || user.role === "admin"
+      ? `Tugas "${task.judul}" milik ${task.pic_nama} di proyek "${projectName}"`
+      : milik
+      ? `Tugas "${task.judul}" di proyek "${projectName}"`
+      : `Tugas "${task.judul}" milik ${task.pic_nama} di proyek "${projectName}"`;
+    const sisa = task.deadline ? hariSelisih(task.deadline, hariIni) : null;
+    const lastActivityDate =
+      (dateInTimezone || store.dateInTimezone)(task.aktivitas_terakhir) ||
+      String(task.aktivitas_terakhir).slice(0, 10);
+    const diam = hariSelisih(hariIni, lastActivityDate);
+
+    let jenis = null;
+    let pesan = "";
+    if (sisa !== null && sisa < 0) {
+      jenis = "terlambat";
+      pesan = `${sebut} sudah lewat deadline ${-sisa} hari.`;
+    } else if (sisa !== null && sisa <= BATAS_SEGERA) {
+      jenis = "segera";
+      const frase = sisa === 0 ? "deadline hari ini" : sisa === 1 ? "deadline besok" : `deadline ${sisa} hari lagi`;
+      pesan = `${sebut}: ${frase}.`;
+    } else if (diam >= BATAS_DIAM) {
+      jenis = "tanpa_pembaruan";
+      pesan = `${sebut} belum ada pembaruan selama ${diam} hari.`;
+    }
+    if (jenis) {
+      notifikasi.push({
+        jenis,
+        project_id: task.project_id,
+        task_id: task.id,
+        href: `/proyek/${task.project_id}?task=${task.id}#tugas`,
+        pesan,
+      });
+    }
+  }
+
+  if (user.role === "mahasiswa") {
+    for (const item of tugasIndividu) {
+      if (item.status === "selesai") continue;
+      const labelMk = item.mata_kuliah ? ` (${item.mata_kuliah})` : "";
+      if (item.is_terlambat) {
+        const lewat = item.sisa_hari < 0 ? `${-item.sisa_hari} hari` : "tenggat hari ini";
+        notifikasi.push({
+          jenis: "terlambat",
+          sumber: "tugas_individu",
+          individual_task_id: item.id,
+          href: "/tugas-individu",
+          pesan: `Tugas individu "${item.judul}"${labelMk} sudah lewat ${lewat}.`,
+        });
+      } else if (item.is_segera) {
+        const frase =
+          item.sisa_hari === 0
+            ? item.deadline_waktu
+              ? `deadline hari ini pukul ${item.deadline_waktu}`
+              : "deadline hari ini"
+            : item.sisa_hari === 1
+              ? "deadline besok"
+              : `deadline ${item.sisa_hari} hari lagi`;
+        notifikasi.push({
+          jenis: "segera",
+          sumber: "tugas_individu",
+          individual_task_id: item.id,
+          href: "/tugas-individu",
+          pesan: `Tugas individu "${item.judul}"${labelMk}: ${frase}.`,
+        });
+      }
+    }
+  }
+
+  const urutan = {
+    terlambat: 0,
+    segera: 1,
+    tanpa_pembaruan: 2,
+    tinjauan_dosen: 3,
+    tugas_baru: 4,
+    komentar: 5,
+    anggota_baru: 6,
+    proyek_arsip: 7,
+  };
+  if (notifData && Array.isArray(notifData.events) && notifData.events.length) {
+    for (const ev of notifData.events) {
+      if (ev.project_id && !accessibleProjectIdSet.has(ev.project_id)) {
+        continue;
+      }
+      if (ev.project_id && archivedProjectIds.has(ev.project_id) && ev.jenis !== "tinjauan_dosen") {
+        continue;
+      }
+      notifikasi.push(ev);
+    }
+  }
+  notifikasi.sort((a, b) => {
+    const ua = urutan[a.jenis] !== undefined ? urutan[a.jenis] : 9;
+    const ub = urutan[b.jenis] !== undefined ? urutan[b.jenis] : 9;
+    if (ua !== ub) return ua - ub;
+    return (Number(b.event_id) || 0) - (Number(a.event_id) || 0);
+  });
+  return notifikasi;
+}
+
+// Jalur ringan untuk lonceng topbar: hanya data yang dibutuhkan notifikasi.
+// Berbeda dari dashboard: tanpa daftar anggota proyek, ringkasan proyek,
+// dan daftar tugas saya; muatan respons hanya notifikasi + status dibaca.
+async function muatNotifikasiRingkas(user, deps = {}) {
+  const {
+    get = store.get,
+    getMany = store.getMany,
+    list = store.list,
+    listIn = store.listIn,
+    collection,
+    validId = store.validId,
+    getMember = store.getMember,
+    todayDate = store.todayDate,
+    nowParts = () => getNowParts(),
+    dateInTimezone,
+  } = deps;
+  const effectiveCollection =
+    collection !== undefined ? collection : list === store.list ? store.collection : undefined;
+  const aksesDeps = { get, getMany, list, listIn, collection: effectiveCollection, validId, getMember };
+  const hariIni = todayDate();
+
+  const rawIndividualPromise =
+    user.role === "mahasiswa"
+      ? list("individual_tasks", [["user_id", "==", user.id]])
+      : Promise.resolve([]);
+  const notifDataPromise = loadUserNotificationData(user.id, aksesDeps);
+
+  const projects = await getAccessibleProjects(user, aksesDeps);
+  const projectIds = projects.map((project) => project.id);
+  const [projectTasks, rawIndividualTasks, notifData] = await Promise.all([
+    projectIds.length ? listIn("tasks", "project_id", projectIds) : Promise.resolve([]),
+    rawIndividualPromise,
+    notifDataPromise,
+  ]);
+
+  const legacyTaskIds = projectTasks
+    .filter((t) => typeof t.persen !== "number" || t.aktivitas_terakhir === undefined)
+    .map((t) => t.id);
+  const otherPicIds = projectTasks.map((t) => t.pic_id).filter((picId) => picId !== user.id);
+  const [allLogs, userMap] = await Promise.all([
+    legacyTaskIds.length ? listIn("progress_logs", "task_id", legacyTaskIds) : Promise.resolve([]),
+    otherPicIds.length ? getMany("users", otherPicIds) : Promise.resolve(new Map()),
+  ]);
+  userMap.set(user.id, user);
+
+  const latestLogByTask = new Map();
+  for (const log of allLogs) {
+    const prev = latestLogByTask.get(log.task_id);
+    if (!prev || log.id > prev.id) latestLogByTask.set(log.task_id, log);
+  }
+
+  const tasks = projectTasks.map((task) => {
+    const hasSummary = typeof task.persen === "number" && task.aktivitas_terakhir !== undefined;
+    const latest = hasSummary ? null : latestLogByTask.get(task.id);
+    const pic = userMap.get(task.pic_id);
+    return {
+      ...task,
+      pic_nama: pic ? pic.nama : "?",
+      persen: hasSummary ? task.persen : (latest ? latest.persen : 0),
+      aktivitas_terakhir:
+        (hasSummary ? task.aktivitas_terakhir : (latest ? latest.created_at : task.created_at)) || hariIni,
+    };
+  });
+
+  const currentNow = nowParts();
+  const tugasIndividu =
+    user.role === "mahasiswa"
+      ? rawIndividualTasks.map((item) => enrichIndividualTask(item, currentNow)).sort(compareByNearestDeadline)
+      : [];
+
+  const notifikasi = susunNotifikasi({
+    user,
+    projects,
+    tasks,
+    tugasIndividu,
+    notifData,
+    hariIni,
+    dateInTimezone,
+  });
+  const notifikasiDibaca = notifData && Array.isArray(notifData.readKeys) ? notifData.readKeys : [];
+  const dibaca = new Set(notifikasiDibaca);
+  return {
+    notifikasi,
+    notifikasi_dibaca: notifikasiDibaca,
+    jumlah_belum_dibaca: notifikasi.filter((n) => !dibaca.has(kunciNotifikasi(n))).length,
+  };
+}
+
 function createRouter({
   get = store.get,
+  getMany = store.getMany,
+  list = store.list,
+  listIn = store.listIn,
+  collection,
+  getMember = store.getMember,
+  todayDate = store.todayDate,
+  nowParts = () => getNowParts(),
   put = store.put,
   ref = store.ref,
   transaction = store.transaction,
@@ -225,6 +458,14 @@ function createRouter({
   router.use(requireLogin);
 
   const mutateLimiter = limiters.taskMutateUser || limiters.dashboardUser;
+  const ringkasanLimiter = limiters.notifikasiUser || limiters.dashboardUser || ((req, res, next) => next());
+
+  router.get("/ringkasan", ringkasanLimiter, async (req, res) => {
+    const hasil = await muatNotifikasiRingkas(req.user, {
+      get, getMany, list, listIn, collection, validId, getMember, todayDate, nowParts,
+    });
+    res.json(hasil);
+  });
 
   router.get("/state", async (req, res) => {
     const stateDoc = await get("notification_states", req.user.id);
@@ -305,4 +546,8 @@ router.recordNotificationEvent = recordNotificationEvent;
 router.extractMentionedUserIds = extractMentionedUserIds;
 router.loadUserNotificationData = loadUserNotificationData;
 router.sanitizeReadKeys = sanitizeReadKeys;
+router.susunNotifikasi = susunNotifikasi;
+router.muatNotifikasiRingkas = muatNotifikasiRingkas;
+router.kunciNotifikasi = kunciNotifikasi;
+router.hariSelisih = hariSelisih;
 module.exports = router;

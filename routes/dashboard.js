@@ -5,7 +5,7 @@ const { getAccessibleProjects, isProjectArchived } = require("../lib/access");
 const { createAppLimiters } = require("../lib/rate-limit");
 const { escapeHtml } = require("../lib/security");
 const defaultMailer = require("../lib/mailer");
-const { loadUserNotificationData } = require("./notifications");
+const { loadUserNotificationData, susunNotifikasi } = require("./notifications");
 const {
   getNowParts,
   enrichIndividualTask,
@@ -14,7 +14,6 @@ const {
 } = require("./individual-tasks");
 
 const BATAS_SEGERA = 3;
-const BATAS_DIAM = 3;
 const bulat1 = (x) => Math.round(x * 10) / 10;
 
 function hariSelisih(a, b) {
@@ -148,9 +147,6 @@ function createRouter({
 
     const namaProyek = new Map(projects.map((project) => [project.id, project.nama]));
     const statusProyekMap = new Map(projects.map((project) => [project.id, isProjectArchived(project) ? "arsip" : "aktif"]));
-    const archivedProjectIds = new Set(projects.filter(isProjectArchived).map((project) => project.id));
-    const accessibleProjectIdSet = new Set(projectIds);
-    const ketuaDi = new Set(projects.filter((project) => project.peran_proyek === "ketua").map((project) => project.id));
     const terlambat = (task) => task.persen < 100 && task.deadline && task.deadline < hariIni;
 
     const daftarProyekLengkap = projects.map((project) => {
@@ -225,110 +221,16 @@ function createRouter({
       .filter((t) => t.status !== "selesai")
       .slice(0, 5);
 
-    const notifikasi = [];
-    if (!lihatSemua || user.role === "dosen" || user.role === "admin") {
-      for (const task of tasks) {
-        if (task.persen >= 100 || archivedProjectIds.has(task.project_id)) continue;
-        const milik = task.pic_id === user.id;
-        if (user.role !== "dosen" && user.role !== "admin" && !milik && !ketuaDi.has(task.project_id)) continue;
-
-        const projectName = namaProyek.get(task.project_id);
-        const sebut = user.role === "dosen" || user.role === "admin"
-          ? `Tugas "${task.judul}" milik ${task.pic_nama} di proyek "${projectName}"`
-          : milik
-          ? `Tugas "${task.judul}" di proyek "${projectName}"`
-          : `Tugas "${task.judul}" milik ${task.pic_nama} di proyek "${projectName}"`;
-        const sisa = task.deadline ? hariSelisih(task.deadline, hariIni) : null;
-        const lastActivityDate =
-          (deps.dateInTimezone || store.dateInTimezone)(task.aktivitas_terakhir) ||
-          String(task.aktivitas_terakhir).slice(0, 10);
-        const diam = hariSelisih(hariIni, lastActivityDate);
-
-        let jenis = null;
-        let pesan = "";
-        if (sisa !== null && sisa < 0) {
-          jenis = "terlambat";
-          pesan = `${sebut} sudah lewat deadline ${-sisa} hari.`;
-        } else if (sisa !== null && sisa <= BATAS_SEGERA) {
-          jenis = "segera";
-          const frase = sisa === 0 ? "deadline hari ini" : sisa === 1 ? "deadline besok" : `deadline ${sisa} hari lagi`;
-          pesan = `${sebut}: ${frase}.`;
-        } else if (diam >= BATAS_DIAM) {
-          jenis = "tanpa_pembaruan";
-          pesan = `${sebut} belum ada pembaruan selama ${diam} hari.`;
-        }
-        if (jenis) {
-          notifikasi.push({
-            jenis,
-            project_id: task.project_id,
-            task_id: task.id,
-            href: `/proyek/${task.project_id}?task=${task.id}#tugas`,
-            pesan,
-          });
-        }
-      }
-
-      if (user.role === "mahasiswa") {
-        for (const item of tugasIndividuLengkap) {
-          if (item.status === "selesai") continue;
-          const labelMk = item.mata_kuliah ? ` (${item.mata_kuliah})` : "";
-          if (item.is_terlambat) {
-            const lewat = item.sisa_hari < 0 ? `${-item.sisa_hari} hari` : "tenggat hari ini";
-            notifikasi.push({
-              jenis: "terlambat",
-              sumber: "tugas_individu",
-              individual_task_id: item.id,
-              href: "/tugas-individu",
-              pesan: `Tugas individu "${item.judul}"${labelMk} sudah lewat ${lewat}.`,
-            });
-          } else if (item.is_segera) {
-            const frase =
-              item.sisa_hari === 0
-                ? item.deadline_waktu
-                  ? `deadline hari ini pukul ${item.deadline_waktu}`
-                  : "deadline hari ini"
-                : item.sisa_hari === 1
-                  ? "deadline besok"
-                  : `deadline ${item.sisa_hari} hari lagi`;
-            notifikasi.push({
-              jenis: "segera",
-              sumber: "tugas_individu",
-              individual_task_id: item.id,
-              href: "/tugas-individu",
-              pesan: `Tugas individu "${item.judul}"${labelMk}: ${frase}.`,
-            });
-          }
-        }
-      }
-
-      const urutan = {
-        terlambat: 0,
-        segera: 1,
-        tanpa_pembaruan: 2,
-        tinjauan_dosen: 3,
-        tugas_baru: 4,
-        komentar: 5,
-        anggota_baru: 6,
-        proyek_arsip: 7,
-      };
-      if (notifData && Array.isArray(notifData.events) && notifData.events.length) {
-        for (const ev of notifData.events) {
-          if (ev.project_id && !accessibleProjectIdSet.has(ev.project_id)) {
-            continue;
-          }
-          if (ev.project_id && archivedProjectIds.has(ev.project_id) && ev.jenis !== "tinjauan_dosen") {
-            continue;
-          }
-          notifikasi.push(ev);
-        }
-      }
-      notifikasi.sort((a, b) => {
-        const ua = urutan[a.jenis] !== undefined ? urutan[a.jenis] : 9;
-        const ub = urutan[b.jenis] !== undefined ? urutan[b.jenis] : 9;
-        if (ua !== ub) return ua - ub;
-        return (Number(b.event_id) || 0) - (Number(a.event_id) || 0);
-      });
-    }
+    // Penyusun yang sama dengan endpoint ringkasan topbar: hasil identik.
+    const notifikasi = susunNotifikasi({
+      user,
+      projects,
+      tasks,
+      tugasIndividu: tugasIndividuLengkap,
+      notifData,
+      hariIni,
+      dateInTimezone: deps.dateInTimezone,
+    });
 
     res.json({
       hari_ini: hariIni,
