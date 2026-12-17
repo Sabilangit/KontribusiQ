@@ -165,3 +165,62 @@ test("laporan proyek dan rekap mata kuliah hasil sama dengan proyeksi field", as
   assert.equal(kontribusi.anggota.length, 3);
   assert.equal(kontribusi.anggota.find((a) => a.nama === "Budi Anggota").tugas.skor, 100);
 });
+
+// Indeks komposit role+id belum ter-deploy di produksi -> query terindeks
+// gagal FAILED_PRECONDITION. Filter role admin wajib fallback ke query tanpa
+// orderBy komposit dengan hasil terlihat identik, bukan 500.
+test("admin users filter role: fallback tanpa orderBy saat indeks role+id belum ada", async (t) => {
+  const { store, admin, ketua, anggota, citra } = await buatData();
+  const catatan = [];
+  const deps = catatQuery(store, catatan);
+  const listAsli = deps.list;
+  let gagalIndeks = true;
+  let galatLain = false;
+  deps.list = async (nama, filters = [], order = [], opsi = {}) => {
+    if (galatLain) throw new Error("Firestore tidak terjangkau");
+    const queryTerindeks =
+      nama === "users" && filters[0]?.[0] === "role" && order.length > 0;
+    if (gagalIndeks && queryTerindeks) {
+      const err = new Error("9 FAILED_PRECONDITION: The query requires an index.");
+      err.code = 9;
+      throw err;
+    }
+    return listAsli(nama, filters, order, opsi);
+  };
+  const requireLogin = (req, res, next) => { req.user = admin; next(); };
+  const app = express();
+  app.use(express.json());
+  app.use("/api/admin", adminModule.createRouter({ ...deps, requireLogin }));
+  app.use((err, req, res, next) => res.status(500).json({ error: err.message }));
+  const base = await listen(t, app);
+
+  // Tanpa limit, halaman pertama, dan cursor berikutnya: identik jalur terindeks.
+  let res = await fetch(`${base}/api/admin/users?role=mahasiswa`);
+  assert.equal(res.status, 200);
+  assert.deepEqual((await res.json()).users.map((u) => u.id), [ketua.id, anggota.id, citra.id]);
+
+  let data = await (await fetch(`${base}/api/admin/users?role=mahasiswa&limit=2`)).json();
+  assert.deepEqual(data.users.map((u) => u.id), [ketua.id, anggota.id]);
+  assert.equal(data.has_more, true);
+  assert.equal(data.next_cursor, anggota.id);
+
+  data = await (await fetch(`${base}/api/admin/users?role=mahasiswa&limit=2&cursor=${anggota.id}`)).json();
+  assert.deepEqual(data.users.map((u) => u.id), [citra.id]);
+  assert.equal(data.has_more, false);
+  assert.equal(data.next_cursor, null);
+
+  // Query fallback benar-benar tanpa orderBy komposit dan tetap terproyeksi.
+  const queryFallback = catatan.filter(
+    (c) => c.nama === "list" && c.args[0] === "users" && c.args[1]?.[0]?.[0] === "role"
+  );
+  assert.ok(queryFallback.length >= 3);
+  for (const q of queryFallback) {
+    assert.deepEqual(q.args[2], [], "fallback tanpa orderBy");
+    assert.ok(q.args[3].select.includes("nama") && !q.args[3].select.includes("password_hash"));
+  }
+
+  // Galat selain FAILED_PRECONDITION tidak ditelan fallback.
+  galatLain = true;
+  res = await fetch(`${base}/api/admin/users?role=mahasiswa`);
+  assert.equal(res.status, 500);
+});

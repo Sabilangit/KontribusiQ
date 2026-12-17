@@ -18,6 +18,19 @@ function httpError(status, message) {
 const ADMIN_USER_SEARCH_SCAN_LIMIT = 200;
 const ADMIN_EMAIL_PREFIX_SCAN_LIMIT = 200;
 
+// Firestore menolak query yang butuh indeks komposit belum ter-deploy dengan
+// FAILED_PRECONDITION (kode gRPC 9). Indeks role+id ada di
+// firestore.indexes.json, tetapi status deploy-nya di produksi tidak selalu
+// terverifikasi dari kode, jadi query filter role punya fallback di bawah.
+function isFailedPrecondition(error) {
+  return Boolean(
+    error &&
+      (error.code === 9 ||
+        error.code === "FAILED_PRECONDITION" ||
+        /FAILED_PRECONDITION|requires an index/i.test(String(error.message || "")))
+  );
+}
+
 function isActiveStudent(user) {
   return Boolean(user && user.role === "mahasiswa" && user.status !== "nonaktif");
 }
@@ -520,18 +533,29 @@ function createRouter({
       });
     }
 
-    // Filter role terurut id di Firestore (indeks komposit role+id sudah ada);
-    // cursor/limit diterapkan di query, bukan memuat semua pengguna peran itu.
-    // Tanpa limit/cursor perilaku lama dipertahankan (semua pengguna peran itu,
-    // mis. dropdown dosen), hanya field-nya terproyeksi.
+    // Filter role terurut id di Firestore memakai indeks komposit role+id
+    // (firestore.indexes.json); cursor/limit diterapkan di query, bukan
+    // memuat semua pengguna peran itu. Tanpa limit/cursor perilaku lama
+    // dipertahankan (semua pengguna peran itu, mis. dropdown dosen), hanya
+    // field-nya terproyeksi. Bila indeks belum ter-deploy di produksi, query
+    // terindeks gagal FAILED_PRECONDITION: fallback ke query role tanpa
+    // orderBy komposit (jalur lama) dan urutan/cursor/limit diterapkan di
+    // memori oleh pemrosesan yang sama di bawah, hasil terlihat identik.
     if (rawRole) {
       const limitNum = rawLimit || 50;
-      const records = await list("users", [["role", "==", rawRole]], [["id", "asc"]], {
-        select: FIELD_USER_ADMIN,
-        ...(hasLimit || hasCursor
-          ? { limit: limitNum + 1, ...(rawCursor ? { startAfter: rawCursor } : {}) }
-          : {}),
-      });
+      let records;
+      try {
+        records = await list("users", [["role", "==", rawRole]], [["id", "asc"]], {
+          select: FIELD_USER_ADMIN,
+          ...(hasLimit || hasCursor
+            ? { limit: limitNum + 1, ...(rawCursor ? { startAfter: rawCursor } : {}) }
+            : {}),
+        });
+      } catch (error) {
+        if (!isFailedPrecondition(error)) throw error;
+        console.warn("Indeks Firestore role+id belum tersedia; filter role admin memakai fallback tanpa orderBy.");
+        records = await list("users", [["role", "==", rawRole]], [], { select: FIELD_USER_ADMIN });
+      }
       let sorted = records.map(serializeAdminUser).sort((a, b) => a.id - b.id);
       if (!hasLimit && !hasCursor) {
         return res.json({ users: sorted });
