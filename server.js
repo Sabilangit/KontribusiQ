@@ -203,7 +203,14 @@ app.use("/api/cron", cronRoutes);
 app.use("/api/ut-sandbox", utSandboxRoutes);
 app.use(
   session({
-    store: new FirestoreSessionStore(),
+    // Cache sesi 5 detik per-instance: logout di instance ini menghapus cache
+    // (destroy), dan requireLogin tetap memeriksa user (peran/status/
+    // session_version) sehingga revokasi lewat perubahan user tidak tertahan
+    // cache sesi. Logout murni di instance lain berlaku paling lambat 5 detik.
+    // Atur SESSION_CACHE_TTL_MS=0 untuk menonaktifkan.
+    store: new FirestoreSessionStore(undefined, {
+      cacheTtlMs: Number(process.env.SESSION_CACHE_TTL_MS ?? 5000) || 0,
+    }),
     secret: sessionSecret,
     resave: false,
     saveUninitialized: false,
