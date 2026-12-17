@@ -100,10 +100,7 @@ function createRouter({
       user.role === "mahasiswa"
         ? list("individual_tasks", [["user_id", "==", user.id]])
         : Promise.resolve([]);
-    const notifDataPromise =
-      !lihatSemua || user.role === "dosen"
-        ? loadUserNotificationData(user.id, deps)
-        : Promise.resolve({ readKeys: [], events: [] });
+    const notifDataPromise = loadUserNotificationData(user.id, deps);
 
     const projects = await getAccessibleProjects(user, deps);
     const projectIds = projects.map((p) => p.id);
@@ -229,14 +226,14 @@ function createRouter({
       .slice(0, 5);
 
     const notifikasi = [];
-    if (!lihatSemua || user.role === "dosen") {
+    if (!lihatSemua || user.role === "dosen" || user.role === "admin") {
       for (const task of tasks) {
         if (task.persen >= 100 || archivedProjectIds.has(task.project_id)) continue;
         const milik = task.pic_id === user.id;
-        if (user.role !== "dosen" && !milik && !ketuaDi.has(task.project_id)) continue;
+        if (user.role !== "dosen" && user.role !== "admin" && !milik && !ketuaDi.has(task.project_id)) continue;
 
         const projectName = namaProyek.get(task.project_id);
-        const sebut = user.role === "dosen"
+        const sebut = user.role === "dosen" || user.role === "admin"
           ? `Tugas "${task.judul}" milik ${task.pic_nama} di proyek "${projectName}"`
           : milik
           ? `Tugas "${task.judul}" di proyek "${projectName}"`

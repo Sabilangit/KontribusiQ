@@ -107,15 +107,38 @@ test("tirai transisi mengikuti tema dan header Aksi bersih", () => {
   }
 });
 
-test("daftar proyek: urutan di dalam popover filter, tanpa select terpisah", () => {
+test("daftar proyek: urutan dropdown di dalam popover filter, tanpa select terpisah", () => {
   const daftar = read("frontend/src/pages/daftar-proyek/Main.svelte");
   assert.doesNotMatch(daftar, /id="urut"/);
   assert.doesNotMatch(daftar, /Urutkan: deadline/);
   assert.match(daftar, /label="Filter dan urutan proyek"/);
-  assert.match(daftar, /aria-label="Urutkan proyek"/);
+  // Status tetap pill berhitungan; Urutkan dropdown pola tugas individu
+  // (filter-field + label + select.input), bukan pill urutan.
+  assert.match(daftar, /aria-label="Filter berdasarkan status"/);
+  assert.match(daftar, /<div class="filter-field">\s*<label for="urutkanProyek">Urutkan<\/label>\s*<select class="input" id="urutkanProyek" aria-label="Urutkan proyek" bind:value=\{sort\}>/);
+  assert.doesNotMatch(daftar, /aria-pressed=\{sort === item\.key\}/);
   for (const key of ["deadline", "nama", "progres"]) {
     assert.match(daftar, new RegExp(`key: "${key}"`));
   }
-  assert.match(daftar, /aria-pressed=\{sort === item\.key\}/);
+  assert.match(daftar, /<option value=\{item\.key\}>\{item\.label\}<\/option>/);
+  // Ikon filter menyala bila urutan bukan default.
+  assert.match(daftar, /aktif=\{filter !== "semua" \|\| sort !== "deadline"\}/);
   assert.match(daftar, /filterAndSortProjects\(projects, filter, query, sort\)/);
+});
+
+test("admin punya lonceng pengingat dan akses halaman notifikasi", () => {
+  const topbar = read("frontend/src/lib/topbar.js");
+  assert.match(topbar, /function punyaPengingat\(peranNavigasi, user\)/);
+  assert.match(topbar, /peranNavigasi === "admin" \|\| user\.role === "dosen" \|\| user\.role === "admin"/);
+  // Dipakai di tiga tempat: halaman sah, tombol lonceng, pemuatan badge awal.
+  assert.equal((topbar.match(/punyaPengingat\(peranNavigasi, user\)/g) || []).length, 4);
+
+  const notifikasi = read("frontend/src/pages/notifikasi/Main.svelte");
+  assert.match(notifikasi, /user\.role !== "mahasiswa" && user\.role !== "dosen" && user\.role !== "admin"/);
+  assert.match(notifikasi, /userRole === "admin" \? "Administrasi sistem"/);
+
+  const dashboard = read("routes/dashboard.js");
+  assert.match(dashboard, /const notifDataPromise = loadUserNotificationData\(user\.id, deps\);/);
+  assert.match(dashboard, /user\.role === "dosen" \|\| user\.role === "admin"\) \{/);
+  assert.match(dashboard, /user\.role !== "dosen" && user\.role !== "admin" && !milik/);
 });

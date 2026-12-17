@@ -364,15 +364,13 @@
             {/each}
           </div>
         </div>
-        <div>
-          <p class="filter-group-label" aria-hidden="true">Urutkan</p>
-          <div class="filter-pills" role="group" aria-label="Urutkan proyek">
+        <div class="filter-field">
+          <label for="urutkanProyek">Urutkan</label>
+          <select class="input" id="urutkanProyek" aria-label="Urutkan proyek" bind:value={sort}>
             {#each sortOptions as item (item.key)}
-              <button type="button" class="pill filter-choice" aria-pressed={sort === item.key} onclick={() => sort = item.key}>
-                <span class="filter-choice-label">{item.label}</span>
-              </button>
+              <option value={item.key}>{item.label}</option>
             {/each}
-          </div>
+          </select>
         </div>
       </FilterPopover>
     {/if}
