@@ -34,7 +34,7 @@ test("muatKomponenMalas: gagal memanggil callback gagal dan bisa dicoba lagi", a
   assert.equal(gagal, 1);
 });
 
-test("muatKomponenMalas: panggilan bersamaan kunci sama digabung satu percobaan", async () => {
+test("muatKomponenMalas: panggilan bersamaan satu percobaan, sukses ke semua pemanggil", async () => {
   const { muatKomponenMalas } = await import("../frontend/src/pages/proyek/muat-malas.js");
   let percobaan = 0;
   let lepas;
@@ -42,13 +42,99 @@ test("muatKomponenMalas: panggilan bersamaan kunci sama digabung satu percobaan"
     percobaan += 1;
     return new Promise((resolve) => { lepas = () => resolve({ default: "X" }); });
   };
-  const opsi = { sukses: () => {}, gagal: () => assert.fail("tidak boleh gagal") };
-  const pertama = muatKomponenMalas("uji-bersamaan", pemuat, opsi);
-  const kedua = muatKomponenMalas("uji-bersamaan", pemuat, opsi);
+  const diterima = [];
+  const buatOpsi = (nama) => ({
+    sukses: (komponen) => diterima.push([nama, komponen]),
+    gagal: () => assert.fail("tidak boleh gagal"),
+  });
+  const pertama = muatKomponenMalas("uji-bersamaan", pemuat, buatOpsi("pertama"));
+  const kedua = muatKomponenMalas("uji-bersamaan", pemuat, buatOpsi("kedua"));
   lepas();
   assert.equal(await pertama, true);
-  assert.equal(await kedua, false);
+  // Pemanggil kedua tidak dibuang: instance/sesi terakhir tetap menerima
+  // komponennya (navigasi SPA pergi-balik, klik ganda dialog).
+  assert.equal(await kedua, true);
+  assert.deepEqual(diterima, [["pertama", "X"], ["kedua", "X"]]);
   assert.equal(percobaan, 1);
+});
+
+test("muatKomponenMalas: panggilan bersamaan gagal ke semua pemanggil, lalu bisa dicoba lagi", async () => {
+  const { muatKomponenMalas } = await import("../frontend/src/pages/proyek/muat-malas.js");
+  let percobaan = 0;
+  let tolak;
+  const pemuat = () => {
+    percobaan += 1;
+    if (percobaan === 1) return new Promise((_, reject) => { tolak = () => reject(new Error("chunk hilang")); });
+    return Promise.resolve({ default: "Y" });
+  };
+  const gagalDari = [];
+  const buatOpsi = (nama) => ({
+    sukses: () => assert.fail("tidak boleh sukses"),
+    gagal: () => gagalDari.push(nama),
+  });
+  const pertama = muatKomponenMalas("uji-bersamaan-gagal", pemuat, buatOpsi("pertama"));
+  const kedua = muatKomponenMalas("uji-bersamaan-gagal", pemuat, buatOpsi("kedua"));
+  tolak();
+  assert.equal(await pertama, false);
+  assert.equal(await kedua, false);
+  assert.deepEqual(gagalDari, ["pertama", "kedua"]);
+  assert.equal(percobaan, 1);
+
+  // Kunci dilepas sesudah settle: percobaan berikutnya benar-benar memuat.
+  let suksesDengan = null;
+  assert.equal(
+    await muatKomponenMalas("uji-bersamaan-gagal", pemuat, {
+      sukses: (komponen) => { suksesDengan = komponen; },
+      gagal: () => assert.fail("tidak boleh gagal"),
+    }),
+    true
+  );
+  assert.equal(percobaan, 2);
+  assert.equal(suksesDengan, "Y");
+});
+
+// Skenario klik ganda dialog tugas: sesi berubah selagi chunk dimuat, jadi
+// callback gagal pemanggil pertama sengaja tidak menutup sesi baru — hanya
+// callback pemanggil kedua yang bisa mereset sesi terakhir. Bila pemanggil
+// kedua dibuang, sesi terakhir tertinggal terbuka tanpa dialog (mati).
+test("muatKomponenMalas: klik ganda ganti sesi, gagal mereset sesi terakhir", async () => {
+  const { muatKomponenMalas } = await import("../frontend/src/pages/proyek/muat-malas.js");
+  const dialog = { buka: true, sesi: 1 };
+  let tolak;
+  const pemuat = () => new Promise((_, reject) => { tolak = () => reject(new Error("chunk hilang")); });
+  const panggil = (sesi) =>
+    muatKomponenMalas("uji-sesi-dialog", pemuat, {
+      sukses: () => assert.fail("tidak boleh sukses"),
+      gagal: () => {
+        if (dialog.buka && dialog.sesi === sesi) dialog.buka = false;
+      },
+    });
+  const pertama = panggil(1);
+  dialog.sesi = 2; // klik kedua membuka sesi baru sebelum chunk selesai
+  const kedua = panggil(2);
+  tolak();
+  assert.equal(await pertama, false);
+  assert.equal(await kedua, false);
+  assert.equal(dialog.buka, false, "sesi terakhir direset, bukan dialog mati");
+});
+
+test("muatKomponenMalas: pemuat melempar sinkron masuk jalur gagal, kunci tidak tertinggal", async () => {
+  const { muatKomponenMalas } = await import("../frontend/src/pages/proyek/muat-malas.js");
+  let percobaan = 0;
+  let gagal = 0;
+  const pemuat = () => {
+    percobaan += 1;
+    if (percobaan === 1) throw new Error("lempar sinkron");
+    return Promise.resolve({ default: "Z" });
+  };
+  const opsi = {
+    sukses: () => {},
+    gagal: () => { gagal += 1; },
+  };
+  assert.equal(await muatKomponenMalas("uji-lempar-sinkron", pemuat, opsi), false);
+  assert.equal(gagal, 1);
+  assert.equal(await muatKomponenMalas("uji-lempar-sinkron", pemuat, opsi), true);
+  assert.equal(percobaan, 2);
 });
 
 // Kontrak pemanggil: semua pemuat malas di tiga berkas detail proyek lewat
