@@ -87,6 +87,7 @@
   let passwordErrors = $state({});
   let passwordMessage = $state("");
   let savingPassword = $state(false);
+  let hasPassword = $derived(profileUser?.has_password !== false);
   let currentPasswordInput;
   let newPasswordInput;
   let confirmationPasswordInput;
@@ -125,7 +126,7 @@
     passwordMessage = "";
 
     const errors = {};
-    if (!currentPassword) errors.password_lama = "Password lama wajib diisi.";
+    if (hasPassword && !currentPassword) errors.password_lama = "Password lama wajib diisi.";
     if (!newPassword) errors.password_baru = "Password baru wajib diisi.";
     else if (newPassword.length < 8) errors.password_baru = "Password baru minimal 8 karakter.";
     if (!confirmationPassword) errors.konfirmasi_password = "Ulangi password baru.";
@@ -140,12 +141,16 @@
     try {
       await api("/api/password", {
         method: "PATCH",
-        body: { password_lama: currentPassword, password_baru: newPassword },
+        body: hasPassword
+          ? { password_lama: currentPassword, password_baru: newPassword }
+          : { password_baru: newPassword },
       });
       currentPassword = "";
       newPassword = "";
       confirmationPassword = "";
-      getRuntimeApi("UI").toast("Password berhasil diubah.", "success");
+      const pesanSukses = hasPassword ? "Password berhasil diubah." : "Password berhasil diatur.";
+      if (profileUser) profileUser = { ...profileUser, has_password: true };
+      getRuntimeApi("UI").toast(pesanSukses, "success");
     } catch (error) {
       const field = {
         "Password lama tidak benar.": "password_lama",
@@ -555,7 +560,8 @@
     } else if (normalizedEmail === String(profileUser?.email || "").trim().toLowerCase()) {
       errors.email_baru = "Email baru sama dengan email saat ini.";
     }
-    if (!emailPassword) errors.password = "Password saat ini wajib diisi untuk mengganti email.";
+    if (!hasPassword) errors.password = "Atur password dulu di Keamanan akun untuk mengganti email.";
+    else if (!emailPassword) errors.password = "Password saat ini wajib diisi untuk mengganti email.";
     if (Object.keys(errors).length) {
       emailErrors = errors;
       if (errors.email_baru) emailInput?.focus();
@@ -770,7 +776,7 @@
               <input class="input" id="email" type="email" value={profileUser?.email || ""} disabled>
                 <button class="btn btn-secondary btn-sm" id="btnGantiEmail" type="button" onclick={openEmailDialog}>Ganti email</button>
               </div>
-              <p class="field-hint">Mengganti email memerlukan konfirmasi password dan perlu verifikasi ulang.</p>
+              <p class="field-hint">{hasPassword ? "Mengganti email memerlukan konfirmasi password dan perlu verifikasi ulang." : "Atur password dulu di Keamanan akun untuk mengganti email."}</p>
             </div>
             <div class="field-row-2">
               <div class="field">
@@ -799,7 +805,7 @@
           <div class="panel-head">
             <div>
               <h2 id="hPassword">Keamanan akun</h2>
-              <p class="panel-sub">Mengubah password otomatis mengeluarkan sesi di perangkat lain.</p>
+              <p class="panel-sub">{hasPassword ? "Mengubah password otomatis mengeluarkan sesi di perangkat lain." : "Akunmu masuk dengan Google. Atur password agar bisa masuk dengan email juga."}</p>
             </div>
           </div>
           <div class="panel-body panel-form">
@@ -812,13 +818,15 @@
               {/if}
             </div>
             <form id="formPassword" method="post" novalidate onsubmit={changePassword}>
+              {#if hasPassword}
               <div class="field">
                 <label class="field-label" for="passwordLama">Password lama</label>
                 <input class="input" id="passwordLama" name="password_lama" type="password" autocomplete="current-password" required bind:this={currentPasswordInput} bind:value={currentPassword} aria-invalid={Boolean(passwordErrors.password_lama)} aria-describedby={passwordErrors.password_lama ? "passwordLamaError" : undefined}>
                 {#if passwordErrors.password_lama}<p class="field-error" id="passwordLamaError">{passwordErrors.password_lama}</p>{/if}
               </div>
+              {/if}
               <div class="field">
-                <label class="field-label" for="passwordBaru">Password baru</label>
+                <label class="field-label" for="passwordBaru">{hasPassword ? "Password baru" : "Password"}</label>
                 <input class="input" id="passwordBaru" name="password_baru" type="password" autocomplete="new-password" minlength="8" required bind:this={newPasswordInput} bind:value={newPassword} aria-invalid={Boolean(passwordErrors.password_baru)} aria-describedby={passwordErrors.password_baru ? "hintPasswordBaru passwordBaruError" : "hintPasswordBaru"}>
                 {#if passwordErrors.password_baru}<p class="field-error" id="passwordBaruError">{passwordErrors.password_baru}</p>{/if}
                 <p class="field-hint" id="hintPasswordBaru">Minimal 8 karakter. Campur huruf besar, angka, atau simbol agar lebih kuat.</p>
@@ -836,7 +844,7 @@
                 <input class="input" id="konfirmasiPassword" name="konfirmasi_password" type="password" autocomplete="new-password" required bind:this={confirmationPasswordInput} bind:value={confirmationPassword} aria-invalid={Boolean(passwordErrors.konfirmasi_password)} aria-describedby={passwordErrors.konfirmasi_password ? "konfirmasiPasswordError" : undefined}>
                 {#if passwordErrors.konfirmasi_password}<p class="field-error" id="konfirmasiPasswordError">{passwordErrors.konfirmasi_password}</p>{/if}
               </div>
-              <button class="btn btn-secondary" type="submit" disabled={savingPassword} aria-busy={savingPassword}>Ubah password</button>
+              <button class="btn btn-secondary" type="submit" disabled={savingPassword} aria-busy={savingPassword}>{hasPassword ? "Ubah password" : "Atur password"}</button>
             </form>
           </div>
         </section>
@@ -924,20 +932,26 @@
             <input class="input" id="emailBaru" name="email_baru" type="email" maxlength="254" autocomplete="email" placeholder="nama@gmail.com" required bind:this={emailInput} bind:value={emailAddress} aria-invalid={Boolean(emailErrors.email_baru)} aria-describedby={emailErrors.email_baru ? "emailBaruError" : undefined}>
             {#if emailErrors.email_baru}<p class="field-error" id="emailBaruError">{emailErrors.email_baru}</p>{/if}
           </div>
+          {#if hasPassword}
           <div class="field">
             <label class="field-label" for="passwordKonfirmEmail">Password saat ini</label>
             <input class="input" id="passwordKonfirmEmail" name="password" type="password" autocomplete="current-password" required bind:this={emailPasswordInput} bind:value={emailPassword} aria-invalid={Boolean(emailErrors.password)} aria-describedby={emailErrors.password ? "passwordEmailError" : undefined}>
             {#if emailErrors.password}<p class="field-error" id="passwordEmailError">{emailErrors.password}</p>{/if}
             <p class="field-hint">Konfirmasi password diperlukan untuk menjaga keamanan akunmu.</p>
           </div>
+          {:else}
+          <p class="field-hint">Atur password dulu di Keamanan akun untuk mengganti email.</p>
+          {/if}
+          {#if hasPassword}
           <label class="check-row" for="kirimVerifBaru">
             <input id="kirimVerifBaru" name="kirim_verifikasi" type="checkbox" bind:checked={sendNewVerification}>
             <span>Langsung kirim tautan verifikasi ke email baru</span>
           </label>
+          {/if}
         </div>
         <div class="dialog-foot">
           <button class="btn btn-secondary" id="batalGantiEmail" type="button" onclick={closeEmailDialog}>Batal</button>
-          <button class="btn btn-primary" type="submit" disabled={savingEmail} aria-busy={savingEmail}>Simpan email baru</button>
+          <button class="btn btn-primary" type="submit" disabled={savingEmail || !hasPassword} aria-busy={savingEmail}>Simpan email baru</button>
         </div>
       </form>
     </dialog>

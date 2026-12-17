@@ -618,3 +618,38 @@ test("Security regressions: CSRF cookie guard, admin HTML guard, IPv6/email rate
   ]);
   assert.ok([p1.status, p2.status].includes(200));
 });
+
+test("login Google: rate limiter start per IP, config publik tanpa secret, tombol hanya dari flag", async (t) => {
+  const store = createMockStore();
+  const limiters = createAppLimiters({ store: createMemoryRateLimitStore() });
+  assert.equal(typeof limiters.googleAuthIp, "function");
+  assert.equal(typeof limiters.googleCallbackIp, "function");
+  const app = createMemoryApp((a) => {
+    a.use(securityHeadersMiddleware);
+    a.use("/api", authRouter.createRouter({ ...store, limiters, googleAuth: null }));
+  });
+  const baseUrl = await listen(t, app);
+  const agent = createAgent(baseUrl);
+
+  const config = await agent("/api/auth/config");
+  assert.equal(config.status, 200);
+  assert.deepEqual(await config.json(), { google_login: false });
+  // CSP tidak dilonggarkan untuk Google: tidak ada domain Google di header.
+  assert.doesNotMatch(config.headers.get("content-security-policy"), /accounts\.google|oauth2\.googleapis|www\.googleapis/);
+
+  let lastStatus = 0;
+  for (let i = 0; i < 21; i += 1) {
+    const res = await agent("/api/auth/google");
+    lastStatus = res.status;
+    await res.text();
+  }
+  assert.equal(lastStatus, 429);
+
+  const authForm = fs.readFileSync(
+    path.join(FRONTEND, "src", "components", "AuthForm.svelte"),
+    "utf8"
+  );
+  assert.match(authForm, /Masuk dengan Google/);
+  assert.match(authForm, /\/api\/auth\/config/);
+  assert.doesNotMatch(authForm, /GOOGLE_CLIENT_SECRET|GOOGLE_CLIENT_ID/);
+});

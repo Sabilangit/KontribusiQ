@@ -11,6 +11,8 @@
   let message = $state("");
   let messageType = $state("error");
   let submitting = $state(false);
+  let googleEnabled = $state(false);
+  let googleHref = $state("/api/auth/google");
   let utRole = $state("");
   let inputs = {};
   let query;
@@ -204,8 +206,27 @@
     }
   }
 
+  function clearShellCache() {
+    try {
+      sessionStorage.removeItem("kontribusiq-shell-v1");
+      sessionStorage.removeItem("kontribusiq-dash-v1");
+    } catch {
+      // Storage is optional in private browsing contexts.
+    }
+  }
+
   onMount(() => {
     query = new URLSearchParams(window.location.search);
+    if (mode === "login" || mode === "register") {
+      const next = query.get("next");
+      if (next) googleHref = `/api/auth/google?next=${encodeURIComponent(next)}`;
+      fetch("/api/auth/config")
+        .then((response) => (response.ok ? response.json() : null))
+        .then((config) => {
+          googleEnabled = Boolean(config && config.google_login);
+        })
+        .catch(() => {});
+    }
     if (mode === "login") {
       const reqRole = (query.get("ut_role") || "").toLowerCase();
       if (UT_SANDBOX_ACCOUNTS[reqRole]) {
@@ -214,6 +235,7 @@
         password = "UtLab2026!";
       }
       if (query.has("nonaktif")) showMessage("Akun ini tidak aktif. Hubungi admin.");
+      else if (query.get("google") === "gagal") showMessage("Login dengan Google gagal. Coba lagi.");
       else if (query.has("verified")) showMessage("Email berhasil diverifikasi. Silakan masuk ke akunmu.", "success");
       else if (query.has("ut_reset")) showMessage("Sesi berakhir dan progres akun uji telah direset otomatis. Siap dipakai responden berikutnya.", "success");
       else if (query.has("lanjut")) showMessage("Silakan masuk untuk melanjutkan.", "info");
@@ -301,3 +323,16 @@
     {mode === "login" ? "Masuk" : mode === "register" ? "Daftar" : mode === "forgot" ? "Kirim tautan reset" : "Simpan password baru"}
   </button>
 </form>
+
+{#if googleEnabled && (mode === "login" || mode === "register")}
+  <div class="auth-divider" aria-hidden="true"><span>atau</span></div>
+  <a class="btn btn-secondary btn-block auth-google" href={googleHref} onclick={clearShellCache}>
+    <svg class="auth-google-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+      <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09A11.99 11.99 0 0 0 12 24z"/>
+      <path fill="#FBBC05" d="M5.27 14.29A7.2 7.2 0 0 1 4.89 12c0-.8.14-1.57.38-2.29V6.62H1.29a12 12 0 0 0 0 10.76l3.98-3.09z"/>
+      <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42A11.98 11.98 0 0 0 12 0 11.99 11.99 0 0 0 1.29 6.62l3.98 3.09C6.22 6.86 8.87 4.75 12 4.75z"/>
+    </svg>
+    Masuk dengan Google
+  </a>
+{/if}
