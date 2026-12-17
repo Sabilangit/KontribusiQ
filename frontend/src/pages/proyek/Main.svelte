@@ -25,9 +25,10 @@
 <script>
   import { onMount } from "svelte";
   import { LABEL_TAB, mulaiHalaman, proyekShell, setTab, tabAwal, ulangMuat } from "./shell.svelte.js";
-  import { initTugasUi, tugasUi } from "./tugas/tugas-state.svelte.js";
+  import { initTugasUi, tugasUi, tutupDetail } from "./tugas/tugas-state.svelte.js";
   import { bukaDialogTugas } from "./aksi-tugas.svelte.js";
-  import { bukaDialog as bukaDialogProyek, dialogProyek } from "./dialog-proyek.svelte.js";
+  import { bukaDialog as bukaDialogProyek, dialogProyek, tutupDialog } from "./dialog-proyek.svelte.js";
+  import { muatKomponenMalas, toastGagalMuat } from "./muat-malas.js";
   import TabTugas from "./tugas/TabTugas.svelte";
 
   // Tab selain Tugas, dialog anggota/hapus, dan detail tugas dimuat malas
@@ -48,24 +49,47 @@
     hapus: () => import("./pengaturan/DialogHapusProyek.svelte"),
   };
   let komponenTab = $state({});
+  let galatTab = $state({});
   let komponenDialog = $state({});
   let KomponenDetail = $state(null);
 
+  // Chunk malas gagal muat tidak boleh jadi skeleton abadi/dialog mati:
+  // tab menampilkan keadaan galat + coba lagi, dialog/detail toast galat dan
+  // state buka/jenis direset agar klik berikutnya mencoba memuat lagi.
   $effect(() => {
     const k = proyekShell.tabAktif;
-    if (proyekShell.status === "siap" && PEMUAT_TAB[k] && !komponenTab[k]) {
-      PEMUAT_TAB[k]().then((m) => { komponenTab = { ...komponenTab, [k]: m.default }; });
+    if (proyekShell.status === "siap" && PEMUAT_TAB[k] && !komponenTab[k] && !galatTab[k]) {
+      muatKomponenMalas(`tab:${k}`, PEMUAT_TAB[k], {
+        sukses: (komponen) => { komponenTab = { ...komponenTab, [k]: komponen }; },
+        gagal: () => { galatTab = { ...galatTab, [k]: true }; },
+      });
     }
   });
+  function cobaLagiTab(k) {
+    galatTab = { ...galatTab, [k]: false };
+  }
   $effect(() => {
     const jenis = dialogProyek.jenis;
     if (jenis && PEMUAT_DIALOG[jenis] && !komponenDialog[jenis]) {
-      PEMUAT_DIALOG[jenis]().then((m) => { komponenDialog = { ...komponenDialog, [jenis]: m.default }; });
+      muatKomponenMalas(`dialog:${jenis}`, PEMUAT_DIALOG[jenis], {
+        sukses: (komponen) => { komponenDialog = { ...komponenDialog, [jenis]: komponen }; },
+        gagal: () => {
+          toastGagalMuat("Gagal memuat dialog. Periksa koneksi lalu coba lagi.");
+          if (dialogProyek.jenis === jenis) tutupDialog();
+        },
+      });
     }
   });
   $effect(() => {
-    if (tugasUi.detail && !KomponenDetail) {
-      import("./tugas/DetailTugas.svelte").then((m) => { KomponenDetail = m.default; });
+    const detail = tugasUi.detail;
+    if (detail && !KomponenDetail) {
+      muatKomponenMalas("detail-tugas", () => import("./tugas/DetailTugas.svelte"), {
+        sukses: (komponen) => { KomponenDetail = komponen; },
+        gagal: () => {
+          toastGagalMuat("Gagal memuat detail tugas. Periksa koneksi lalu coba lagi.");
+          if (tugasUi.detail === detail) tutupDetail();
+        },
+      });
     }
   });
 
@@ -200,6 +224,12 @@
               {:else}
                 <KompTab />
               {/if}
+            {:else if galatTab[k] && proyekShell.tabAktif === k}
+              <div class="alert alert-error">
+                <svg class="icon" aria-hidden="true"><use href="/icons.svg#alert-circle"/></svg>
+                <p>Gagal memuat tab ini. Periksa koneksi lalu coba lagi.</p>
+                <button class="btn btn-secondary btn-sm" type="button" onclick={() => cobaLagiTab(k)}>Coba lagi</button>
+              </div>
             {:else if proyekShell.tabAktif === k}
               <div class="skeleton-list" aria-hidden="true">
                 {#each [1, 2, 3] as item (item)}<span class="skeleton"></span>{/each}
