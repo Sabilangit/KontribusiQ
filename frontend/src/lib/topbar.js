@@ -70,6 +70,7 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
   let hitungEl = null;
   let belEl = null;
   let cacheDash = null;
+  let cacheNotif = null;
   let activeUserId = null;
   let activeUserObj = null;
   let feedbackDlgCtrl = null;
@@ -216,6 +217,7 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
 
   function hapusCacheDashboard() {
     cacheDash = null;
+    cacheNotif = null;
     try {
       sessionStorage.removeItem(DASH_KEY);
     } catch {
@@ -301,6 +303,40 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
       });
     }
     return cacheDash;
+  }
+
+  // Lonceng + panel pengingat memakai endpoint ringan, bukan dashboard penuh.
+  // Bentuk data sama (notifikasi + notifikasi_dibaca) dan sinkronisasi status
+  // dibaca dari server sama seperti jalur dashboard sebelumnya.
+  function notifikasi(paksa = false) {
+    if (!cacheNotif || paksa) {
+      cacheNotif = fetch("/api/notifications/ringkasan").then(async (res) => {
+        if (res.status === 401) {
+          hapusCacheSesi();
+          location.href = "/masuk?lanjut=1";
+          return new Promise(() => {});
+        }
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 403 && data.error === "Akun ini tidak aktif.") {
+          hapusCacheSesi();
+          location.href = "/masuk?nonaktif=1";
+          return new Promise(() => {});
+        }
+        if (!res.ok) throw new Error(data.error || "Pengingat gagal dimuat.");
+        if (activeUserId && Array.isArray(data.notifikasi_dibaca)) {
+          sinkronNotifDibacaServer(activeUserId, data.notifikasi_dibaca);
+        }
+        const shell = bacaStore(SHELL_KEY);
+        if (shell && shell.user && shell.user.id === activeUserId && Array.isArray(data.notifikasi)) {
+          simpanShellCache(shell.user, shell.peranNavigasi, hitungBelumDibaca(data.notifikasi, activeUserId));
+        }
+        return data;
+      }).catch((err) => {
+        cacheNotif = null;
+        throw err;
+      });
+    }
+    return cacheNotif;
   }
 
   function setPengingat(n) {
@@ -902,7 +938,7 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
         aturAkun(false);
         npPesan("Memuat pengingat...");
         npTutup.focus();
-        dashboard()
+        notifikasi()
           .then((d) => {
             dataNotif = Array.isArray(d.notifikasi) ? d.notifikasi : [];
             npGambar();
@@ -1687,7 +1723,7 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
       if (dashCached && Array.isArray(dashCached.notifikasi)) {
         setPengingat(hitungBelumDibaca(dashCached.notifikasi, user.id));
       } else {
-        dashboard().then((d) => setPengingat(hitungBelumDibaca(d.notifikasi, user.id))).catch((error) => {
+        notifikasi().then((d) => setPengingat(hitungBelumDibaca(d.notifikasi, user.id))).catch((error) => {
           console.error("Pengingat gagal dimuat.", error);
         });
       }
@@ -1755,6 +1791,6 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
     return { ...user, peranNavigasi };
   }
 
-  const topbar = { pasang, setKonteks, setPengingat, setAvatar, notifKey, hitungBelumDibaca, dashboard, dashboardCache, hapusCacheDashboard, hapusCacheSesi, bukaFeedback: bukaDialogFeedback, lepas };
+  const topbar = { pasang, setKonteks, setPengingat, setAvatar, notifKey, hitungBelumDibaca, dashboard, dashboardCache, notifikasi, hapusCacheDashboard, hapusCacheSesi, bukaFeedback: bukaDialogFeedback, lepas };
   registerRuntimeApi("Topbar", topbar);
 })();

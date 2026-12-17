@@ -21,7 +21,9 @@ async function susunRekapMataKuliah(
 ) {
   const hariIni = (deps.todayDate || store.todayDate)();
   const [projects, dosen] = await Promise.all([
-    deps.list("projects", [["course_id", "==", course.id]]),
+    deps.list("projects", [["course_id", "==", course.id]], [], {
+      select: ["id", "nama", "status", "deadline", "review_status", "review_note", "reviewed_at", "course_id"],
+    }),
     course.dosen_id ? deps.get("users", course.dosen_id) : Promise.resolve(null),
   ]);
   projects.sort((a, b) => String(a.nama || "").localeCompare(String(b.nama || "")) || a.id - b.id);
@@ -29,19 +31,30 @@ async function susunRekapMataKuliah(
 
   const [allTasks, allMemberships, allRatings] = projectIds.length
     ? await Promise.all([
-        deps.listIn("tasks", "project_id", projectIds),
-        deps.listIn("project_members", "project_id", projectIds),
-        deps.listIn("peer_ratings", "project_id", projectIds),
+        deps.listIn("tasks", "project_id", projectIds, {
+          select: ["id", "project_id", "pic_id", "bobot", "deadline", "status", "persen", "completed_at", "aktivitas_terakhir", "created_at"],
+        }),
+        deps.listIn("project_members", "project_id", projectIds, {
+          select: ["id", "project_id", "user_id", "peran_proyek", "joined_at"],
+        }),
+        deps.listIn("peer_ratings", "project_id", projectIds, {
+          select: ["id", "project_id", "rater_id", "ratee_id", "skor", "rubrik", "catatan"],
+        }),
       ])
     : [[], [], []];
 
   const legacyTaskIds = allTasks.filter((t) => !hasCompleteTaskProgress(t)).map((t) => t.id);
   const [allLogs, userMap] = await Promise.all([
-    legacyTaskIds.length ? deps.listIn("progress_logs", "task_id", legacyTaskIds) : Promise.resolve([]),
-    deps.getMany("users", [
-      ...allMemberships.map((m) => m.user_id),
-      ...allTasks.map((t) => t.pic_id),
-    ]),
+    legacyTaskIds.length
+      ? deps.listIn("progress_logs", "task_id", legacyTaskIds, {
+          select: ["id", "task_id", "persen", "created_at"],
+        })
+      : Promise.resolve([]),
+    deps.getMany(
+      "users",
+      [...allMemberships.map((m) => m.user_id), ...allTasks.map((t) => t.pic_id)],
+      { select: ["id", "nama", "email", "nim"] }
+    ),
   ]);
 
   const progressByTask = new Map();
@@ -354,13 +367,17 @@ function createRouter({
     if (req.user.role !== "dosen" && req.user.role !== "admin") {
       return res.status(403).json({ error: "Hanya dosen dan admin yang dapat melihat daftar mata kuliah ini." });
     }
+    const fieldCourse = ["id", "kode", "nama", "semester", "tahun", "aktif", "ut_sandbox_scope"];
     const rawCourses =
       req.user.role === "admin"
-        ? await list("courses")
-        : await list("courses", [["dosen_id", "==", req.user.id]]);
+        ? await list("courses", [], [], { select: fieldCourse })
+        : await list("courses", [["dosen_id", "==", req.user.id]], [], { select: fieldCourse });
     const courses = isUtAdminUser(req.user) ? rawCourses.filter(isAdminSandboxEntity) : rawCourses;
     const courseIds = courses.map((c) => c.id);
-    const projects = courseIds.length ? await listIn("projects", "course_id", courseIds) : [];
+    // Hanya menghitung proyek per mata kuliah: cukup id + course_id.
+    const projects = courseIds.length
+      ? await listIn("projects", "course_id", courseIds, { select: ["id", "course_id"] })
+      : [];
     const countMap = new Map();
     for (const p of projects) {
       countMap.set(p.course_id, (countMap.get(p.course_id) || 0) + 1);

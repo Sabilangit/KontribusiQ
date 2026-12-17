@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig } from "vite";
+import { pluginCssBerHash } from "./scripts/css-ber-hash.mjs";
 
 // Dev server: semua rute menggunakan satu entry HTML, seperti hasil build.
 const routesSource = readFileSync(resolve(import.meta.dirname, "src/app/routes.js"), "utf8");
@@ -23,6 +24,9 @@ export default defineConfig({
   publicDir: "static",
   plugins: [
     cleanUrlsDev,
+    // Rujukan CSS di routes.js diganti ke nama ber-hash sebelum chunk
+    // dinamai dari isinya (lihat scripts/css-ber-hash.mjs).
+    pluginCssBerHash({ cssDir: resolve(import.meta.dirname, "static/css") }),
     svelte({
       compilerOptions: {
         // Markup halaman dimigrasi apa adanya: spasi antar-node tidak boleh berubah.

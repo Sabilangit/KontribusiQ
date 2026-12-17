@@ -1,7 +1,11 @@
-/* Tema awal sebelum paint pertama. Skrip klasik kecil ini dimuat di <head>
-   (memblokir parse sesaat) supaya HTML prerender tidak sempat tampil dengan
-   variabel terang bawaan :root lalu berkedip putih sebelum ui.js berjalan.
-   Logikanya cermin getTheme/getAccent di src/lib/ui.js; jaga keduanya selaras. */
+/* Alias transisi satu release: HTML baru memakai skrip inline tema awal di
+   head (lihat frontend/index.html), tetapi tab yang terbuka sebelum deploy
+   masih meminta /theme-init.js dari HTML lama. Berkas ini menjaga permintaan
+   itu tidak 404 selama transisi; server menyajikannya must-revalidate dan
+   service worker network-first seperti kode statis tanpa hash lainnya.
+   Hapus berkas ini pada release berikutnya, bersama alias CSS nama polos.
+   Logikanya cermin skrip inline di index.html dan getTheme/getAccent di
+   src/lib/ui.js; jaga ketiganya selaras selama alias ini ada. */
 (function () {
   var theme = null;
   var accent = null;

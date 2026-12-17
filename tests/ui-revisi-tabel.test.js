@@ -144,8 +144,12 @@ test("admin punya lonceng pengingat dan akses halaman notifikasi", () => {
 
   const dashboard = read("routes/dashboard.js");
   assert.match(dashboard, /const notifDataPromise = loadUserNotificationData\(user\.id, deps\);/);
-  assert.match(dashboard, /user\.role === "dosen" \|\| user\.role === "admin"\) \{/);
-  assert.match(dashboard, /user\.role !== "dosen" && user\.role !== "admin" && !milik/);
+  // Logika notifikasi kini penyusun bersama di routes/notifications.js
+  // (dashboard + endpoint ringkasan topbar); kesetaraan hasilnya dikunci
+  // tes perilaku perf-notifikasi-ringkasan.
+  const notifRoute = read("routes/notifications.js");
+  assert.match(notifRoute, /user\.role === "dosen" \|\| user\.role === "admin"/);
+  assert.match(notifRoute, /user\.role !== "dosen" && user\.role !== "admin" && !milik/);
 });
 
 test("daftar proyek: tanpa menu Detail, klik baris ke detail, kebab hanya admin", () => {

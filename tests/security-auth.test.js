@@ -1,6 +1,7 @@
 process.env.FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || "test-project";
 
 const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
@@ -195,13 +196,18 @@ test("security headers, CSP, CSRF guard, empty request body handling, and static
   assert.doesNotMatch(csp, /style-src[^;]*unsafe-inline/);
 
   // JSON-LD script elements contain data, not executable inline JavaScript.
-  // Verify no executable inline script or inline style= remains in frontend/*.html and no style: attr
+  // Satu-satunya skrip inline yang boleh ada adalah tema awal di head, dan
+  // hash sha256 isinya wajib tercantum di CSP (bukan unsafe-inline).
+  // Verify no other executable inline script or inline style= remains in frontend/*.html and no style: attr
   // in frontend/src/**/*.js, and verify password forms explicitly set method="post"
   const htmlFiles = fs.readdirSync(FRONTEND).filter((f) => f.endsWith(".html"));
   assert.ok(htmlFiles.length > 0);
   for (const file of htmlFiles) {
     const content = readFrontend(file);
-    assert.doesNotMatch(content, /<script(?![^>]*\bsrc=)(?![^>]*\btype=["']application\/ld\+json["'])[^>]*>/i, `${file} has inline script`);
+    for (const cocok of content.matchAll(/<script(?![^>]*\bsrc=)(?![^>]*\btype=["']application\/ld\+json["'])[^>]*>([\s\S]*?)<\/script>/gi)) {
+      const hash = crypto.createHash("sha256").update(cocok[1]).digest("base64");
+      assert.ok(csp.includes(`'sha256-${hash}'`), `${file} inline script hash must be in CSP`);
+    }
     assert.doesNotMatch(content, /\bstyle\s*=/i, `${file} has inline style attribute`);
     if (["masuk.html", "daftar.html", "profil.html", "admin.html"].includes(file)) {
       assert.match(content, /<form[^>]+id="(authForm|formPassword|formDosen)"[^>]+method="post"/i, `${file} password form must specify method="post"`);
@@ -249,11 +255,13 @@ test("security headers, CSP, CSRF guard, empty request body handling, and static
   assert.equal(doubleEncoded.status, 404);
   assert.match(doubleEncoded.text, /Cannot GET \/%256eamafile\.txt/);
 
+  const designCss = fs.readdirSync(path.join(FRONTEND, "dist", "css")).find((f) => /^design-[a-f0-9]{8}\.css$/.test(f));
+  assert.ok(designCss, "CSS design ber-hash ada di dist");
   const allowedAssets = [
     "/",
     "/masuk.html",
     "/masuk.html?next=1",
-    "/css/design.css",
+    `/css/${designCss}`,
     "/favicon.svg",
     "/robots.txt",
   ];

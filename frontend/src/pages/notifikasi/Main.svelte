@@ -238,7 +238,10 @@
 
     loading = !hasCache;
     try {
-      const data = await getRuntimeApi("Topbar").dashboard(force);
+      const topbarApi = getRuntimeApi("Topbar");
+      const data = typeof topbarApi.notifikasi === "function"
+        ? await topbarApi.notifikasi(force)
+        : await topbarApi.dashboard(force);
       notifications = data.notifikasi;
       pruneReadKeys();
       syncUnreadCount();

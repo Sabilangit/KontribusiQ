@@ -77,7 +77,7 @@ function createMockStore(initial = {}) {
       return { name, id: String(id) };
     },
     collection(name) {
-      function evalQuery({ filters = [], orders = [], startAfterVal = undefined, limitNum = null } = {}) {
+      function evalQuery({ filters = [], orders = [], startAfterVal = undefined, limitNum = null, selectFields = null } = {}) {
         let rows = [...colMap(name).values()].filter((d) => filters.every((f) => matchFilter(d, f))).map(clone);
         if (orders.length) {
           rows.sort((a, b) => {
@@ -96,6 +96,9 @@ function createMockStore(initial = {}) {
           });
         }
         if (limitNum !== null) rows = rows.slice(0, limitNum);
+        if (selectFields) {
+          rows = rows.map((d) => Object.fromEntries(selectFields.filter((f) => f in d).map((f) => [f, d[f]])));
+        }
         return rows;
       }
 
@@ -131,6 +134,9 @@ function createMockStore(initial = {}) {
           limit(n) {
             return makeQuery({ ...state, limitNum: n });
           },
+          select(...fields) {
+            return makeQuery({ ...state, selectFields: fields.flat() });
+          },
           count() {
             return {
               async get() {
@@ -153,7 +159,7 @@ function createMockStore(initial = {}) {
       const val = colMap(name).get(String(id));
       return val ? clone(val) : null;
     },
-    async getMany(name, ids) {
+    async getMany(name, ids, { select } = {}) {
       const unique = [...new Set(ids.map(store.validId).filter(Boolean))];
       const out = new Map();
       if (!unique.length) return out;
@@ -161,23 +167,39 @@ function createMockStore(initial = {}) {
       const m = colMap(name);
       for (const id of unique) {
         const val = m.get(String(id));
-        if (val) out.set(id, clone(val));
+        if (val) {
+          const salinan = clone(val);
+          out.set(id, select ? Object.fromEntries(select.filter((f) => f in salinan).map((f) => [f, salinan[f]])) : salinan);
+        }
       }
       return out;
     },
-    async list(name, filters = [], order = []) {
+    async list(name, filters = [], order = [], { limit, select, startAfter } = {}) {
       countRead(name);
       let rows = [...colMap(name).values()].filter((d) => filters.every((f) => matchFilter(d, f))).map(clone);
-      for (const [field, dir] of order) {
-        rows.sort((a, b) => (dir === "desc" ? -1 : 1) * String(a[field]).localeCompare(String(b[field])));
+      for (const [field, dir] of [...order].reverse()) {
+        rows.sort((a, b) => (dir === "desc" ? -1 : 1) * compareValues(a[field], b[field]));
+      }
+      if (startAfter !== undefined && order.length) {
+        const [field, dir] = order[0];
+        rows = rows.filter((d) => {
+          const cmp = compareValues(d[field], startAfter);
+          return dir === "desc" ? cmp < 0 : cmp > 0;
+        });
+      }
+      if (Number.isInteger(limit) && limit > 0) rows = rows.slice(0, limit);
+      if (select) {
+        rows = rows.map((d) => Object.fromEntries(select.filter((f) => f in d).map((f) => [f, d[f]])));
       }
       return rows;
     },
-    async listIn(name, field, values) {
+    async listIn(name, field, values, { select } = {}) {
       const unique = [...new Set(values.filter((v) => v !== undefined && v !== null))];
       if (!unique.length) return [];
       countRead(name);
-      return [...colMap(name).values()].filter((d) => unique.includes(d[field])).map(clone);
+      const rows = [...colMap(name).values()].filter((d) => unique.includes(d[field])).map(clone);
+      if (!select) return rows;
+      return rows.map((d) => Object.fromEntries(select.filter((f) => f in d).map((f) => [f, d[f]])));
     },
     async find(name, filters = []) {
       const rows = await store.list(name, filters);

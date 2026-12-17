@@ -25,20 +25,73 @@
 <script>
   import { onMount } from "svelte";
   import { LABEL_TAB, mulaiHalaman, proyekShell, setTab, tabAwal, ulangMuat } from "./shell.svelte.js";
-  import { initTugasUi } from "./tugas/tugas-state.svelte.js";
+  import { initTugasUi, tugasUi, tutupDetail } from "./tugas/tugas-state.svelte.js";
   import { bukaDialogTugas } from "./aksi-tugas.svelte.js";
-  import { bukaDialog as bukaDialogProyek } from "./dialog-proyek.svelte.js";
+  import { bukaDialog as bukaDialogProyek, dialogProyek, tutupDialog } from "./dialog-proyek.svelte.js";
+  import { muatKomponenMalas, toastGagalMuat } from "./muat-malas.js";
   import TabTugas from "./tugas/TabTugas.svelte";
-  import DetailTugas from "./tugas/DetailTugas.svelte";
-  import TabAktivitas from "./laporan/TabAktivitas.svelte";
-  import TabKontribusi from "./laporan/TabKontribusi.svelte";
-  import TabPenilaian from "./laporan/TabPenilaian.svelte";
-  import TabAnggota from "./anggota/TabAnggota.svelte";
-  import DialogTambahAnggota from "./anggota/DialogTambahAnggota.svelte";
-  import DialogKeluarkanAnggota from "./anggota/DialogKeluarkanAnggota.svelte";
-  import DialogAlihKetua from "./anggota/DialogAlihKetua.svelte";
-  import TabPengaturan from "./pengaturan/TabPengaturan.svelte";
-  import DialogHapusProyek from "./pengaturan/DialogHapusProyek.svelte";
+
+  // Tab selain Tugas, dialog anggota/hapus, dan detail tugas dimuat malas
+  // (chunk terpisah) saat pertama kali dibuka, lalu tetap terpasang seperti
+  // sebelumnya. Deep link hash tab tetap bekerja: tab aktif awal langsung
+  // memicu pemuatan chunk-nya. Hanya Tab Tugas yang ikut muatan awal.
+  const PEMUAT_TAB = {
+    penilaian: () => import("./laporan/TabPenilaian.svelte"),
+    kontribusi: () => import("./laporan/TabKontribusi.svelte"),
+    aktivitas: () => import("./laporan/TabAktivitas.svelte"),
+    anggota: () => import("./anggota/TabAnggota.svelte"),
+    pengaturan: () => import("./pengaturan/TabPengaturan.svelte"),
+  };
+  const PEMUAT_DIALOG = {
+    tambah: () => import("./anggota/DialogTambahAnggota.svelte"),
+    keluarkan: () => import("./anggota/DialogKeluarkanAnggota.svelte"),
+    alih: () => import("./anggota/DialogAlihKetua.svelte"),
+    hapus: () => import("./pengaturan/DialogHapusProyek.svelte"),
+  };
+  let komponenTab = $state({});
+  let galatTab = $state({});
+  let komponenDialog = $state({});
+  let KomponenDetail = $state(null);
+
+  // Chunk malas gagal muat tidak boleh jadi skeleton abadi/dialog mati:
+  // tab menampilkan keadaan galat + coba lagi, dialog/detail toast galat dan
+  // state buka/jenis direset agar klik berikutnya mencoba memuat lagi.
+  $effect(() => {
+    const k = proyekShell.tabAktif;
+    if (proyekShell.status === "siap" && PEMUAT_TAB[k] && !komponenTab[k] && !galatTab[k]) {
+      muatKomponenMalas(`tab:${k}`, PEMUAT_TAB[k], {
+        sukses: (komponen) => { komponenTab = { ...komponenTab, [k]: komponen }; },
+        gagal: () => { galatTab = { ...galatTab, [k]: true }; },
+      });
+    }
+  });
+  function cobaLagiTab(k) {
+    galatTab = { ...galatTab, [k]: false };
+  }
+  $effect(() => {
+    const jenis = dialogProyek.jenis;
+    if (jenis && PEMUAT_DIALOG[jenis] && !komponenDialog[jenis]) {
+      muatKomponenMalas(`dialog:${jenis}`, PEMUAT_DIALOG[jenis], {
+        sukses: (komponen) => { komponenDialog = { ...komponenDialog, [jenis]: komponen }; },
+        gagal: () => {
+          toastGagalMuat("Gagal memuat dialog. Periksa koneksi lalu coba lagi.");
+          if (dialogProyek.jenis === jenis) tutupDialog();
+        },
+      });
+    }
+  });
+  $effect(() => {
+    const detail = tugasUi.detail;
+    if (detail && !KomponenDetail) {
+      muatKomponenMalas("detail-tugas", () => import("./tugas/DetailTugas.svelte"), {
+        sukses: (komponen) => { KomponenDetail = komponen; },
+        gagal: () => {
+          toastGagalMuat("Gagal memuat detail tugas. Periksa koneksi lalu coba lagi.");
+          if (tugasUi.detail === detail) tutupDetail();
+        },
+      });
+    }
+  });
 
   // Data proyek dipegang shell.svelte.js; di sini hanya dibaca.
   const project = $derived(proyekShell.project);
@@ -164,27 +217,36 @@
           <div role="tabpanel" id={"panel-" + k} class="tabpanel" aria-labelledby={"tab-" + k} tabindex="0" hidden={proyekShell.tabAktif !== k}>
             {#if k === "tugas"}
               <TabTugas />
-            {:else if k === "penilaian"}
-              <TabPenilaian aktif={proyekShell.tabAktif === k} />
-            {:else if k === "kontribusi"}
-              <TabKontribusi aktif={proyekShell.tabAktif === k} />
-            {:else if k === "aktivitas"}
-              <TabAktivitas aktif={proyekShell.tabAktif === k} />
-            {:else if k === "anggota"}
-              <TabAnggota />
-            {:else if k === "pengaturan"}
-              <TabPengaturan />
+            {:else if komponenTab[k]}
+              {@const KompTab = komponenTab[k]}
+              {#if k === "penilaian" || k === "kontribusi" || k === "aktivitas"}
+                <KompTab aktif={proyekShell.tabAktif === k} />
+              {:else}
+                <KompTab />
+              {/if}
+            {:else if galatTab[k] && proyekShell.tabAktif === k}
+              <div class="alert alert-error">
+                <svg class="icon" aria-hidden="true"><use href="/icons.svg#alert-circle"/></svg>
+                <p>Gagal memuat tab ini. Periksa koneksi lalu coba lagi.</p>
+                <button class="btn btn-secondary btn-sm" type="button" onclick={() => cobaLagiTab(k)}>Coba lagi</button>
+              </div>
+            {:else if proyekShell.tabAktif === k}
+              <div class="skeleton-list" aria-hidden="true">
+                {#each [1, 2, 3] as item (item)}<span class="skeleton"></span>{/each}
+              </div>
             {/if}
           </div>
         {/each}
       </div>
     </div>
 
-    <!-- Dialog anggota dan hapus proyek dirender di sini, di luar panel tab, agar tetap bisa dibuka dari tab mana pun. -->
-    <DialogTambahAnggota />
-    <DialogKeluarkanAnggota />
-    <DialogAlihKetua />
-    <DialogHapusProyek />
+    <!-- Dialog anggota dan hapus proyek dirender di sini, di luar panel tab, agar tetap bisa dibuka dari tab mana pun.
+         Komponennya dimuat malas saat pertama dibuka, lalu tetap terpasang. -->
+    {#each Object.entries(komponenDialog) as [jenis, KompDialog] (jenis)}
+      <KompDialog />
+    {/each}
 
-    <DetailTugas />
+    {#if KomponenDetail}
+      <KomponenDetail />
+    {/if}
   

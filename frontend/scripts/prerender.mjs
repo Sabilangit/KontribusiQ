@@ -1,7 +1,8 @@
 // Pasca-build: satu template sumber menghasilkan HTML prerender untuk tiap rute.
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createServer } from "vite";
+import { petaCssBerHash } from "./css-ber-hash.mjs";
 
 const root = join(import.meta.dirname, "..");
 const dist = join(root, "dist");
@@ -27,11 +28,33 @@ function chunkClosure(keys) {
   return files;
 }
 
+// Sebagian chunk gabungan tidak punya kunci src di manifest (kuncinya
+// "_<nama>-<hash>.js"), mis. Main detail proyek setelah tab/dialognya dimuat
+// malas. Urutan dynamicImports entri index sejajar urutan import() di
+// routes.js, jadi kunci chunk sebenarnya dapat dipetakan dari posisi itu.
+const kunciChunkSebenarnya = new Map();
+{
+  const semuaImporRute = [...routesSource.matchAll(/import\("\.\.\/([^"]+)"\)/g)].map((m) => `src/${m[1]}`);
+  const imporDinamisEntri = manifest["index.html"]?.dynamicImports || [];
+  if (semuaImporRute.length === imporDinamisEntri.length) {
+    semuaImporRute.forEach((src, i) => {
+      if (!manifest[src] && manifest[imporDinamisEntri[i]]) {
+        kunciChunkSebenarnya.set(src, imporDinamisEntri[i]);
+      }
+    });
+  }
+}
+
 // Kunci manifest potongan yang dibutuhkan halaman: rute SPA (Main/Dialogs/logika) atau impor dinamis main.js halaman.
 function dynamicKeysFor(pathname) {
   const escaped = pathname.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const block = routesSource.match(new RegExp(`"${escaped}": \\{([\\s\\S]*?)\\n  \\},`));
-  if (block) return [...block[1].matchAll(/import\("\.\.\/([^"]+)"\)/g)].map((m) => `src/${m[1]}`);
+  if (block) {
+    return [...block[1].matchAll(/import\("\.\.\/([^"]+)"\)/g)].map((m) => {
+      const src = `src/${m[1]}`;
+      return kunciChunkSebenarnya.get(src) || src;
+    });
+  }
   return [];
 }
 
@@ -67,6 +90,48 @@ function pageHead(html, route) {
   output = setMeta(output, "name", "twitter:title", route.description ? route.title : null);
   output = setMeta(output, "name", "twitter:description", route.description || null);
   return output;
+}
+
+// CSS statis disalin ke nama ber-hash isi (css/design-<hash8>.css) agar server
+// dan service worker dapat menyajikannya immutable/cache-first seperti chunk
+// JS ber-hash, tanpa revalidasi jaringan tiap kunjungan. Rujukan di bundle JS
+// sudah diganti ke nama ber-hash oleh plugin Vite sebelum chunk dinamai dari
+// isinya (scripts/css-ber-hash.mjs) — bundle JS TIDAK ditulis ulang di sini,
+// karena menulis ulang isi chunk pasca-build membatalkan hash namanya.
+// Di sini hanya rujukan HTML prerender dan sw.js yang diganti ke nama
+// ber-hash yang sama, sehingga pasangan HTML/CSS/JS pasca-deploy sinkron.
+//
+// Salinan nama polos dipertahankan satu release sebagai alias transisi: tab
+// yang terbuka sebelum deploy masih menunjuk /css/<nama>.css (dan
+// /theme-init.js) dari HTML lama. Server menyajikan nama polos
+// must-revalidate dan SW network-first, jadi alias tidak ikut immutable/
+// cache-first; klien baru tidak pernah memintanya. Hapus alias (salinan nama
+// polos + static/theme-init.js) pada release berikutnya.
+function hashCssAssets() {
+  const cssDir = join(dist, "css");
+  if (!existsSync(cssDir)) return 0;
+  const peta = petaCssBerHash(cssDir);
+  for (const [polos, berHash] of peta) {
+    copyFileSync(join(cssDir, polos.slice("/css/".length)), join(cssDir, berHash.slice("/css/".length)));
+  }
+  if (!peta.size) return 0;
+  const tulisUlang = (jalur) => {
+    let teks = readFileSync(jalur, "utf8");
+    let berubah = false;
+    for (const [lama, baru] of peta) {
+      if (teks.includes(lama)) {
+        teks = teks.split(lama).join(baru);
+        berubah = true;
+      }
+    }
+    if (berubah) writeFileSync(jalur, teks);
+  };
+  for (const entri of readdirSync(dist, { withFileTypes: true })) {
+    if (entri.isFile() && (entri.name.endsWith(".html") || entri.name === "sw.js")) {
+      tulisUlang(join(dist, entri.name));
+    }
+  }
+  return peta.size;
 }
 
 const server = await createServer({ root, appType: "custom", logLevel: "error", server: { middlewareMode: true } });
@@ -106,8 +171,9 @@ try {
   const sw = readFileSync(swPath, "utf8");
   if (!sw.includes("const BUILD_ASSETS = [];")) throw new Error("sw.js: penanda BUILD_ASSETS tidak ditemukan");
   writeFileSync(swPath, sw.replace("const BUILD_ASSETS = [];", `const BUILD_ASSETS = ${JSON.stringify([...new Set(assets)])};`));
+  const jumlahCss = hashCssAssets();
   rmSync(join(dist, ".vite"), { recursive: true, force: true });
-  console.log(`prerender: ${Object.keys(routes).length} halaman dari satu entry, ${assets.length} aset offline`);
+  console.log(`prerender: ${Object.keys(routes).length} halaman dari satu entry, ${assets.length} aset offline, ${jumlahCss} CSS ber-hash`);
 } finally {
   await server.close();
 }

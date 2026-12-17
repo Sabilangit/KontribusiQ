@@ -779,8 +779,10 @@ test("Roadmap schedule helpers, local templates, batch/patch validation, and pro
   const roadmapJs = fs.readFileSync(path.join(__dirname, "..", "frontend", "static", "proyek-roadmap.js"), "utf8");
   const roadmapWa = readFrontend("roadmap-wa.js", "proyek/tugas");
   assert.match(dialogAi, /id="btnAiViewRoadmap"/);
-  assert.match(proyekHtml, /id="aiStartDate"/);
-  assert.match(proyekHtml, /id="tugasTahap"/);
+  // Dialog AI dan dialog tugas dimuat malas (chunk terpisah), jadi id-nya
+  // dicek di sumber komponen, bukan prerender halaman.
+  assert.match(dialogAi, /id="aiStartDate"/);
+  assert.match(readFrontend("DialogTugas.svelte", "proyek/tugas"), /id="tugasTahap"/);
   assert.doesNotMatch(proyekHtml, /\bstyle\s*=/i);
   assert.match(tugasUtil, /function kelompokkanTahapRoadmap/);
   assert.match(roadmapJs, /function tampilanRoadmap/);

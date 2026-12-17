@@ -6,13 +6,37 @@
   import { terlambat } from "./tugas-util.js";
   import Ikon from "./Ikon.svelte";
   import TabelTugas from "./TabelTugas.svelte";
-  import KanbanTugas from "./KanbanTugas.svelte";
-  import RoadmapTugas from "./RoadmapTugas.svelte";
   import Kosong from "../laporan/Kosong.svelte";
+  import { muatKomponenMalas } from "../muat-malas.js";
 
   const project = $derived(proyekShell.project);
   const ketua = $derived(project?.peran_proyek === "ketua");
   const arsip = $derived(project?.status === "arsip");
+
+  // Kanban dan Roadmap dimuat malas saat pertama dipilih (termasuk dari
+  // tampilan tersimpan), lalu komponennya disimpan agar pindah tampilan
+  // berikutnya tanpa jeda muat. Tabel adalah tampilan bawaan muatan awal.
+  let KomponenKanban = $state(null);
+  let KomponenRoadmap = $state(null);
+  let galatTampilan = $state({});
+  // Gagal muat chunk tampilan: keadaan galat + coba lagi, bukan skeleton abadi.
+  $effect(() => {
+    if (tugasUi.view === "kanban" && !KomponenKanban && !galatTampilan.kanban) {
+      muatKomponenMalas("kanban", () => import("./KanbanTugas.svelte"), {
+        sukses: (komponen) => { KomponenKanban = komponen; },
+        gagal: () => { galatTampilan = { ...galatTampilan, kanban: true }; },
+      });
+    }
+    if (tugasUi.view === "roadmap" && !KomponenRoadmap && !galatTampilan.roadmap) {
+      muatKomponenMalas("roadmap", () => import("./RoadmapTugas.svelte"), {
+        sukses: (komponen) => { KomponenRoadmap = komponen; },
+        gagal: () => { galatTampilan = { ...galatTampilan, roadmap: true }; },
+      });
+    }
+  });
+  function cobaLagiTampilan(view) {
+    galatTampilan = { ...galatTampilan, [view]: false };
+  }
 
   const tampilanPilihan = [
     { kunci: "tabel", label: "Tabel" },
@@ -156,12 +180,22 @@
 
 <div class="proj-task-results">
   {#if tugasTampil.length}
-    {#if tugasUi.view === "roadmap"}
-      <RoadmapTugas tugas={tugasTampil} />
-    {:else if tugasUi.view === "kanban"}
-      <KanbanTugas tugas={tugasTampil} />
-    {:else}
+    {#if tugasUi.view === "roadmap" && KomponenRoadmap}
+      <KomponenRoadmap tugas={tugasTampil} />
+    {:else if tugasUi.view === "kanban" && KomponenKanban}
+      <KomponenKanban tugas={tugasTampil} />
+    {:else if tugasUi.view === "tabel"}
       <TabelTugas tugas={tugasTampil} />
+    {:else if galatTampilan[tugasUi.view]}
+      <div class="alert alert-error">
+        <svg class="icon" aria-hidden="true"><use href="/icons.svg#alert-circle"/></svg>
+        <p>Gagal memuat tampilan ini. Periksa koneksi lalu coba lagi.</p>
+        <button class="btn btn-secondary btn-sm" type="button" onclick={() => cobaLagiTampilan(tugasUi.view)}>Coba lagi</button>
+      </div>
+    {:else}
+      <div class="skeleton-list" aria-hidden="true">
+        {#each [1, 2, 3] as item (item)}<span class="skeleton"></span>{/each}
+      </div>
     {/if}
   {:else}
     <div class="panel">

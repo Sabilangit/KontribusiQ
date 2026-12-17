@@ -1,6 +1,7 @@
 process.env.FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || "test-project";
 
 const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
@@ -36,11 +37,13 @@ test("SEO metadata, absolute Open Graph URLs, sitemap.xml, robots.txt, and CSP-s
       /<meta name="twitter:image" content="https:\/\/[^"]+\/og-image\.png">/,
       `${name} needs absolute twitter:image`
     );
-    assert.doesNotMatch(
-      html,
-      /<script(?![^>]*src=|[^>]*type="application\/ld\+json")[^>]*>/i,
-      `${name} must not have executable inline script`
-    );
+    // Satu-satunya skrip inline yang boleh: tema awal di head, yang hash
+    // sha256 isinya tercantum di CSP (lib/security.js), bukan unsafe-inline.
+    const security = fs.readFileSync(path.join(__dirname, "..", "lib", "security.js"), "utf8");
+    for (const cocok of html.matchAll(/<script(?![^>]*src=|[^>]*type="application\/ld\+json")[^>]*>([\s\S]*?)<\/script>/gi)) {
+      const hash = crypto.createHash("sha256").update(cocok[1]).digest("base64");
+      assert.ok(security.includes(`'sha256-${hash}'`), `${name} inline script hash must be in CSP`);
+    }
     assert.doesNotMatch(html, /\bstyle\s*=/i, `${name} must not have inline style`);
   }
 

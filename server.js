@@ -75,10 +75,20 @@ const staticFiles = express.static(PUBLIC_DIR, {
     } else if (path.basename(filePath).toLowerCase() === "sw.js") {
       res.setHeader("Cache-Control", "no-cache");
     } else if (CODE_ASSET_EXTS.has(ext)) {
-      // Chunk Vite di /assets/ ber-hash pada namanya (berubah tiap build), jadi
-      // aman di-cache selamanya; CSS/JS statis tanpa hash tetap revalidate.
+      // Chunk Vite di /assets/ dan CSS di /css/ ber-hash isi pada namanya
+      // (berubah tiap build/isi berubah), jadi aman di-cache selamanya;
+      // JS/CSS statis tanpa hash tetap revalidate. Itu juga berlaku untuk
+      // alias transisi satu release (CSS nama polos + theme-init.js) yang
+      // hanya diminta tab lama dari sebelum deploy CSS ber-hash.
+      // Hash CSS adalah 8 digit heksadesimal (sha256, css-ber-hash.mjs),
+      // jadi cabang /css/ dibatasi heksadesimal: charset chunk Vite yang
+      // longgar akan menganggap segmen nama polos 8 karakter (mis.
+      // tugas-individu.css, "-individu") sebagai hash dan alias polos itu
+      // ikut immutable setahun. Chunk /assets/ tetap charset Vite.
       const rel = path.relative(PUBLIC_DIR, filePath).split(path.sep).join("/");
-      const hashedAsset = rel.startsWith("assets/") && /-[A-Za-z0-9_-]{8}\.[^.]+$/.test(rel);
+      const hashedAsset =
+        (rel.startsWith("assets/") && /-[A-Za-z0-9_-]{8}\.[^.]+$/.test(rel)) ||
+        (rel.startsWith("css/") && /-[a-f0-9]{8}\.css$/.test(rel));
       res.setHeader(
         "Cache-Control",
         hashedAsset ? "public, max-age=31536000, immutable" : "public, max-age=0, must-revalidate"
@@ -203,7 +213,15 @@ app.use("/api/cron", cronRoutes);
 app.use("/api/ut-sandbox", utSandboxRoutes);
 app.use(
   session({
-    store: new FirestoreSessionStore(),
+    // Cache sesi 5 detik per-instance: logout di instance ini menghapus cache
+    // (destroy), dan requireLogin tetap memeriksa user (peran/status/
+    // session_version) sehingga revokasi lewat perubahan user tidak tertahan
+    // cache sesi. Logout murni di instance lain berlaku paling lambat 5 detik.
+    // Atur SESSION_CACHE_TTL_MS=0 untuk menonaktifkan; nilai di atas
+    // 15000 di-clamp ke 15000 oleh FirestoreSessionStore.
+    store: new FirestoreSessionStore(undefined, {
+      cacheTtlMs: Number(process.env.SESSION_CACHE_TTL_MS ?? 5000) || 0,
+    }),
     secret: sessionSecret,
     resave: false,
     saveUninitialized: false,

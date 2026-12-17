@@ -6,7 +6,10 @@
 <meta name="description" content="KontribusiQ menyatukan proyek kelompok berbobot, rekomendasi skor 40/20/40, dan tugas individu mahasiswa (Kanban, sub-tugas, kalender .ics) dalam satu ruang kerja akademik.">
 <meta name="robots" content="index, follow">
 <meta name="theme-color" content="#0c1526">
-<script src="/theme-init.js"></script>
+<!-- Tema awal sebelum paint pertama (inline agar tanpa request tambahan;
+     diizinkan CSP lewat hash sha256 di lib/security.js, bukan unsafe-inline).
+     Logikanya cermin getTheme/getAccent di src/lib/ui.js; jaga keduanya selaras. -->
+<script>(function(){var t=null,a=null;try{t=localStorage.getItem("kontribusiq-theme");a=localStorage.getItem("kontribusiq-accent")}catch(e){}if(["light","warm","dark"].indexOf(t)<0){t=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}document.documentElement.setAttribute("data-theme",t);if(["teal","indigo","amber"].indexOf(a)>=0){document.documentElement.setAttribute("data-accent",a)}})();</script>
 <link rel="canonical" href="https://kontribusiq.web.id/">
 <meta property="og:site_name" content="KontribusiQ">
 <meta property="og:locale" content="id_ID">

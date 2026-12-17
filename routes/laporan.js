@@ -20,10 +20,18 @@ const MAKS_EXCEL_AKTIVITAS = 5000;
 
 async function susunLaporan(project, { viewer = null, deps = store, hitungKontribusi = defaultHitungKontribusi } = {}) {
   const projectId = project.id;
+  // Proyeksi field: laporan memuat seluruh aktivitas proyek (perilaku
+  // dipertahankan), tetapi hanya field yang dipakai perhitungan/respons.
   const [allTasks, memberships, ratings] = await Promise.all([
-    deps.list("tasks", [["project_id", "==", projectId]]),
-    deps.list("project_members", [["project_id", "==", projectId]]),
-    deps.list("peer_ratings", [["project_id", "==", projectId]]),
+    deps.list("tasks", [["project_id", "==", projectId]], [], {
+      select: ["id", "project_id", "judul", "deskripsi", "bobot", "deadline", "status", "pic_id", "persen", "completed_at", "aktivitas_terakhir", "created_at"],
+    }),
+    deps.list("project_members", [["project_id", "==", projectId]], [], {
+      select: ["id", "project_id", "user_id", "peran_proyek", "joined_at"],
+    }),
+    deps.list("peer_ratings", [["project_id", "==", projectId]], [], {
+      select: ["id", "project_id", "rater_id", "ratee_id", "skor", "rubrik", "catatan"],
+    }),
   ]);
   const hariIni = (deps.todayDate || store.todayDate)();
   allTasks.sort(
@@ -34,8 +42,16 @@ async function susunLaporan(project, { viewer = null, deps = store, hitungKontri
   );
   const taskIds = allTasks.map((t) => t.id);
   const [allLogs, allHistory] = await Promise.all([
-    taskIds.length ? deps.listIn("progress_logs", "task_id", taskIds) : Promise.resolve([]),
-    taskIds.length ? deps.listIn("task_history", "task_id", taskIds) : Promise.resolve([]),
+    taskIds.length
+      ? deps.listIn("progress_logs", "task_id", taskIds, {
+          select: ["id", "task_id", "user_id", "persen", "catatan", "bukti_url", "bukti_file", "created_at"],
+        })
+      : Promise.resolve([]),
+    taskIds.length
+      ? deps.listIn("task_history", "task_id", taskIds, {
+          select: ["id", "task_id", "waktu", "diubah_oleh", "field", "nilai_lama", "nilai_baru"],
+        })
+      : Promise.resolve([]),
   ]);
 
   const userIds = [
@@ -44,7 +60,7 @@ async function susunLaporan(project, { viewer = null, deps = store, hitungKontri
     ...allLogs.map((l) => l.user_id),
     ...allHistory.map((h) => h.diubah_oleh),
   ];
-  const userMap = await deps.getMany("users", userIds);
+  const userMap = await deps.getMany("users", userIds, { select: ["id", "nama"] });
 
   const progressByTask = new Map();
   for (const log of allLogs) {

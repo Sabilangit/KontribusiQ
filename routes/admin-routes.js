@@ -18,9 +18,28 @@ function httpError(status, message) {
 const ADMIN_USER_SEARCH_SCAN_LIMIT = 200;
 const ADMIN_EMAIL_PREFIX_SCAN_LIMIT = 200;
 
+// Firestore menolak query yang butuh indeks komposit belum ter-deploy dengan
+// FAILED_PRECONDITION (kode gRPC 9). Indeks role+id ada di
+// firestore.indexes.json, tetapi status deploy-nya di produksi tidak selalu
+// terverifikasi dari kode, jadi query filter role punya fallback di bawah.
+function isFailedPrecondition(error) {
+  return Boolean(
+    error &&
+      (error.code === 9 ||
+        error.code === "FAILED_PRECONDITION" ||
+        /FAILED_PRECONDITION|requires an index/i.test(String(error.message || "")))
+  );
+}
+
 function isActiveStudent(user) {
   return Boolean(user && user.role === "mahasiswa" && user.status !== "nonaktif");
 }
+
+// Field yang benar-benar dipakai respons admin; proyeksi ini mencegah
+// password_hash/avatar/dll ikut terbaca pada jalur daftar pengguna.
+const FIELD_USER_ADMIN = ["id", "nama", "email", "role", "status", "created_at"];
+const FIELD_COURSE_ADMIN = ["id", "kode", "nama", "dosen_id", "semester", "tahun", "aktif", "ut_sandbox_scope", "created_at"];
+const FIELD_AUDIT_LOG = ["id", "actor_id", "actor_nama", "action", "target_type", "target_id", "summary", "details", "ut_sandbox_scope", "created_at"];
 
 function serializeAdminUser(u) {
   return {
@@ -348,7 +367,7 @@ function createRouter({
       .replace("T", " ")
       .slice(0, 19);
     if (isUtAdminUser(req.user)) {
-      const allUsers = await list("users");
+      const allUsers = await list("users", [], [], { select: [...FIELD_USER_ADMIN, "ut_sandbox_scope"] });
       const sandboxUsers = allUsers.filter(isAdminSandboxUserDoc);
       const terbaru = [...sandboxUsers]
         .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")) || b.id - a.id)
@@ -372,7 +391,7 @@ function createRouter({
       usersCol.where("role", "==", "dosen").count().get(),
       usersCol.where("role", "==", "admin").count().get(),
       usersCol.where("created_at", ">=", sevenDaysAgoIso).count().get(),
-      usersCol.orderBy("created_at", "desc").limit(5).get(),
+      usersCol.orderBy("created_at", "desc").select(...FIELD_USER_ADMIN).limit(5).get(),
     ]);
     res.json({
       counts: {
@@ -416,7 +435,7 @@ function createRouter({
         if (rawQ.length < 2) return res.status(400).json({ error: "Kata kunci pencarian minimal 2 karakter." });
         if (rawQ.length > 100) return res.status(400).json({ error: "Kata kunci maksimal 100 karakter." });
       }
-      const records = (await list("users")).filter(isAdminSandboxUserDoc);
+      const records = (await list("users", [], [], { select: [...FIELD_USER_ADMIN, "ut_sandbox_scope"] })).filter(isAdminSandboxUserDoc);
       let filtered = records.filter((u) => {
         if (rawRole && u.role !== rawRole) return false;
         if (rawQ && !`${u.nama || ""} ${u.email || ""}`.toLowerCase().includes(rawQ)) return false;
@@ -436,7 +455,7 @@ function createRouter({
 
     // Legacy caller compatibility when no query parameters are supplied
     if (!rawRole && !rawQ && !hasLimit && !hasCursor) {
-      const records = await list("users");
+      const records = await list("users", [], [["id", "asc"]], { select: FIELD_USER_ADMIN });
       const users = records.map(serializeAdminUser).sort((a, b) => a.id - b.id);
       return res.json({ users });
     }
@@ -449,8 +468,8 @@ function createRouter({
       const usersCol = collection("users");
 
       const scanQuery = rawRole
-        ? usersCol.where("role", "==", rawRole).limit(ADMIN_USER_SEARCH_SCAN_LIMIT + 1)
-        : usersCol.orderBy("id", "asc").limit(ADMIN_USER_SEARCH_SCAN_LIMIT + 1);
+        ? usersCol.where("role", "==", rawRole).select(...FIELD_USER_ADMIN).limit(ADMIN_USER_SEARCH_SCAN_LIMIT + 1)
+        : usersCol.orderBy("id", "asc").select(...FIELD_USER_ADMIN).limit(ADMIN_USER_SEARCH_SCAN_LIMIT + 1);
 
       const scanSnap = await scanQuery.get();
       const scanTruncated = scanSnap.docs.length > ADMIN_USER_SEARCH_SCAN_LIMIT;
@@ -462,6 +481,7 @@ function createRouter({
           .where("email", ">=", rawQ)
           .where("email", "<=", `${rawQ}\uf8ff`)
           .orderBy("email", "asc")
+          .select(...FIELD_USER_ADMIN)
           .limit(ADMIN_EMAIL_PREFIX_SCAN_LIMIT + 1)
           .get();
         emailScanTruncated = emailSnap.docs.length > ADMIN_EMAIL_PREFIX_SCAN_LIMIT;
@@ -513,15 +533,34 @@ function createRouter({
       });
     }
 
-    // Single-field equality filter by role (optionally sliced by cursor/limit without needing composite index)
+    // Filter role terurut id di Firestore memakai indeks komposit role+id
+    // (firestore.indexes.json); cursor/limit diterapkan di query, bukan
+    // memuat semua pengguna peran itu. Tanpa limit/cursor perilaku lama
+    // dipertahankan (semua pengguna peran itu, mis. dropdown dosen), hanya
+    // field-nya terproyeksi. Bila indeks belum ter-deploy di produksi, query
+    // terindeks gagal FAILED_PRECONDITION: fallback ke query role tanpa
+    // orderBy komposit (jalur lama) dan urutan/cursor/limit diterapkan di
+    // memori oleh pemrosesan yang sama di bawah, hasil terlihat identik.
     if (rawRole) {
-      const records = await list("users", [["role", "==", rawRole]]);
+      const limitNum = rawLimit || 50;
+      let records;
+      try {
+        records = await list("users", [["role", "==", rawRole]], [["id", "asc"]], {
+          select: FIELD_USER_ADMIN,
+          ...(hasLimit || hasCursor
+            ? { limit: limitNum + 1, ...(rawCursor ? { startAfter: rawCursor } : {}) }
+            : {}),
+        });
+      } catch (error) {
+        if (!isFailedPrecondition(error)) throw error;
+        console.warn("Indeks Firestore role+id belum tersedia; filter role admin memakai fallback tanpa orderBy.");
+        records = await list("users", [["role", "==", rawRole]], [], { select: FIELD_USER_ADMIN });
+      }
       let sorted = records.map(serializeAdminUser).sort((a, b) => a.id - b.id);
       if (!hasLimit && !hasCursor) {
         return res.json({ users: sorted });
       }
       if (rawCursor) sorted = sorted.filter((u) => u.id > rawCursor);
-      const limitNum = rawLimit || 50;
       const hasMore = sorted.length > limitNum;
       const users = hasMore ? sorted.slice(0, limitNum) : sorted;
       const nextCursor = hasMore ? users[users.length - 1].id : null;
@@ -530,7 +569,7 @@ function createRouter({
 
     // Pure cursor-based Firestore pagination on id (single-field index only)
     const limitNum = rawLimit || 50;
-    let query = collection("users").orderBy("id", "asc");
+    let query = collection("users").orderBy("id", "asc").select(...FIELD_USER_ADMIN);
     if (rawCursor) query = query.startAfter(rawCursor);
     const snap = await query.limit(limitNum + 1).get();
     const docs = snap.docs.map((d) => serializeAdminUser(d.data()));
@@ -685,9 +724,9 @@ function createRouter({
   });
 
   router.get("/courses", async (req, res) => {
-    const allCourses = await list("courses");
+    const allCourses = await list("courses", [], [], { select: FIELD_COURSE_ADMIN });
     const rawCourses = isUtAdminUser(req.user) ? allCourses.filter(isAdminSandboxEntity) : allCourses;
-    const dosenMap = await getMany("users", rawCourses.map((c) => c.dosen_id));
+    const dosenMap = await getMany("users", rawCourses.map((c) => c.dosen_id), { select: ["id", "nama"] });
     const courses = rawCourses.map((course) => ({
       ...course,
       dosen_nama: course.dosen_id ? dosenMap.get(course.dosen_id)?.nama || null : null,
@@ -1056,7 +1095,7 @@ function createRouter({
 
     let items = [];
     if (isUtAdminUser(req.user)) {
-      items = (await list("admin_audit_logs"))
+      items = (await list("admin_audit_logs", [], [], { select: FIELD_AUDIT_LOG }))
         .filter((item) => item && (item.ut_sandbox_scope === "admin" || item.actor_id === req.user.id))
         .sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
       if (rawAction) {
@@ -1066,12 +1105,12 @@ function createRouter({
     }
     try {
       const query = rawAction
-        ? collection("admin_audit_logs").where("action", "==", rawAction).orderBy("id", "desc").limit(limit)
-        : collection("admin_audit_logs").orderBy("id", "desc").limit(limit);
+        ? collection("admin_audit_logs").where("action", "==", rawAction).orderBy("id", "desc").select(...FIELD_AUDIT_LOG).limit(limit)
+        : collection("admin_audit_logs").orderBy("id", "desc").select(...FIELD_AUDIT_LOG).limit(limit);
       const snap = await query.get();
       items = snap.docs.map((d) => d.data());
     } catch {
-      items = await list("admin_audit_logs");
+      items = await list("admin_audit_logs", [], [], { select: FIELD_AUDIT_LOG });
       items.sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
       if (rawAction) {
         items = items.filter((item) => item && item.action === rawAction);
