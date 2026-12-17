@@ -286,7 +286,24 @@ textarea.input { min-height: 5rem; resize: vertical; }
 }
 /* ---------- Menu aksi baris tabel (kebab) ---------- */
 .row-action-menu { position: relative; display: inline-flex; }
-td .row-action-menu { margin-left: auto; }
+/* Kolom aksi menempel di ujung kanan tabel: kolomnya menyusut selebar tombol
+   (width: 1% pada layout tabel otomatis) dan isinya rata kanan, jadi tidak ada
+   ruang kosong di kanan kebab. Berlaku untuk semua tabel berkebab: MenuAksi
+   bersama, tabel tugas proyek (.aksi-sel), dan tugas individu (.cell-aksi). */
+.table th[aria-label="Aksi"],
+.table th[aria-label="Tindakan"],
+.table td:has(> .row-action-menu),
+.table td.aksi-sel,
+.table td.cell-aksi { text-align: right; }
+@media (min-width: 768px) {
+  .table th[aria-label="Aksi"],
+  .table th[aria-label="Tindakan"],
+  .table td:has(> .row-action-menu),
+  .table td.aksi-sel,
+  .table td.cell-aksi {
+    width: 1%; white-space: nowrap; padding-right: var(--s-2);
+  }
+}
 .row-action-trigger {
   display: grid; place-items: center; width: 2.25rem; height: 2.25rem;
   margin: 0; padding: 0; border: 0; border-radius: var(--r-control);

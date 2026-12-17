@@ -22,6 +22,12 @@ test("menu aksi baris bersama: kebab, animasi dua arah, aksesibilitas", () => {
   assert.match(shellCss, /@keyframes row-action-masuk/);
   assert.match(shellCss, /@keyframes row-action-keluar/);
   assert.match(shellCss, /\.row-action-pop \{[^}]*position: fixed/);
+  // Kebab menempel di ujung kanan: kolom aksi menyusut (width: 1%) dan rata
+  // kanan di semua tabel berkebab, bukan margin-left:auto yang tidak bekerja
+  // pada elemen inline di dalam sel tabel.
+  assert.doesNotMatch(shellCss, /td \.row-action-menu \{ margin-left: auto; \}/);
+  assert.match(shellCss, /\.table td:has\(> \.row-action-menu\),\s*\.table td\.aksi-sel,\s*\.table td\.cell-aksi \{ text-align: right; \}/);
+  assert.match(shellCss, /@media \(min-width: 768px\) \{\s*\.table th\[aria-label="Aksi"\],[\s\S]*?width: 1%; white-space: nowrap; padding-right: var\(--s-2\);/);
 });
 
 test("admin, mata kuliah, daftar proyek memakai menu aksi + filter + cari bersama", () => {

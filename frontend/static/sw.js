@@ -6,7 +6,7 @@
      server memberi HTTP cache immutable setahun, jadi tidak perlu revalidasi.
    - Aset kode statis (.js/.css): Network-First dengan fallback cache agar deploy baru selalu menyajikan pasangan JS & CSS yang sinkron.
    - Aset media/ikon/font: Stale-While-Revalidate untuk kecepatan render. */
-const CACHE_NAME = "kontribusiq-static-v11";
+const CACHE_NAME = "kontribusiq-static-v12";
 const PRECACHE_ASSETS = [
   "/offline.html",
   "/theme-init.js",
