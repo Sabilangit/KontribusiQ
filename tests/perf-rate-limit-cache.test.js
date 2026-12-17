@@ -293,6 +293,24 @@ test("reset UT sandbox menginvalidasi seluruh cache user sesudah reset", async (
   assert.equal(res.status, 200);
   assert.deepEqual(urutan, ["reset:anggota", "invalidate"]);
 
+  // Reset yang gagal di tengah jalan bisa sudah membuat ulang sebagian
+  // akun: invalidasi tetap jalan (finally) walau responsnya 500.
+  const urutanGagal = [];
+  const appGagal = express();
+  appGagal.use(express.json());
+  appGagal.use("/api/ut-sandbox", utSandboxModule.createUtSandboxRouter({
+    resetUtSandbox: async ({ scope }) => { urutanGagal.push(`reset:${scope}`); throw new Error("gagal di tengah"); },
+    invalidateUserCache: () => { urutanGagal.push("invalidate"); },
+  }));
+  const baseGagal = await listen(t, appGagal);
+  const resGagal = await fetch(`${baseGagal}/api/ut-sandbox/reset`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-ut-reset-key": "kunci-uji" },
+    body: JSON.stringify({ scope: "anggota" }),
+  });
+  assert.equal(resGagal.status, 500);
+  assert.deepEqual(urutanGagal, ["reset:anggota", "invalidate"]);
+
   // Jalur logout/logout-all (maybeResetUtSandboxForUser) mengosongkan seluruh
   // cache, bukan hanya user yang logout, karena semua akun scope dibuat ulang.
   const fs = require("node:fs");
@@ -301,7 +319,7 @@ test("reset UT sandbox menginvalidasi seluruh cache user sesudah reset", async (
   const blok = auth.slice(auth.indexOf("async function maybeResetUtSandboxForUser"));
   assert.match(
     blok.slice(0, blok.indexOf("return { reset: true")),
-    /await effectiveResetUtSandboxScope\(scope\);[\s\S]*invalidateUserCache\(\);/,
-    "sesudah reset scope saat logout, invalidateUserCache() tanpa argumen"
+    /await effectiveResetUtSandboxScope\(scope\);[\s\S]*\} finally \{[\s\S]*invalidateUserCache\(\);/,
+    "reset scope saat logout menginvalidasi cache di finally (termasuk reset gagal sebagian)"
   );
 });

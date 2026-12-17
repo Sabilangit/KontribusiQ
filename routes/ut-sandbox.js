@@ -90,13 +90,16 @@ function createUtSandboxRouter({
 
     try {
       const result = await resetUtSandbox({ scope });
-      // Reset membuat ulang akun-akun scope; record user ter-cache (peran/
-      // status/session_version lama) tidak boleh melayani request berikutnya.
-      invalidateUserCache();
       return res.json(result);
     } catch (error) {
       console.error("[ut-sandbox] Gagal reset sandbox UT:", error);
       return res.status(500).json({ error: "Gagal mereset akun sandbox UT." });
+    } finally {
+      // Reset membuat ulang akun-akun scope; record user ter-cache (peran/
+      // status/session_version lama) tidak boleh melayani request
+      // berikutnya. Di finally: reset yang gagal di tengah jalan bisa
+      // sudah membuat ulang sebagian akun, jadi cache tetap dikosongkan.
+      invalidateUserCache();
     }
   });
 

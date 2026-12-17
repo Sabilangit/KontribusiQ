@@ -126,11 +126,15 @@ function createRouter({
     if (!scope) {
       return { reset: false, scope: null };
     }
-    await effectiveResetUtSandboxScope(scope);
-    // Reset membuat ulang semua akun scope (bukan hanya user yang logout),
-    // jadi kosongkan seluruh cache user agar record lama scope itu tidak
-    // melayani request berikutnya.
-    invalidateUserCache();
+    try {
+      await effectiveResetUtSandboxScope(scope);
+    } finally {
+      // Reset membuat ulang semua akun scope (bukan hanya user yang
+      // logout), jadi kosongkan seluruh cache user agar record lama scope
+      // itu tidak melayani request berikutnya. Di finally: reset yang
+      // gagal di tengah jalan bisa sudah membuat ulang sebagian akun.
+      invalidateUserCache();
+    }
     return { reset: true, scope };
   }
 
