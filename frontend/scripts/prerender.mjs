@@ -28,11 +28,33 @@ function chunkClosure(keys) {
   return files;
 }
 
+// Sebagian chunk gabungan tidak punya kunci src di manifest (kuncinya
+// "_<nama>-<hash>.js"), mis. Main detail proyek setelah tab/dialognya dimuat
+// malas. Urutan dynamicImports entri index sejajar urutan import() di
+// routes.js, jadi kunci chunk sebenarnya dapat dipetakan dari posisi itu.
+const kunciChunkSebenarnya = new Map();
+{
+  const semuaImporRute = [...routesSource.matchAll(/import\("\.\.\/([^"]+)"\)/g)].map((m) => `src/${m[1]}`);
+  const imporDinamisEntri = manifest["index.html"]?.dynamicImports || [];
+  if (semuaImporRute.length === imporDinamisEntri.length) {
+    semuaImporRute.forEach((src, i) => {
+      if (!manifest[src] && manifest[imporDinamisEntri[i]]) {
+        kunciChunkSebenarnya.set(src, imporDinamisEntri[i]);
+      }
+    });
+  }
+}
+
 // Kunci manifest potongan yang dibutuhkan halaman: rute SPA (Main/Dialogs/logika) atau impor dinamis main.js halaman.
 function dynamicKeysFor(pathname) {
   const escaped = pathname.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const block = routesSource.match(new RegExp(`"${escaped}": \\{([\\s\\S]*?)\\n  \\},`));
-  if (block) return [...block[1].matchAll(/import\("\.\.\/([^"]+)"\)/g)].map((m) => `src/${m[1]}`);
+  if (block) {
+    return [...block[1].matchAll(/import\("\.\.\/([^"]+)"\)/g)].map((m) => {
+      const src = `src/${m[1]}`;
+      return kunciChunkSebenarnya.get(src) || src;
+    });
+  }
   return [];
 }
 
