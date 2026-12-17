@@ -201,7 +201,8 @@
 @keyframes dlg-backdrop-masuk { from { opacity: 0; } }
 /* Animasi keluar: kelas dipasang sebelum dialog.close() dipanggil,
    jadi modal memudar turun, bukan hilang mendadak. */
-.dialog.is-closing { animation: dlg-keluar var(--t-base) var(--ease-expo) forwards; }
+/* Selama keluar tidak interaktif: klik tidak boleh tembus ke tombol di dalamnya. */
+.dialog.is-closing { animation: dlg-keluar var(--t-base) var(--ease-expo) forwards; pointer-events: none; }
 .dialog.is-closing::backdrop { animation: dlg-backdrop-keluar var(--t-base) var(--ease-expo) forwards; }
 @keyframes dlg-keluar { to { opacity: 0; transform: translateY(8px) scale(0.985); } }
 @keyframes dlg-backdrop-keluar { to { opacity: 0; } }

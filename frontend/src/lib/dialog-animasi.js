@@ -3,7 +3,10 @@
 // dialog baru benar-benar ditutup setelah animasi selesai.
 export const DURASI_DIALOG_KELUAR = 180;
 
-const timerDialog = new WeakMap();
+// Penutupan yang sedang berjalan per dialog: { timer, resolve, promise }.
+// Disimpan supaya bukaDialog() di tengah animasi keluar bisa menyelesaikan
+// promise tutupDialog() yang tertunda, bukan menggantungkannya.
+const penutupanDialog = new WeakMap();
 
 function gerakDikurangi() {
   return typeof window !== "undefined"
@@ -13,13 +16,24 @@ function gerakDikurangi() {
 
 export function bukaDialog(dialog) {
   if (!dialog) return;
-  clearTimeout(timerDialog.get(dialog));
+  const tertunda = penutupanDialog.get(dialog);
+  if (tertunda) {
+    clearTimeout(tertunda.timer);
+    penutupanDialog.delete(dialog);
+    tertunda.resolve();
+  }
   dialog.classList.remove("is-closing");
+  dialog.inert = false;
   if (!dialog.open) dialog.showModal();
 }
 
 export function tutupDialog(dialog) {
-  if (!dialog || !dialog.open || dialog.classList.contains("is-closing")) {
+  if (!dialog || !dialog.open) {
+    return Promise.resolve();
+  }
+  const berjalan = penutupanDialog.get(dialog);
+  if (berjalan) return berjalan.promise;
+  if (dialog.classList.contains("is-closing")) {
     return Promise.resolve();
   }
   if (gerakDikurangi()) {
@@ -27,14 +41,23 @@ export function tutupDialog(dialog) {
     return Promise.resolve();
   }
   dialog.classList.add("is-closing");
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      dialog.classList.remove("is-closing");
-      if (dialog.open) dialog.close();
-      resolve();
-    }, DURASI_DIALOG_KELUAR);
-    timerDialog.set(dialog, timer);
+  // Selama animasi keluar dialog tidak interaktif: klik/ketik (mis. Batal
+  // lalu Simpan) tidak boleh tembus. CSS .is-closing juga pointer-events:
+  // none sebagai lapis kedua.
+  dialog.inert = true;
+  let resolvePenutupan;
+  const promise = new Promise((resolve) => {
+    resolvePenutupan = resolve;
   });
+  const timer = setTimeout(() => {
+    penutupanDialog.delete(dialog);
+    dialog.classList.remove("is-closing");
+    dialog.inert = false;
+    if (dialog.open) dialog.close();
+    resolvePenutupan();
+  }, DURASI_DIALOG_KELUAR);
+  penutupanDialog.set(dialog, { timer, resolve: resolvePenutupan, promise });
+  return promise;
 }
 
 // Escape dan klik backdrop menutup dengan animasi keluar, bukan seketika.

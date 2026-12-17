@@ -14,6 +14,7 @@
     filterLoadedUsers,
     getTotalScope,
     prepareBlockedChange,
+    shouldReloadSearch,
   } from "./admin-utils.js";
 
   const PAGE_SIZE = 50;
@@ -48,6 +49,10 @@
   let mayHaveMoreUsers = $derived(hasMore || users.length < totalScope);
 
   let searchTimer;
+  // Nilai pencarian sebelum perubahan terakhir; hanya diperbarui di
+  // searchChanged/resetFilters. bind:value memperbarui query sebelum
+  // oninput, jadi query tidak bisa dipakai sebagai nilai sebelumnya.
+  let previousSearchQuery = "";
   let loadVersion = 0;
   let currentUserId = $state(null);
 
@@ -145,17 +150,18 @@
   }
 
   function searchChanged(value) {
-    const previousQuery = query.trim().toLowerCase();
+    const previousQuery = previousSearchQuery;
+    previousSearchQuery = value;
     query = value;
-    const nextQuery = value.trim().toLowerCase();
     clearTimeout(searchTimer);
-    if (nextQuery.length === 1 && previousQuery.length < 2) return;
+    if (!shouldReloadSearch(previousQuery, value)) return;
     searchTimer = setTimeout(() => void load(), 300);
   }
 
   function resetFilters() {
     filter = "semua";
     query = "";
+    previousSearchQuery = "";
     void load();
   }
 

@@ -44,11 +44,19 @@
     window.dispatchEvent(new CustomEvent("kontribusiq:menu-aksi-buka", { detail: uid }));
     fase = "terbuka";
     await tick();
+    // Bisa saja sudah ditutup sebelum tick selesai; jangan posisikan atau
+    // pindahkan fokus ke menu yang sedang menutup.
+    if (fase !== "terbuka") return;
     hitungPosisi();
     if (fokusPertama) menu?.querySelector("[role='menuitem']:not([disabled])")?.focus();
   }
 
   function tutup(kembalikanFokus = false) {
+    if (fase === "menutup") {
+      // Item yang fokus akan unmount; kembalikan fokus sebelum hilang.
+      if (kembalikanFokus) tombol?.focus();
+      return;
+    }
     if (fase !== "terbuka") return;
     if (kembalikanFokus) tombol?.focus();
     if (gerakDikurangi()) {
@@ -68,9 +76,25 @@
   }
 
   function pilih(item) {
-    if (item.disabled) return;
+    // Guard fase: Enter/Space berulang selama animasi keluar tidak boleh
+    // memicu item dua kali.
+    if (item.disabled || fase !== "terbuka") return;
     tutup();
+    // Fokus kembali ke tombol sebelum aksi berjalan, supaya dialog yang
+    // dibuka aksi mencatat tombol ini sebagai asal fokus, bukan body.
+    tombol?.focus();
     item.onclick?.();
+  }
+
+  function pilihTautan(event, item) {
+    if (item.disabled || fase !== "terbuka") {
+      event.preventDefault();
+      return;
+    }
+    tutup();
+    // Navigasi penuh tidak butuh ini, tapi tautan yang dicegat router SPA
+    // tetap meninggalkan fokus di tombol, bukan di item yang unmount.
+    tombol?.focus();
   }
 
   function onDokumenKlik(event) {
@@ -162,10 +186,7 @@
             href={item.href}
             aria-label={item.aria || item.label}
             aria-disabled={item.disabled || undefined}
-            onclick={(event) => {
-              if (item.disabled) event.preventDefault();
-              else tutup();
-            }}
+            onclick={(event) => pilihTautan(event, item)}
           >
             <svg class="icon" aria-hidden="true"><use href={`/icons.svg#${item.icon}`} /></svg>
             <span>{item.label}</span>

@@ -13,22 +13,37 @@
   let animasi = $state(false);
   let box;
   let timer = null;
+  let rafAnimasi = null;
+  let rafFokus = null;
+
+  function batalkanRaf() {
+    if (rafAnimasi !== null) cancelAnimationFrame(rafAnimasi);
+    if (rafFokus !== null) cancelAnimationFrame(rafFokus);
+    rafAnimasi = null;
+    rafFokus = null;
+  }
 
   function buka() {
     clearTimeout(timer);
+    batalkanRaf();
     tampil = true;
     terbuka = true;
     animasi = false;
-    requestAnimationFrame(() => {
+    rafAnimasi = requestAnimationFrame(() => {
+      rafAnimasi = null;
+      if (!terbuka) return;
       animasi = true;
     });
-    requestAnimationFrame(() => {
+    rafFokus = requestAnimationFrame(() => {
+      rafFokus = null;
+      if (!terbuka) return;
       (box?.querySelector("[aria-pressed='true']") || box?.querySelector(".project-filter-panel button"))?.focus();
     });
   }
 
   function tutup(kembalikanFokus = false) {
     clearTimeout(timer);
+    batalkanRaf();
     terbuka = false;
     animasi = false;
     timer = setTimeout(() => {
@@ -46,10 +61,18 @@
     if (terbuka && !box?.contains(event.target)) tutup();
   }
 
-  onDestroy(() => clearTimeout(timer));
+  function onDokumenKeydown(event) {
+    // Escape menutup dari mana pun fokusnya, bukan hanya di dalam panel.
+    if (terbuka && event.key === "Escape") tutup(true);
+  }
+
+  onDestroy(() => {
+    clearTimeout(timer);
+    batalkanRaf();
+  });
 </script>
 
-<svelte:document onclick={onDokumenKlik} />
+<svelte:document onclick={onDokumenKlik} onkeydown={onDokumenKeydown} />
 
 <div class="project-filter" bind:this={box}>
   <button
@@ -57,6 +80,7 @@
     class="icon-btn project-filter-trigger"
     type="button"
     aria-label={aktif ? `${label} aktif` : label}
+    aria-haspopup="true"
     aria-expanded={terbuka}
     aria-controls={panelId}
     onclick={toggle}
@@ -72,7 +96,6 @@
     data-open={animasi ? "true" : "false"}
     hidden={!tampil}
     inert={!terbuka}
-    onkeydown={(e) => { if (e.key === "Escape") tutup(true); }}
   >
     {@render children()}
   </div>

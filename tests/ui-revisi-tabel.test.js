@@ -189,3 +189,62 @@ test("semua kebab tabel: paling kanan dan rata tengah vertikal", () => {
   const individuCss = read("frontend/static/css/tugas-individu.css");
   assert.doesNotMatch(individuCss, /td\.cell-aksi \{ min-width:/);
 });
+
+test("keputusan debounce pencarian admin: hapus 2 ke 1 karakter memuat ulang", async () => {
+  const { pathToFileURL } = require("node:url");
+  const { shouldReloadSearch } = await import(
+    pathToFileURL(path.join(root, "frontend/src/pages/admin/admin-utils.js")).href
+  );
+  // 1 karakter dari kosong/1 karakter: cukup filter lokal, tanpa load.
+  assert.equal(shouldReloadSearch("", "a"), false);
+  assert.equal(shouldReloadSearch("a", "b"), false);
+  assert.equal(shouldReloadSearch(" a ", "B"), false);
+  // Turun dari pencarian server (>= 2) ke 1 karakter wajib load ulang,
+  // kalau tidak tabel hanya subset hasil kata kunci lama.
+  assert.equal(shouldReloadSearch("ab", "a"), true);
+  assert.equal(shouldReloadSearch("abc", "a"), true);
+  // Naik ke >= 2, berubah di >= 2, dan dikosongkan: load.
+  assert.equal(shouldReloadSearch("a", "ab"), true);
+  assert.equal(shouldReloadSearch("ab", "abc"), true);
+  assert.equal(shouldReloadSearch("a", ""), true);
+  assert.equal(shouldReloadSearch("ab", ""), true);
+});
+
+test("dialog: buka di tengah animasi keluar menyelesaikan promise tutup", async () => {
+  const { pathToFileURL } = require("node:url");
+  const { bukaDialog, tutupDialog } = await import(
+    pathToFileURL(path.join(root, "frontend/src/lib/dialog-animasi.js")).href
+  );
+  const classes = new Set();
+  const dialog = {
+    open: false,
+    inert: false,
+    classList: {
+      add: (name) => classes.add(name),
+      remove: (name) => classes.delete(name),
+      contains: (name) => classes.has(name),
+    },
+    showModal() { this.open = true; },
+    close() { this.open = false; },
+  };
+
+  bukaDialog(dialog);
+  assert.equal(dialog.open, true);
+  const tertunda = tutupDialog(dialog);
+  assert.equal(classes.has("is-closing"), true);
+  assert.equal(dialog.inert, true, "dialog yang menutup tidak interaktif");
+  // Panggilan tutup kedua menunggu penutupan yang sama, bukan selesai dini.
+  assert.equal(tutupDialog(dialog), tertunda);
+
+  // Konfirmasi kedua membuka lagi sebelum animasi keluar selesai:
+  // promise pertama harus resolve, bukan menggantung.
+  bukaDialog(dialog);
+  const hasil = await Promise.race([
+    tertunda.then(() => "resolve"),
+    new Promise((resolve) => setTimeout(() => resolve("menggantung"), 1000)),
+  ]);
+  assert.equal(hasil, "resolve");
+  assert.equal(dialog.open, true);
+  assert.equal(dialog.inert, false);
+  assert.equal(classes.has("is-closing"), false);
+});

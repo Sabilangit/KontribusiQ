@@ -7,6 +7,17 @@ export function buildUsersUrl({ filter, query, cursor = null, pageSize = 50 }) {
   return `/api/admin/users?${params.toString()}`;
 }
 
+// Keputusan debounce pencarian admin: 1 karakter cukup difilter lokal dari
+// data yang sudah dimuat, kecuali turun dari >= 2 karakter (hasil server
+// untuk kata kunci lama harus diganti, mis. menghapus "ab" menjadi "a").
+// previousQuery wajib nilai sebelum perubahan, bukan state yang sudah
+// diperbarui bind:value sebelum oninput berjalan.
+export function shouldReloadSearch(previousQuery, nextQuery) {
+  const previous = String(previousQuery || "").trim().toLowerCase();
+  const next = String(nextQuery || "").trim().toLowerCase();
+  return !(next.length === 1 && previous.length < 2);
+}
+
 export function filterLoadedUsers(users, query) {
   if (query.length !== 1) return users;
   const normalized = query.toLowerCase();

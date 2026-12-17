@@ -116,7 +116,7 @@ test("infra & static checks pass; unused hosting configs stay removed", () => {
 
   // Migrasi Svelte: aset statis kini di frontend/static/, halaman kini komponen Svelte.
   const sw = fs.readFileSync(path.join(__dirname, "..", "frontend", "static", "sw.js"), "utf8");
-  assert.match(sw, /kontribusiq-static-v13/);
+  assert.match(sw, /kontribusiq-static-v14/);
   assert.match(sw, /CODE_ASSET_RE/);
   assert.match(sw, /cache:\s*"no-cache"/);
 
@@ -690,4 +690,61 @@ test("CI workflow, notification delete + desktop deep-link, course preview UI, a
   for (const fname of legacyUjiFiles) {
     assert.equal(fs.existsSync(path.join(__dirname, "..", fname)), false, `${fname} should be removed`);
   }
+});
+
+test("dashboard: admin dapat notifikasi tugas proyek bukan miliknya, event hanya miliknya", async () => {
+  const store = createMockStore();
+  const admin = await store.create("users", { nama: "Admin Sistem", email: "admin@campus.ac.id", role: "admin", status: "aktif" });
+  const pic = await store.create("users", { nama: "Budi Anggota", email: "budi@campus.ac.id", role: "mahasiswa", status: "aktif" });
+  const luar = await store.create("users", { nama: "Citra Luar", email: "citra@campus.ac.id", role: "mahasiswa", status: "aktif" });
+  const project = await store.create("projects", { nama: "Sistem Perpustakaan", deadline: "2026-12-20", status: "aktif", course_id: null, created_by: pic.id });
+  // Admin bukan anggota proyek; hanya PIC yang anggota.
+  await store.put("project_members", store.memberKey(project.id, pic.id), { project_id: project.id, user_id: pic.id, peran_proyek: "ketua" });
+
+  // todayDate harness = 2026-12-07.
+  const terlambat = await store.create("tasks", {
+    project_id: project.id, judul: "Implementasi API Buku", pic_id: pic.id, bobot: 5,
+    deadline: "2026-12-05", status: "berlangsung", persen: 40,
+    aktivitas_terakhir: "2026-12-06", created_at: "2026-12-01",
+  });
+  const segera = await store.create("tasks", {
+    project_id: project.id, judul: "Desain Antarmuka", pic_id: pic.id, bobot: 5,
+    deadline: "2026-12-09", status: "berlangsung", persen: 10,
+    aktivitas_terakhir: "2026-12-06", created_at: "2026-12-01",
+  });
+  const eventAdmin = await store.create("notification_events", {
+    user_id: admin.id, project_id: project.id, task_id: terlambat.id, jenis: "komentar",
+    pesan: "Komentar untuk admin.", href: `/proyek/${project.id}?task=${terlambat.id}#tugas`,
+    actor_id: pic.id, created_at: "2026-12-06 10:00:00",
+  });
+  const eventPic = await store.create("notification_events", {
+    user_id: pic.id, project_id: project.id, task_id: segera.id, jenis: "tugas_baru",
+    pesan: "Tugas baru untuk PIC.", href: `/proyek/${project.id}?task=${segera.id}#tugas`,
+    actor_id: pic.id, created_at: "2026-12-06 11:00:00",
+  });
+  await store.create("notification_events", {
+    user_id: luar.id, project_id: project.id, task_id: terlambat.id, jenis: "komentar",
+    pesan: "Komentar untuk non-anggota.", href: `/proyek/${project.id}?task=${terlambat.id}#tugas`,
+    actor_id: pic.id, created_at: "2026-12-06 12:00:00",
+  });
+
+  let activeUser = admin;
+  const app = buildTestApp(store, () => activeUser);
+  await withServer(app, async (baseUrl) => {
+    const dashAdmin = await (await fetch(`${baseUrl}/api/dashboard`)).json();
+    const notifTerlambat = dashAdmin.notifikasi.find((n) => n.jenis === "terlambat" && n.task_id === terlambat.id);
+    const notifSegera = dashAdmin.notifikasi.find((n) => n.jenis === "segera" && n.task_id === segera.id);
+    assert.ok(notifTerlambat, "admin mendapat notifikasi tugas terlambat dari proyek bukan miliknya");
+    assert.ok(notifSegera, "admin mendapat notifikasi tugas segera dari proyek bukan miliknya");
+    assert.match(notifTerlambat.pesan, /Budi Anggota/);
+    assert.match(notifTerlambat.pesan, /Sistem Perpustakaan/);
+    // Event aktivitas hanya yang ditujukan ke admin.
+    assert.ok(dashAdmin.notifikasi.some((n) => n.event_id === eventAdmin.id), "event milik admin tampil");
+    assert.equal(dashAdmin.notifikasi.some((n) => n.event_id === eventPic.id), false, "event milik PIC tidak bocor ke admin");
+
+    // Mahasiswa non-anggota tidak mendapat notifikasi apa pun dari proyek ini.
+    activeUser = luar;
+    const dashLuar = await (await fetch(`${baseUrl}/api/dashboard`)).json();
+    assert.deepEqual(dashLuar.notifikasi, []);
+  });
 });
