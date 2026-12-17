@@ -294,7 +294,7 @@ textarea.input { min-height: 5rem; resize: vertical; }
 .table th[aria-label="Tindakan"],
 .table td:has(> .row-action-menu),
 .table td.aksi-sel,
-.table td.cell-aksi { text-align: right; }
+.table td.cell-aksi { text-align: right; vertical-align: middle; }
 @media (min-width: 768px) {
   .table th[aria-label="Aksi"],
   .table th[aria-label="Tindakan"],

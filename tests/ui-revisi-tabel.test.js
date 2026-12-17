@@ -26,7 +26,7 @@ test("menu aksi baris bersama: kebab, animasi dua arah, aksesibilitas", () => {
   // kanan di semua tabel berkebab, bukan margin-left:auto yang tidak bekerja
   // pada elemen inline di dalam sel tabel.
   assert.doesNotMatch(shellCss, /td \.row-action-menu \{ margin-left: auto; \}/);
-  assert.match(shellCss, /\.table td:has\(> \.row-action-menu\),\s*\.table td\.aksi-sel,\s*\.table td\.cell-aksi \{ text-align: right; \}/);
+  assert.match(shellCss, /\.table td:has\(> \.row-action-menu\),\s*\.table td\.aksi-sel,\s*\.table td\.cell-aksi \{ text-align: right; vertical-align: middle; \}/);
   assert.match(shellCss, /@media \(min-width: 768px\) \{\s*\.table th\[aria-label="Aksi"\],[\s\S]*?width: 1%; white-space: nowrap; padding-right: var\(--s-2\);/);
 });
 
@@ -52,7 +52,6 @@ test("admin, mata kuliah, daftar proyek memakai menu aksi + filter + cari bersam
   assert.doesNotMatch(mataKuliah, /dialog\.close\(\)|dialog\.showModal\(\)/);
 
   const daftar = read("frontend/src/pages/daftar-proyek/Main.svelte");
-  assert.match(daftar, /label: "Detail"/);
   assert.match(daftar, /label: "Alih ketua"/);
   assert.doesNotMatch(daftar, /leaderDialog\.close\(\)|leaderDialog\.showModal\(\)/);
 });
@@ -147,4 +146,46 @@ test("admin punya lonceng pengingat dan akses halaman notifikasi", () => {
   assert.match(dashboard, /const notifDataPromise = loadUserNotificationData\(user\.id, deps\);/);
   assert.match(dashboard, /user\.role === "dosen" \|\| user\.role === "admin"\) \{/);
   assert.match(dashboard, /user\.role !== "dosen" && user\.role !== "admin" && !milik/);
+});
+
+test("daftar proyek: tanpa menu Detail, klik baris ke detail, kebab hanya admin", () => {
+  const daftar = read("frontend/src/pages/daftar-proyek/Main.svelte");
+  // Menu berisi Detail saja dihapus; klik baris yang menavigasi (pola laporan).
+  assert.doesNotMatch(daftar, /label: "Detail"/);
+  assert.match(daftar, /class="row-link"/);
+  assert.match(daftar, /tabindex="0"/);
+  assert.match(daftar, /class="row-main-link" href=\{projectHref\(project\.id\)\}/);
+  assert.match(daftar, /closest\("a, button, select, input, textarea/);
+  assert.match(daftar, /window\.getSelection\(\)\?\.toString\(\)/);
+  assert.match(daftar, /event\.metaKey \|\| event\.ctrlKey/);
+  // Kebab + kolom aksi hanya untuk admin (Alih ketua).
+  assert.match(daftar, /\{#if isAdmin\}<th scope="col" aria-label="Aksi"><\/th>\{\/if\}/);
+  assert.match(daftar, /\{#if isAdmin\}\s*<td>\s*<MenuAksi/);
+});
+
+test("tugas individu: radius wadah tabel utuh, aksen terpotong radius", () => {
+  const css = read("frontend/static/css/tugas-individu.css");
+  // Panel overflow visible (dropdown kebab absolute), radius dijaga sendiri.
+  assert.match(css, /\.individual-task-panel \{ overflow: visible; \}/);
+  assert.match(css, /\.individual-task-panel \.table \{ border-collapse: separate; border-spacing: 0; \}/);
+  assert.match(css, /thead th:first-child \{ border-top-left-radius: calc\(var\(--r-panel\) - 1px\); \}/);
+  assert.match(css, /thead th:last-child \{ border-top-right-radius: calc\(var\(--r-panel\) - 1px\); \}/);
+  assert.match(css, /tbody tr:last-child > :first-child \{ border-bottom-left-radius: calc\(var\(--r-panel\) - 1px\); \}/);
+  assert.match(css, /tbody tr:last-child > :last-child \{ border-bottom-right-radius: calc\(var\(--r-panel\) - 1px\); \}/);
+  // Aksen kiri pada sel pertama (terpotong radius), bukan bayangan kotak pada tr.
+  assert.match(css, /tr\.row-late > :first-child \{\s*box-shadow: inset 3px 0 0 var\(--error\);/);
+  assert.doesNotMatch(css, /\.table tbody tr\.row-late \{\s*box-shadow: inset 3px 0 0 var\(--error\);\s*\}\n\.table tbody tr\.row-soon/);
+});
+
+test("semua kebab tabel: paling kanan dan rata tengah vertikal", () => {
+  const shellCss = read("frontend/static/css/shell.css");
+  assert.match(shellCss, /\.table td:has\(> \.row-action-menu\),\s*\.table td\.aksi-sel,\s*\.table td\.cell-aksi \{ text-align: right; vertical-align: middle; \}/);
+  // Sel aksi tugas proyek tidak lagi flex di desktop (membatalkan
+  // vertical-align dan lebar kolom); flex hanya mobile.
+  const proyekCss = read("frontend/static/css/proyek.css");
+  assert.doesNotMatch(proyekCss, /^\.aksi-sel \{ display: flex/m);
+  assert.match(proyekCss, /@media \(max-width: 767px\) \{\s*\.aksi-sel \{ display: flex; justify-content: flex-end;/);
+  // Kolom aksi tugas individu menyusut selebar tombol seperti tabel lain.
+  const individuCss = read("frontend/static/css/tugas-individu.css");
+  assert.doesNotMatch(individuCss, /td\.cell-aksi \{ min-width:/);
 });

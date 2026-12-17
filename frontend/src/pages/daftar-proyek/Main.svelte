@@ -80,6 +80,27 @@
     return buildProjectDetailHref(projectId, { action, taskFilter, focus });
   }
 
+  // Klik baris membuka detail proyek (pola klik baris /laporan). Menu kebab
+  // hanya untuk admin (Alih ketua); dosen tidak punya menu berisi Detail saja.
+  // Elemen interaktif di dalam baris (select mata kuliah, kebab, tautan nama)
+  // tidak ikut ter-hijack; tautan nama tetap ada untuk keyboard/screen reader.
+  function bukaDetail(event, project) {
+    if (event.target.closest("a, button, select, input, textarea, [role='menu']")) return;
+    if (window.getSelection()?.toString()) return;
+    if (event.metaKey || event.ctrlKey) {
+      window.open(projectHref(project.id), "_blank", "noopener");
+      return;
+    }
+    event.currentTarget.querySelector(".row-main-link")?.click();
+  }
+
+  function barisKeydown(event) {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    if (event.target !== event.currentTarget) return;
+    event.preventDefault();
+    event.currentTarget.querySelector(".row-main-link")?.click();
+  }
+
   function studentInitials(name) {
     const words = String(name || "").trim().split(/\s+/).filter(Boolean);
     return `${words[0]?.[0] || "?"}${words[1]?.[0] || ""}`.toUpperCase();
@@ -466,15 +487,21 @@
           <tr>
             <th scope="col">Proyek</th>
             {#if isAdmin && coursesLoaded}<th scope="col">Mata kuliah</th>{/if}
-            <th scope="col" class="col-progres">Progres</th><th scope="col">Tugas</th><th scope="col">Deadline</th><th scope="col">Status</th><th scope="col" aria-label="Aksi"></th>
+            <th scope="col" class="col-progres">Progres</th><th scope="col">Tugas</th><th scope="col">Deadline</th><th scope="col">Status</th>{#if isAdmin}<th scope="col" aria-label="Aksi"></th>{/if}
           </tr>
         </thead>
         <tbody>
           {#each visibleProjects as project (project.id)}
             {@const status = projectStatus(project)}
             {@const currentCourseId = project.course_id ? Number(project.course_id) : null}
-            <tr>
-              <th scope="row" class="cell-nama"><a href={projectHref(project.id)}>{project.nama}</a><small>{project.jumlah_anggota} anggota</small></th>
+            <tr
+              class="row-link"
+              tabindex="0"
+              aria-label={`Detail proyek ${project.nama}`}
+              onclick={(event) => bukaDetail(event, project)}
+              onkeydown={barisKeydown}
+            >
+              <th scope="row" class="cell-nama"><a class="row-main-link" href={projectHref(project.id)}>{project.nama}</a><small>{project.jumlah_anggota} anggota</small></th>
               {#if isAdmin && coursesLoaded}
                 <td data-label="Mata kuliah">
                   <select
@@ -509,15 +536,16 @@
               <td data-label="Tugas">{project.tugas_selesai} dari {project.jumlah_tugas} selesai</td>
               <td data-label="Deadline">{dateLabel(project.deadline)}</td>
               <td data-label="Status"><span class={statusClass(status)}>{status.label}</span></td>
-              <td>
-                <MenuAksi
-                  label={`Aksi proyek ${project.nama}`}
-                  items={[
-                    { label: "Detail", icon: "eye", href: projectHref(project.id), aria: `Detail proyek ${project.nama}` },
-                    ...(isAdmin ? [{ label: "Alih ketua", icon: "users", aria: `Alihkan ketua proyek ${project.nama}`, onclick: () => openLeaderDialog(project) }] : []),
-                  ]}
-                />
-              </td>
+              {#if isAdmin}
+                <td>
+                  <MenuAksi
+                    label={`Aksi proyek ${project.nama}`}
+                    items={[
+                      { label: "Alih ketua", icon: "users", aria: `Alihkan ketua proyek ${project.nama}`, onclick: () => openLeaderDialog(project) },
+                    ]}
+                  />
+                </td>
+              {/if}
             </tr>
           {/each}
         </tbody>
