@@ -1,90 +1,178 @@
+<a id="top"></a>
+
 <div align="center">
 
-<img src="frontend/static/logo.svg" alt="Logo KontribusiQ" width="76" height="76" />
+<img src="docs/images/readme-banner.svg" alt="KontribusiQ — Ruang Kerja Proyek Kelompok Berbasis Bukti dan Skor 40/20/40" width="100%" />
 
-# KontribusiQ
+<br /><br />
 
-**Platform manajemen proyek kelompok mahasiswa berbasis bukti (*evidence-based contribution tracking*), penilaian rekan anonim, dan rekomendasi skor otomatis 40/20/40.**
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-kontribusiq.web.id-1F5EFF?style=for-the-badge)](https://kontribusiq.web.id)
+![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522-339933?style=for-the-badge&logo=node.js&logoColor=white)
+![Express](https://img.shields.io/badge/Express-5-0F172A?style=for-the-badge&logo=express&logoColor=white)
+![Svelte](https://img.shields.io/badge/Svelte-5%20%2B%20Vite%207-FF3E00?style=for-the-badge&logo=svelte&logoColor=white)
+![Cloud Firestore](https://img.shields.io/badge/Cloud%20Firestore-Firebase-FFCA28?style=for-the-badge&logo=firebase&logoColor=0c1526)
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-kontribusiq.web.id-1F5EFF?style=flat-square)](https://kontribusiq.web.id)
-![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522-339933?style=flat-square&logo=node.js&logoColor=white)
-![Express](https://img.shields.io/badge/Express-5-000000?style=flat-square&logo=express&logoColor=white)
-![Svelte](https://img.shields.io/badge/Svelte-5%20%2B%20Vite%207-FF3E00?style=flat-square&logo=svelte&logoColor=white)
-![Cloud Firestore](https://img.shields.io/badge/Cloud%20Firestore-Firebase-FFCA28?style=flat-square&logo=firebase&logoColor=0c1526)
+<p>
+  <a href="https://kontribusiq.web.id"><strong>Live Demo</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://kontribusiq.web.id/demo"><strong>Simulasi Tanpa Login (/demo)</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#arsitektur--tech-stack"><strong>Arsitektur</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#instalasi--menjalankan-secara-lokal"><strong>Instalasi Lokal</strong></a>
+</p>
 
-[Live Demo](https://kontribusiq.web.id) · [Simulasi Tanpa Login](https://kontribusiq.web.id/demo) · [Instalasi Lokal](#instalasi--menjalankan-secara-lokal) · [Arsitektur](#arsitektur--tech-stack)
+**Platform manajemen proyek kelompok mahasiswa berbasis bukti (*evidence-based contribution tracking*), penilaian rekan anonim, dan rekomendasi skor otomatis 40 / 20 / 40.**
+
+<sub>Ruang Tugas Berbobot &nbsp;|&nbsp; Bukti Progres Privat (`authenticated`) &nbsp;|&nbsp; Peer Rating Anonim &nbsp;|&nbsp; Ekspor PDF & Excel Ter-sanitasi</sub>
 
 </div>
 
+> [!TIP]
+> **Pengunjung pameran & dosen penguji:** langsung uji alur kerja KontribusiQ tanpa mendaftar akun melalui simulasi interaktif di **[kontribusiq.web.id/demo](https://kontribusiq.web.id/demo)**.
+
 ---
+
+## Visual Utama & Demo Interaktif
 
 ![Tampilan Dashboard Utama KontribusiQ](docs/images/hero-preview.png)
 
 <p align="center">
-  <em>Alur kerja cepat: membuat tugas berbobot dan memantau dampaknya langsung pada ringkasan kontribusi tim.</em><br />
-  <img src="docs/images/demo-flow.gif" alt="Demo alur kerja KontribusiQ" width="100%" /><br />
-  <sub><a href="docs/images/demo-flow.mp4">Lihat versi video MP4 (demo-flow.mp4)</a></sub>
+  <strong>Alur Kerja 3 Tahap:</strong>
+  <code>1. Ruang Tugas Berbobot</code> → <code>2. Tambah Tugas ke PIC</code> → <code>3. Skor 40/20/40 Terhitung Real-Time</code>
+</p>
+
+<p align="center">
+  <img src="docs/images/demo-flow.gif" alt="Demo alur kerja 3 tahap KontribusiQ" width="100%" /><br />
+  <sub>Tautan cadangan video resolusi penuh: <a href="docs/images/demo-flow.mp4">docs/images/demo-flow.mp4</a></sub>
 </p>
 
 ---
 
-## Latar Belakang & Solusi
+## Sebelum vs Sesudah KontribusiQ
 
-Kerja kelompok di perkuliahan sering menghadapi tiga masalah berulang:
-1. **Fenomena *free-rider* dan beban kerja tidak merata** — hasil akhir dikumpulkan sebagai satu paket sehingga kontribusi masing-masing anggota sulit terlihat.
-2. **Progres tidak transparan** — laporan hanya berupa klaim lisan di grup chat tanpa jejak waktu, riwayat perubahan, atau bukti pengerjaan yang terstruktur.
-3. **Evaluasi subjektif** — penilaian rekan (*peer assessment*) dilakukan terpisah tanpa aturan anonimitas dan tidak terhubung dengan data penyelesaian tugas.
-
-**KontribusiQ** menyatukan perencanaan tugas, pelaporan progres berbukti, dan evaluasi rekan dalam satu ruang kerja akademik untuk tiga peran pengguna (**Mahasiswa/Ketua**, **Dosen**, dan **Admin**).
-
-### Skema Skor Rekomendasi 40 / 20 / 40
-Setiap anggota memiliki rekomendasi skor kontribusi objektif yang dihitung otomatis di `lib/skor.js`:
-
-| Komponen | Bobot | Dasar Perhitungan |
-| :--- | :---: | :--- |
-| **Penyelesaian Tugas Berbobot** | **40%** | Rata-rata tertimbang (`bobot 1–10 × persentase`) dari seluruh tugas yang ditugaskan ke anggota. |
-| **Ketepatan Waktu** | **20%** | Rasio tugas ber-deadline yang diselesaikan tepat waktu (zona waktu `APP_TIMEZONE`). |
-| **Penilaian Rekan Anonim (*Peer Rating*)** | **40%** | Rata-rata rubrik 3 aspek (`1–5`) yang dikonversi ke skala `100`, dilindungi guard anonimitas (`MIN_PENILAI = 2` & `MIN_PENILAI_LAIN_KETUA = 2`). |
-
-- **Renormalisasi otomatis:** jika suatu komponen belum tersedia (misalnya penilaian rekan belum memenuhi batas minimum), bobot otomatis disesuaikan terhadap komponen yang ada.
-- **Deteksi selisih ekstrem:** perbedaan penilaian rekan `≥ 3` poin otomatis ditandai `perlu_diperiksa` bagi ketua dan dosen (selama syarat anonimitas terpenuhi).
-- *Catatan:* skor bersifat **rekomendasi pendukung keputusan**; penentuan nilai akhir tetap sepenuhnya berada di tangan dosen pengampu.
+| Aspek Kerja Kelompok | Sebelum (Alur Konvensional) | Sesudah (Dengan KontribusiQ) |
+| :--- | :--- | :--- |
+| **Distribusi & Bukti Kerja** | Tugas dicatat di chat, hasil digabung di akhir sehingga kontribusi nyata dan *free-rider* sulit dibedakan. | Setiap tugas memiliki **bobot `1–10`**, **PIC aktif**, *checklist subtask*, serta riwayat progres `0–100%` berbukti gambar/PDF privat. |
+| **Transparansi Progres** | Laporan lisan tanpa jejak waktu yang jelas; ketua dan dosen kesulitan memantau hambatan lebih awal. | Progres tercatat kronologis di **Tabel**, papan **Kanban drag-and-drop**, dan **Roadmap**, disertai penanda tenggat waktu. |
+| **Evaluasi Rekan (*Peer Rating*)** | Penilaian dilakukan manual lewat formulir terpisah, rentan bias atau identitas penilai mudah ditebak. | Rubrik anonim **3 aspek (`1–5`)** langsung di dalam proyek dengan *anonymity guard* (`MIN_PENILAI = 2`) dan deteksi selisih ekstrem. |
+| **Rekap Nilai Dosen** | Dosen memeriksa berkas dan formulir satu per satu secara subjektif tanpa ringkasan terpadu. | Rekomendasi skor **40 / 20 / 40** terhitung otomatis per mahasiswa dan dapat diekspor ke **PDF** & **Excel** ter-sanitasi. |
 
 ---
 
-## Fitur Utama
+## Skema Skor Rekomendasi 40 / 20 / 40
+
+Setiap anggota memperoleh rekomendasi skor kontribusi objektif (`0–100`) yang dihitung otomatis di [`lib/skor.js`](lib/skor.js):
+
+```mermaid
+pie showData
+    title Komposisi Bobot Skor Kontribusi
+    "Tugas Berbobot (bobot 1-10 x progres)" : 40
+    "Ketepatan Waktu (sebelum deadline)" : 20
+    "Penilaian Rekan Anonim (rubrik 1-5)" : 40
+```
+
+### Rumus Perhitungan
+
+1. **Penyelesaian Tugas Berbobot ($40\%$)** — rata-rata tertimbang seluruh tugas dengan `pic_id` anggota ($b_i \in [1, 10]$, $p_i \in [0, 100]$):
+
+$$S_{\text{tugas}} = \frac{\sum_{i} \left(b_i \times p_i\right)}{\sum_{i} b_i}$$
+
+2. **Ketepatan Waktu ($20\%$)** — rasio tugas ber-deadline yang diselesaikan pada atau sebelum tanggal tenggat (zona waktu `APP_TIMEZONE`):
+
+$$S_{\text{waktu}} = \frac{n_{\text{tepat}}}{n_{\text{tepat}} + n_{\text{terlambat}}} \times 100$$
+
+3. **Penilaian Rekan Anonim ($40\%$)** — rata-rata rubrik 3 aspek (`kualitas`, `komunikasi`, `tanggung_jawab`, skala `1–5`) dikonversi ke skala `100`:
+
+$$S_{\text{penilaian}} = \frac{\bar{r}}{5} \times 100$$
+
+4. **Skor Total & Renormalisasi Otomatis** — dihitung dari himpunan komponen $K$ yang sudah tersedia dengan bobot $w_{\text{tugas}} = 0{,}40$, $w_{\text{waktu}} = 0{,}20$, dan $w_{\text{penilaian}} = 0{,}40$:
+
+$$S_{\text{total}} = \frac{\sum_{k \in K} w_k \cdot S_k}{\sum_{k \in K} w_k}$$
+
+### Aturan Keadilan & Anonimitas (`lib/skor.js`)
+
+- **Guard Anonimitas (`MIN_PENILAI = 2` & `MIN_PENILAI_LAIN_KETUA = 2`):** skor penilaian rekan tidak ditampilkan sampai jumlah penilai memenuhi batas minimum; bagi penilai aktif atau ketua, minimal harus ada `2` penilai lain agar skor individu penilai tidak dapat ditebak.
+- **Renormalisasi Otomatis:** jika salah satu komponen belum tersedia (misalnya *peer rating* masih tersembunyi atau belum ada tugas ber-deadline), bobot otomatis dinormalisasi ke komponen yang ada.
+- **Deteksi Selisih Ekstrem (`SELISIH_TANDAI = 3`):** rentang skor rekan $\ge 3$ poin otomatis ditandai `perlu_diperiksa` untuk membantu tinjauan dosen.
+- **Pendukung Keputusan:** skor bersifat **rekomendasi objektif**, sedangkan keputusan nilai akhir tetap sepenuhnya berada di tangan dosen pengampu.
+
+---
+
+## Fitur Utama per Peran
 
 ### Mahasiswa & Ketua Proyek
-- **Manajemen Proyek & Keanggotaan:** buat/edit/arsip/hapus proyek, tautkan ke mata kuliah aktif, gabung lewat **kode undangan**, keluar proyek mandiri, dan **alih ketua atomik**.
-- **Pembagian Tugas & Visualisasi:** tugas berbobot (`1–10`), checklist *subtask*, diskusi komentar dengan `@mention`, tampilan **Tabel**, papan **Kanban drag-and-drop**, dan **Roadmap** antartahap.
-- **AI Task Planner (Gemini):** menghasilkan rancangan `5–15` tugas terstruktur berdasarkan deskripsi proyek, kedalaman, dan gaya pengerjaan (`tahap` atau `modul`), lengkap dengan template lokal sebagai *fallback*.
-- **Pelaporan Progres & Bukti Privat:** unggah pembaruan persentase (`0–100%`), catatan, tautan `http(s)`, serta lampiran gambar (PNG/JPG/WEBP maks. 2 MB) atau PDF (maks. 5 MB) yang divalidasi *magic bytes* dan disimpan di **Cloudinary (`authenticated`)**.
-- **Penilaian Rekan & Privasi Skor:** penilaian rubrik 3 aspek secara anonim; anggota hanya melihat skor kontribusi pribadinya sendiri, sedangkan ketua dapat memantau ringkasan tim.
-- **Tugas Individu:** pengelola tugas kuliah pribadi dengan prioritas, *subtask* (opsional dibantu AI), tampilan Kanban, jadwal berulang, dan ekspor kalender `.ics`.
+- **Manajemen Proyek & Keanggotaan:** buat, edit, arsipkan, atau hapus proyek; tautkan ke mata kuliah aktif; gabung via **kode undangan**; keluar proyek mandiri; serta **alih ketua atomik**.
+- **Pembagian Tugas & Multi-Tampilan:** tugas berbobot (`1–10`), checklist *subtask*, diskusi komentar dengan `@mention`, tampilan **Tabel**, papan **Kanban drag-and-drop**, dan **Roadmap** antartahap.
+- **AI Task Planner (Gemini):** menghasilkan rancangan `5–15` tugas terstruktur dari deskripsi proyek, tingkat kedalaman, dan gaya pengerjaan (`tahap` atau `modul`), dilengkapi template lokal sebagai *fallback*.
+- **Pelaporan Progres & Bukti Privat:** unggah pembaruan persentase (`0–100%`), catatan, tautan `http(s)`, serta lampiran gambar (PNG/JPG/WEBP maks. 2 MB) atau PDF (maks. 5 MB) yang divalidasi *magic bytes* dan disimpan privat.
+- **Penilaian Rekan & Privasi Skor:** rubrik 3 aspek anonim; anggota hanya melihat skor pribadinya sendiri, sedangkan ketua dapat memantau ringkasan tim.
+- **Tugas Individu:** pengelola tugas kuliah pribadi dengan prioritas, *subtask* (opsional dibantu AI), papan Kanban, jadwal berulang, dan ekspor kalender `.ics`.
 
 ### Dosen Pengampu
-- **Monitoring Berbasis Mata Kuliah:** dosen hanya melihat proyek dan daftar mahasiswa pada mata kuliah yang diampunya (`course_id` terisolasi di backend).
-- **Tinjauan & Laporan:** catatan tinjauan dosen, deteksi kelompok *perlu perhatian*, pratinjau rekap per mata kuliah, serta ekspor laporan **PDF (`PDFKit`)** dan **Excel (`ExcelJS`)** ter-sanitasi dari *formula injection*.
+- **Monitoring Terisolasi per Mata Kuliah:** dosen hanya melihat proyek dan mahasiswa pada mata kuliah yang diampunya (`course_id` diverifikasi di backend).
+- **Tinjauan & Ekspor Laporan:** catatan tinjauan dosen, deteksi kelompok *perlu perhatian*, pratinjau rekap mata kuliah, serta unduhan **PDF (`PDFKit`)** dan **Excel (`ExcelJS`)** ter-sanitasi dari *formula injection*.
 
-### Admin, Autentikasi & Pengujian
-- **Autentikasi & Keamanan:** registrasi, login konstan-waktu, **Login dengan Google (OAuth 2.0/OIDC *server-side* dengan PKCE S256)**, verifikasi email, lupa/reset password, sesi persisten Firestore (`HttpOnly`, `SameSite=Lax`, `session_version`), avatar profil privat, proteksi CSRF, dan *rate limiting*.
-- **Panel Admin Terlindungi:** manajemen pengguna & pembuatan akun dosen, CRUD mata kuliah, pemetaan proyek, paginasi *cursor*, alih ketua transaksional, serta **audit log** aktivitas sistem.
-- **Notifikasi & Pengingat Harian:** pusat notifikasi persisten dengan status baca, ringkasan lonceng *topbar*, *deep-link* `?task=`, pencarian global (`Ctrl+K`), dan pengingat email harian otomatis pukul `06:00 APP_TIMEZONE`.
-- **Mode Demo & Sandbox UT:** simulasi interaktif tanpa login di `/demo` serta sandbox Usability Testing 4 peran terisolasi (`/api/ut-sandbox`) dengan *auto-reset* otomatis saat logout.
+### Admin, Autentikasi & Infrastruktur Pendukung
+- **Autentikasi & Sesi:** registrasi, login konstan-waktu, **Login dengan Google (OAuth 2.0/OIDC dengan PKCE S256)**, verifikasi email, lupa/reset password, sesi persisten Firestore (`HttpOnly`, `SameSite=Lax`, `session_version`), serta avatar profil privat.
+- **Panel Admin Terlindungi:** manajemen pengguna & pembuatan akun dosen, CRUD mata kuliah, pemetaan proyek, paginasi *cursor*, alih ketua transaksional, dan **audit log** aktivitas sistem.
+- **Notifikasi & Pengingat Harian:** pusat notifikasi persisten dengan status baca, lonceng *topbar*, *deep-link* `?task=`, pencarian global (`Ctrl+K`), dan pengingat email harian otomatis pukul `06:00 APP_TIMEZONE`.
+- **Mode Demo & Sandbox UT:** simulasi interaktif tanpa login di `/demo` serta sandbox Usability Testing 4 peran terisolasi (`/api/ut-sandbox`) dengan *auto-reset* saat logout.
+
+<details>
+<summary><strong>Deep-Dive: Keamanan Berlapis (Defense in Depth)</strong></summary>
+
+1. **Zero Direct Firestore Access:** [`firestore.rules`](firestore.rules) memblokir seluruh `read`/`write` langsung dari klien (`allow read, write: if false;`); semua operasi data wajib melewati gatekeeper Express + Firebase Admin SDK.
+2. **Sesi Persisten & Pencabutan Instan:** cookie sesi bertanda tangan `HttpOnly` + `SameSite=Lax` disimpan di koleksi `_sessions` Firestore dan diverifikasi terhadap `session_version` pengguna untuk invalidasi sesi seketika.
+3. **CSRF Guard & Origin Check:** permintaan mutasi lintas-origin diblokir kecuali berasal dari origin yang diizinkan (`APP_BASE_URL` / `ALLOWED_ORIGINS`).
+4. **Validasi Berkas Magic Bytes & Storage Privat:** unggahan bukti progres dan avatar diperiksa *magic bytes*-nya (bukan sekadar ekstensi/MIME header) sebelum dikirim ke Cloudinary mode `authenticated`.
+5. **Google OAuth 2.0 PKCE S256 + JWKS:** alur otorisasi *server-side* menggunakan *code challenge* `S256` dan verifikasi `id_token` melalui JWKS resmi Google menggunakan `jose`.
+6. **Excel Formula Sanitizer:** seluruh sel teks pada ekspor `.xlsx` disanitasi agar karakter awal `=`, `+`, `-`, `@`, tab, atau CR tidak memicu *formula injection*.
+7. **IPv6 `/64` Rate Limiter:** pembatasan laju permintaan menormalisasi subnet IPv6 `/64` dan tersimpan persisten di Firestore (`_rate_limits`) maupun *memory store* untuk CI lokal.
+
+</details>
+
+<details>
+<summary><strong>Deep-Dive: Alur Data End-to-End Unggah & Unduh Bukti Progres</strong></summary>
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor M as Mahasiswa (Svelte 5 SPA)
+    participant API as Express 5 API (routes/progress.js)
+    participant CL as Cloudinary (authenticated)
+    participant FS as Cloud Firestore
+
+    M->>API: POST /api/tasks/:id/progress (file + persen + catatan)
+    API->>API: Cek sesi, CSRF, keanggotaan proyek & magic bytes file
+    API->>CL: Upload stream privat (type: authenticated)
+    CL-->>API: public_id & metadata terverifikasi
+    API->>FS: Transaksi: simpan progress_logs + denormalisasi ke tasks (persen, completed_at)
+    FS-->>API: Commit sukses
+    API-->>M: 201 Created + status tugas terbaru
+
+    Note over M,CL: Saat bukti dibuka di panel detail tugas
+    M->>API: GET /api/progress/:id/file (cookie sesi)
+    API->>API: Verifikasi hak akses anggota proyek / dosen pengampu
+    API->>CL: Generate signed URL berdurasi 60 detik
+    API-->>M: Proxy stream file privat tanpa mengekspos URL permanen
+```
+
+</details>
 
 ---
 
-## Preview Aplikasi
+## Showcase Preview
 
 | Manajemen Tugas (Kanban) | Statistik Kontribusi 40/20/40 |
 | :---: | :---: |
 | ![Papan Kanban manajemen tugas proyek](docs/images/task-management.png) | ![Grafik dan tabel skor kontribusi 40/20/40](docs/images/contribution-stats.png) |
-| Papan **Kanban** per status pengerjaan lengkap dengan bobot, PIC, dan tenggat waktu. | Rekap skor **40/20/40** untuk dosen & ketua guna mendeteksi ketimpangan kontribusi. |
+| Papan **Kanban** per status pengerjaan lengkap dengan bobot `1–10`, PIC, dan tenggat waktu. | Rekap skor **40/20/40** untuk dosen & ketua guna mendeteksi ketimpangan kontribusi sejak dini. |
 
 | Detail Progres, Bukti & Diskusi | Tampilan Mobile Responsif |
 | :---: | :---: |
 | ![Panel detail progres tugas dan bukti screenshot](docs/images/activity-detail.png) | ![Komposit tampilan mobile 390x844](docs/images/mobile-responsive.png) |
-| Panel detail tugas memuat *checklist subtask*, riwayat progres, dan bukti privat tervalidasi. | Antarmuka adaptif (`390×844`) untuk dashboard, daftar tugas, dan skor kontribusi. |
+| Panel detail tugas memuat *checklist subtask*, riwayat progres, diskusi `@mention`, dan bukti privat. | Antarmuka adaptif (`390×844`) untuk dashboard, daftar tugas, dan skor kontribusi di ponsel. |
 
 ---
 
@@ -111,9 +199,8 @@ flowchart LR
     R -->|"SMTP / HTTP API"| M["Email Notifikasi"]
 ```
 
----
-
-## Struktur Direktori
+<details>
+<summary><strong>Struktur Direktori Proyek</strong></summary>
 
 ```text
 KontribusiQ/
@@ -130,12 +217,14 @@ KontribusiQ/
 │   └── static/                  # Logo, ikon PWA, CSS desain, Service Worker, sitemap, speculation rules
 ├── scripts/                     # cek-sintaks, cek-statis, buat-admin, backfill, migrasi SQLite→Firestore
 ├── tests/                       # Suite unit, kontrak keamanan, performa, & integrasi Firestore Emulator
-├── docs/images/                 # Aset visual dokumentasi README (screenshot & demo GIF/MP4)
+├── docs/images/                 # Aset visual dokumentasi README (banner, screenshot, demo GIF/MP4)
 ├── deploy/azure-vps/            # Skrip & konfigurasi deploy produksi (Nginx, PM2, cron)
 ├── .github/workflows/           # Pipeline CI (test.yml) dan auto-deploy VM (deploy.yml)
 ├── firestore.rules              # Aturan keamanan: blokir akses Firestore langsung dari klien
 └── firestore.indexes.json       # Definisi composite index & kebijakan TTL koleksi sementara
 ```
+
+</details>
 
 ---
 
@@ -143,7 +232,7 @@ KontribusiQ/
 
 ### Prasyarat
 - **Node.js `>=22`** dan **npm**
-- Proyek **Firebase** dengan **Cloud Firestore** aktif (beserta service account JSON untuk development lokal)
+- Proyek **Firebase** dengan **Cloud Firestore** aktif (beserta file service account JSON untuk development lokal)
 - Akun **Cloudinary** untuk unggah bukti progres dan avatar profil
 - *(Opsional)* **Gemini API Key** untuk AI Task Planner, **SMTP Gmail / Resend** untuk email, serta **Google Cloud OAuth Client** untuk Login dengan Google
 
@@ -160,6 +249,9 @@ Salin berkas `.env.example` menjadi `.env`, lalu isi nilainya sesuai lingkungan 
 ```bash
 cp .env.example .env
 ```
+
+<details>
+<summary><strong>Tabel Lengkap Environment Variables (.env)</strong></summary>
 
 | Variabel | Status | Deskripsi |
 | :--- | :---: | :--- |
@@ -188,6 +280,8 @@ cp .env.example .env
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Opsional | API key Google AI Studio dan override model AI Task Planner (default `gemini-3.5-flash-lite`). |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Opsional | Kredensial OAuth 2.0 untuk mengaktifkan tombol & endpoint Login dengan Google. |
 | `UT_RESET_SECRET`, `UT_ALLOWED_ORIGIN`, `UT_SANDBOX_PASSWORD` | Opsional | Konfigurasi endpoint auto-reset dan kredensial sandbox Usability Testing (`@ut.kq.id`). |
+
+</details>
 
 ### 3. Menjalankan Aplikasi
 
@@ -222,19 +316,24 @@ npm run migrate:firebase              # Utilitas migrasi satu arah SQLite → Cl
 ```
 
 ### Deployment Produksi
-Aplikasi aktif berjalan di `https://kontribusiq.web.id` pada VM Linux dengan **Nginx** (HTTPS Let's Encrypt), **PM2** (menjaga proses Node.js nonstop), dan **GitHub Actions** (`.github/workflows/deploy.yml`) yang menjalankan tes, membangun frontend, merilis ke folder `releases/<N>` (menyimpan 3 rilis terakhir), dan mendukung *rollback* cepat.
+Aplikasi aktif berjalan di **[kontribusiq.web.id](https://kontribusiq.web.id)** pada VM Linux dengan **Nginx** (HTTPS Let's Encrypt), **PM2** (menjaga proses Node.js nonstop), dan **GitHub Actions** ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)) yang menjalankan tes, membangun frontend, merilis ke folder `releases/<N>` (menyimpan 3 rilis terakhir), dan mendukung *rollback* cepat.
 
 ---
 
 ## Konteks Akademik & Tim Pengembang
 
-- **Jenis Proyek:** Tugas Akhir / UAS (Pameran Proyek)
 - **Mata Kuliah:** Interaksi Manusia & Komputer, Rekayasa Perangkat Lunak, Pemrograman Web 1
 - **Program Studi / Universitas:** Program Studi Teknologi Informasi, Fakultas Sains & Teknologi, UIN Antasari Banjarmasin
 
 | Nama Anggota | Peran |
 | :--- | :--- |
-| **Naila Fauziah Hasanah** | Project Lead |
-| **Ahmad Ridho Ramadhan** | Software Engineer |
-| **Sabil Ahmad** | UI/UX Designer (Visual) |
-| **Muhammad Raihan Suryadani** | UI/UX Designer (Interaction) |
+| **Naila Fauziah Hasanah** | ![Project Lead](https://img.shields.io/badge/Project%20Lead-1F5EFF?style=flat-square) |
+| **Ahmad Ridho Ramadhan** | ![Software Engineer](https://img.shields.io/badge/Software%20Engineer-10B981?style=flat-square) |
+| **Sabil Ahmad** | ![UI/UX Visual](https://img.shields.io/badge/UI%2FUX%20·%20Visual-6366F1?style=flat-square) |
+| **Muhammad Raihan Suryadani** | ![UI/UX Interaction](https://img.shields.io/badge/UI%2FUX%20·%20Interaction-0EA5E9?style=flat-square) |
+
+---
+
+<div align="center">
+  <sub>KontribusiQ · Program Studi Teknologi Informasi, Fakultas Sains & Teknologi, UIN Antasari Banjarmasin · <a href="#top">Kembali ke atas ↑</a></sub>
+</div>

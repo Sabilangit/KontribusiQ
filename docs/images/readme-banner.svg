@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 320" width="1280" height="320" role="img" aria-label="KontribusiQ — Ruang Kerja Proyek Kelompok Berbasis Bukti dan Skor 40/20/40">
+  <defs>
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#091122" />
+      <stop offset="55%" stop-color="#0e1a33" />
+      <stop offset="100%" stop-color="#132547" />
+    </linearGradient>
+    <radialGradient id="glow-cobalt" cx="16%" cy="22%" r="48%">
+      <stop offset="0%" stop-color="#1f5eff" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#1f5eff" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glow-mint" cx="88%" cy="78%" r="42%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="card-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#162442" stop-opacity="0.88" />
+      <stop offset="100%" stop-color="#0f1b33" stop-opacity="0.92" />
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#93c5fd" stroke-opacity="0.065" stroke-width="1" />
+    </pattern>
+    <clipPath id="clip-canvas">
+      <rect x="0" y="0" width="1280" height="320" rx="22" />
+    </clipPath>
+    <filter id="card-shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#020617" flood-opacity="0.45" />
+    </filter>
+  </defs>
+
+  <g clip-path="url(#clip-canvas)">
+    <!-- Background -->
+    <rect x="0" y="0" width="1280" height="320" fill="url(#bg-grad)" />
+    <rect x="0" y="0" width="1280" height="320" fill="url(#grid)" />
+    <rect x="0" y="0" width="1280" height="320" fill="url(#glow-cobalt)" />
+    <rect x="0" y="0" width="1280" height="320" fill="url(#glow-mint)" />
+
+    <!-- Subtle decorative blueprint crosshairs -->
+    <g stroke="#60e9d6" stroke-opacity="0.22" stroke-width="1.2">
+      <path d="M 48 34 h 12 M 54 28 v 12" />
+      <path d="M 790 278 h 12 M 796 272 v 12" />
+    </g>
+
+    <!-- Live pill badge -->
+    <g transform="translate(56, 38)">
+      <rect x="0" y="0" width="224" height="28" rx="14" fill="#0f2942" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="1" />
+      <circle cx="16" cy="14" r="4.5" fill="#34d399" />
+      <text x="29" y="18.5" fill="#dbeafe" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="700" letter-spacing="0.6">LIVE · kontribusiq.web.id</text>
+    </g>
+
+    <!-- Brand mark (exact official symbol from frontend/static/logo.svg) -->
+    <g transform="translate(56, 94) scale(0.168)">
+      <rect width="512" height="512" rx="120" fill="#2563eb" />
+      <circle cx="235" cy="241" r="113" fill="none" stroke="#ffffff" stroke-width="40" />
+      <path d="M232 276 292 327 408 189" fill="none" stroke="#60e9d6" stroke-width="40" stroke-linecap="round" stroke-linejoin="round" />
+    </g>
+
+    <!-- Title & tagline -->
+    <text x="164" y="146" fill="#ffffff" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-size="52" font-weight="800" letter-spacing="-1.2">KontribusiQ</text>
+    <text x="166" y="182" fill="#cbd5e1" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-size="18.5" font-weight="500">Bukan sekadar nama di cover — proyek kelompok terukur &amp; transparan.</text>
+
+    <!-- Subline -->
+    <text x="58" y="218" fill="#94a3b8" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-size="14" font-weight="500">Tugas berbobot · Bukti progres privat · Peer rating anonim · Skor otomatis 40 / 20 / 40</text>
+
+    <!-- Stack tags -->
+    <g transform="translate(56, 248)" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12" font-weight="600">
+      <rect x="0" y="0" width="108" height="30" rx="8" fill="#172644" stroke="#64748b" stroke-opacity="0.35" />
+      <text x="54" y="19.5" text-anchor="middle" fill="#e2e8f0">Svelte 5 SPA</text>
+
+      <rect x="118" y="0" width="96" height="30" rx="8" fill="#172644" stroke="#64748b" stroke-opacity="0.35" />
+      <text x="166" y="19.5" text-anchor="middle" fill="#e2e8f0">Express 5</text>
+
+      <rect x="224" y="0" width="128" height="30" rx="8" fill="#172644" stroke="#64748b" stroke-opacity="0.35" />
+      <text x="288" y="19.5" text-anchor="middle" fill="#e2e8f0">Cloud Firestore</text>
+
+      <rect x="362" y="0" width="142" height="30" rx="8" fill="#172644" stroke="#64748b" stroke-opacity="0.35" />
+      <text x="433" y="19.5" text-anchor="middle" fill="#e2e8f0">Cloudinary Privat</text>
+
+      <rect x="514" y="0" width="118" height="30" rx="8" fill="#172644" stroke="#64748b" stroke-opacity="0.35" />
+      <text x="573" y="19.5" text-anchor="middle" fill="#e2e8f0">Gemini Planner</text>
+    </g>
+
+    <!-- Right-side frosted score card -->
+    <g transform="translate(838, 42)" filter="url(#card-shadow)">
+      <rect x="0" y="0" width="386" height="236" rx="18" fill="url(#card-grad)" stroke="#93c5fd" stroke-opacity="0.24" stroke-width="1.2" />
+
+      <!-- Card header -->
+      <text x="24" y="34" fill="#93c5fd" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="700" letter-spacing="1.1">FORMULA SKOR KONTRIBUSI</text>
+      <rect x="292" y="18" width="70" height="22" rx="11" fill="#0b3b34" stroke="#34d399" stroke-opacity="0.45" />
+      <text x="327" y="33" text-anchor="middle" fill="#6ee7b7" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10.5" font-weight="700">OBJEKTIF</text>
+
+      <!-- 40 / 20 / 40 Donut Chart (r=54, C = 339.29) -->
+      <g transform="translate(94, 134)">
+        <circle cx="0" cy="0" r="54" fill="none" stroke="#1e293b" stroke-width="17" />
+        <!-- 40% Tugas Berbobot (cobalt): 135.7 - 6 gap = 129.7 -->
+        <circle cx="0" cy="0" r="54" fill="none" stroke="#3b82f6" stroke-width="17"
+          stroke-dasharray="129.7 339.3" stroke-dashoffset="0" stroke-linecap="round"
+          transform="rotate(-90)" />
+        <!-- 20% Ketepatan Waktu (emerald): 67.85 - 6 gap = 61.85 -->
+        <circle cx="0" cy="0" r="54" fill="none" stroke="#10b981" stroke-width="17"
+          stroke-dasharray="61.85 339.3" stroke-dashoffset="-135.7" stroke-linecap="round"
+          transform="rotate(-90)" />
+        <!-- 40% Peer Rating Anonim (mint): 135.7 - 6 gap = 129.7 -->
+        <circle cx="0" cy="0" r="54" fill="none" stroke="#60e9d6" stroke-width="17"
+          stroke-dasharray="129.7 339.3" stroke-dashoffset="-203.55" stroke-linecap="round"
+          transform="rotate(-90)" />
+        <text x="0" y="3" text-anchor="middle" fill="#ffffff" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-size="24" font-weight="800">92.4</text>
+        <text x="0" y="21" text-anchor="middle" fill="#94a3b8" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-size="10.5" font-weight="600">skor akhir</text>
+      </g>
+
+      <!-- Legend rows -->
+      <g transform="translate(182, 86)" font-family="'Segoe UI', system-ui, -apple-system, sans-serif">
+        <circle cx="8" cy="10" r="5.5" fill="#3b82f6" />
+        <text x="22" y="14.5" fill="#f8fafc" font-size="13.5" font-weight="700">40% Tugas Berbobot</text>
+        <text x="22" y="30" fill="#94a3b8" font-size="11">Skala bobot 1–10 × progres</text>
+
+        <circle cx="8" cy="58" r="5.5" fill="#10b981" />
+        <text x="22" y="62.5" fill="#f8fafc" font-size="13.5" font-weight="700">20% Ketepatan Waktu</text>
+        <text x="22" y="78" fill="#94a3b8" font-size="11">Rasio selesai sebelum deadline</text>
+
+        <circle cx="8" cy="106" r="5.5" fill="#60e9d6" />
+        <text x="22" y="110.5" fill="#f8fafc" font-size="13.5" font-weight="700">40% Nilai Rekan</text>
+        <text x="22" y="126" fill="#94a3b8" font-size="11">Anonim · minimal 2 penilai</text>
+      </g>
+    </g>
+
+    <!-- Crisp outer border -->
+    <rect x="0.75" y="0.75" width="1278.5" height="318.5" rx="21.5" fill="none" stroke="#93c5fd" stroke-opacity="0.22" stroke-width="1.5" />
+  </g>
+</svg>
