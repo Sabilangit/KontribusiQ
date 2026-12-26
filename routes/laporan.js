@@ -1,28 +1,17 @@
 const express = require("express");
-const PDFDocument = require("pdfkit");
-const ExcelJS = require("exceljs");
 const store = require("../lib/store");
 const { createRequireLogin } = require("../lib/auth-middleware");
 const { getProjectAccess, canViewReport } = require("../lib/access");
 const { hitungKontribusi: defaultHitungKontribusi } = require("../lib/skor");
-const { sanitizeExcelCell } = require("../lib/security");
 const { createAppLimiters } = require("../lib/rate-limit");
-
-const LABEL_STATUS = {
-  belum_dimulai: "Belum dimulai",
-  sedang_dikerjakan: "Sedang dikerjakan",
-  selesai: "Selesai",
-};
-const LABEL_JENIS = { progres: "Progres", tugas: "Tugas", anggota: "Anggota" };
-const MAKS_PDF = 100;
-const MAKS_PDF_TUGAS = 200;
-const MAKS_EXCEL_AKTIVITAS = 5000;
+const { tulisPdf } = require("../lib/laporan-pdf");
+const { bangunWorkbook, tulisExcel } = require("../lib/laporan-excel");
 
 async function susunLaporan(project, { viewer = null, deps = store, hitungKontribusi = defaultHitungKontribusi } = {}) {
   const projectId = project.id;
   // Proyeksi field: laporan memuat seluruh aktivitas proyek (perilaku
   // dipertahankan), tetapi hanya field yang dipakai perhitungan/respons.
-  const [allTasks, memberships, ratings] = await Promise.all([
+  const [allTasks, memberships, ratings, course] = await Promise.all([
     deps.list("tasks", [["project_id", "==", projectId]], [], {
       select: ["id", "project_id", "judul", "deskripsi", "bobot", "deadline", "status", "pic_id", "persen", "completed_at", "aktivitas_terakhir", "created_at"],
     }),
@@ -32,6 +21,7 @@ async function susunLaporan(project, { viewer = null, deps = store, hitungKontri
     deps.list("peer_ratings", [["project_id", "==", projectId]], [], {
       select: ["id", "project_id", "rater_id", "ratee_id", "skor", "rubrik", "catatan"],
     }),
+    project.course_id ? deps.get("courses", project.course_id) : Promise.resolve(null),
   ]);
   const hariIni = (deps.todayDate || store.todayDate)();
   allTasks.sort(
@@ -133,14 +123,33 @@ async function susunLaporan(project, { viewer = null, deps = store, hitungKontri
     let ringkas = `${l.persen}% - ${l.catatan}`;
     if (l.bukti_url) ringkas += ` (bukti: ${l.bukti_url})`;
     if (l.ada_screenshot) ringkas += " [ada screenshot]";
-    aktivitas.push({ waktu: l.waktu, jenis: "progres", oleh: l.oleh, tugas: l.tugas, ringkas });
+    aktivitas.push({
+      waktu: l.waktu,
+      jenis: "progres",
+      oleh: l.oleh,
+      tugas: l.tugas,
+      ringkas,
+      persen: l.persen,
+      catatan: l.catatan || "",
+      bukti_url: l.bukti_url || null,
+      ada_screenshot: Boolean(l.ada_screenshot),
+    });
   }
   for (const h of perubahan) {
     const ringkas =
       h.field === "dibuat"
         ? `membuat tugas: ${h.nilai_baru}`
         : `mengubah ${h.field} dari "${h.nilai_lama || "(kosong)"}" menjadi "${h.nilai_baru || "(kosong)"}"`;
-    aktivitas.push({ waktu: h.waktu, jenis: "tugas", oleh: h.oleh, tugas: h.tugas, ringkas });
+    aktivitas.push({
+      waktu: h.waktu,
+      jenis: "tugas",
+      oleh: h.oleh,
+      tugas: h.tugas,
+      ringkas,
+      field: h.field,
+      nilai_lama: h.nilai_lama ?? null,
+      nilai_baru: h.nilai_baru ?? null,
+    });
   }
   for (const m of anggotaYangBergabung) {
     aktivitas.push({
@@ -149,9 +158,13 @@ async function susunLaporan(project, { viewer = null, deps = store, hitungKontri
       oleh: null,
       tugas: null,
       ringkas: `${m.nama} bergabung sebagai ${m.peran_proyek}`,
+      anggota_nama: m.nama,
+      peran_proyek: m.peran_proyek,
     });
   }
   aktivitas.sort((x, y) => String(y.waktu || "").localeCompare(String(x.waktu || "")));
+
+  const mataKuliahLabel = course ? [course.kode, course.nama].filter(Boolean).join(" - ") || null : null;
 
   return {
     proyek: {
@@ -159,6 +172,7 @@ async function susunLaporan(project, { viewer = null, deps = store, hitungKontri
       nama: project.nama,
       deskripsi: project.deskripsi,
       deadline: project.deadline,
+      mata_kuliah: mataKuliahLabel,
       review_status: project.review_status || "belum_ditinjau",
       review_note: project.review_note || null,
       reviewed_at: project.reviewed_at || null,
@@ -176,193 +190,6 @@ function namaBerkas(proyek, ekstensi) {
   const slug =
     String((proyek && proyek.nama) || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "proyek";
   return `laporan-${proyek.id}-${slug}.${ekstensi}`;
-}
-
-// PDFKit memakai font bawaan: ganti karakter di luar Latin-1 dengan "?".
-function pdfTeks(s) {
-  return String(s === null || s === undefined ? "" : s)
-    .replace(/\s+/g, " ")
-    .replace(/[^\x20-\x7E\xA0-\xFF]/g, "?");
-}
-const angka = (x) => (x === null || x === undefined ? "-" : String(x));
-
-function tulisPdf(res, lap, { docFactory } = {}) {
-  const doc = docFactory
-    ? docFactory()
-    : new PDFDocument({
-        size: "A4",
-        margin: 40,
-        info: { Title: pdfTeks("Laporan Kontribusi - " + lap.proyek.nama), Author: "KontribusiQ" },
-      });
-
-  doc.on("error", (err) => {
-    console.error("Gagal membuat stream PDF:", err);
-    if (!res.headersSent) res.status(500).json({ error: "Gagal membuat PDF." });
-    else if (!res.writableEnded) res.end();
-  });
-
-  doc.pipe(res);
-
-  const bagian = (judul) => {
-    doc.moveDown(0.9);
-    doc.font("Helvetica-Bold").fontSize(12).fillColor("#0b1f4d").text(judul);
-    doc.moveDown(0.3);
-    doc.fillColor("#000000").font("Helvetica").fontSize(10);
-  };
-
-  doc.font("Helvetica-Bold").fontSize(18).text("Laporan Kontribusi Proyek");
-  doc.moveDown(0.3);
-  doc.fontSize(14).text(pdfTeks(lap.proyek.nama));
-  doc.font("Helvetica").fontSize(10).fillColor("#555555");
-  doc.text(
-    `Dicetak: ${lap.dicetak}   |   Deadline proyek: ${lap.proyek.deadline || "-"}   |   Anggota: ${lap.proyek.jumlah_anggota}`
-  );
-  if (lap.proyek.deskripsi) doc.text(pdfTeks(lap.proyek.deskripsi));
-  doc.moveDown(0.6);
-  doc.font("Helvetica-Oblique").fontSize(9).fillColor("#000000").text(pdfTeks(lap.kontribusi.catatan));
-
-  bagian("Skor Kontribusi (bobot: tugas 40%, ketepatan waktu 20%, penilaian rekan 40%)");
-  lap.kontribusi.anggota.forEach((a, i) => {
-    doc.font("Helvetica-Bold").fontSize(10).fillColor("#000000");
-    doc.text(`${i + 1}. ${pdfTeks(a.nama)} (${a.peran_proyek})  -  Skor total: ${angka(a.skor_total)}`);
-    doc.font("Helvetica").fontSize(9);
-    const ketNilai = a.penilaian.tersembunyi_anonim
-      ? "disembunyikan untuk menjaga anonimitas"
-      : a.penilaian.rata_rata === null
-        ? `${a.penilaian.jumlah_penilai} penilai, belum cukup`
-        : `rata-rata ${a.penilaian.rata_rata} dari 5, ${a.penilaian.jumlah_penilai} penilai`;
-    doc.text(
-      `    Tugas: ${angka(a.tugas.skor)} (${a.tugas.jumlah} tugas)   |   Ketepatan waktu: ${angka(a.waktu.skor)} (${a.waktu.tepat} tepat, ${a.waktu.terlambat} terlambat)   |   Penilaian rekan: ${angka(a.penilaian.skor)} (${ketNilai})`
-    );
-    if (a.penilaian.rubrik_rata_rata) {
-      const rb = a.penilaian.rubrik_rata_rata;
-      doc.fillColor("#334155").text(
-        `    Rubrik rekan: Kualitas ${angka(rb.kualitas)}/5  |  Komunikasi ${angka(rb.komunikasi)}/5  |  Tanggung jawab ${angka(rb.tanggung_jawab)}/5`
-      ).fillColor("#000000");
-    }
-    if (Array.isArray(a.penilaian.catatan_anonim) && a.penilaian.catatan_anonim.length) {
-      doc.fillColor("#334155").text(
-        `    Catatan rekan (anonim): ${a.penilaian.catatan_anonim.map((c) => `"${pdfTeks(c)}"`).join(" ; ")}`
-      ).fillColor("#000000");
-    }
-    if (a.penilaian.perlu_diperiksa) {
-      doc.fillColor("#b9770e").text("    PERLU DIPERIKSA: penilaian rekan sangat berbeda satu sama lain.").fillColor("#000000");
-    }
-    if (a.tugas.jumlah === 0) {
-      doc.fillColor("#555555").text("    Belum punya tugas sebagai PIC.").fillColor("#000000");
-    }
-    if (!a.lengkap) {
-      doc.fillColor("#555555").text("    Data belum lengkap: skor dihitung dari komponen yang tersedia.").fillColor("#000000");
-    }
-    doc.moveDown(0.4);
-  });
-
-  bagian("Daftar Tugas");
-  if (!lap.tugas.length) doc.text("Belum ada tugas.");
-  for (const t of lap.tugas.slice(0, MAKS_PDF_TUGAS)) {
-    doc.text(
-      `- ${pdfTeks(t.judul)}  |  PIC: ${pdfTeks(t.pic_nama)}  |  bobot ${t.bobot}  |  deadline ${t.deadline || "-"}  |  ${LABEL_STATUS[t.status] || t.status}  |  ${t.persen}%`
-    );
-  }
-  if (lap.tugas.length > MAKS_PDF_TUGAS) {
-    doc.moveDown(0.3);
-    doc.fillColor("#555555").text(
-      `Menampilkan ${MAKS_PDF_TUGAS} dari ${lap.tugas.length} tugas. Laporan Excel memuat semuanya.`
-    ).fillColor("#000000");
-  }
-
-  bagian("Riwayat Aktivitas");
-  if (!lap.aktivitas.length) doc.text("Belum ada aktivitas.");
-  const tampil = lap.aktivitas.slice(0, MAKS_PDF);
-  doc.fontSize(9);
-  for (const a of tampil) {
-    doc.text(
-      `${String(a.waktu || "").slice(0, 16)} | ${LABEL_JENIS[a.jenis]} | ${pdfTeks(a.oleh || "-")} | ${a.tugas ? pdfTeks(a.tugas) + ": " : ""}${pdfTeks(a.ringkas)}`
-    );
-    doc.moveDown(0.15);
-  }
-  if (lap.aktivitas.length > MAKS_PDF) {
-    doc.moveDown(0.4);
-    doc.fillColor("#555555").text(
-      `Menampilkan ${MAKS_PDF} dari ${lap.aktivitas.length} aktivitas terbaru. Laporan Excel memuat semuanya.`
-    );
-  }
-
-  doc.end();
-}
-
-async function bangunWorkbook(lap) {
-  const wb = new ExcelJS.Workbook();
-  wb.creator = "KontribusiQ";
-  wb.created = new Date();
-  const kepalaGaya = (row) => {
-    row.font = { bold: true };
-    row.eachCell((c) => {
-      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEDF0F6" } };
-    });
-  };
-  const lebar = (sheet, daftar) => daftar.forEach((w, i) => (sheet.getColumn(i + 1).width = w));
-  const sel = sanitizeExcelCell;
-
-  // Sheet 1: Kontribusi
-  const s1 = wb.addWorksheet("Kontribusi");
-  s1.addRow([sel(`Laporan Kontribusi: ${lap.proyek.nama}`)]).font = { bold: true, size: 14 };
-  s1.addRow([sel(`Dicetak: ${lap.dicetak} | Deadline proyek: ${lap.proyek.deadline || "-"}`)]);
-  s1.addRow([sel(lap.kontribusi.catatan)]);
-  s1.addRow([]);
-  kepalaGaya(
-    s1.addRow([
-      "Nama", "Peran", "Skor Tugas (40%)", "Jumlah Tugas", "Skor Ketepatan Waktu (20%)",
-      "Tugas Tepat Waktu", "Tugas Terlambat", "Skor Penilaian Rekan (40%)",
-      "Rata-rata Penilaian (1-5)", "Jumlah Penilai", "Skor Total", "Data Lengkap", "Perlu Diperiksa",
-      "Keterangan Penilaian",
-    ])
-  );
-  for (const a of lap.kontribusi.anggota) {
-    const ketPenilaian = a.penilaian.tersembunyi_anonim
-      ? "Disembunyikan untuk menjaga anonimitas"
-      : a.penilaian.rata_rata === null
-        ? "Penilai belum mencukupi"
-        : "Lengkap";
-    s1.addRow([
-      sel(a.nama), sel(a.peran_proyek), a.tugas.skor, a.tugas.jumlah, a.waktu.skor, a.waktu.tepat,
-      a.waktu.terlambat, a.penilaian.skor, a.penilaian.rata_rata, a.penilaian.jumlah_penilai,
-      a.skor_total, a.lengkap ? "Ya" : "Tidak", a.penilaian.perlu_diperiksa ? "Ya" : "Tidak",
-      sel(ketPenilaian),
-    ]);
-  }
-  lebar(s1, [26, 12, 16, 13, 24, 18, 16, 24, 22, 14, 12, 14, 16, 36]);
-
-  // Sheet 2: Tugas
-  const s2 = wb.addWorksheet("Tugas");
-  kepalaGaya(s2.addRow(["Judul", "PIC", "Bobot", "Deadline", "Status", "Persen (%)", "Deskripsi"]));
-  for (const t of lap.tugas) {
-    s2.addRow([
-      sel(t.judul), sel(t.pic_nama), t.bobot, sel(t.deadline || ""),
-      sel(LABEL_STATUS[t.status] || t.status), t.persen, sel(t.deskripsi),
-    ]);
-  }
-  s2.views = [{ state: "frozen", ySplit: 1 }];
-  lebar(s2, [34, 24, 8, 14, 20, 12, 50]);
-
-  // Sheet 3: Riwayat Aktivitas
-  const s3 = wb.addWorksheet("Riwayat Aktivitas");
-  kepalaGaya(s3.addRow(["Waktu (UTC)", "Jenis", "Oleh", "Tugas", "Keterangan"]));
-  for (const a of lap.aktivitas.slice(0, MAKS_EXCEL_AKTIVITAS)) {
-    s3.addRow([sel(a.waktu), sel(LABEL_JENIS[a.jenis]), sel(a.oleh || ""), sel(a.tugas || ""), sel(a.ringkas)]);
-  }
-  if (lap.aktivitas.length > MAKS_EXCEL_AKTIVITAS) {
-    s3.addRow(["", "INFO", "", "", `Dibatasi hingga ${MAKS_EXCEL_AKTIVITAS} dari ${lap.aktivitas.length} aktivitas terbaru.`]);
-  }
-  s3.views = [{ state: "frozen", ySplit: 1 }];
-  lebar(s3, [20, 12, 24, 30, 90]);
-  return wb;
-}
-
-async function tulisExcel(res, lap) {
-  const wb = await bangunWorkbook(lap);
-  await wb.xlsx.write(res);
-  res.end();
 }
 
 function createRouter({

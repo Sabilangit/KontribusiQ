@@ -10,12 +10,144 @@
 .grp-progres .progress { flex: 1; min-width: 9rem; max-width: 18rem; }
 .grp-help { margin: 0; color: var(--text-2); font-size: var(--fs-sm); }
 
-.act-item { display: grid; gap: 2px; padding: var(--s-3) 0; border-bottom: 1px solid var(--border); color: var(--text); text-decoration: none; }
+.act-item { display: grid; gap: 4px; padding: var(--s-3) 0; border-bottom: 1px solid var(--border); color: var(--text); text-decoration: none; }
 .act-item:last-of-type { border-bottom: 0; }
-.act-item time { color: var(--text-2); font-size: var(--fs-xs); }
-.act-text { font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.act-item-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.act-item-top time { margin-left: auto; color: var(--text-2); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.act-pct-chip { background: var(--surface-sunken); color: var(--text); border: 1px solid var(--border); }
+.act-text { font-size: var(--fs-sm); overflow-wrap: anywhere; line-height: 1.4; }
 .act-meta { color: var(--text-2); font-size: var(--fs-xs); }
 .act-item:hover .act-text { text-decoration: underline; }
+
+/* Ringkasan KPI & Distribusi halaman /laporan */
+.lap-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-3);
+  margin-bottom: var(--s-4);
+}
+@media (min-width: 960px) {
+  .lap-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.lap-kpi {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: var(--s-4);
+}
+.lap-kpi-label { font-size: var(--fs-xs); font-weight: 700; color: var(--text-2); }
+.lap-kpi-val {
+  font-family: var(--font-display);
+  font-size: var(--fs-xl);
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--text);
+}
+.lap-kpi-val.is-primary { color: var(--primary); }
+.lap-kpi-val.is-success { color: var(--success); }
+.lap-kpi-val.is-error { color: var(--error); }
+.lap-kpi-sub { font-size: var(--fs-xs); color: var(--text-2); }
+.lap-kpi-sub.is-error { color: var(--error); font-weight: 600; }
+.lap-kpi-track {
+  height: 0.45rem;
+  margin-top: 4px;
+  border-radius: var(--r-pill);
+  background: var(--track-bg);
+  overflow: hidden;
+}
+.lap-kpi-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: var(--primary);
+}
+
+.lap-dist-card,
+.lap-courses-card {
+  padding: var(--s-4) var(--s-5);
+  margin-bottom: var(--s-4);
+}
+.lap-dist-head,
+.lap-courses-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin-bottom: var(--s-3);
+}
+.lap-dist-head h2,
+.lap-courses-head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-md);
+  font-weight: 700;
+}
+.lap-dist-sub { margin: 2px 0 0; font-size: var(--fs-xs); color: var(--text-2); }
+.lap-dist-legend { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); font-size: var(--fs-xs); color: var(--text-2); font-weight: 600; }
+.lap-leg-item { display: inline-flex; align-items: center; gap: 6px; }
+.lap-leg-dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; flex-shrink: 0; }
+.lap-leg-dot.is-success, .lap-dist-seg.is-success { background: var(--success); }
+.lap-leg-dot.is-primary, .lap-dist-seg.is-primary { background: var(--primary); }
+.lap-leg-dot.is-error, .lap-dist-seg.is-error { background: var(--error); }
+.lap-leg-dot.is-warning, .lap-dist-seg.is-warning { background: var(--star-active); }
+.lap-leg-dot.is-muted, .lap-dist-seg.is-muted { background: var(--border-control); }
+.lap-dist-bar {
+  display: flex;
+  gap: 2px;
+  height: 0.75rem;
+  border-radius: var(--r-pill);
+  background: var(--track-bg);
+  overflow: hidden;
+}
+.lap-dist-seg { display: block; height: 100%; min-width: 4px; transition: width var(--t-base) var(--ease-expo); }
+.lap-filter-row { margin-top: var(--s-3); padding-top: var(--s-3); border-top: 1px solid var(--border-subtle); }
+.lap-filter-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.lap-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 2rem;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  background: var(--surface-sunken);
+  color: var(--text);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+.lap-pill:hover { border-color: var(--primary); color: var(--primary); }
+.lap-pill[aria-pressed="true"] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+
+.lap-courses-grid {
+  display: grid;
+  gap: var(--s-3);
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+}
+.lap-course-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-3);
+  border-radius: var(--r-control);
+  background: var(--bg);
+  border: 1px solid var(--border-subtle);
+}
+.lap-course-info { display: grid; gap: 2px; min-width: 0; }
+.lap-course-info strong { font-size: var(--fs-sm); color: var(--text); }
+.lap-course-info small { font-size: var(--fs-xs); color: var(--text-2); }
+
+.lap-toolbar { justify-content: space-between; }
+.lap-sort { display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--fs-xs); color: var(--text-2); font-weight: 600; }
+.lap-sort-select { min-height: 2.5rem; width: auto; min-width: 12.5rem; font-size: var(--fs-sm); padding-block: 0.35rem; }
+.progress-fill.is-late { background: var(--error); }
 
 .aksi-unduh { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .info-bawah { margin-top: var(--s-4); }

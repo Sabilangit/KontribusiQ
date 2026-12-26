@@ -17,7 +17,7 @@
   function projectStatus(project) {
     if (project.status === "arsip") return { label: "Diarsipkan", className: "badge-warning", icon: "folder" };
     if (project.jumlah_tugas === 0) return { label: "Belum ada tugas", className: "", icon: "" };
-    if (project.tugas_terlambat > 0) return { label: "Ada keterlambatan", className: "badge-warning", icon: "alert-triangle" };
+    if (project.tugas_terlambat > 0) return { label: `${project.tugas_terlambat} terlambat`, className: "badge-error", icon: "alert-triangle" };
     if (project.tugas_selesai === project.jumlah_tugas) return { label: "Selesai", className: "badge-success", icon: "check" };
     return { label: "Berjalan", className: "badge-info", icon: "" };
   }
@@ -200,8 +200,21 @@
         {:else}
           {#each recentActivities as activity, index (activity.projectId + "-" + activity.waktu + "-" + index)}
             <a class="act-item" href={`/proyek/${activity.projectId}#aktivitas`}>
-              <time>{shortTime(activity.waktu)}</time>
-              <span class="act-text">{activity.jenis === "progres" ? `${activity.oleh} mengirim progres ${activity.ringkas}` : `${activity.oleh} ${activity.ringkas}`}</span>
+              <div class="act-item-top">
+                <span class={"badge " + (activity.jenis === "progres" ? "badge-primary" : "badge-success")}>
+                  {activity.jenis === "progres" ? "Progres" : "Tugas"}
+                </span>
+                {#if activity.jenis === "progres" && typeof activity.persen === "number"}
+                  <span class="badge act-pct-chip tnum">{activity.persen}%</span>
+                {/if}
+                <time>{shortTime(activity.waktu)}</time>
+              </div>
+              <span class="act-text">
+                <strong>{activity.oleh}</strong>
+                {activity.jenis === "progres"
+                  ? ` · ${activity.catatan || activity.ringkas}`
+                  : ` ${activity.ringkas}`}
+              </span>
               <span class="act-meta">{activity.projectName} · {activity.tugas}</span>
             </a>
           {/each}

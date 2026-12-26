@@ -1,12 +1,12 @@
 const express = require("express");
-const ExcelJS = require("exceljs");
 const store = require("../lib/store");
 const { createRequireLogin } = require("../lib/auth-middleware");
 const { isProjectArchived } = require("../lib/access");
 const { isUtAdminUser, isAdminSandboxEntity } = require("../lib/ut-sandbox");
 const { hitungKontribusi: defaultHitungKontribusi, hasCompleteTaskProgress } = require("../lib/skor");
-const { sanitizeExcelCell } = require("../lib/security");
 const { createAppLimiters } = require("../lib/rate-limit");
+const { tulisPdfRekapMataKuliah } = require("../lib/laporan-pdf");
+const { tulisExcelRekapMataKuliah, bangunWorkbookRekapMataKuliah } = require("../lib/laporan-excel");
 
 const LABEL_REVIEW = {
   belum_ditinjau: "Belum ditinjau",
@@ -193,135 +193,6 @@ async function susunRekapMataKuliah(
   };
 }
 
-function tulisExcelRekapMataKuliah(rekap, res) {
-  const wb = new ExcelJS.Workbook();
-  const s = (v) => sanitizeExcelCell(v);
-  const gayaHeader = (row) => {
-    row.font = { bold: true };
-    row.eachCell((cell) => {
-      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE2E8F0" } };
-    });
-  };
-
-  const shInfo = wb.addWorksheet("Ringkasan Mata Kuliah");
-  shInfo.columns = [{ width: 28 }, { width: 52 }];
-  shInfo.addRow(["Rekap Kontribusi Mata Kuliah — KontribusiQ"]).font = { bold: true, size: 13 };
-  shInfo.addRow(["Kode Mata Kuliah", s(rekap.course.kode || "-")]);
-  shInfo.addRow(["Nama Mata Kuliah", s(rekap.course.nama || "-")]);
-  shInfo.addRow(["Semester / Tahun", s([rekap.course.semester, rekap.course.tahun].filter(Boolean).join(" ") || "-")]);
-  shInfo.addRow(["Dosen Pengampu", s(rekap.course.dosen_nama || "-")]);
-  shInfo.addRow(["Tanggal Rekap", s(rekap.hari_ini)]);
-  shInfo.addRow([]);
-  shInfo.addRow(["Jumlah Kelompok / Proyek", rekap.ringkasan.jumlah_proyek]);
-  shInfo.addRow(["Jumlah Mahasiswa Unik", rekap.ringkasan.jumlah_mahasiswa]);
-  shInfo.addRow([
-    "Rata-rata Progres Proyek (%)",
-    rekap.ringkasan.rata_progres === null ? "-" : rekap.ringkasan.rata_progres,
-  ]);
-  shInfo.addRow(["Proyek Disetujui", rekap.ringkasan.jumlah_disetujui]);
-  shInfo.addRow(["Proyek Perlu Revisi", rekap.ringkasan.jumlah_perlu_revisi]);
-  shInfo.addRow([]);
-  shInfo.addRow(["Catatan", "Skor 40/20/40 adalah rekomendasi kontribusi; keputusan nilai akhir tetap pada dosen."]);
-
-  const shProyek = wb.addWorksheet("Rekap Kelompok");
-  shProyek.columns = [
-    { width: 28 },
-    { width: 12 },
-    { width: 14 },
-    { width: 14 },
-    { width: 14 },
-    { width: 14 },
-    { width: 14 },
-    { width: 18 },
-    { width: 42 },
-  ];
-  gayaHeader(
-    shProyek.addRow([
-      "Nama Proyek",
-      "Status",
-      "Deadline",
-      "Anggota",
-      "Tugas Selesai",
-      "Terlambat",
-      "Progres (%)",
-      "Status Tinjauan",
-      "Catatan Dosen",
-    ])
-  );
-  for (const p of rekap.proyek) {
-    shProyek.addRow([
-      s(p.nama),
-      p.status === "arsip" ? "Arsip" : "Aktif",
-      s(p.deadline || "-"),
-      p.jumlah_anggota,
-      `${p.tugas_selesai}/${p.jumlah_tugas}`,
-      p.tugas_terlambat,
-      p.progres_persen === null ? "-" : p.progres_persen,
-      s(LABEL_REVIEW[p.review_status] || "Belum ditinjau"),
-      s(p.review_note || "-"),
-    ]);
-  }
-
-  const shMhs = wb.addWorksheet("Kontribusi Mahasiswa");
-  shMhs.columns = [
-    { width: 26 },
-    { width: 24 },
-    { width: 16 },
-    { width: 28 },
-    { width: 12 },
-    { width: 14 },
-    { width: 14 },
-    { width: 14 },
-    { width: 18 },
-    { width: 14 },
-    { width: 18 },
-  ];
-  gayaHeader(
-    shMhs.addRow([
-      "Proyek",
-      "Nama Mahasiswa",
-      "NIM",
-      "Email",
-      "Peran",
-      "Skor Tugas",
-      "Ketepatan",
-      "Rekan",
-      "Jumlah Penilai",
-      "Skor Akhir",
-      "Keterangan",
-    ])
-  );
-  for (const m of rekap.mahasiswa) {
-    const rekanVal = m.tersembunyi_anonim
-      ? "Disembunyikan (anonim)"
-      : m.skor_rekan !== null && m.skor_rekan !== undefined
-        ? m.skor_rekan
-        : "-";
-    shMhs.addRow([
-      s(m.project_nama),
-      s(m.nama),
-      s(m.nim || "-"),
-      s(m.email || "-"),
-      s(m.peran_proyek === "ketua" ? "Ketua" : "Anggota"),
-      m.skor_tugas !== null && m.skor_tugas !== undefined ? m.skor_tugas : "-",
-      m.skor_ketepatan !== null && m.skor_ketepatan !== undefined ? m.skor_ketepatan : "-",
-      rekanVal,
-      m.jumlah_penilai || 0,
-      m.skor_akhir !== null && m.skor_akhir !== undefined ? m.skor_akhir : "-",
-      s(m.perlu_diperiksa ? `${m.label} (Perlu diperiksa)` : m.label || "-"),
-    ]);
-  }
-
-  const safeSlug = String(rekap.course.kode || `mk-${rekap.course.id}`)
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 40) || `mk-${rekap.course.id}`;
-  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-  res.setHeader("Content-Disposition", `attachment; filename="rekap-mk-${safeSlug}.xlsx"`);
-  return wb.xlsx.write(res).then(() => res.end());
-}
-
 function createRouter({
   get = store.get,
   getMany = store.getMany,
@@ -410,10 +281,19 @@ function createRouter({
     await tulisExcelRekapMataKuliah(rekap, res);
   });
 
+  router.get("/:courseId/report/pdf", limiters.reportExportUser, async (req, res) => {
+    const course = await resolveCourseAccess(req, res);
+    if (!course) return;
+    const rekap = await susunRekapMataKuliah(course, { viewer: req.user, deps, hitungKontribusi });
+    tulisPdfRekapMataKuliah(rekap, res);
+  });
+
   return router;
 }
 
 const router = createRouter();
 router.createRouter = createRouter;
 router.susunRekapMataKuliah = susunRekapMataKuliah;
+router.bangunWorkbookRekapMataKuliah = bangunWorkbookRekapMataKuliah;
+router.tulisPdfRekapMataKuliah = tulisPdfRekapMataKuliah;
 module.exports = router;

@@ -1,5 +1,5 @@
 <script>
-  import { hitungSegmenAnggota, rataRata } from "./laporan-util.js";
+  import { hitungSegmenAnggota, kategoriSkor, rataRata } from "./laporan-util.js";
 
   // Perbandingan skor total antar anggota. Mahasiswa biasa (tunggal) hanya melihat rincian skornya sendiri.
   let { data, tunggal = false } = $props();
@@ -46,13 +46,28 @@
       ? segs.map((s) => `${s.label}: ${s.skor} (${s.porsi} poin)`).join(" · ")
       : "Belum ada komponen skor yang tercatat.";
   }
+
+  function jumlahKomponen(a) {
+    let n = 0;
+    if (typeof a.tugas?.skor === "number") n++;
+    if (typeof a.waktu?.skor === "number") n++;
+    if (a.penilaian && !a.penilaian.tersembunyi_anonim && typeof a.penilaian.skor === "number") n++;
+    return n;
+  }
 </script>
 
 {#if saya}
+  {@const tierSaya = kategoriSkor(saya.skor_total)}
   <section class="panel chart-card" aria-label="Rincian komponen kontribusi">
     <div class="weight-head">
       <strong>Rincian komponen saya</strong>
-      <span class="tnum">{saya.skor_total === null ? "Belum lengkap" : `Total ${saya.skor_total}`}</span>
+      <span class="tnum">
+        {#if saya.skor_total === null}
+          Belum lengkap
+        {:else}
+          Total {saya.skor_total} · {tierSaya.label}
+        {/if}
+      </span>
     </div>
     <div class="cmp-list">
       {#each barisSaya as item (item.label)}
@@ -72,12 +87,19 @@
 {:else}
   <section class="panel chart-card" aria-label="Perbandingan kontribusi anggota">
     <div class="weight-head">
-      <strong>Perbandingan kontribusi anggota</strong>
+      <div>
+        <strong>Perbandingan kontribusi &amp; kategori skor</strong>
+        {#if avg !== null}
+          <p class="rep-chart-sub">Garis vertikal menandai rata-rata tim (<span class="tnum">{avg}</span>)</p>
+        {/if}
+      </div>
       <span class="tnum">{avg === null ? `${urut.length} anggota` : `Rata-rata ${avg}`}</span>
     </div>
     <div class="cmp-list">
       {#each urut as a, i (i)}
         {@const segs = hitungSegmenAnggota(a, b)}
+        {@const tier = kategoriSkor(a.skor_total)}
+        {@const komp = jumlahKomponen(a)}
         <div class="cmp-row">
           <button type="button" class="cmp-row-btn" aria-expanded={String(Boolean(terbuka[i]))}
             onclick={() => bukaDetail(i)}>
@@ -85,8 +107,14 @@
               <span class="cmp-name">
                 <strong>{a.nama}</strong>
                 {#if a.peran_proyek === "ketua"}<span class="badge badge-primary">Ketua</span>{/if}
+                {#if a.skor_total !== null}
+                  <span class={"badge " + tier.badgeClass}>{tier.label}</span>
+                {/if}
+                {#if !a.lengkap && komp > 0}
+                  <span class="badge">{komp}/3 komponen</span>
+                {/if}
               </span>
-              <span class="cmp-val tnum">{a.skor_total === null ? "—" : String(a.skor_total)}</span>
+              <span class={"cmp-val tnum " + tier.barClass}>{a.skor_total === null ? "—" : String(a.skor_total)}</span>
             </div>
             <div class="cmp-track">
               {#each segs as seg (seg.kunci)}

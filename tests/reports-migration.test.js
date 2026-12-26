@@ -777,3 +777,114 @@ test("Security M-1 & M-3: hides perlu_diperiksa under anonymity guard and rate-l
   assert.equal((await fetch(`${baseUrl}/api/projects/100/report`, { headers: { "x-user-id": "1" } })).status, 200);
   assert.equal((await fetch(`${baseUrl}/api/projects/100/report`, { headers: { "x-user-id": "1" } })).status, 429);
 });
+
+test("Perombakan Visual Laporan: data terstruktur aktivitas, Excel Ringkasan Eksekutif, PDF/Excel Rekap MK, dan kontrak UI", async (t) => {
+  const courseReportsRouter = require("../routes/course-reports");
+  const store = createMockStore({
+    users: {
+      1: { id: 1, nama: "Aulia Rahman", email: "a@x.com", role: "mahasiswa", status: "aktif", nim: "250101" },
+      2: { id: 2, nama: "Fajar Santoso", email: "f@x.com", role: "mahasiswa", status: "aktif", nim: "250102" },
+      9: { id: 9, nama: "Dr. Budi", email: "budi@x.com", role: "dosen", status: "aktif" },
+    },
+    courses: {
+      10: { id: 10, kode: "IF304", nama: "Rekayasa Perangkat Lunak", semester: "Ganjil", tahun: 2026, dosen_id: 9, aktif: true },
+    },
+    projects: {
+      100: { id: 100, nama: "Sistem Riset Kampus", deskripsi: "Portal riset", deadline: "2026-12-15", course_id: 10, status: "aktif" },
+    },
+    project_members: {
+      "100_1": { project_id: 100, user_id: 1, peran_proyek: "ketua", joined_at: "2026-11-20 08:00:00" },
+      "100_2": { project_id: 100, user_id: 2, peran_proyek: "anggota", joined_at: "2026-11-21 09:00:00" },
+    },
+    tasks: {
+      50: { id: 50, project_id: 100, judul: "Otentikasi JWT", deskripsi: "RBAC", pic_id: 1, bobot: 5, deadline: "2026-12-03", status: "selesai", persen: 100, created_at: "2026-11-22 10:00:00" },
+      51: { id: 51, project_id: 100, judul: "Pengujian Beban", deskripsi: "", pic_id: 2, bobot: 3, deadline: "2026-11-20", status: "sedang_dikerjakan", persen: 35, created_at: "2026-11-22 10:05:00" },
+    },
+    progress_logs: {
+      1: { id: 1, task_id: 50, user_id: 1, persen: 100, catatan: "PR merged", bukti_url: "https://github.com/org/repo/pull/42", bukti_file: "ss.png", created_at: "2026-12-02 14:20:00" },
+      2: { id: 2, task_id: 51, user_id: 2, persen: 35, catatan: "Setup k6", bukti_url: null, bukti_file: null, created_at: "2026-12-01 12:00:00" },
+    },
+    task_history: {
+      1: { id: 1, task_id: 50, waktu: "2026-12-02 11:05:00", diubah_oleh: 1, field: "status", nilai_lama: "sedang_dikerjakan", nilai_baru: "selesai" },
+    },
+  });
+
+  // 1. Field terstruktur pada aktivitas & mata_kuliah di susunLaporan
+  const lap = await laporanRouter.susunLaporan(await store.get("projects", 100), { deps: store });
+  assert.equal(lap.proyek.mata_kuliah, "IF304 - Rekayasa Perangkat Lunak");
+  const actProg = lap.aktivitas.find((a) => a.jenis === "progres" && a.persen === 100);
+  assert.ok(actProg);
+  assert.equal(actProg.catatan, "PR merged");
+  assert.equal(actProg.bukti_url, "https://github.com/org/repo/pull/42");
+  assert.equal(actProg.ada_screenshot, true);
+  const actTugas = lap.aktivitas.find((a) => a.jenis === "tugas" && a.field === "status");
+  assert.ok(actTugas);
+  assert.equal(actTugas.nilai_lama, "sedang_dikerjakan");
+  assert.equal(actTugas.nilai_baru, "selesai");
+  const actAnggota = lap.aktivitas.find((a) => a.jenis === "anggota");
+  assert.ok(actAnggota);
+  assert.equal(actAnggota.oleh, null);
+  assert.ok(actAnggota.anggota_nama);
+
+  // 2. Excel proyek memiliki sheet Ringkasan Eksekutif + AutoFilter + kolom Visual Skor & Kategori + Rata-rata Tim
+  const wb = await laporanRouter.bangunWorkbook(lap);
+  assert.equal(wb.worksheets[0].name, "Ringkasan Eksekutif");
+  const s1 = wb.getWorksheet("Kontribusi");
+  assert.equal(s1.getRow(5).getCell(15).value, "Visual Skor");
+  assert.equal(s1.getRow(5).getCell(16).value, "Kategori");
+  assert.equal(s1.getRow(s1.rowCount).getCell(1).value, "RATA-RATA TIM");
+  assert.ok(s1.autoFilter);
+
+  // 3. Endpoint PDF & Excel Rekap Mata Kuliah (/api/courses/:courseId/report/pdf & /excel)
+  const limiters = createAppLimiters({ store: createMemoryRateLimitStore() });
+  const requireLogin = async (req, _res, next) => {
+    req.user = await store.get("users", 9);
+    next();
+  };
+  const app = createMemoryApp((a) => {
+    a.use("/api/courses", courseReportsRouter.createRouter({ ...store, requireLogin, limiters }));
+  });
+  const baseUrl = await listen(t, app);
+
+  const mkPdf = await fetch(`${baseUrl}/api/courses/10/report/pdf`);
+  assert.equal(mkPdf.status, 200);
+  assert.equal(mkPdf.headers.get("content-type"), "application/pdf");
+  const mkPdfBuf = Buffer.from(await mkPdf.arrayBuffer());
+  assert.equal(mkPdfBuf.subarray(0, 5).toString("ascii"), "%PDF-");
+  assert.ok(mkPdfBuf.length > 1500, "PDF rekap MK visual harus berisi grafis vektor & tabel");
+  const mkPageCount = (mkPdfBuf.toString("latin1").match(/\/Type\s*\/Page\b(?!s)/g) || []).length;
+  assert.equal(mkPageCount, 1, "Footer PDF tidak boleh memicu halaman kosong tambahan");
+
+  const mkXls = await fetch(`${baseUrl}/api/courses/10/report/excel`);
+  assert.equal(mkXls.status, 200);
+  const mkWb = new ExcelJS.Workbook();
+  await mkWb.xlsx.load(Buffer.from(await mkXls.arrayBuffer()));
+  assert.ok(mkWb.getWorksheet("Ringkasan Mata Kuliah"));
+  assert.ok(mkWb.getWorksheet("Rekap Kelompok"));
+  assert.ok(mkWb.getWorksheet("Kontribusi Mahasiswa"));
+
+  // 4. Kontrak komponen UI perombakan visual laporan (dan zero em-dash di laporan/Main.svelte)
+  const tabAkt = readFrontend("TabAktivitas.svelte", "proyek/laporan");
+  assert.match(tabAkt, /GrafikAktivitas/);
+  assert.match(tabAkt, /act-day-group/);
+  assert.match(tabAkt, /act-diff/);
+
+  const tabKon = readFrontend("TabKontribusi.svelte", "proyek/laporan");
+  assert.match(tabKon, /hitungKeseimbanganTim/);
+  assert.match(tabKon, /rubric-profile-card/);
+
+  const tblKon = readFrontend("TabelKontribusi.svelte", "proyek/laporan");
+  assert.match(tblKon, /contrib-expand-btn/);
+  assert.match(tblKon, /contrib-drawer/);
+  assert.match(tblKon, /tierClass=\{tier\.barClass\}/);
+
+  const lapMain = readFrontend("Main.svelte", "laporan");
+  assert.equal(lapMain.includes("—"), false, "laporan/Main.svelte tidak boleh mengandung em-dash");
+  assert.match(lapMain, /lap-kpis/);
+  assert.match(lapMain, /lap-dist-bar/);
+  assert.match(lapMain, /\/api\/courses\/mine/);
+
+  const lectDash = readFrontend("LecturerDashboard.svelte", "dashboard");
+  assert.match(lectDash, /act-item-top/);
+  assert.match(lectDash, /act-pct-chip/);
+});
