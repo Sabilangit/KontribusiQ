@@ -115,6 +115,7 @@
 .dash-side { display: grid; gap: var(--s-5); }
 .panel-sub { margin: 2px 0 0; color: var(--text-2); font-size: var(--fs-sm); }
 .panel-head-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.panel-head-acts { display: flex; align-items: center; gap: var(--s-1); }
 .panel-foot {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-4);
   padding: var(--s-3) var(--s-5); border-top: 1px solid var(--border-subtle); background: var(--surface-hover);

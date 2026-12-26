@@ -132,10 +132,10 @@ import { getOptionalRuntimeApi, registerRuntimeApi } from "./runtime-api.js";
       },
       {
         badge: "Tips Cepat",
-        target: ".app-search",
-        fallbackTarget: ".cmd-trigger",
-        judul: "Cari / Ctrl+K, Pengingat Harian & PWA",
-        isi: "Gunakan kotak pencarian atau tekan Ctrl+K (⌘K) untuk lompat cepat ke mana saja. Di halaman Profil kamu bisa ganti/verifikasi email, aktifkan pengingat email harian (07.00 WITA), pilih 3 tema, dan pasang KontribusiQ sebagai aplikasi (PWA) di HP!",
+        target: "#btnBantuanHeader",
+        fallbackTarget: ".app-search",
+        judul: "Bantuan, Profil & Tombol Keluar di Header",
+        isi: "Kapan saja butuh panduan ulang, klik ikon tanda tanya (?) di bilah atas. Menu akun dan tombol Keluar kini juga tersedia langsung di pojok kanan atas, serta Ctrl+K (⌘K) untuk pencarian cepat.",
       },
     ];
   }

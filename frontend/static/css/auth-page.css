@@ -106,6 +106,32 @@
 }
 .auth-switch a { font-weight: 600; }
 .auth-forgot { font-size: var(--fs-xs); font-weight: 600; }
+.password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.password-wrap .input {
+  padding-right: 2.75rem;
+}
+.password-toggle {
+  position: absolute;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.password-toggle:hover {
+  background: var(--surface-sunken);
+  color: var(--text);
+}
+.password-toggle .icon { width: 1.1rem; height: 1.1rem; }
 
 @media (max-width: 479px) {
   .auth-card { padding: var(--s-5); }
@@ -155,6 +181,8 @@
     background: var(--ink-panel-2);
     border: 1px solid rgb(255 255 255 / 0.14);
     border-radius: var(--r-panel);
+    pointer-events: none;
+    user-select: none;
   }
 
   .auth-preview-head {

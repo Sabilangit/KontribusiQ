@@ -30,6 +30,8 @@
     try {
       const data = await api(urlKomentar);
       komentar = data.komentar;
+      const targetTask = proyekShell.tugas.find((item) => item.id === t.id);
+      if (targetTask) targetTask.komentar_count = komentar.length;
       status = "siap";
     } catch (e) {
       if (status === "siap") getRuntimeApi("UI").toast(e.message, "error");

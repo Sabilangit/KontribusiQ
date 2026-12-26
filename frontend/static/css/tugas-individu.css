@@ -1,5 +1,10 @@
 /* Gaya khusus halaman Tugas Individu (mengikuti token design.css) */
 .head-row-individu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-4);
   margin-bottom: var(--s-4);
 }
 .head-row-individu .dash-lead {
@@ -11,6 +16,23 @@
   align-items: center;
   gap: var(--s-2);
 }
+.cal-toggle-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-4);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.cal-toggle-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text);
+}
+.cal-toggle-title .icon { width: 1rem; height: 1rem; color: var(--primary); }
 
 /* Ringkasan 6 KPI responsif */
 .kpis-individu {

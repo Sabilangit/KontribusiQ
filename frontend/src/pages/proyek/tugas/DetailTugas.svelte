@@ -1,6 +1,6 @@
 <script>
   import { proyekShell } from "../shell.svelte.js";
-  import { tugasUi, tutupDetail } from "./tugas-state.svelte.js";
+  import { gantiTabDetail, tugasUi, tutupDetail } from "./tugas-state.svelte.js";
   import Ikon from "./Ikon.svelte";
   import PanduanTugas from "./PanduanTugas.svelte";
   import SubtaskCard from "./SubtaskCard.svelte";
@@ -12,7 +12,13 @@
   // Data diambil dari daftar tugas terbaru, jadi perubahan dari tabel ikut tampil.
   const t = $derived(detail ? proyekShell.tugas.find((x) => x.id === detail.id) : null);
   const JUDUL_KUNCI = { progres: "Progres", diskusi: "Diskusi", riwayat: "Riwayat" };
+  const TABS_DETAIL = [
+    { kunci: "progres", label: "Progres & Bukti", ikon: "clock" },
+    { kunci: "diskusi", label: "Diskusi", ikon: "message-square" },
+    { kunci: "riwayat", label: "Riwayat", ikon: "history" },
+  ];
   const judul = $derived(t && detail ? `${JUDUL_KUNCI[detail.kunci] || ""} · ${t.judul}` : "");
+  const jumlahKomentar = $derived(Number(t?.komentar_count) || 0);
 
   let dlg = $state(null);
   let lbDlg = $state(null);
@@ -48,21 +54,36 @@
   <div class="dialog-body">
     <div id="isiDetailTugas">
       {#if detail && t}
+        <div class="detail-tabs" role="tablist" aria-label="Bagian detail tugas">
+          {#each TABS_DETAIL as tab (tab.kunci)}
+            <button type="button" role="tab" class="detail-tab"
+              aria-selected={String(detail.kunci === tab.kunci)}
+              onclick={() => gantiTabDetail(tab.kunci)}>
+              <Ikon nama={tab.ikon} />
+              <span>{tab.label}</span>
+              {#if tab.kunci === "diskusi" && jumlahKomentar > 0}
+                <span class="tab-count">{jumlahKomentar}</span>
+              {/if}
+            </button>
+          {/each}
+        </div>
         {#key detail}
           <div class="detail">
             <SubtaskCard {t} />
-            <PanduanTugas raw={t.deskripsi} />
             {#if detail.kunci === "progres"}
               <section id={"dp-" + t.id}>
-                <h3>Log progres</h3>
+                <h3>Lapor &amp; log progres</h3>
                 <LogProgres {t} onGambar={bukaLightbox} />
               </section>
+              <PanduanTugas raw={t.deskripsi} />
             {:else if detail.kunci === "diskusi"}
+              <PanduanTugas raw={t.deskripsi} />
               <section id={"dd-" + t.id}>
                 <h3>Diskusi tugas</h3>
                 <Diskusi {t} />
               </section>
             {:else}
+              <PanduanTugas raw={t.deskripsi} />
               <section id={"dr-" + t.id}>
                 <h3>Riwayat perubahan tugas</h3>
                 <Riwayat {t} />

@@ -265,7 +265,7 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
 
   function setAvatar(avatarUrl, nama) {
     const namaAktif = nama || (document.querySelector(".side-user strong") && document.querySelector(".side-user strong").textContent) || "?";
-    document.querySelectorAll(".side-user .avatar, .side-menu .avatar").forEach((node) => {
+    document.querySelectorAll(".side-user .avatar, .appbar-user .avatar, .side-menu .avatar").forEach((node) => {
       isiAvatar(node, namaAktif, avatarUrl);
     });
   }
@@ -1271,10 +1271,13 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
       }
     });
 
-    // Menu akun (pola disclosure)
+    // Menu akun (pola disclosure): tersedia di sidebar bawah DAN di bilah atas (header) agar mudah ditemukan.
     const avTone = typeof UI.avatarTone === "function" ? UI.avatarTone(user.nama) : "";
     const topAvatar = h("span", { class: ("avatar " + avTone).trim(), "aria-hidden": "true" });
     isiAvatar(topAvatar, user.nama, user.avatar_url);
+    const barAvatar = h("span", { class: ("avatar appbar-avatar " + avTone).trim(), "aria-hidden": "true" });
+    isiAvatar(barAvatar, user.nama, user.avatar_url);
+    const namaDepan = String(user.nama || "Akun").trim().split(/\s+/)[0];
     const labelPeran = LABEL_PERAN[user.role] || user.role;
     const tombolAkun = h("button", {
       class: "side-user", type: "button", title: user.nama,
@@ -1283,7 +1286,37 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
       sideAvatar,
       h("div", {}, h("strong", {}, user.nama), h("span", { class: "peran" }, labelPeran)));
     sidebarBottom.append(tombolAkun);
-    const keluarMenu = h("button", { class: "menu-item", type: "button" }, UI.ikon("log-out"), "Keluar");
+
+    const tombolBantuanHeader = h("button", {
+      class: "icon-link appbar-help-btn",
+      type: "button",
+      id: "btnBantuanHeader",
+      "aria-label": "Panduan & Tur Singkat",
+      title: "Panduan & Tur Singkat",
+    }, UI.ikon("help-circle"));
+    const tombolAkunHeader = h("button", {
+      class: "appbar-user",
+      type: "button",
+      id: "btnAkunHeader",
+      title: `Menu akun (${user.nama})`,
+      "aria-label": `Menu akun ${user.nama}`,
+      "aria-haspopup": "menu",
+      "aria-expanded": "false",
+      "aria-controls": "menuPengguna",
+    },
+      barAvatar,
+      h("span", { class: "appbar-user-name" }, namaDepan),
+      UI.ikon("chevron-down"));
+    const tombolKeluarHeader = h("button", {
+      class: "icon-link appbar-logout-btn",
+      type: "button",
+      id: "btnKeluarHeader",
+      "aria-label": "Keluar dari akun",
+      title: "Keluar dari akun",
+    }, UI.ikon("log-out"));
+    aksi.append(tombolBantuanHeader, tombolAkunHeader, tombolKeluarHeader);
+
+    const keluarMenu = h("button", { class: "menu-item menu-item-danger", type: "button" }, UI.ikon("log-out"), "Keluar");
     const passwordMenu = h("a", { class: "menu-item", href: "/profil#password" }, UI.ikon("settings"), "Pengaturan Akun");
     const panduanLengkapMenu = h("a", { class: "menu-item", href: "/panduan" }, UI.ikon("book-open"), "Panduan Lengkap");
     const panduanMenu = h("button", { class: "menu-item", type: "button" }, UI.ikon("info"), "Tur Singkat");
@@ -1298,14 +1331,22 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
       aturAkun(false);
       if (typeof UI.installApp === "function") UI.installApp();
     });
-    panduanMenu.addEventListener("click", () => {
-      aturAkun(false);
+    function bukaTurSingkat() {
       const tour = getOptionalRuntimeApi("Tour");
       if (norm(location.pathname) === "/dashboard" && tour) {
         tour.mulai({ ...user, peranNavigasi }, { paksa: true });
       } else {
         navigasiDenganWipe("/dashboard?tour=1", "Tur Singkat");
       }
+    }
+    panduanMenu.addEventListener("click", () => {
+      aturAkun(false);
+      bukaTurSingkat();
+    });
+    tombolBantuanHeader.addEventListener("click", () => {
+      aturAkun(false);
+      tutupPengingat();
+      bukaTurSingkat();
     });
     feedbackMenu.addEventListener("click", () => {
       aturAkun(false);
@@ -1402,12 +1443,27 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
     });
     mq.addEventListener("change", sinkron);
 
-    const akunTerbuka = () => tombolAkun.getAttribute("aria-expanded") === "true";
-    // Desktop: di kanan tombol, rata dengan dasar tombol. Laci HP/tablet: di atas tombol, selebar tombol.
+    let pemicuAkun = tombolAkun;
+    const akunTerbuka = () =>
+      tombolAkun.getAttribute("aria-expanded") === "true" ||
+      tombolAkunHeader.getAttribute("aria-expanded") === "true";
+    // Desktop sidebar: di kanan tombol; Header atas: di bawah kanan tombol header; Laci HP: di atas tombol.
     function posisikanAkun() {
-      const r = tombolAkun.getBoundingClientRect();
       const m = panelAkun.style;
+      if (pemicuAkun === tombolAkunHeader) {
+        const r = tombolAkunHeader.getBoundingClientRect();
+        panelAkun.dataset.anchor = "header";
+        m.top = Math.round(r.bottom + 8) + "px";
+        m.bottom = "auto";
+        m.left = "auto";
+        m.right = Math.max(8, Math.round(window.innerWidth - r.right)) + "px";
+        m.width = "";
+        return;
+      }
+      const r = tombolAkun.getBoundingClientRect();
+      panelAkun.dataset.anchor = "sidebar";
       m.top = "auto";
+      m.right = "auto";
       if (mq.matches) {
         m.left = Math.round(r.right + 8) + "px";
         m.width = "";
@@ -1418,15 +1474,24 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
         m.bottom = Math.round(window.innerHeight - r.top + 8) + "px";
       }
     }
-    function aturAkun(b) {
+    function aturAkun(b, sumber = pemicuAkun) {
       if (b) {
+        pemicuAkun = sumber || tombolAkun;
         tutupPengingat();
         posisikanAkun();
       }
-      tombolAkun.setAttribute("aria-expanded", String(b));
+      tombolAkun.setAttribute("aria-expanded", String(b && pemicuAkun === tombolAkun));
+      tombolAkunHeader.setAttribute("aria-expanded", String(b && pemicuAkun === tombolAkunHeader));
       aturMelayang(panelAkun, b);
     }
-    tombolAkun.addEventListener("click", () => aturAkun(!akunTerbuka()));
+    tombolAkun.addEventListener("click", () => {
+      const sedangDariIni = akunTerbuka() && pemicuAkun === tombolAkun;
+      aturAkun(!sedangDariIni, tombolAkun);
+    });
+    tombolAkunHeader.addEventListener("click", () => {
+      const sedangDariIni = akunTerbuka() && pemicuAkun === tombolAkunHeader;
+      aturAkun(!sedangDariIni, tombolAkunHeader);
+    });
     panelAkun.addEventListener("click", (e) => {
       if (!e.target.closest("a.menu-item")) return;
       aturAkun(false);
@@ -1437,13 +1502,14 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
       if (akunTerbuka()) posisikanAkun();
     });
     document.addEventListener("click", (e) => {
-      if (akunTerbuka() && !e.target.closest(".side-user, .side-menu")) aturAkun(false);
+      if (akunTerbuka() && !e.target.closest(".side-user, .appbar-user, .side-menu")) aturAkun(false);
     });
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
       if (akunTerbuka()) {
+        const fokusKembali = pemicuAkun;
         aturAkun(false);
-        tombolAkun.focus();
+        fokusKembali?.focus();
       } else if (pencarian.classList.contains("is-open") || !hasilCari.hidden) {
         tutupCari({ bersihkan: true });
         inputCari.blur();
@@ -1491,6 +1557,10 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
       }
     }
     keluarMenu.addEventListener("click", () => keluar(keluarMenu));
+    tombolKeluarHeader.addEventListener("click", () => {
+      aturAkun(false);
+      keluar(tombolKeluarHeader);
+    });
 
     // Navigasi cepat bawah layar khusus mobile/tablet (< 1024px)
     const LABEL_PENDEK_MOB = {
@@ -1766,10 +1836,12 @@ import { getOptionalRuntimeApi, getRuntimeApi, registerRuntimeApi } from "./runt
           if (fresh.nama !== user.nama || fresh.email !== user.email || fresh.avatar_url !== user.avatar_url) {
             const nameEl = document.querySelector(".user-name");
             const sideStrong = document.querySelector(".side-user strong");
+            const appbarName = document.querySelector(".appbar-user-name");
             const menuStrong = document.querySelector(".menu-info strong");
             const menuEmail = document.querySelector(".menu-info span");
             if (nameEl) nameEl.textContent = fresh.nama;
             if (sideStrong) sideStrong.textContent = fresh.nama;
+            if (appbarName) appbarName.textContent = String(fresh.nama || "Akun").trim().split(/\s+/)[0];
             if (menuStrong) menuStrong.textContent = fresh.nama;
             if (menuEmail && fresh.email) menuEmail.textContent = fresh.email;
             setAvatar(fresh.avatar_url, fresh.nama);

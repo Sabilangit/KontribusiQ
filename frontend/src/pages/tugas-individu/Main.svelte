@@ -73,6 +73,7 @@
   let calTahun = $state(sekarang.getFullYear());
   let calBulan = $state(sekarang.getMonth());
   let calPilih = $state(null);
+  let calTerbuka = $state(typeof window === "undefined" ? true : window.innerWidth >= 768);
   let kalenderSinkron = false;
   let kpiSudahAnimasi = false;
 
@@ -377,6 +378,14 @@
     <h1 class="dash-title">Tugas individu.</h1>
     <p class="dash-lead">Catat, atur tenggat, dan pantau tugas akademik pribadimu secara mandiri.</p>
   </div>
+  <div class="head-actions-individu">
+    <button class="btn btn-secondary btn-sm" id="btnEksporIcs" type="button" onclick={ekspor}>
+      <svg class="icon" aria-hidden="true"><use href="/icons.svg#download"/></svg>Ekspor .ics
+    </button>
+    <button class="btn btn-primary" id="btnTambahTugas" type="button" onclick={bukaDialogTambah}>
+      <svg class="icon" aria-hidden="true"><use href="/icons.svg#plus"/></svg>Tambah tugas
+    </button>
+  </div>
 </div>
 
 <div id="statusMuat" role="status">
@@ -404,6 +413,16 @@
 </dl>
 
 <section class="panel cal-panel" id="kalenderDeadline" aria-label="Kalender deadline tugas individu" hidden={ind.tasks.length === 0}>
+  <div class="cal-toggle-bar">
+    <span class="cal-toggle-title">
+      <svg class="icon" aria-hidden="true"><use href="/icons.svg#calendar"/></svg>
+      Kalender &amp; deadline terdekat
+    </span>
+    <button class="btn btn-quiet btn-sm" type="button" aria-expanded={calTerbuka} onclick={() => (calTerbuka = !calTerbuka)}>
+      {calTerbuka ? "Sembunyikan kalender" : "Tampilkan kalender"}
+    </button>
+  </div>
+  {#if calTerbuka}
   <div class="cal-grid-wrap">
     <div class="cal-box">
       <div class="cal-head">
@@ -478,6 +497,7 @@
       {/if}
     </div>
   </div>
+  {/if}
 </section>
 
 <div class="toolbar">
@@ -537,15 +557,11 @@
     <input class="input" id="cari" type="search" placeholder="Cari judul, mata kuliah, atau catatan..." autocomplete="off" bind:value={cari}>
   </div>
   <div class="view-seg" role="group" aria-label="Tampilan daftar tugas">
-    <button class="view-seg-btn" id="btnViewTabel" type="button" aria-pressed={view === "tabel"} onclick={() => aturView("tabel")}>Tabel</button>
-    <button class="view-seg-btn" id="btnViewKanban" type="button" aria-pressed={view === "kanban"} onclick={() => aturView("kanban")}>Kanban</button>
-  </div>
-  <div class="toolbar-actions">
-    <button class="btn btn-secondary btn-sm" id="btnEksporIcs" type="button" onclick={ekspor}>
-      <svg class="icon" aria-hidden="true"><use href="/icons.svg#download"/></svg>Ekspor .ics
+    <button class="view-seg-btn" id="btnViewTabel" type="button" aria-pressed={view === "tabel"} onclick={() => aturView("tabel")}>
+      <svg class="icon" aria-hidden="true"><use href="/icons.svg#table"/></svg>Tabel
     </button>
-    <button class="btn btn-primary btn-sm" id="btnTambahTugas" type="button" onclick={bukaDialogTambah}>
-      <svg class="icon" aria-hidden="true"><use href="/icons.svg#plus"/></svg>Tambah tugas
+    <button class="view-seg-btn" id="btnViewKanban" type="button" aria-pressed={view === "kanban"} onclick={() => aturView("kanban")}>
+      <svg class="icon" aria-hidden="true"><use href="/icons.svg#folder-kanban"/></svg>Kanban
     </button>
   </div>
 </div>

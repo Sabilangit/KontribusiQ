@@ -6,7 +6,7 @@ export function projectStatus(project) {
     return { key: "kosong", label: "Belum ada tugas", badgeClass: "" };
   }
   if (project.tugas_terlambat > 0) {
-    return { key: "telat", label: "Ada keterlambatan", badgeClass: "badge-warning" };
+    return { key: "telat", label: `${project.tugas_terlambat} terlambat`, badgeClass: "badge-error" };
   }
   if (project.tugas_selesai === project.jumlah_tugas) {
     return { key: "selesai", label: "Selesai", badgeClass: "badge-success" };

@@ -667,15 +667,22 @@ function createRouter({
     const akses = await getProjectAccess(req.params.projectId, req.user, deps);
     if (!akses) return res.status(404).json({ error: "Proyek tidak ditemukan." });
     const tasks = await list("tasks", [["project_id", "==", akses.project.id]]);
+    const allTaskIds = tasks.map((t) => t.id);
     const legacyTaskIds = tasks.filter((t) => typeof t.persen !== "number").map((t) => t.id);
-    const [userMap, legacyLogs] = await Promise.all([
+    const [userMap, legacyLogs, allComments] = await Promise.all([
       getMany("users", tasks.map((t) => t.pic_id)),
       legacyTaskIds.length ? listIn("progress_logs", "task_id", legacyTaskIds) : Promise.resolve([]),
+      allTaskIds.length ? listIn("task_comments", "task_id", allTaskIds) : Promise.resolve([]),
     ]);
     const latestPersen = new Map();
     for (const log of legacyLogs) {
       const prev = latestPersen.get(log.task_id);
       if (!prev || log.id > prev.id) latestPersen.set(log.task_id, log);
+    }
+    const commentCounts = new Map();
+    for (const comment of allComments) {
+      if (!comment || !comment.task_id) continue;
+      commentCounts.set(comment.task_id, (commentCounts.get(comment.task_id) || 0) + 1);
     }
     const tugas = tasks
       .map((task) => ({
@@ -683,6 +690,7 @@ function createRouter({
         subtasks: Array.isArray(task.subtasks) ? task.subtasks : [],
         pic_nama: userMap.get(task.pic_id)?.nama || "?",
         persen: typeof task.persen === "number" ? task.persen : (latestPersen.get(task.id)?.persen || 0),
+        komentar_count: commentCounts.get(task.id) || 0,
       }))
       .sort(
         (a, b) =>

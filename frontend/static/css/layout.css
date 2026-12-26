@@ -123,6 +123,16 @@ button.side-user { width: 100%; font: inherit; text-align: left; cursor: pointer
 /* Animasi buka: muncul dari sisi sidebar (desktop) atau naik dari tombol (laci HP). */
 .side-menu[data-state="open"] { animation: menu-akun-masuk 180ms var(--ease-fluid) both; }
 .side-menu[data-state="closing"] { animation: menu-akun-keluar 140ms var(--ease-fluid) both; pointer-events: none; }
+.side-menu[data-anchor="header"] { transform-origin: right top; }
+.side-menu[data-anchor="header"][data-state="open"] { animation: menu-akun-header-masuk 160ms var(--ease-fluid) both; }
+.side-menu[data-anchor="header"][data-state="closing"] { animation: menu-akun-header-keluar 130ms var(--ease-fluid) both; pointer-events: none; }
+@keyframes menu-akun-header-masuk { from { opacity: 0; transform: translateY(-6px) scale(0.97); } }
+@keyframes menu-akun-header-keluar { to { opacity: 0; transform: translateY(-6px) scale(0.97); } }
+.menu-item-danger,
+.menu-item-danger .icon { color: var(--error); }
+@media (hover: hover) {
+  .menu-item-danger:hover { background: var(--error-bg); color: var(--error); }
+}
 @keyframes menu-akun-keluar { to { opacity: 0; transform: translateX(-8px) scale(0.97); } }
 @keyframes menu-akun-masuk { from { opacity: 0; transform: translateX(-8px) scale(0.97); } }
 @media (max-width: 1023px) {
@@ -219,6 +229,30 @@ body.sidebar-collapsed .side-user > div {
 .appbar-konteks strong { overflow: hidden; color: var(--text); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .appbar-konteks span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .appbar-aksi { display: flex; align-items: center; gap: var(--s-2); flex-shrink: 0; }
+.appbar-user {
+  display: inline-flex; align-items: center; gap: var(--s-2);
+  height: 2.5rem; padding: 0 var(--s-3) 0 4px;
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-pill);
+  color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: 600;
+  cursor: pointer; transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
+}
+.appbar-user .appbar-avatar { width: 1.875rem; height: 1.875rem; font-size: 0.7rem; }
+.appbar-user > .icon { width: 0.9rem; height: 0.9rem; color: var(--text-2); }
+.appbar-user-name { max-width: 7.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (hover: hover) {
+  .appbar-user:hover { border-color: var(--primary); background: var(--primary-soft); }
+}
+.appbar-user[aria-expanded="true"] { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
+.appbar-help-btn { color: var(--text-2); }
+.appbar-logout-btn { color: var(--error); border: 1px solid var(--error-border, var(--border)); background: var(--error-bg, transparent); }
+@media (hover: hover) {
+  .appbar-logout-btn:hover { background: var(--error); border-color: var(--error); color: #ffffff; }
+  .appbar-logout-btn:hover .icon { color: #ffffff; }
+}
+@media (max-width: 639px) {
+  .appbar-user { padding: 0 4px; gap: 0; }
+  .appbar-user-name, .appbar-user > .icon { display: none; }
+}
 .app-search { position: relative; width: min(21rem, 32vw); }
 .app-search-box { position: relative; flex: 1; min-width: 0; }
 .app-search-box > .icon { position: absolute; z-index: 1; left: var(--s-3); top: 50%; width: 1rem; height: 1rem; color: var(--text-2); transform: translateY(-50%); pointer-events: none; }

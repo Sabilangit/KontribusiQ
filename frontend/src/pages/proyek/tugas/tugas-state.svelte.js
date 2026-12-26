@@ -69,6 +69,12 @@ export function bukaDetail(id, kunci, pemicu) {
   tugasUi.detail = { id, kunci };
 }
 
+// Mengganti tab di dalam dialog detail yang sudah terbuka tanpa menghilangkan pemicu fokus asal.
+export function gantiTabDetail(kunci) {
+  if (!tugasUi.detail) return;
+  tugasUi.detail = { ...tugasUi.detail, kunci };
+}
+
 export function tutupDetail() {
   tugasUi.detail = null;
   const pemicu = pemicuDetail;

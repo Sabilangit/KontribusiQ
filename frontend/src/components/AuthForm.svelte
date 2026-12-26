@@ -11,6 +11,8 @@
   let message = $state("");
   let messageType = $state("error");
   let submitting = $state(false);
+  let showPassword = $state(false);
+  let showKonfirmasi = $state(false);
   let googleEnabled = $state(false);
   let googleHref = $state("/api/auth/google");
   let utRole = $state("");
@@ -307,7 +309,12 @@
         <label class="field-label" for="password">{mode === "reset" ? "Password baru" : "Password"}</label>
         {#if mode === "login"}<a class="auth-forgot" href="lupa-password">Lupa password?</a>{/if}
       </div>
-      <input bind:this={inputs.password} bind:value={password} class="input" id="password" name="password" type="password" autocomplete={mode === "login" ? "current-password" : "new-password"} required aria-invalid={fieldErrors.password ? "true" : undefined} aria-describedby={fieldErrors.password ? "passwordError" : mode === "register" || mode === "reset" ? "petunjuk-password" : undefined} onblur={() => checkField("password")} oninput={() => clearFieldError("password")}>
+      <div class="password-wrap">
+        <input bind:this={inputs.password} bind:value={password} class="input" id="password" name="password" type={showPassword ? "text" : "password"} autocomplete={mode === "login" ? "current-password" : "new-password"} required aria-invalid={fieldErrors.password ? "true" : undefined} aria-describedby={fieldErrors.password ? "passwordError" : mode === "register" || mode === "reset" ? "petunjuk-password" : undefined} onblur={() => checkField("password")} oninput={() => clearFieldError("password")}>
+        <button type="button" class="password-toggle" aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"} aria-pressed={showPassword} onclick={() => (showPassword = !showPassword)}>
+          <svg class="icon" aria-hidden="true"><use href={showPassword ? "/icons.svg#eye-off" : "/icons.svg#eye"}/></svg>
+        </button>
+      </div>
       {#if mode === "register" || mode === "reset"}<p class="field-hint" id="petunjuk-password">Minimal 8 karakter.</p>{/if}
       {#if fieldErrors.password}<p class="field-error" id="passwordError" role="alert"><svg class="icon" aria-hidden="true"><use href="/icons.svg#alert-circle"/></svg>{fieldErrors.password}</p>{/if}
     </div>
@@ -315,7 +322,12 @@
   {#if mode === "register" || mode === "reset"}
     <div class="field">
       <label class="field-label" for="konfirmasi">{mode === "reset" ? "Ulangi password baru" : "Ulangi password"}</label>
-      <input bind:this={inputs.konfirmasi} bind:value={konfirmasi} class="input" id="konfirmasi" name="konfirmasi" type="password" autocomplete="new-password" required aria-invalid={fieldErrors.konfirmasi ? "true" : undefined} aria-describedby={fieldErrors.konfirmasi ? "konfirmasiError" : undefined} onblur={() => checkField("konfirmasi")} oninput={() => clearFieldError("konfirmasi")}>
+      <div class="password-wrap">
+        <input bind:this={inputs.konfirmasi} bind:value={konfirmasi} class="input" id="konfirmasi" name="konfirmasi" type={showKonfirmasi ? "text" : "password"} autocomplete="new-password" required aria-invalid={fieldErrors.konfirmasi ? "true" : undefined} aria-describedby={fieldErrors.konfirmasi ? "konfirmasiError" : undefined} onblur={() => checkField("konfirmasi")} oninput={() => clearFieldError("konfirmasi")}>
+        <button type="button" class="password-toggle" aria-label={showKonfirmasi ? "Sembunyikan konfirmasi password" : "Tampilkan konfirmasi password"} aria-pressed={showKonfirmasi} onclick={() => (showKonfirmasi = !showKonfirmasi)}>
+          <svg class="icon" aria-hidden="true"><use href={showKonfirmasi ? "/icons.svg#eye-off" : "/icons.svg#eye"}/></svg>
+        </button>
+      </div>
       {#if fieldErrors.konfirmasi}<p class="field-error" id="konfirmasiError" role="alert"><svg class="icon" aria-hidden="true"><use href="/icons.svg#alert-circle"/></svg>{fieldErrors.konfirmasi}</p>{/if}
     </div>
   {/if}

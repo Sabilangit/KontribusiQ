@@ -79,10 +79,9 @@
       <strong>{r.nama}</strong>
       <span class="nilai-status tnum" aria-live="polite">{infoTeks}</span>
     </div>
-    <button type="button" class="btn btn-primary btn-sm" hidden={arsip}
-      disabled={sibuk} aria-busy={sibuk ? "true" : undefined} onclick={simpan}>
-      {skorTersimpan !== null ? "Perbarui penilaian" : "Simpan penilaian"}
-    </button>
+    {#if skorTersimpan !== null}
+      <span class="badge badge-success">Tersimpan</span>
+    {/if}
   </div>
 
   <div class="rubrik-list">
@@ -122,4 +121,14 @@
       placeholder="Catatan masukan anonim untuk rekan ini (opsional, maks. 300 karakter)..."
       disabled={arsip} bind:value={catatan}></textarea>
   </div>
+
+  {#if !arsip}
+    <div class="rubrik-card-foot">
+      <span class="rubrik-foot-hint">{rata === null ? "Pilih skor 1–5 untuk ketiga kriteria di atas." : `Rata-rata sementara: ${rata.toFixed(2)}/5`}</span>
+      <button type="button" class="btn btn-primary btn-sm"
+        disabled={sibuk} aria-busy={sibuk ? "true" : undefined} onclick={simpan}>
+        {skorTersimpan !== null ? "Perbarui penilaian" : "Simpan penilaian"}
+      </button>
+    </div>
+  {/if}
 </article>

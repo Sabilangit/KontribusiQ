@@ -165,12 +165,13 @@
       </div>
       <div class="field">
         <label class="field-label" for="proyekCourse">Mata kuliah <span class="opsional">(opsional)</span></label>
-        <select bind:value={courseId} class="input" id="proyekCourse" name="course_id">
+        <select bind:value={courseId} class="input" id="proyekCourse" name="course_id" aria-describedby="proyekCourseHint">
           <option value="">Belum dipilih</option>
           {#each courses as course (course.id)}
             <option value={String(course.id)}>{course.kode} — {course.nama}</option>
           {/each}
         </select>
+        <p class="field-hint" id="proyekCourseHint">Opsional — daftar mata kuliah dikelola oleh admin/dosen. Proyek tetap dapat dibuat meski kolom ini dibiarkan kosong.</p>
       </div>
     </div>
     <div class="dialog-foot">

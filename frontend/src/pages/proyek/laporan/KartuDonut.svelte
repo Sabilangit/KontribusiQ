@@ -21,6 +21,8 @@
     { label: "Penilaian rekan", bobot: Number(b.penilaian) || 0, skor: avgNilai, kelas: "donut-nilai", dot: "weight-nilai" },
   ]);
 
+  const adaRenormalisasi = $derived(segs.some((s) => s.skor === null));
+
   // Setiap busur mulai di ujung busur sebelumnya dan panjangnya sesuai skor rata-rata komponen.
   const busur = $derived.by(() => {
     const totalBobot = segs.reduce((s, x) => s + x.bobot, 0) || 100;
@@ -71,4 +73,21 @@
       {/each}
     </div>
   </div>
+  {#if adaRenormalisasi}
+    <p class="donut-renorm-note">Sebagian komponen belum tersedia — bobot dinormalisasi otomatis ke komponen yang ada.</p>
+  {/if}
+  <details class="skor-rumus-details">
+    <summary class="skor-rumus-summary">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#info"/></svg>
+      <span>Cara hitung skor 40 / 20 / 40</span>
+    </summary>
+    <div class="skor-rumus-body">
+      <ul>
+        <li><strong>Tugas ({b.tugas}%):</strong> rata-rata tertimbang <code>Σ(bobot × progres) / Σ(bobot)</code> pada seluruh tugas dengan PIC terkait.</li>
+        <li><strong>Ketepatan waktu ({b.waktu}%):</strong> persentase tugas ber-deadline yang selesai pada atau sebelum tenggat.</li>
+        <li><strong>Penilaian rekan ({b.penilaian}%):</strong> rata-rata rubrik 3 aspek (Kualitas, Komunikasi, Tanggung Jawab skala 1–5) dikonversi ke skala 100 (tampil bila memenuhi batas anonimitas).</li>
+      </ul>
+      <p>Jika ada komponen yang belum tersedia (mis. belum ada deadline atau penilaian rekan masih tersembunyi), bobot otomatis dinormalisasi ke komponen yang ada. Skor bersifat rekomendasi bagi dosen.</p>
+    </div>
+  </details>
 </section>

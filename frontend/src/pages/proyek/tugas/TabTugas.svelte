@@ -39,9 +39,9 @@
   }
 
   const tampilanPilihan = [
-    { kunci: "tabel", label: "Tabel" },
-    { kunci: "kanban", label: "Kanban" },
-    { kunci: "roadmap", label: "Roadmap" },
+    { kunci: "tabel", label: "Tabel", ikon: "table", judul: "Tampilan Tabel daftar tugas" },
+    { kunci: "kanban", label: "Kanban", ikon: "folder-kanban", judul: "Papan status Kanban (drag & drop)" },
+    { kunci: "roadmap", label: "Roadmap", ikon: "git-branch", judul: "Linimasa tahapan pengerjaan (Roadmap)" },
   ];
 
   function cocokFilter(t) {
@@ -162,15 +162,16 @@
     </div>
     <div class="view-seg" role="group" aria-label="Mode tampilan tugas">
       {#each tampilanPilihan as p (p.kunci)}
-        <button type="button" class="view-seg-btn" aria-pressed={String(tugasUi.view === p.kunci)}
-          onclick={() => aturTampilan(p.kunci)}>{p.label}</button>
+        <button type="button" class="view-seg-btn" title={p.judul} aria-pressed={String(tugasUi.view === p.kunci)}
+          onclick={() => aturTampilan(p.kunci)}><Ikon nama={p.ikon} /><span>{p.label}</span></button>
       {/each}
     </div>
   </div>
   <div class="proj-task-actions">
     {#if ketua && !arsip}
-      <button type="button" class="btn btn-secondary btn-sm" id="btnBantuBagiTugas"
-        onclick={() => bukaDialogAiTugas()}>Bantu bagi tugas</button>
+      <button type="button" class="btn btn-secondary btn-sm btn-ai-assist" id="btnBantuBagiTugas"
+        title="Asisten pembagian tugas otomatis berbasis AI"
+        onclick={() => bukaDialogAiTugas()}><Ikon nama="sparkles" />Bantu bagi tugas</button>
       <button type="button" class="btn btn-primary btn-sm" onclick={() => bukaDialogTugas(null)}>
         <Ikon nama="plus" />Tambah tugas
       </button>

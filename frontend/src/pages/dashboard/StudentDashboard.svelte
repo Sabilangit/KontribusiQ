@@ -117,7 +117,7 @@
   function statusForProject(project) {
     if (project.status === "arsip") return { label: "Diarsipkan", className: "badge-warning", icon: "folder", order: 4 };
     if (project.jumlah_tugas === 0) return { label: "Belum ada tugas", className: "", icon: "", order: 2 };
-    if (project.tugas_terlambat > 0) return { label: "Ada keterlambatan", className: "badge-warning", icon: "alert-triangle", order: 0 };
+    if (project.tugas_terlambat > 0) return { label: `${project.tugas_terlambat} terlambat`, className: "badge-error", icon: "alert-triangle", order: 0 };
     if (project.tugas_selesai === project.jumlah_tugas) return { label: "Selesai", className: "badge-success", icon: "check", order: 3 };
     return { label: "Berjalan", className: "badge-info", icon: "", order: 1 };
   }
@@ -165,6 +165,7 @@
         ? getRuntimeApi("Topbar").hitungBelumDibaca(notifications, user.id)
         : notifications.length
     );
+    window.dispatchEvent(new Event("kontribusiq:dash-siap"));
   }
 
   async function load(force = false) {
@@ -213,8 +214,8 @@
     <p class="dash-lead">Ringkasan proyek kelompok dan tugasmu hari ini.</p>
   </div>
   <div class="dash-head-actions">
-    <button class="btn btn-secondary" type="button" onclick={openJoinProject}>Gabung kode</button>
-    <button class="btn btn-primary" type="button" onclick={openCreateProject}><svg class="icon" aria-hidden="true"><use href="/icons.svg#plus"/></svg>Proyek baru</button>
+    <button class="btn btn-secondary" id="btnGabungKode" type="button" onclick={openJoinProject}><svg class="icon" aria-hidden="true"><use href="/icons.svg#users"/></svg>Gabung kode</button>
+    <button class="btn btn-primary" id="btnProyekBaru" type="button" onclick={openCreateProject}><svg class="icon" aria-hidden="true"><use href="/icons.svg#plus"/></svg>Proyek baru</button>
   </div>
 </div>
 
@@ -321,8 +322,14 @@
     </section>
 
     <div class="dash-side">
-      <section class="panel" aria-labelledby="hProyek">
-        <div class="panel-head"><h2 id="hProyek">Proyek kamu</h2><a class="btn btn-quiet btn-sm" href="/proyek">Lihat semua</a></div>
+      <section class="panel" id="daftarProyek" aria-labelledby="hProyek">
+        <div class="panel-head">
+          <h2 id="hProyek">Proyek kamu</h2>
+          <div class="panel-head-acts">
+            <button class="btn btn-quiet btn-sm" type="button" onclick={openJoinProject}>Gabung kode</button>
+            <a class="btn btn-quiet btn-sm" href="/proyek">Lihat semua</a>
+          </div>
+        </div>
         <div class="panel-body">
           {#if !orderedProjects.length}
             <div class="empty"><svg class="icon"><use href="/icons.svg#folder"/></svg><p>Belum ada proyek kelompok.</p><button class="btn btn-primary btn-sm" type="button" onclick={openCreateProject}><svg class="icon"><use href="/icons.svg#plus"/></svg>Buat proyek pertama</button></div>

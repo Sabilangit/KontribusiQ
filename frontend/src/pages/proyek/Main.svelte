@@ -30,6 +30,7 @@
   import { bukaDialog as bukaDialogProyek, dialogProyek, tutupDialog } from "./dialog-proyek.svelte.js";
   import { muatKomponenMalas, toastGagalMuat } from "./muat-malas.js";
   import TabTugas from "./tugas/TabTugas.svelte";
+  import UnduhLaporan from "./laporan/UnduhLaporan.svelte";
 
   // Tab selain Tugas, dialog anggota/hapus, dan detail tugas dimuat malas
   // (chunk terpisah) saat pertama kali dibuka, lalu tetap terpasang seperti
@@ -48,10 +49,19 @@
     alih: () => import("./anggota/DialogAlihKetua.svelte"),
     hapus: () => import("./pengaturan/DialogHapusProyek.svelte"),
   };
+  const TAB_IKON = {
+    tugas: "clipboard-list",
+    anggota: "users",
+    penilaian: "star",
+    kontribusi: "bar-chart-2",
+    aktivitas: "history",
+    pengaturan: "settings",
+  };
   let komponenTab = $state({});
   let galatTab = $state({});
   let komponenDialog = $state({});
   let KomponenDetail = $state(null);
+  let hintDitutup = $state(false);
 
   // Chunk malas gagal muat tidak boleh jadi skeleton abadi/dialog mati:
   // tab menampilkan keadaan galat + coba lagi, dialog/detail toast galat dan
@@ -98,14 +108,61 @@
   const members = $derived(proyekShell.anggota);
   const tasks = $derived(proyekShell.tugas);
   const today = $derived(proyekShell.hariIni);
+  const bolehUnduhLaporan = $derived(
+    Boolean(proyekShell.user && project && (proyekShell.user.role !== "mahasiswa" || project.peran_proyek === "ketua"))
+  );
+  let lateTasksCount = $derived(
+    tasks.filter((task) => task.persen < 100 && task.deadline && task.deadline < today).length
+  );
   let projectStatus = $derived.by(() => {
     if (!tasks.length) return { label: "Belum ada tugas", className: "", icon: "" };
-    if (tasks.some((task) => task.persen < 100 && task.deadline && task.deadline < today)) {
-      return { label: "Ada keterlambatan", className: "badge-warning", icon: "alert-triangle" };
+    if (lateTasksCount > 0) {
+      return { label: `${lateTasksCount} terlambat`, className: "badge-error", icon: "alert-triangle" };
     }
     if (tasks.every((task) => task.persen >= 100)) return { label: "Selesai", className: "badge-success", icon: "check" };
     return { label: "Berjalan", className: "badge-info", icon: "" };
   });
+  let peranHintKey = $derived(
+    proyekShell.user?.role === "dosen"
+      ? "dosen"
+      : project?.peran_proyek === "ketua"
+        ? "ketua"
+        : project?.peran_proyek === "anggota"
+          ? "anggota"
+          : ""
+  );
+  let teksHintPeran = $derived.by(() => {
+    if (peranHintKey === "ketua") {
+      return "Tips Ketua: Atur tugas lewat tampilan Tabel, Kanban, Roadmap, atau Bantu bagi tugas; undang rekan di tab Anggota; dan unduh laporan PDF/Excel di kanan atas.";
+    }
+    if (peranHintKey === "anggota") {
+      return "Tips Anggota: Klik baris tugas atau tombol Lapor progres untuk kirim progres & bukti, beri penilaian rekan di tab Penilaian, dan pantau skormu di tab Kontribusi.";
+    }
+    if (peranHintKey === "dosen") {
+      return "Tips Dosen: Klik ikon diskusi pada baris tugas untuk memberi arahan, tinjau derivasi skor 40/20/40 di tab Kontribusi, dan unduh laporan PDF/Excel di kanan atas.";
+    }
+    return "";
+  });
+  function kunciHint(peran) {
+    return `kontribusiq-proj-hint-v1-${peran}`;
+  }
+  $effect(() => {
+    if (!peranHintKey) return;
+    try {
+      hintDitutup = localStorage.getItem(kunciHint(peranHintKey)) === "1";
+    } catch {
+      hintDitutup = false;
+    }
+  });
+  function tutupHintPeran() {
+    hintDitutup = true;
+    if (!peranHintKey) return;
+    try {
+      localStorage.setItem(kunciHint(peranHintKey), "1");
+    } catch {
+      // Abaikan bila localStorage tidak tersedia.
+    }
+  }
   let completedTasks = $derived(tasks.filter((task) => task.persen >= 100).length);
   let weightedProgress = $derived.by(() => {
     const weight = tasks.reduce((sum, task) => sum + (Number(task.bobot) || 0), 0);
@@ -172,6 +229,11 @@
             {/if}
           </div>
         </div>
+        {#if bolehUnduhLaporan}
+          <div class="proj-head-actions">
+            <UnduhLaporan id={proyekShell.id} />
+          </div>
+        {/if}
       </div>
       {#if project.status === "arsip"}
       <div class="alert alert-warning proj-archive-banner" role="status">
@@ -205,12 +267,27 @@
     {/if}
 
     <div id="tabsWrap" hidden={proyekShell.status !== "siap"}>
-      <div class="tablist" role="tablist" tabindex="0" aria-label="Bagian proyek" id="tablist" onkeydown={tombolTabKeydown}>
-        {#each proyekShell.tabsTersedia as k (k + ":" + proyekShell.versi)}
-          <button role="tab" type="button" class="tab" id={"tab-" + k}
-            aria-controls={"panel-" + k} aria-selected={String(proyekShell.tabAktif === k)}
-            tabindex={proyekShell.tabAktif === k ? 0 : -1} onclick={() => setTab(k)}>{LABEL_TAB[k]}{#if k === "tugas"}<span class="tab-count">{proyekShell.tugas.length}</span>{:else if k === "anggota"}<span class="tab-count">{proyekShell.anggota.length}</span>{/if}</button>
-        {/each}
+      {#if teksHintPeran && !hintDitutup}
+        <div class="proj-role-hint" role="note">
+          <svg class="icon" aria-hidden="true"><use href="/icons.svg#info"/></svg>
+          <p>{teksHintPeran}</p>
+          <button type="button" class="icon-btn proj-role-hint-close" aria-label="Tutup panduan singkat proyek" onclick={tutupHintPeran}>
+            <svg class="icon" aria-hidden="true"><use href="/icons.svg#x"/></svg>
+          </button>
+        </div>
+      {/if}
+      <div class="tablist-wrap">
+        <div class="tablist" role="tablist" tabindex="0" aria-label="Bagian proyek" id="tablist" onkeydown={tombolTabKeydown}>
+          {#each proyekShell.tabsTersedia as k (k + ":" + proyekShell.versi)}
+            <button role="tab" type="button" class="tab" id={"tab-" + k}
+              aria-controls={"panel-" + k} aria-selected={String(proyekShell.tabAktif === k)}
+              tabindex={proyekShell.tabAktif === k ? 0 : -1} onclick={() => setTab(k)}>
+              {#if TAB_IKON[k]}<svg class="icon" aria-hidden="true"><use href={"/icons.svg#" + TAB_IKON[k]}/></svg>{/if}
+              <span>{LABEL_TAB[k]}</span>
+              {#if k === "tugas"}<span class="tab-count">{proyekShell.tugas.length}</span>{:else if k === "anggota"}<span class="tab-count">{proyekShell.anggota.length}</span>{/if}
+            </button>
+          {/each}
+        </div>
       </div>
       <div id="tabpanels">
         {#each proyekShell.tabsTersedia as k (k + ":" + proyekShell.versi)}
