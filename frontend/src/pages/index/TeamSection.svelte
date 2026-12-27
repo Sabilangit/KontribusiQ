@@ -14,15 +14,18 @@
     { id: "raihan", short: "Raihan", name: "Muhammad Raihan Suryadani", role: "UI/UX Interaction Designer", portrait: "anggota-04.png",
       contribution: "Merancang alur dari membuat tugas sampai menilai kontribusi rekan." },
   ];
+  const city = "/img/team/jakarta.svg";
   const lastScene = members.length + 1;
   const passes = [];
   const selectors = [];
   let stage;
   let frame = 0;
-  let inRange = false;
+  let inRange = $state(false);
   let mounted = $state(false);
   let scene = $state(0);
   let flipped = $state(false);
+  let panorama = $state(false);
+  let night = $state(false);
   const lanyards = [];
   const member = $derived(members[scene - 1]);
   const scrollDriven = $derived(mounted && !reduce);
@@ -51,6 +54,8 @@
   function setScene(next) {
     if (next === scene) return;
     flipped = false;
+    panorama = next === lastScene;
+    night = false;
     lanyards[next - 1]?.nudge(Math.sign(next - scene));
     scene = next;
   }
@@ -69,7 +74,9 @@
       return;
     }
     const progress = Math.max(0, Math.min(lastScene, -bounds.top / distance * lastScene));
-    setScene(Math.round(progress));
+    // Satukan kartu setelah empat potret kembali ke layar.
+    const next = Math.round(progress);
+    setScene(next === lastScene && progress < lastScene - .22 ? 0 : next);
     arrange(moving ? progress : scene, moving ? Math.max(0, bounds.top / stage.offsetHeight) : 0);
   }
 
@@ -96,8 +103,22 @@
     }
   }
 
+  function pan(event) {
+    if (!moving || !panorama) return;
+    const offset = event ? event.clientX / window.innerWidth * 2 - 1 : 0;
+    stage.style.setProperty("--view-x", offset.toFixed(3));
+  }
+
+  function togglePanorama() {
+    panorama = !panorama;
+    night = false;
+  }
+
   function swing(node, index) {
-    const lanyard = attachLanyard(node, (keyboard) => member ? flip() : selectScene(index + 1, keyboard));
+    const lanyard = attachLanyard(node, (keyboard) => {
+      if (member) flip();
+      else selectScene(index + 1, keyboard);
+    });
     lanyards[index] = lanyard;
     $effect(() => lanyard.enable(moving));
     return { destroy: lanyard.destroy };
@@ -127,7 +148,8 @@
 </script>
 
 <section class="team-section" id="tim" aria-labelledby="tim-heading" class:team-track={scrollDriven} bind:this={section}>
-  <div class="team-stage" class:is-profile={!!member} class:is-moving={moving} bind:this={stage}>
+  <div class="team-stage" role="presentation" onpointermove={pan} onpointerleave={() => pan()} class:is-profile={!!member} class:is-moving={moving}
+    class:is-panorama={panorama} class:is-night={night} class:train-running={moving && inRange && panorama} bind:this={stage}>
     <div class="team-cast">
       {#each members as person, index (person.id)}
         {@const strap = "tali-" + person.id}
@@ -136,7 +158,7 @@
           class="team-rig"
           data-member={person.id}
           class:is-front={member === person}
-          class:is-flipped={member === person && flipped}
+          class:is-flipped={panorama || (member === person && flipped)}
           aria-label={member === person ? (flipped ? "Tampilkan foto " : "Balik kartu ") + person.short : `${person.name}, ${person.role}`}
           inert={!!member && member !== person}
           bind:this={passes[index]}
@@ -190,6 +212,20 @@
                     {/if}
                   </svg>
                   <span class="team-note">{person.contribution}</span>
+                  <span class="team-window">
+                    <svg viewBox="0 0 1200 410" preserveAspectRatio="none">
+                      <g class="team-city">
+                        <g class="team-sky">
+                          <use href={city + "#day"} />
+                          <use class="team-light" href={city + "#evening"} />
+                        </g>
+                        <use href={city + "#town"} />
+                        <use class="team-light" href={city + "#lights"} />
+                        <g class="team-train"><use href={city + "#train"} /></g>
+                        <use class="team-rails" href={city + "#rails"} />
+                      </g>
+                    </svg>
+                  </span>
                 </span>
               </span>
             </span>
@@ -199,11 +235,28 @@
     </div>
 
     <div class="team-intro">
-      <h2 id="tim-heading">Di balik <span>KontribusiQ.</span></h2>
-      <button type="button" class="team-action" onclick={(event) => selectScene(1, event.detail === 0)}>
-        Kenali tim
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17m-7-7 7 7 7-7" /></svg>
-      </button>
+      <h2 id="tim-heading">{#if panorama}Empat peran. <span>Satu tim.</span>{:else}Di balik <span>KontribusiQ.</span>{/if}</h2>
+      <div class="team-controls">
+        <button type="button" class="team-action" onclick={togglePanorama} aria-pressed={panorama}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h7v16H3zM14 4h7v16h-7z" /></svg>
+          {panorama ? "Lihat tim" : "Satukan kartu"}
+        </button>
+        {#if panorama}
+          <button type="button" class="team-action" onclick={() => night = !night} aria-pressed={night}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              {#if night}<circle cx="12" cy="12" r="5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/>
+              {:else}<path d="M20.6 14A9 9 0 0 1 10 3.4 9 9 0 1 0 20.6 14Z"/>{/if}
+            </svg>
+            {night ? "Kembali ke senja" : "Lihat malam"}
+          </button>
+          <span class="team-reader" aria-live="polite">Empat kartu membentuk panorama Jakarta saat {night ? "malam" : "senja"} dengan kereta di depan Monas.</span>
+        {:else}
+          <button type="button" class="team-action" onclick={(event) => selectScene(1, event.detail === 0)}>
+            Kenali tim
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17m-7-7 7 7 7-7" /></svg>
+          </button>
+        {/if}
+      </div>
     </div>
 
     {#if member}

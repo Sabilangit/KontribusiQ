@@ -436,3 +436,123 @@
   .team-section.team-track { min-height: 0; }
   .team-stage { position: relative; }
 }
+
+/* Keempat kartu menjadi jendela ke ilustrasi yang sama. */
+.team-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #0b1427;
+  opacity: 0;
+  pointer-events: none;
+}
+.team-stage.is-night::before { opacity: 1; }
+.is-night .team-intro { color: #f5f8ff; }
+.is-night .team-intro h2 span,
+.is-night .team-controls .team-action:first-child,
+.is-night .team-action:hover { color: #91bcff; }
+.is-night .team-back {
+  border-color: #c7d8f2;
+  box-shadow: 0 1cqw 0 #7b91b4, 0 3cqw 6cqw #030814aa, 0 0 20cqw #3374e038;
+}
+.is-moving::before,
+.is-moving .team-intro,
+.is-moving .team-intro h2 span,
+.is-moving .team-intro .team-action,
+.is-moving .team-back {
+  transition: opacity .8s, color .6s, border-color .8s, box-shadow .8s;
+}
+.team-intro .team-controls { justify-content: center; }
+.team-rig:nth-child(1) { --panel: 0; }
+.team-rig:nth-child(2) { --panel: 1; }
+.team-rig:nth-child(3) { --panel: 2; }
+.team-rig:nth-child(4) { --panel: 3; }
+.team-stage.is-panorama .team-rig {
+  transform: translate(-50%, -50%) translate3d(calc(var(--column) * var(--width) * 1.055), -8cqh, 0);
+}
+.is-panorama .team-tilt {
+  transform: rotateY(var(--tilt, 0deg)) rotateX(var(--pitch, 0deg));
+}
+.is-panorama.is-moving .team-rig {
+  transition: transform 840ms cubic-bezier(.25,.04,.1,1.12) calc(var(--panel) * 65ms);
+}
+.is-panorama.is-moving .team-flip {
+  transition: transform 920ms cubic-bezier(.32,.05,.14,1.1) calc(var(--panel) * 95ms);
+}
+/* Tarik satu kartu untuk mengintip siapa di balik potongan gambar. */
+.is-panorama.is-moving .is-swinging .team-flip {
+  transform: rotateY(0deg);
+  transition: transform 550ms cubic-bezier(.25,.1,.2,1);
+}
+.team-window {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 4.8cqw;
+  opacity: 0;
+  visibility: hidden;
+}
+.is-panorama .team-window {
+  opacity: 1;
+  visibility: visible;
+}
+.is-moving:not(.is-panorama) .team-window {
+  transition: opacity .15s .22s, visibility 0s .38s;
+}
+.team-back .team-slot { z-index: 1; }
+.team-back .team-window svg {
+  position: absolute;
+  left: calc(var(--panel) * -100%);
+  top: 0;
+  width: 400%;
+  max-width: none;
+  height: 100%;
+  color: #654570;
+}
+.team-light { opacity: 0; }
+/* Tiang di depan kereta bergeser terhadap gedung saat sudut pandang berubah. */
+.is-moving.is-panorama .team-rails {
+  transform-origin: center;
+  transform: translateX(calc(var(--view-x, 0) * -23px)) scaleX(1.045);
+  transition: transform 350ms ease-out;
+}
+.is-night .team-window svg { color: #122155; }
+.is-night .team-light { opacity: 1; }
+.is-moving .team-window svg,
+.is-moving .team-light,
+.is-moving .team-train { transition: opacity 850ms, color 850ms; }
+.team-train {
+  color: #ffda90;
+  transform: translate(212px, 271px);
+}
+.is-night .team-train { color: #fffcdb; }
+.is-panorama .team-train {
+  animation: team-commute 14s linear -4.8s infinite paused;
+}
+.train-running .team-train { animation-play-state: running; }
+@keyframes team-commute {
+  from { transform: translate(-790px, 271px); }
+  to { transform: translate(1210px, 271px); }
+}
+
+@container (max-aspect-ratio: 11/10) {
+  .team-stage.is-panorama .team-rig {
+    --pair: -.5;
+    transform: translate(-50%, -50%) translate3d(calc(var(--column) * var(--width) * 1.05), calc(-7cqh + var(--pair) * var(--width) * 1.42), 0);
+  }
+  .team-stage.is-panorama .team-rig:nth-child(n + 3) { --pair: .5; }
+  .team-back .team-window svg {
+    width: 200%;
+    height: 200%;
+    left: 0;
+  }
+  .team-rig:nth-child(even) .team-window svg { left: -100%; }
+  .team-rig:nth-child(n + 3) .team-window svg { top: -100%; }
+  .team-city { transform: translateX(-1200px) scaleX(3); }
+  .team-sky { transform: translateX(-262px) scaleX(1.3333); }
+  .is-panorama .team-train { animation-name: team-commute-portrait; }
+}
+@keyframes team-commute-portrait {
+  from { transform: translate(-385px, 271px); }
+  to { transform: translate(805px, 271px); }
+}
