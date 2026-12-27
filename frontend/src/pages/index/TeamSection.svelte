@@ -1,13 +1,18 @@
 <script>
   import { onMount, tick } from "svelte";
+  import { attachLanyard } from "./lanyard.js";
 
   let { paused = false, reduce = false, section = $bindable() } = $props();
 
   const members = [
-    { id: "naila", short: "Naila", name: "Naila Fauziah Hasanah", role: "Project Lead", portrait: "anggota-01.png" },
-    { id: "ridho", short: "Ridho", name: "Ahmad Ridho Ramadhan", role: "Software Engineer", portrait: "anggota-02.png" },
-    { id: "sabil", short: "Sabil", name: "Sabil Ahmad", role: "UI/UX Visual Designer", portrait: "anggota-03.png" },
-    { id: "raihan", short: "Raihan", name: "Muhammad Raihan Suryadani", role: "UI/UX Interaction Designer", portrait: "anggota-04.png" },
+    { id: "naila", short: "Naila", name: "Naila Fauziah Hasanah", role: "Project Lead", portrait: "anggota-01.png",
+      contribution: "Menentukan prioritas dan membagi pekerjaan tim di setiap tahap proyek." },
+    { id: "ridho", short: "Ridho", name: "Ahmad Ridho Ramadhan", role: "Software Engineer", portrait: "anggota-02.png",
+      contribution: "Menghubungkan antarmuka dengan server dan basis data KontribusiQ." },
+    { id: "sabil", short: "Sabil", name: "Sabil Ahmad", role: "UI/UX Visual Designer", portrait: "anggota-03.png",
+      contribution: "Merancang warna, tipografi, dan tata letak setiap halaman." },
+    { id: "raihan", short: "Raihan", name: "Muhammad Raihan Suryadani", role: "UI/UX Interaction Designer", portrait: "anggota-04.png",
+      contribution: "Merancang alur dari membuat tugas sampai menilai kontribusi rekan." },
   ];
   const lastScene = members.length + 1;
   const passes = [];
@@ -17,6 +22,8 @@
   let inRange = false;
   let mounted = $state(false);
   let scene = $state(0);
+  let flipped = $state(false);
+  const lanyards = [];
   const member = $derived(members[scene - 1]);
   const scrollDriven = $derived(mounted && !reduce);
   const moving = $derived(scrollDriven && !paused);
@@ -41,6 +48,18 @@
     }
   }
 
+  function setScene(next) {
+    if (next === scene) return;
+    flipped = false;
+    lanyards[next - 1]?.nudge(Math.sign(next - scene));
+    scene = next;
+  }
+
+  function flip() {
+    flipped = !flipped;
+    lanyards[scene - 1].nudge(flipped ? -1 : 1);
+  }
+
   function updateCamera() {
     frame = 0;
     const bounds = section.getBoundingClientRect();
@@ -50,7 +69,7 @@
       return;
     }
     const progress = Math.max(0, Math.min(lastScene, -bounds.top / distance * lastScene));
-    scene = Math.round(progress);
+    setScene(Math.round(progress));
     arrange(moving ? progress : scene, moving ? Math.max(0, bounds.top / stage.offsetHeight) : 0);
   }
 
@@ -60,7 +79,7 @@
 
   async function selectScene(next, keyboard) {
     const previous = scene;
-    scene = next;
+    setScene(next);
     const bounds = section.getBoundingClientRect();
     const distance = bounds.height - stage.offsetHeight;
     if (scrollDriven && distance >= 1) {
@@ -77,90 +96,11 @@
     }
   }
 
-  // Pangkal tali menjadi titik putar. Saat dilepas, simpangan mereda seperti bandul.
   function swing(node, index) {
-    let drag = null;
-    let suppressClick = false;
-    let release;
-    const pivot = node.querySelector(".team-swing");
-    const plastic = node.querySelector(".team-pass");
-    const reset = () => {
-      plastic.style.removeProperty("--tilt");
-      plastic.style.removeProperty("--pitch");
-      plastic.style.removeProperty("--shine-x");
-    };
-
-    function start(event) {
-      if (!moving || !event.isPrimary || event.button !== 0) return;
-      release?.cancel();
-      suppressClick = false;
-      drag = { x: event.clientX, angle: 0 };
-      node.setPointerCapture(event.pointerId);
-    }
-
-    function move(event) {
-      if (!moving || !event.isPrimary) return;
-      if (drag) {
-        const delta = event.clientX - drag.x;
-        if (Math.abs(delta) > 6) suppressClick = true;
-        drag.angle = Math.max(-22, Math.min(22, -delta / node.offsetWidth * 32));
-        pivot.style.transform = `rotateZ(${drag.angle}deg)`;
-        plastic.style.setProperty("--tilt", `${drag.angle * 1.4}deg`);
-        plastic.style.setProperty("--shine-x", `${50 - drag.angle * 2}%`);
-      } else if (event.pointerType === "mouse") {
-        const rect = node.getBoundingClientRect();
-        const x = (event.clientX - rect.left) / rect.width;
-        const y = (event.clientY - rect.top) / rect.height;
-        plastic.style.setProperty("--tilt", `${(x - 0.5) * 22}deg`);
-        plastic.style.setProperty("--pitch", `${(0.5 - y) * 15}deg`);
-        plastic.style.setProperty("--shine-x", `${x * 100}%`);
-      }
-    }
-
-    function end() {
-      if (!drag) return;
-      const angle = drag.angle;
-      drag = null;
-      pivot.style.removeProperty("transform");
-      if (angle && moving) {
-        release = pivot.animate(
-          [1, -.44, .19, -.075, .025, 0].map(factor => ({
-            transform: `rotateZ(${angle * factor}deg)`,
-            easing: "ease-in-out",
-          })),
-          { duration: 1200 }
-        );
-      }
-      reset();
-    }
-
-    function activate(event) {
-      if (!suppressClick || event.detail === 0) selectScene(member ? 0 : index + 1, event.detail === 0);
-      suppressClick = false;
-    }
-
-    node.addEventListener("pointerdown", start);
-    node.addEventListener("pointermove", move);
-    node.addEventListener("pointerleave", reset);
-    node.addEventListener("lostpointercapture", end);
-    node.addEventListener("click", activate);
-    $effect(() => {
-      if (!moving) {
-        release?.cancel();
-        end();
-        reset();
-      }
-    });
-    return {
-      destroy() {
-        release?.cancel();
-        node.removeEventListener("pointerdown", start);
-        node.removeEventListener("pointermove", move);
-        node.removeEventListener("pointerleave", reset);
-        node.removeEventListener("lostpointercapture", end);
-        node.removeEventListener("click", activate);
-      },
-    };
+    const lanyard = attachLanyard(node, (keyboard) => member ? flip() : selectScene(index + 1, keyboard));
+    lanyards[index] = lanyard;
+    $effect(() => lanyard.enable(moving));
+    return { destroy: lanyard.destroy };
   }
 
   $effect(() => {
@@ -190,31 +130,67 @@
   <div class="team-stage" class:is-profile={!!member} class:is-moving={moving} bind:this={stage}>
     <div class="team-cast">
       {#each members as person, index (person.id)}
+        {@const strap = "tali-" + person.id}
         <button
           type="button"
           class="team-rig"
           data-member={person.id}
           class:is-front={member === person}
-          aria-label={member === person ? "Kembali ke semua anggota" : `${person.name}, ${person.role}`}
+          class:is-flipped={member === person && flipped}
+          aria-label={member === person ? (flipped ? "Tampilkan foto " : "Balik kartu ") + person.short : `${person.name}, ${person.role}`}
           inert={!!member && member !== person}
           bind:this={passes[index]}
           use:swing={index}
         >
+          <svg class="team-ribbon" viewBox="0 0 100 100" aria-hidden="true">
+            <path id={strap} d="M50 100 C50 76 50 42 50 14 V-500" fill="none" />
+            <use href={"#" + strap} stroke="#203a8215" stroke-width="13" x="1.5" y="1" />
+            <use href={"#" + strap} stroke="#153984" stroke-width="12" />
+            <use href={"#" + strap} stroke="#205aff" stroke-width="10.8" />
+            <use href={"#" + strap} stroke="#c1d5ff" stroke-width="10" stroke-dasharray="1.3 1" />
+            <use href={"#" + strap} stroke="#134ade" stroke-width="9" />
+            <use href={"#" + strap} stroke="#ffffff25" stroke-width="11" stroke-dasharray=".32 .6" />
+            <text dy="2.4"><textPath href={"#" + strap} startOffset="9">KontribusiQ　 KontribusiQ　 KontribusiQ</textPath></text>
+          </svg>
           <span class="team-swing" aria-hidden="true">
-            <span class="team-ribbon">
-              <span>KontribusiQ</span>
-              <span>KontribusiQ</span>
-            </span>
             <span class="team-clasp"></span>
-            <span class="team-pass">
-              <span class="team-print">
-                <span class="team-slot"></span>
-                <img class="team-mark" src="/logo.svg" alt="" width="28" height="28" draggable="false" />
-                <img class="team-face" src={`/img/team/${person.portrait}`} alt="" width="682" height="1024" loading="lazy" decoding="async" draggable="false" />
-              </span>
-              <span class="team-caption">
-                <span class="team-credit">{person.name}</span>
-                <span class="team-credit-role">{person.role}</span>
+            <span class="team-tilt">
+              <span class="team-flip">
+                <span class="team-pass">
+                  <span class="team-print">
+                    <span class="team-slot"></span>
+                    <img class="team-mark" src="/logo.svg" alt="" width="28" height="28" draggable="false" />
+                    <img class="team-face" src={`/img/team/${person.portrait}`} alt="" width="682" height="1024" loading="lazy" decoding="async" draggable="false" />
+                  </span>
+                  <span class="team-caption">
+                    <span class="team-credit">{person.name}</span>
+                    <span class="team-credit-role">{person.role}</span>
+                  </span>
+                </span>
+                <span class="team-pass team-back">
+                  <span class="team-slot"></span>
+                  <span class="team-imprint">KontribusiQ <span>0{index + 1} / 04</span></span>
+                  <svg viewBox="0 0 200 142" fill="none" stroke="currentColor" stroke-width="1.6">
+                    {#if person.id === "naila"}
+                      {#each Array(12) as _, i (i)}
+                        <path transform={`translate(0 ${i * 5})`} d="M100 5 179 43 100 81 21 43Z" />
+                      {/each}
+                    {:else if person.id === "ridho"}
+                      {#each Array(10) as _, i (i)}
+                        <path transform={`translate(${i * 3.5} 0)`} d="M62 24 5 71 62 118 M107 24 164 71 107 118 M101 8 68 134" />
+                      {/each}
+                    {:else if person.id === "sabil"}
+                      {#each Array(24) as _, i (i)}
+                        <ellipse cx="100" cy="36" rx="16" ry="32" transform={`rotate(${i * 15} 100 71)`} />
+                      {/each}
+                    {:else}
+                      {#each Array(13) as _, i (i)}
+                        <path transform={`translate(${i * 5} ${-i * 2})`} d="M20 29 112 72 74 82 56 132Z" />
+                      {/each}
+                    {/if}
+                  </svg>
+                  <span class="team-note">{person.contribution}</span>
+                </span>
               </span>
             </span>
           </span>
@@ -246,10 +222,17 @@
               bind:this={selectors[index]} onclick={() => selectScene(index + 1)}>{person.short}</button>
           {/each}
         </nav>
-        <button type="button" class="team-action" onclick={(event) => selectScene(0, event.detail === 0)}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H4m7-7-7 7 7 7" /></svg>
-          Semua anggota
-        </button>
+        <div class="team-controls">
+          <button type="button" class="team-action" onclick={flip}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 8V3m0 5h-5m5 0a9 9 0 1 0 .4 7" /></svg>
+            {flipped ? "Lihat foto" : "Balik kartu"}
+          </button>
+          <button type="button" class="team-action" onclick={(event) => selectScene(0, event.detail === 0)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H4m7-7-7 7 7 7" /></svg>
+            Semua anggota
+          </button>
+        </div>
+        <span class="team-reader" aria-live="polite">{flipped ? member.contribution : ""}</span>
       </div>
     {/if}
   </div>
