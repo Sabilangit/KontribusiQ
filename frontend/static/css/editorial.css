@@ -490,7 +490,7 @@ html.paused *,html.paused *::before,html.paused *::after{animation-play-state:pa
   .pa h3,.pa dl{max-width:64%}
   .fg3{right:11%;transform:translateZ(60px) scale(1.28) rotateX(-6deg) rotateY(var(--fy,-26deg))}
 }
-@media(max-width:860px){
+@media(max-width:1120px){
   .hd{gap:.45rem;padding:.35rem .4rem .35rem .9rem}
   .br{font-size:1.02rem}
   .hd nav{gap:.45rem}
@@ -501,6 +501,8 @@ html.paused *,html.paused *::before,html.paused *::after{animation-play-state:pa
   .ctl{width:44px;height:44px}
   #mot{display:none}
   .nav-tog{display:grid}
+}
+@media(max-width:860px){
   #cnt,.cue,.hero::before{display:none}
   .hb,.sk .g,.iss div{grid-template-columns:1fr;gap:1rem}
   .hero{padding:6.5rem 0 3.5rem;min-height:92svh}
@@ -532,6 +534,9 @@ html.paused *,html.paused *::before,html.paused *::after{animation-play-state:pa
   .vid-top{padding:max(.75rem,env(safe-area-inset-top)) max(.85rem,env(safe-area-inset-right)) 1.1rem max(.85rem,env(safe-area-inset-left))}
   .vid-brand{font-size:1rem}
   .vid-skip{padding:.5rem 1rem;font-size:.85rem}
+}
+@media(max-width:400px){
+  .hd nav .bt.p{display:none}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}.vid-el,.vid-ov.is-closing .vid-el{transform:none!important;filter:none!important}}
 /* Figure geometry (generated from figures.js — no inline styles). 27 parts. */

@@ -1,6 +1,7 @@
 <script>
   import { onMount, mount, unmount, tick } from "svelte";
   import Ripple from "./Ripple.svelte";
+  import TeamSection from "./TeamSection.svelte";
   import { createMusic } from "./music.js";
   import { figure } from "./figures.js";
 
@@ -97,7 +98,6 @@
     { label: "Penilaian rekan", w: 40 },
   ];
   const FIGS = [0, 1, 2].map((i) => figure(i));
-  const NAV_HREF = ["#masalah", "#skor", "#alur", "#peran", "#faq"];
 
   // Kondisi layar dan preferensi pengguna. flat = tampilan ringkas (layar kecil atau reduced motion).
   let mobile = $state(media("(max-width:860px)"));
@@ -262,7 +262,11 @@
     const c0 = ctaEl.getBoundingClientRect();
     const p2 = !fl2 ? peranEl.getBoundingClientRect() : null;
     const pr = !fl2 ? alurEl.getBoundingClientRect() : null;
-    const navRects = [secs[0], secs[1], alurEl, peranEl, secs[4]].map((s) => s.getBoundingClientRect());
+    const teamRect = secs[5].getBoundingClientRect();
+    const navRects = [
+      ...[secs[0], secs[1], alurEl, peranEl, secs[4]].map((s) => s.getBoundingClientRect()),
+      teamRect,
+    ];
     const l3Rects = l3Els.map((el) => el.getBoundingClientRect());
     let navTarget = -1;
     navRects.forEach((nr, i) => {
@@ -520,6 +524,7 @@
   }
 
   function onResize() {
+    if (navOpen && !matchMedia("(max-width:1120px)").matches) navOpen = false;
     req();
     requestAnimationFrame(() => {
       measureTab();
@@ -598,7 +603,6 @@
     const onMedia = () => {
       mobile = mqs.matches;
       reduce = rmq.matches;
-      if (!mobile) navOpen = false;
       requestAnimationFrame(() => {
         measureTab();
         measureNav();
@@ -650,8 +654,15 @@
     measureNav();
     req();
 
+    // Prerender belum menerapkan tinggi bagian animasi desktop ketika browser
+    // pertama kali menempatkan fragmen. Selaraskan posisi setelah layout aktif.
+    const teamAnchorFrame = location.hash === "#tim" ? requestAnimationFrame(() => {
+      if (location.hash === "#tim") secs[5]?.scrollIntoView({ behavior: "instant" });
+    }) : 0;
+
     return () => {
       mounted = false;
+      cancelAnimationFrame(teamAnchorFrame);
       mqs.removeEventListener("change", onMedia);
       rmq.removeEventListener("change", onMedia);
       io.disconnect();
@@ -707,9 +718,9 @@
 <a class="skip-link" href="#konten">Lewati ke konten utama</a>
 <div id="bar" style:transform={pc == null ? null : `scaleX(${pc})`}></div><div id="cnt" aria-hidden="true" class:dk={dkCnt}>{Math.round(pc * 100)} %</div>
 <header class="hd" role="presentation" class:dk={dkNav} class:sm={hdSm} style:--sx={headSx == null ? null : `${headSx}%`} onmousemove={headMove}><a class="br" href="#start" aria-label="KontribusiQ, kembali ke atas"><img class="br-logo" src="/logo.svg" alt="" width="28" height="28" /><span>Kontribusi<b>Q</b></span></a>
-<nav aria-label="Navigasi utama"><i class="ind" class:on={indOn} style:width={indBox ? `${indBox.w}px` : null} style:transform={indBox ? `translateX(${indBox.x}px)` : null}></i><a href="#masalah" bind:this={navLinks[0]} onmouseenter={() => (hovNav = 0)} onmouseleave={() => (hovNav = -1)}>Masalah</a><a href="#skor" bind:this={navLinks[1]} onmouseenter={() => (hovNav = 1)} onmouseleave={() => (hovNav = -1)}>Skor</a><a href="#alur" bind:this={navLinks[2]} onmouseenter={() => (hovNav = 2)} onmouseleave={() => (hovNav = -1)}>Cara kerja</a><a href="#peran" bind:this={navLinks[3]} onmouseenter={() => (hovNav = 3)} onmouseleave={() => (hovNav = -1)}>Peran</a><a href="#faq" bind:this={navLinks[4]} onmouseenter={() => (hovNav = 4)} onmouseleave={() => (hovNav = -1)}>FAQ</a><a href="demo" bind:this={navLinks[5]} onmouseenter={() => (hovNav = 5)} onmouseleave={() => (hovNav = -1)}>Demo</a><button class="bt vid-btn" id="playVidBtn" type="button" aria-haspopup="dialog" aria-controls="vidModal" bind:this={playVidBtn} onclick={(e) => openVideo(e.currentTarget)} use:fx><svg class="vid-ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="7 5 19 12 7 19 7 5"/></svg><span class="vid-lbl">Putar Video</span></button><a class="bt" href="masuk" use:fx>Masuk</a><a class="bt p" href="daftar" use:fx>Daftar</a></nav><div class="hd-ctl"><button class="ctl" id="mot" type="button" class:on={paused} aria-pressed={paused} aria-label={paused ? "Lanjutkan animasi" : "Jeda animasi"} onclick={togglePause}><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ps" d="M8 6v12M16 6v12"/><path class="pl-ico" d="M8 6l10 6-10 6z"/></svg></button><button class="ctl mus" id="mus" type="button" class:on={musOn} aria-pressed={musOn} aria-label={musOn ? "Matikan musik" : "Putar musik"} onclick={toggleMusic}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="sl" d="M4 4l16 16"/></svg></button><button class="ctl nav-tog" id="navBtn" type="button" bind:this={navBtn} aria-expanded={navOpen} aria-controls="mobNav" aria-label={navOpen ? "Tutup menu navigasi" : "Buka menu navigasi"} onclick={toggleNav}><svg viewBox="0 0 24 24" aria-hidden="true"><path class="mn-o" d="M4 7h16M4 12h16M4 17h16"/><path class="mn-x" d="M6 6l12 12M18 6l-12 12"/></svg></button></div></header>
+<nav aria-label="Navigasi utama"><i class="ind" class:on={indOn} style:width={indBox ? `${indBox.w}px` : null} style:transform={indBox ? `translateX(${indBox.x}px)` : null}></i><a href="#masalah" bind:this={navLinks[0]} onmouseenter={() => (hovNav = 0)} onmouseleave={() => (hovNav = -1)}>Masalah</a><a href="#skor" bind:this={navLinks[1]} onmouseenter={() => (hovNav = 1)} onmouseleave={() => (hovNav = -1)}>Skor</a><a href="#alur" bind:this={navLinks[2]} onmouseenter={() => (hovNav = 2)} onmouseleave={() => (hovNav = -1)}>Cara kerja</a><a href="#peran" bind:this={navLinks[3]} onmouseenter={() => (hovNav = 3)} onmouseleave={() => (hovNav = -1)}>Peran</a><a href="#faq" bind:this={navLinks[4]} onmouseenter={() => (hovNav = 4)} onmouseleave={() => (hovNav = -1)}>FAQ</a><a href="#tim" bind:this={navLinks[5]} onmouseenter={() => (hovNav = 5)} onmouseleave={() => (hovNav = -1)}>Tim</a><a href="demo" bind:this={navLinks[6]} onmouseenter={() => (hovNav = 6)} onmouseleave={() => (hovNav = -1)}>Demo</a><button class="bt vid-btn" id="playVidBtn" type="button" aria-haspopup="dialog" aria-controls="vidModal" bind:this={playVidBtn} onclick={(e) => openVideo(e.currentTarget)} use:fx><svg class="vid-ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="7 5 19 12 7 19 7 5"/></svg><span class="vid-lbl">Putar Video</span></button><a class="bt" href="masuk" use:fx>Masuk</a><a class="bt p" href="daftar" use:fx>Daftar</a></nav><div class="hd-ctl"><button class="ctl" id="mot" type="button" class:on={paused} aria-pressed={paused} aria-label={paused ? "Lanjutkan animasi" : "Jeda animasi"} onclick={togglePause}><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ps" d="M8 6v12M16 6v12"/><path class="pl-ico" d="M8 6l10 6-10 6z"/></svg></button><button class="ctl mus" id="mus" type="button" class:on={musOn} aria-pressed={musOn} aria-label={musOn ? "Matikan musik" : "Putar musik"} onclick={toggleMusic}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="sl" d="M4 4l16 16"/></svg></button><button class="ctl nav-tog" id="navBtn" type="button" bind:this={navBtn} aria-expanded={navOpen} aria-controls="mobNav" aria-label={navOpen ? "Tutup menu navigasi" : "Buka menu navigasi"} onclick={toggleNav}><svg viewBox="0 0 24 24" aria-hidden="true"><path class="mn-o" d="M4 7h16M4 12h16M4 17h16"/><path class="mn-x" d="M6 6l12 12M18 6l-12 12"/></svg></button></div></header>
 <nav class="mob-nav" class:dk={dkNav} id="mobNav" aria-label="Menu mobile" hidden={!navOpen} bind:this={mobNavEl}>
-  <div class="mob-links"><a href="#masalah" onclick={() => (navOpen = false)}>Masalah</a><a href="#skor" onclick={() => (navOpen = false)}>Skor</a><a href="#alur" onclick={() => (navOpen = false)}>Cara kerja</a><a href="#peran" onclick={() => (navOpen = false)}>Peran</a><a href="#faq" onclick={() => (navOpen = false)}>FAQ</a><a href="demo" onclick={() => (navOpen = false)}>Coba Demo</a></div>
+  <div class="mob-links"><a href="#masalah" onclick={() => (navOpen = false)}>Masalah</a><a href="#skor" onclick={() => (navOpen = false)}>Skor</a><a href="#alur" onclick={() => (navOpen = false)}>Cara kerja</a><a href="#peran" onclick={() => (navOpen = false)}>Peran</a><a href="#faq" onclick={() => (navOpen = false)}>FAQ</a><a href="#tim" onclick={() => (navOpen = false)}>Tim</a><a href="demo" onclick={() => (navOpen = false)}>Coba Demo</a></div>
   <div class="mob-acts"><button class="bt mob-vid" id="playVidMob" type="button" aria-haspopup="dialog" aria-controls="vidModal" bind:this={playVidMob} onclick={(e) => openVideo(e.currentTarget)} use:fx><svg class="vid-ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="7 5 19 12 7 19 7 5"/></svg>Putar Video</button><button class="bt mob-mot" id="motMob" type="button" aria-pressed={paused} class:on={paused} onclick={togglePause} use:fx>{paused ? "Lanjutkan animasi" : "Jeda animasi"}</button><div class="mob-auth"><a class="bt" href="masuk" use:fx>Masuk</a><a class="bt p" href="daftar" use:fx>Buat akun</a></div></div>
 </nav>
 <main id="konten">
@@ -761,6 +772,7 @@
 </div></section>
 
 <section class="cta" bind:this={ctaEl} style:--qr={ctaQr}><div class="w"><h2 bind:this={hCta} class:in={revealed.cta}>{@render fwords(["Setiap", "kontribusi", "layak", "terlihat."], 0)}</h2><p>Bangun proses kerja kelompok yang transparan sekaligus jaga tugas individu tetap rapi dalam satu ruang kerja.</p><div class="acts"><a class="bt p" href="daftar" use:fx>Buat akun</a><a class="bt" href="demo" use:fx>Coba demo</a><a class="bt" href="masuk" use:fx>Masuk</a></div></div></section>
+<TeamSection {paused} {reduce} bind:section={secs[5]} />
 </main>
 <footer><div class="w"><span>© <span id="yr">{year}</span> KontribusiQ. Ruang kerja akademik untuk proyek kelompok &amp; tugas individu.</span><span>Mendukung PWA · Dibuat untuk kolaborasi akademik.</span></div></footer>
 <div class="vid-ov {vidCls}" id="vidModal" role="dialog" aria-modal="true" aria-label="Video intro cinematic KontribusiQ" hidden={vidPhase === "closed"}>
