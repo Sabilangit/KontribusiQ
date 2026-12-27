@@ -118,7 +118,7 @@ export const routes = {
     clean: true,
     description: "KontribusiQ menyatukan proyek kelompok berbobot, rekomendasi skor 40/20/40, dan tugas individu mahasiswa (Kanban, sub-tugas, kalender .ics) dalam satu ruang kerja akademik.",
     canonical: "https://kontribusiq.web.id/",
-    css: ["/css/editorial.css"],
+    css: ["/css/editorial.css", "/css/team-section.css"],
     page: () => import("../pages/index/Page.svelte"),
   },
   "/demo.html": {
