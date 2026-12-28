@@ -1,13 +1,18 @@
 // Koordinat tali dan kartu memakai satuan yang sama, 100 = lebar kartu.
 const clamp = (x, limit) => Math.max(-limit, Math.min(limit, x));
 
-export function attachLanyard(node, activate) {
-  const ribbon = node.querySelector(".team-ribbon path");
+export function attachLanyard(node, activate, bump) {
+  const strands = node.querySelectorAll(".team-ribbon path");
   const pivot = node.querySelector(".team-swing");
+  const tilt = node.querySelector(".team-tilt");
+  const portrait = node.querySelector(".team-face");
+  const rails = node.querySelector(".team-rails");
+  let previousPose = "";
   let enabled = false;
   let drag = null;
   let dragged = false;
   let frame = 0;
+  let reflectFrame = 0;
   let last = 0;
   let x = 0, y = 0, vx = 0, vy = 0;
   let roll = 0, spin = 0;
@@ -16,16 +21,27 @@ export function attachLanyard(node, activate) {
   function render() {
     // Ujung atas tetap terikat. Saat tali mengendur, lengkungannya bertambah.
     const bend = clamp(vx * .045, 12) + Math.min(y, 0) * (x < 0 ? -.65 : .65);
-    ribbon.setAttribute("d", `M${50 + x} ${100 + y} C${50 + x * .77 + bend} 76 ${50 - bend} 42 50 14 V-500`);
+    const line = `M${50 + x} ${100 + y} C${50 + x * .77 + bend} 76 ${50 - bend} 42 50 14 V-500`;
+    for (const path of strands) path.setAttribute("d", line);
     pivot.style.transform = `translate(${x}cqw, ${y}cqw) rotateZ(${roll}deg)`;
     reflect();
   }
 
+  // Ubah lapisan yang bergerak saja agar gaya seluruh isi kartu tidak dihitung ulang.
   function reflect() {
-    pivot.style.setProperty("--tilt", `${hoverX * 12 - x * .55 + spin * .025}deg`);
-    pivot.style.setProperty("--pitch", `${hoverY * -8 - y * .45}deg`);
-    pivot.style.setProperty("--shine-x", `${50 + clamp(hoverX * 44 + x, 48)}%`);
-    pivot.style.setProperty("--shadow-x", `${2 - x * .09 - hoverX * 2}cqw`);
+    const yaw = hoverX * 12 - x * .55 + spin * .025;
+    const pitch = -hoverY * 8 - y * .45;
+    tilt.style.transform = `rotateY(${yaw.toFixed(2)}deg) rotateX(${pitch.toFixed(2)}deg)`;
+    const dx = clamp(hoverX * 4 - x * .09, 5);
+    portrait.style.transform = `translate3d(${-50 + dx}%, 0, 0) scale(${1 + Math.abs(dx) * .012})`;
+  }
+
+  function scheduleReflection() {
+    if (reflectFrame) return;
+    reflectFrame = requestAnimationFrame(() => {
+      reflectFrame = 0;
+      reflect();
+    });
   }
 
   function wake() {
@@ -82,7 +98,7 @@ export function attachLanyard(node, activate) {
       const rect = node.getBoundingClientRect();
       hoverX = 2 * (event.clientX - rect.left) / rect.width - 1;
       hoverY = 2 * (event.clientY - rect.top) / rect.height - 1;
-      reflect();
+      scheduleReflection();
       return;
     }
     if (drag.id !== event.pointerId) return;
@@ -98,6 +114,11 @@ export function attachLanyard(node, activate) {
     vy = clamp((nextY - y) / dt, 140);
     x = nextX;
     y = nextY;
+    // Teruskan sebagian momentum sekali saat tepi kartu menyentuh tetangganya.
+    if (!drag.touched && Math.abs(x) > 14) {
+      drag.touched = true;
+      bump(Math.sign(x), .5 + Math.abs(vx) / 190);
+    }
     drag.time = event.timeStamp;
     wake();
   }
@@ -112,7 +133,7 @@ export function attachLanyard(node, activate) {
   function leave() {
     if (!enabled || drag) return;
     hoverX = hoverY = 0;
-    reflect();
+    scheduleReflection();
   }
 
   function click(event) {
@@ -124,13 +145,35 @@ export function attachLanyard(node, activate) {
   for (const [type, listener] of Object.entries(events)) node.addEventListener(type, listener);
 
   return {
+    // Satu transformasi lokal per kartu. Kartu yang sudah di luar layar
+    // tidak memerlukan pembaruan posisi saat profil lain berganti.
+    position(group, focus, turn, entry) {
+      const key = [group, focus, turn, entry].join();
+      if (key === previousPose) return;
+      previousPose = key;
+      const away = Math.abs(turn);
+      const spread = group * (1 - focus) ** 2;
+      const lift = away * (1 - focus);
+      const x = `calc(var(--column) * var(--gap) * ${spread} + var(--focus-x) * ${1 - spread} + var(--travel) * ${turn})`;
+      const y = `calc(var(--row) * ${group} + var(--focus-y) * ${focus} - ${lift * 96 + entry * 29}cqh)`;
+      const lean = `calc(var(--lean) * ${1 + entry - .5 * focus} - ${turn * 29}deg)`;
+      const scale = `calc(${1 - away * .28} + ${focus} * (var(--zoom) - 1))`;
+      node.style.setProperty("--team-pose", `translate3d(${x}, ${y}, 0) rotateZ(${lean}) scale(${scale})`);
+      tilt.style.rotate = `y calc(${-65 * turn}deg + var(--lean) * ${entry * 6})`;
+    },
+    pan(offset) {
+      rails.style.transform = `translateX(${(-1.9 * offset).toFixed(2)}%) scaleX(1.045)`;
+    },
     enable(value) {
       enabled = value;
       if (enabled) return;
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(reflectFrame);
+      reflectFrame = 0;
       frame = x = y = vx = vy = roll = spin = hoverX = hoverY = 0;
       drag = null;
       node.classList.remove("is-swinging");
+      rails.style.removeProperty("transform");
       render();
     },
     nudge(direction) {
@@ -141,6 +184,8 @@ export function attachLanyard(node, activate) {
     },
     destroy() {
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(reflectFrame);
+      reflectFrame = 0;
       for (const [type, listener] of Object.entries(events)) node.removeEventListener(type, listener);
     },
   };

@@ -14,7 +14,7 @@
     { id: "raihan", short: "Raihan", name: "Muhammad Raihan Suryadani", role: "UI/UX Interaction Designer", portrait: "anggota-04.png",
       contribution: "Merancang alur dari membuat tugas sampai menilai kontribusi rekan." },
   ];
-  const city = "/img/team/jakarta.svg";
+  const line = "M50 100 C50 76 50 42 50 14 V-500";
   const lastScene = members.length + 1;
   const passes = [];
   const selectors = [];
@@ -39,15 +39,12 @@
 
   function arrange(progress, entry = 0) {
     const group = 1 - ease(Math.min(progress, lastScene - progress));
-    for (const [index, pass] of passes.entries()) {
+    for (const [index, lanyard] of lanyards.entries()) {
       const offset = index + 1 - progress;
       const distance = Math.abs(offset);
       const focus = 1 - ease(distance);
       const away = Math.max(0, 1 - group - focus);
-      pass.style.setProperty("--entry", ease(entry + index * entry * 0.23));
-      pass.style.setProperty("--focus", focus);
-      pass.style.setProperty("--away", away);
-      pass.style.setProperty("--turn", Math.sign(offset) * away);
+      lanyard.position(group, focus, Math.sign(offset) * away, ease(entry * (1 + index * .23)));
     }
   }
 
@@ -56,7 +53,7 @@
     flipped = false;
     panorama = next === lastScene;
     night = false;
-    lanyards[next - 1]?.nudge(Math.sign(next - scene));
+
     scene = next;
   }
 
@@ -87,6 +84,7 @@
   async function selectScene(next, keyboard) {
     const previous = scene;
     setScene(next);
+    lanyards[next - 1]?.nudge(Math.sign(next - previous));
     const bounds = section.getBoundingClientRect();
     const distance = bounds.height - stage.offsetHeight;
     if (scrollDriven && distance >= 1) {
@@ -106,7 +104,7 @@
   function pan(event) {
     if (!moving || !panorama) return;
     const offset = event ? event.clientX / window.innerWidth * 2 - 1 : 0;
-    stage.style.setProperty("--view-x", offset.toFixed(3));
+    for (const lanyard of lanyards) lanyard.pan(offset);
   }
 
   function togglePanorama() {
@@ -114,13 +112,21 @@
     night = false;
   }
 
+  function bump(index, direction, strength) {
+    if (member || panorama) return;
+    const neighbor = index + direction;
+    const stacked = stage.clientWidth <= stage.clientHeight * 1.1;
+    if (stacked && Math.floor(neighbor / 2) !== Math.floor(index / 2)) return;
+    lanyards[neighbor]?.nudge(direction * strength);
+  }
+
   function swing(node, index) {
     const lanyard = attachLanyard(node, (keyboard) => {
       if (member) flip();
       else selectScene(index + 1, keyboard);
-    });
+    }, (direction, strength) => bump(index, direction, strength));
     lanyards[index] = lanyard;
-    $effect(() => lanyard.enable(moving));
+    $effect(() => lanyard.enable(moving && inRange));
     return { destroy: lanyard.destroy };
   }
 
@@ -165,13 +171,9 @@
           use:swing={index}
         >
           <svg class="team-ribbon" viewBox="0 0 100 100" aria-hidden="true">
-            <path id={strap} d="M50 100 C50 76 50 42 50 14 V-500" fill="none" />
-            <use href={"#" + strap} stroke="#203a8215" stroke-width="13" x="1.5" y="1" />
-            <use href={"#" + strap} stroke="#153984" stroke-width="12" />
-            <use href={"#" + strap} stroke="#205aff" stroke-width="10.8" />
-            <use href={"#" + strap} stroke="#c1d5ff" stroke-width="10" stroke-dasharray="1.3 1" />
-            <use href={"#" + strap} stroke="#134ade" stroke-width="9" />
-            <use href={"#" + strap} stroke="#ffffff25" stroke-width="11" stroke-dasharray=".32 .6" />
+            <path d={line} stroke="#163b92" stroke-width="12" fill="none" />
+            <path d={line} stroke="#a9c8ff" stroke-width="10" stroke-dasharray="1.3 1" fill="none" />
+            <path id={strap} d={line} stroke="#1952eb" stroke-width="9" fill="none" />
             <text dy="2.4"><textPath href={"#" + strap} startOffset="9">KontribusiQ　 KontribusiQ　 KontribusiQ</textPath></text>
           </svg>
           <span class="team-swing" aria-hidden="true">
@@ -182,7 +184,22 @@
                   <span class="team-print">
                     <span class="team-slot"></span>
                     <img class="team-mark" src="/logo.svg" alt="" width="28" height="28" draggable="false" />
+                    <span class="team-number">0{index + 1}</span>
                     <img class="team-face" src={`/img/team/${person.portrait}`} alt="" width="682" height="1024" loading="lazy" decoding="async" draggable="false" />
+                  </span>
+                  <span class="team-seal">
+                    <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round">
+                      {#if person.id === "naila"}
+                        <path d="M7 27V6c6-5 11 5 19 0v13c-8 5-13-5-19 0" />
+                      {:else if person.id === "ridho"}
+                        <path d="m10 9-7 7 7 7m12-14 7 7-7 7M19 5 13 27" />
+                      {:else if person.id === "sabil"}
+                        <path d="m5 5 16 4 3 11-4 4-11-3L5 5l9 9m5 11 6-6 3 3-6 6z" />
+                        <circle cx="16" cy="16" r="2.4"/>
+                      {:else}
+                        <path d="m6 5 21 10-9 3-3 9zM19 6l1-3m4 6 3-2M6 20l-3 1"/>
+                      {/if}
+                    </svg>
                   </span>
                   <span class="team-caption">
                     <span class="team-credit">{person.name}</span>
@@ -213,18 +230,11 @@
                   </svg>
                   <span class="team-note">{person.contribution}</span>
                   <span class="team-window">
-                    <svg viewBox="0 0 1200 410" preserveAspectRatio="none">
-                      <g class="team-city">
-                        <g class="team-sky">
-                          <use href={city + "#day"} />
-                          <use class="team-light" href={city + "#evening"} />
-                        </g>
-                        <use href={city + "#town"} />
-                        <use class="team-light" href={city + "#lights"} />
-                        <g class="team-train"><use href={city + "#train"} /></g>
-                        <use class="team-rails" href={city + "#rails"} />
-                      </g>
-                    </svg>
+                    <span class="team-city">
+                      <span class="team-light"></span>
+                      <span class="team-train"></span>
+                      <span class="team-rails"></span>
+                    </span>
                   </span>
                 </span>
               </span>
