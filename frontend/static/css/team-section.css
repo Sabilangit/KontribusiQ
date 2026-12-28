@@ -214,6 +214,7 @@
   inset: 0;
 }
 .team-back-film,
+.team-back-poster,
 .team-paint-foil {
   position: absolute;
   inset: -4%;
@@ -223,6 +224,8 @@
   object-fit: cover;
   transform: translate3d(var(--art-x, 0%), var(--art-y, 0%), 0);
 }
+.team-back-film { opacity: 0; }
+.team-back-film.has-frame { opacity: 1; }
 .team-paint-foil {
   mask: var(--paint-foil, none) center / 100% 100% no-repeat;
   background: radial-gradient(ellipse 39% 24% at var(--foil-x, 48%) var(--foil-y, 35%),
@@ -373,13 +376,23 @@
   background: linear-gradient(115deg, transparent 32%, #fff 50%, transparent 68%);
   animation: team-glint 900ms ease-out both;
 }
+.team-card-image { display: block; }
+.team-card-image img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: inherit;
+}
+.team-card-image:not(.is-ready) .team-card-full-image,
+.team-card-image.is-ready .team-card-thumbnail { visibility: hidden; }
 .team-face {
   position: absolute;
   bottom: 0;
   left: 50%;
   width: 92%;
   height: 87%;
-  object-fit: cover;
   object-position: 50% 0;
   transform: translateX(-50%);
 }

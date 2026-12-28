@@ -1,14 +1,26 @@
 <script>
-  let { memberId, playing, reduce } = $props();
+  import TeamCardImage from "./TeamCardImage.svelte";
+
+  let { memberId, active, prefetch, playing, reduce } = $props();
 
   const art = $derived(`/img/team/diorama/${memberId}`);
   const large = typeof window !== "undefined" &&
     window.matchMedia("(min-width: 800px)").matches && !navigator.connection?.saveData;
   const assetVersion = "loop2";
-  const poster = $derived(`${art}${large ? "" : "-small"}.webp?v=${assetVersion}`);
+  const posterSize = $derived(large && active && reduce ? "" : "-small");
+  const poster = $derived(prefetch || active ? `${art}${posterSize}.webp?v=${assetVersion}` : undefined);
   const movie = $derived(`${art}${large ? "-large" : ""}.mp4?v=${assetVersion}`);
   const hasPetals = $derived(memberId === "naila" || memberId === "raihan");
   let video = $state();
+  let firstFrame = $state(false);
+
+  $effect(() => {
+    const player = video;
+    firstFrame = false;
+    if (!player?.requestVideoFrameCallback) return;
+    const callback = player.requestVideoFrameCallback(() => { firstFrame = true; });
+    return () => player.cancelVideoFrameCallback(callback);
+  });
 
   $effect(() => {
     const player = video;
@@ -20,14 +32,15 @@
 </script>
 
 <span class="team-back-art" data-painting={memberId} data-live={String(playing)} aria-hidden="true">
-  {#if reduce}
-    <img class="team-back-film" src={poster} width="810" height="1104" alt="" />
-  {:else}
+  <TeamCardImage className="team-back-poster" preview={memberId} src={poster} width={540} height={736} />
+  {#if active && !reduce}
     <video
       class="team-back-film"
+      class:has-frame={firstFrame}
       bind:this={video}
       src={movie}
-      poster={poster}
+      onplaying={() => { if (!video?.requestVideoFrameCallback) firstFrame = true; }}
+      onerror={() => { firstFrame = false; }}
       preload="none"
       muted
       playsinline
