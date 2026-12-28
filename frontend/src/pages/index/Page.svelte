@@ -216,10 +216,12 @@
   // Interpolasi posisi menuju target. Berhenti saat selisih kecil.
   function anim() {
     animId = 0;
-    const k = reduce || paused || flat ? 1 : 0.1;
+    // Saat langsung membuka #tim, kubus dan grafik di atas sudah di luar layar.
+    const settle = reduce || paused || navIdx === 5;
+    const k = settle || flat ? 1 : 0.1;
     pos = pos + (tgt - pos) * k;
     wy = wy + (twy - wy) * k;
-    cpos = cpos + (ctgt - cpos) * (reduce || paused ? 1 : 0.075);
+    cpos = cpos + (ctgt - cpos) * (settle ? 1 : 0.075);
     let m = Math.abs(tgt - pos) + Math.abs(twy - wy) + Math.abs(ctgt - cpos);
     const nb = bh.map((b, i) => b + (tbh[i] - b) * k);
     nb.forEach((b, i) => {
@@ -256,13 +258,17 @@
     const max = Math.max(1, document.documentElement.scrollHeight - vh);
     const progress = cl(sy / max);
     const fl2 = flat;
+    const teamRect = secs[5].getBoundingClientRect();
+    pc = progress;
+    // Saat tim sudah menutupi layar, animasi bagian sebelumnya sudah mencapai
+    // posisi akhir. Tetap hitung satu frame penuh saat navigasi melompat ke sini.
+    if (teamRect.top <= 0 && navIdx === 5 && !dkNav && !dkCnt) return;
 
     const stR = stmEl.getBoundingClientRect();
     const s0 = secs[1].getBoundingClientRect();
     const c0 = ctaEl.getBoundingClientRect();
     const p2 = !fl2 ? peranEl.getBoundingClientRect() : null;
     const pr = !fl2 ? alurEl.getBoundingClientRect() : null;
-    const teamRect = secs[5].getBoundingClientRect();
     const navRects = [
       ...[secs[0], secs[1], alurEl, peranEl, secs[4]].map((s) => s.getBoundingClientRect()),
       teamRect,
@@ -273,7 +279,6 @@
       if (nr.top < vh * 0.4 && nr.bottom > vh * 0.4) navTarget = i;
     });
 
-    pc = progress;
     const p = cl((vh * 0.82 - stR.top) / (stR.height + vh * 0.25));
     wordsOn = Math.round(p * WORDS.length);
 

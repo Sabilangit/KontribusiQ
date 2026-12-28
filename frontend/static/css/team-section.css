@@ -59,26 +59,18 @@
   --row: -8cqh;
   --lean: -7deg;
 }
+@property --team-pose {
+  syntax: "*";
+  inherits: false;
+}
 .team-stage .team-rig {
-  --focus: 0;
-  --entry: 0;
-  --away: 0;
-  --turn: 0;
-  --group: calc(1 - var(--focus) - var(--away));
-  /* Kartu terakhir mengecil dulu sebelum melintasi area nama. */
-  --spread: calc(var(--group) * (1 - var(--focus)) * (1 - var(--focus)));
-  --lift: calc(var(--away) * (1 - var(--focus)));
-  --x: calc(var(--spread) * var(--column) * var(--gap) + (1 - var(--spread)) * var(--focus-x) + var(--turn) * var(--travel));
-  --y: calc(var(--group) * var(--row) + var(--focus) * var(--focus-y) - var(--lift) * 96cqh - var(--entry) * 29cqh);
-  --tilt-z: calc(var(--lean) * (1 + var(--entry) - .5 * var(--focus)) - var(--turn) * 29deg);
   position: absolute;
   top: 50%;
   left: 50%;
   width: var(--width);
   aspect-ratio: .735;
   container-type: inline-size;
-  transform: translate(-50%, -50%) translate3d(var(--x), var(--y), 0)
-    rotateZ(var(--tilt-z)) scale(calc(1 + var(--focus) * (var(--zoom) - 1) - var(--away) * .28));
+  transform: translate(-50%, -50%) var(--team-pose, translate3d(calc(var(--column) * var(--gap)), var(--row), 0) rotateZ(var(--lean)));
   pointer-events: auto;
   user-select: none;
   -webkit-user-select: none;
@@ -93,7 +85,7 @@
 .team-stage .team-rig:active { cursor: grabbing; }
 .team-stage .team-rig[inert] { pointer-events: none; }
 .is-moving .team-rig {
-  transition: transform 350ms cubic-bezier(.2,.78,.26,1);
+  transition: transform 200ms cubic-bezier(.18,.72,.25,1);
 }
 .team-swing,
 .team-tilt,
@@ -114,11 +106,9 @@
   transform-style: preserve-3d;
   transform-origin: 50% 6%;
 }
-.team-tilt {
-  transform: rotateY(calc(var(--turn) * -65deg + var(--tilt, 0deg) + var(--entry) * var(--lean) * 6))
-    rotateX(var(--pitch, 0deg));
-}
-.is-moving .team-tilt { transition: transform 160ms ease-out; }
+.is-moving .team-tilt { transition: transform 105ms ease-out, rotate 160ms ease-out; }
+.is-moving .team-face { transition: transform 175ms ease-out; transform-origin: bottom; }
+.is-swinging .team-tilt, .is-swinging .team-face { transition: none; }
 .is-moving .team-flip {
   transition: transform 680ms cubic-bezier(.3, .06, .16, 1.12);
 }
@@ -191,7 +181,7 @@
     inset 0 0 0 1px #fff,
     0 .7cqw 0 #bdc4cd,
     .3cqw 1.1cqw 0 #a5abb3,
-    var(--shadow-x, 2cqw) 3.2cqw 4cqw #101b3436,
+    2cqw 3.2cqw 4cqw #101b3436,
     3.5cqw 6.8cqw 10cqw -2.6cqw #21325132;
   backface-visibility: hidden;
   transform: translateZ(.45cqw);
@@ -245,8 +235,8 @@
   inset: 0;
   background: linear-gradient(116deg, transparent 26%, #fff5 34%, #fff1 45%, transparent 46%);
   background-size: 175% 100%;
-  background-position: var(--shine-x, 50%) center;
-  opacity: .5;
+  background-position: 50% center;
+  opacity: .42;
 }
 .team-pass::before { opacity: 0; z-index: 1; }
 .is-moving .is-front.is-flipped .team-back::before,
@@ -254,9 +244,9 @@
   animation: team-glint 580ms ease-out;
 }
 @keyframes team-glint {
-  0%, 25% { background-position: 115% center; opacity: 0; }
+  0%, 25% { transform: translateX(-80%); opacity: 0; }
   56% { opacity: .92; }
-  100% { background-position: -85% center; opacity: 0; }
+  100% { transform: translateX(90%); opacity: 0; }
 }
 .team-print {
   position: relative;
@@ -264,7 +254,7 @@
   height: 72%;
   overflow: hidden;
   border-radius: 4.2cqw 4.2cqw 1cqw 1cqw;
-  background: var(--stock);
+  background: linear-gradient(155deg, #ffffff21 35%, transparent 35%), var(--stock);
 }
 .team-print::before {
   content: "";
@@ -289,6 +279,46 @@
   left: 6%;
   width: 12%;
   height: auto;
+}
+/* Nomor cetak berada di belakang foto, segel foil di permukaan kartu. */
+.team-number {
+  position: absolute;
+  top: 7%;
+  right: 8%;
+  color: #ffffffa8;
+  font: italic 900 40cqw/.92 var(--d);
+  letter-spacing: -.09em;
+  font-variant-numeric: tabular-nums;
+}
+.team-seal {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  right: 5%;
+  bottom: 25.5%;
+  width: 18%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: rotate(-12deg);
+  overflow: hidden;
+  color: #101e43;
+  background: conic-gradient(from 20deg, #9fd4ed, #fdf8ce, #dbbfff, #aceedd, #fff8ce, #b9bafa, #9fd4ed);
+  box-shadow: 0 .6cqw 1cqw #1e25354d, inset 0 0 0 .6cqw #ffffffba;
+}
+.team-seal::before {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  border: .48cqw dotted #141b4a99;
+  border-radius: inherit;
+}
+.team-seal svg { width: 62%; }
+.is-moving .team-rig:is(:hover, .is-front, .is-swinging) .team-seal::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 32%, #fff 50%, transparent 68%);
+  animation: team-glint 900ms ease-out both;
 }
 .team-face {
   position: absolute;
@@ -406,10 +436,6 @@
     --travel: 39cqw;
     --zoom: 1.68;
   }
-  .team-stage .team-rig {
-    --spread: var(--group);
-    --lift: calc(var(--away) * (1 - var(--focus)) * (1 - var(--focus)));
-  }
   .team-rig:nth-child(odd) { --column: -.5; }
   .team-rig:nth-child(even) { --column: .5; }
   .team-rig:nth-child(-n + 2) { --row: -22cqh; z-index: 1; }
@@ -470,13 +496,11 @@
 .team-stage.is-panorama .team-rig {
   transform: translate(-50%, -50%) translate3d(calc(var(--column) * var(--width) * 1.055), -8cqh, 0);
 }
-.is-panorama .team-tilt {
-  transform: rotateY(var(--tilt, 0deg)) rotateX(var(--pitch, 0deg));
-}
 .is-panorama.is-moving .team-rig {
   transition: transform 840ms cubic-bezier(.25,.04,.1,1.12) calc(var(--panel) * 65ms);
 }
-.is-panorama.is-moving .team-flip {
+.is-panorama.is-swinging .team-tilt, .is-swinging .team-face { transition: none; }
+.is-moving .team-flip {
   transition: transform 920ms cubic-bezier(.32,.05,.14,1.1) calc(var(--panel) * 95ms);
 }
 /* Tarik satu kartu untuk mengintip siapa di balik potongan gambar. */
@@ -500,39 +524,36 @@
   transition: opacity .15s .22s, visibility 0s .38s;
 }
 .team-back .team-slot { z-index: 1; }
-.team-back .team-window svg {
+.team-city, .team-light, .team-train, .team-rails {
   position: absolute;
-  left: calc(var(--panel) * -100%);
-  top: 0;
+  inset: 0;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+.team-city {
   width: 400%;
-  max-width: none;
-  height: 100%;
-  color: #654570;
+  left: calc(var(--panel) * -100%);
+  background-image: url("/img/team/jakarta.svg#dusk");
 }
-.team-light { opacity: 0; }
-/* Tiang di depan kereta bergeser terhadap gedung saat sudut pandang berubah. */
-.is-moving.is-panorama .team-rails {
-  transform-origin: center;
-  transform: translateX(calc(var(--view-x, 0) * -23px)) scaleX(1.045);
-  transition: transform 350ms ease-out;
+.team-light {
+  background-image: url("/img/team/jakarta.svg#midnight");
+  opacity: 0;
 }
-.is-night .team-window svg { color: #122155; }
+.team-rails { background-image: url("/img/team/jakarta.svg#foreground"); }
 .is-night .team-light { opacity: 1; }
-.is-moving .team-window svg,
-.is-moving .team-light,
-.is-moving .team-train { transition: opacity 850ms, color 850ms; }
+.is-moving .team-light { transition: opacity 850ms; }
+.is-moving .team-rails { transition: transform 340ms ease-out; }
 .team-train {
-  color: #ffda90;
-  transform: translate(212px, 271px);
+  background-image: url("/img/team/jakarta.svg#commuter");
+  transform: translateX(17.667%);
 }
-.is-night .team-train { color: #fffcdb; }
 .is-panorama .team-train {
   animation: team-commute 14s linear -4.8s infinite paused;
 }
 .train-running .team-train { animation-play-state: running; }
 @keyframes team-commute {
-  from { transform: translate(-790px, 271px); }
-  to { transform: translate(1210px, 271px); }
+  from { transform: translateX(-66%); }
+  to { transform: translateX(101%); }
 }
 
 @container (max-aspect-ratio: 11/10) {
@@ -541,18 +562,47 @@
     transform: translate(-50%, -50%) translate3d(calc(var(--column) * var(--width) * 1.05), calc(-7cqh + var(--pair) * var(--width) * 1.42), 0);
   }
   .team-stage.is-panorama .team-rig:nth-child(n + 3) { --pair: .5; }
-  .team-back .team-window svg {
-    width: 200%;
+  .team-city {
+    width: 600%;
     height: 200%;
-    left: 0;
+    left: -200%;
+    background-image: url("/img/team/jakarta.svg#dusk-mobile");
   }
-  .team-rig:nth-child(even) .team-window svg { left: -100%; }
-  .team-rig:nth-child(n + 3) .team-window svg { top: -100%; }
-  .team-city { transform: translateX(-1200px) scaleX(3); }
-  .team-sky { transform: translateX(-262px) scaleX(1.3333); }
+  .team-light { background-image: url("/img/team/jakarta.svg#midnight-mobile"); }
+  .team-rig:nth-child(even) .team-city { left: -300%; }
+  .team-rig:nth-child(n + 3) .team-city { top: -100%; }
   .is-panorama .team-train { animation-name: team-commute-portrait; }
 }
 @keyframes team-commute-portrait {
-  from { transform: translate(-385px, 271px); }
-  to { transform: translate(805px, 271px); }
+  from { transform: translateX(-32%); }
+  to { transform: translateX(67%); }
+}
+
+/* Dua semburan saat lampu kota menyala. Hanya transformasi dan opasitas. */
+.is-night.is-moving .team-rig:is(:first-child, :last-child) .team-window::after {
+  content: "";
+  position: absolute;
+  width: 85%;
+  aspect-ratio: 1;
+  left: 27%;
+  top: 1%;
+  background: url("/img/team/jakarta.svg#firework") center / 293% 100% no-repeat;
+  transform-origin: 50% 38.5%;
+  animation: team-burst 1750ms 650ms both;
+}
+.is-night.is-moving .team-rig:last-child .team-window::after {
+  width: 68%;
+  top: 4%;
+  left: 33%;
+  animation-delay: 1300ms;
+}
+@keyframes team-burst {
+  0% { opacity: 0; transform: scale(.02); }
+  12% { opacity: 1; }
+  40% { opacity: .94; transform: scale(.82); }
+  100% { opacity: 0; transform: translateY(12%) scale(1); }
+}
+@container (max-aspect-ratio: 11/10) {
+  .is-night.is-moving .team-rig:last-child .team-window::after { display: none; }
+  .is-night.is-moving .team-rig:first-child .team-window::after { left: 0; width: 79%; top: 14%; }
 }
