@@ -1,5 +1,9 @@
 <script>
   import { onMount, tick } from "svelte";
+  import TeamBackArt from "./TeamBackArt.svelte";
+  import TeamWorkflowGuide from "./TeamWorkflowGuide.svelte";
+  import TeamWorkflowCard from "./TeamWorkflowCard.svelte";
+  import { createTeamWorkflowAudio } from "./team-workflow-audio.js";
   import { attachLanyard } from "./lanyard.js";
 
   let { paused = false, reduce = false, section = $bindable() } = $props();
@@ -24,12 +28,27 @@
   let mounted = $state(false);
   let scene = $state(0);
   let flipped = $state(false);
-  let panorama = $state(false);
-  let night = $state(false);
+  let workflow = $state(false);
+  let stageVisible = $state(false);
+  let pageVisible = $state(true);
+  let guideStep = $state(-1);
+  let soundOn = $state(false);
+  let soundLoading = $state(false);
+  let soundError = $state(false);
+  const sound = createTeamWorkflowAudio();
+  const stepSounds = ["task", "evidence", "score", "report"];
+  const guideCopy = [
+    "Alya menangani riset referensi.",
+    "Tautan hasil riset masuk ke catatan progres.",
+    "Tiga komponen membentuk rekomendasi skor.",
+    "Ringkasan kontribusi siap ditinjau.",
+  ];
   const lanyards = [];
   const member = $derived(members[scene - 1]);
   const scrollDriven = $derived(mounted && !reduce);
   const moving = $derived(scrollDriven && !paused);
+  const guideRunning = $derived(workflow && moving && stageVisible && pageVisible);
+  const paintingRunning = $derived(!!member && flipped && moving && stageVisible && pageVisible);
 
   // Beri jeda di setiap profil agar nama tetap terbaca di sela transisi.
   function ease(value) {
@@ -51,14 +70,16 @@
   function setScene(next) {
     if (next === scene) return;
     flipped = false;
-    panorama = next === lastScene;
-    night = false;
+    workflow = next === lastScene;
+    guideStep = -1;
 
     scene = next;
+    if (workflow && moving && stageVisible && soundOn) sound.play("turn");
   }
 
   function flip() {
     flipped = !flipped;
+    if (soundOn && moving && stageVisible && pageVisible) sound.paintingCue("flip");
     lanyards[scene - 1].nudge(flipped ? -1 : 1);
   }
 
@@ -101,19 +122,52 @@
     }
   }
 
-  function pan(event) {
-    if (!moving || !panorama) return;
-    const offset = event ? event.clientX / window.innerWidth * 2 - 1 : 0;
-    for (const lanyard of lanyards) lanyard.pan(offset);
+  function toggleWorkflow() {
+    workflow = !workflow;
+    guideStep = -1;
+    if (workflow && moving && stageVisible && soundOn) sound.play("turn");
   }
 
-  function togglePanorama() {
-    panorama = !panorama;
-    night = false;
+  function playGuideCue(cue) {
+    if (soundOn && guideRunning) sound.play(cue);
   }
+
+  function showGuideStep(step) {
+    guideStep = step;
+    if (step >= 0) {
+      lanyards[step].nudge(.24);
+      playGuideCue(stepSounds[step]);
+    }
+  }
+
+  async function toggleSound() {
+    soundError = false;
+    if (soundOn) {
+      soundOn = false;
+      sound.stop();
+      sound.stopPainting();
+      return;
+    }
+    soundLoading = true;
+    try {
+      await sound.enable();
+      soundOn = true;
+      playGuideCue("turn");
+    } catch {
+      soundError = true;
+    } finally {
+      soundLoading = false;
+    }
+  }
+
+  $effect(() => {
+    if (!guideRunning || !soundOn) sound.stop();
+    if (!moving || !stageVisible || !pageVisible || !soundOn) sound.stopPainting();
+    else sound.painting(paintingRunning ? member.id : undefined);
+  });
 
   function bump(index, direction, strength) {
-    if (member || panorama) return;
+    if (member || workflow) return;
     const neighbor = index + direction;
     const stacked = stage.clientWidth <= stage.clientHeight * 1.1;
     if (stacked && Math.floor(neighbor / 2) !== Math.floor(index / 2)) return;
@@ -124,7 +178,9 @@
     const lanyard = attachLanyard(node, (keyboard) => {
       if (member) flip();
       else selectScene(index + 1, keyboard);
-    }, (direction, strength) => bump(index, direction, strength));
+    }, (direction, strength) => bump(index, direction, strength), (cue) => {
+      if (soundOn && paintingRunning) sound.paintingCue(cue);
+    });
     lanyards[index] = lanyard;
     $effect(() => lanyard.enable(moving && inRange));
     return { destroy: lanyard.destroy };
@@ -137,15 +193,25 @@
 
   onMount(() => {
     mounted = true;
+    const updatePageVisibility = () => { pageVisible = !document.hidden; };
+    updatePageVisibility();
+    document.addEventListener("visibilitychange", updatePageVisibility);
     const observer = new IntersectionObserver(([entry]) => {
       inRange = entry.isIntersecting;
       scheduleCamera();
     }, { rootMargin: "400px 0px" });
     observer.observe(section);
+    const guideObserver = new IntersectionObserver(([entry]) => {
+      stageVisible = entry.isIntersecting;
+    });
+    guideObserver.observe(stage);
     window.addEventListener("scroll", scheduleCamera, { passive: true });
     window.addEventListener("resize", scheduleCamera);
     return () => {
+      sound.destroy();
+      document.removeEventListener("visibilitychange", updatePageVisibility);
       observer.disconnect();
+      guideObserver.disconnect();
       window.removeEventListener("scroll", scheduleCamera);
       window.removeEventListener("resize", scheduleCamera);
       cancelAnimationFrame(frame);
@@ -153,9 +219,23 @@
   });
 </script>
 
+{#snippet soundControl(compact)}
+  <button type="button" class="team-action team-sound" class:team-paint-sound={compact} onclick={toggleSound} aria-pressed={soundOn}
+    disabled={soundLoading} aria-label={soundOn ? "Matikan efek suara" : "Aktifkan efek suara"}
+    title={soundOn ? "Matikan efek suara" : "Aktifkan efek suara"}>
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 9v6h4l5 4V5L7 9z" />
+      {#if soundOn}<path d="M16 9a4.5 4.5 0 0 1 0 6m2.5-8.5a8 8 0 0 1 0 11" />
+      {:else}<path d="m16 10 5 5m0-5-5 5" />{/if}
+    </svg>
+    {#if !compact}{soundLoading ? "Memuat suara" : soundOn ? "Suara aktif" : "Aktifkan suara"}{/if}
+  </button>
+  {#if soundError}<span class="team-sound-error" role="status">Efek suara belum bisa dimuat.</span>{/if}
+{/snippet}
+
 <section class="team-section" id="tim" aria-labelledby="tim-heading" class:team-track={scrollDriven} bind:this={section}>
-  <div class="team-stage" role="presentation" onpointermove={pan} onpointerleave={() => pan()} class:is-profile={!!member} class:is-moving={moving}
-    class:is-panorama={panorama} class:is-night={night} class:train-running={moving && inRange && panorama} bind:this={stage}>
+  <div class="team-stage" class:is-profile={!!member} class:is-moving={moving}
+    class:is-workflow={workflow} bind:this={stage}>
     <div class="team-cast">
       {#each members as person, index (person.id)}
         {@const strap = "tali-" + person.id}
@@ -164,7 +244,8 @@
           class="team-rig"
           data-member={person.id}
           class:is-front={member === person}
-          class:is-flipped={panorama || (member === person && flipped)}
+          class:is-guided={workflow && guideStep === index}
+          class:is-flipped={workflow || (member === person && flipped)}
           aria-label={member === person ? (flipped ? "Tampilkan foto " : "Balik kartu ") + person.short : `${person.name}, ${person.role}`}
           inert={!!member && member !== person}
           bind:this={passes[index]}
@@ -208,58 +289,38 @@
                 </span>
                 <span class="team-pass team-back">
                   <span class="team-slot"></span>
-                  <span class="team-imprint">KontribusiQ <span>0{index + 1} / 04</span></span>
-                  <svg viewBox="0 0 200 142" fill="none" stroke="currentColor" stroke-width="1.6">
-                    {#if person.id === "naila"}
-                      {#each Array(12) as _, i (i)}
-                        <path transform={`translate(0 ${i * 5})`} d="M100 5 179 43 100 81 21 43Z" />
-                      {/each}
-                    {:else if person.id === "ridho"}
-                      {#each Array(10) as _, i (i)}
-                        <path transform={`translate(${i * 3.5} 0)`} d="M62 24 5 71 62 118 M107 24 164 71 107 118 M101 8 68 134" />
-                      {/each}
-                    {:else if person.id === "sabil"}
-                      {#each Array(24) as _, i (i)}
-                        <ellipse cx="100" cy="36" rx="16" ry="32" transform={`rotate(${i * 15} 100 71)`} />
-                      {/each}
-                    {:else}
-                      {#each Array(13) as _, i (i)}
-                        <path transform={`translate(${i * 5} ${-i * 2})`} d="M20 29 112 72 74 82 56 132Z" />
-                      {/each}
-                    {/if}
-                  </svg>
-                  <span class="team-note">{person.contribution}</span>
-                  <span class="team-window">
-                    <span class="team-city">
-                      <span class="team-light"></span>
-                      <span class="team-train"></span>
-                      <span class="team-rails"></span>
-                    </span>
-                  </span>
+                  {#if member === person}
+                    <TeamBackArt memberId={person.id} playing={paintingRunning} {reduce} />
+                  {/if}
+                  <TeamWorkflowCard {index} />
                 </span>
               </span>
             </span>
           </span>
         </button>
       {/each}
+      {#if workflow}
+        <TeamWorkflowGuide running={guideRunning} onstep={showGuideStep} onfootstep={() => playGuideCue("footstep")} />
+      {/if}
     </div>
 
     <div class="team-intro">
-      <h2 id="tim-heading">{#if panorama}Empat peran. <span>Satu tim.</span>{:else}Di balik <span>KontribusiQ.</span>{/if}</h2>
+      {#if workflow}<p class="team-work-example">{guideCopy[guideStep] ?? "Contoh proyek kelompok"}</p>{/if}
+      <h2 id="tim-heading">{#if workflow}Dari tugas <span>ke laporan.</span>{:else}Di balik <span>KontribusiQ.</span>{/if}</h2>
       <div class="team-controls">
-        <button type="button" class="team-action" onclick={togglePanorama} aria-pressed={panorama}>
+        <button type="button" class="team-action" onclick={toggleWorkflow} aria-pressed={workflow}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h7v16H3zM14 4h7v16h-7z" /></svg>
-          {panorama ? "Lihat tim" : "Satukan kartu"}
+          {workflow ? "Lihat tim" : "Lihat alur kerja"}
         </button>
-        {#if panorama}
-          <button type="button" class="team-action" onclick={() => night = !night} aria-pressed={night}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              {#if night}<circle cx="12" cy="12" r="5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/>
-              {:else}<path d="M20.6 14A9 9 0 0 1 10 3.4 9 9 0 1 0 20.6 14Z"/>{/if}
-            </svg>
-            {night ? "Kembali ke senja" : "Lihat malam"}
-          </button>
-          <span class="team-reader" aria-live="polite">Empat kartu membentuk panorama Jakarta saat {night ? "malam" : "senja"} dengan kereta di depan Monas.</span>
+        {#if workflow}
+          {#if !reduce}
+            {@render soundControl(false)}
+          {/if}
+          <p class="team-reader" aria-live="polite">
+            Contoh alur proyek kelompok. Tetapkan penanggung jawab dan bobot tugas. Catat progres dan lampirkan bukti.
+            Tinjau rekomendasi skor dari tugas berbobot, ketepatan waktu, dan penilaian rekan dengan bobot 40, 20, dan 40 persen.
+            Unduh ringkasan kontribusi sebagai PDF atau Excel.
+          </p>
         {:else}
           <button type="button" class="team-action" onclick={(event) => selectScene(1, event.detail === 0)}>
             Kenali tim
@@ -294,8 +355,11 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H4m7-7-7 7 7 7" /></svg>
             Semua anggota
           </button>
+          {#if !reduce && (flipped || soundOn)}{@render soundControl(true)}{/if}
         </div>
-        <span class="team-reader" aria-live="polite">{flipped ? member.contribution : ""}</span>
+        <div class="team-contribution" aria-live="polite">
+          {#if flipped}<p>{member.contribution}</p>{/if}
+        </div>
       </div>
     {/if}
   </div>

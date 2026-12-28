@@ -1,12 +1,13 @@
+import { movePainting, setPaintingPose } from "./team-paint-interaction.js";
+
 // Koordinat tali dan kartu memakai satuan yang sama, 100 = lebar kartu.
 const clamp = (x, limit) => Math.max(-limit, Math.min(limit, x));
 
-export function attachLanyard(node, activate, bump) {
+export function attachLanyard(node, activate, bump, playCue) {
   const strands = node.querySelectorAll(".team-ribbon path");
   const pivot = node.querySelector(".team-swing");
   const tilt = node.querySelector(".team-tilt");
   const portrait = node.querySelector(".team-face");
-  const rails = node.querySelector(".team-rails");
   let previousPose = "";
   let enabled = false;
   let drag = null;
@@ -17,6 +18,21 @@ export function attachLanyard(node, activate, bump) {
   let x = 0, y = 0, vx = 0, vy = 0;
   let roll = 0, spin = 0;
   let hoverX = 0, hoverY = 0;
+  let lastPaintResponse = -500;
+
+  function openPainting() {
+    if (!node.classList.contains("is-front") || !node.classList.contains("is-flipped")) return;
+    return node.querySelector(".team-back-art[data-live=true]");
+  }
+
+  function respond(art, event, force = 0, bounds) {
+    if (!art || (!force && event.timeStamp - lastPaintResponse < 320)) return;
+    lastPaintResponse = event.timeStamp;
+    const rect = bounds ?? node.getBoundingClientRect();
+    const u = (event.clientX - rect.left) / rect.width;
+    const v = (event.clientY - rect.top) / rect.height;
+    movePainting(art, Math.max(0, Math.min(1, u)), Math.max(0, Math.min(1, v)), force);
+  }
 
   function render() {
     // Ujung atas tetap terikat. Saat tali mengendur, lengkungannya bertambah.
@@ -34,6 +50,8 @@ export function attachLanyard(node, activate, bump) {
     tilt.style.transform = `rotateY(${yaw.toFixed(2)}deg) rotateX(${pitch.toFixed(2)}deg)`;
     const dx = clamp(hoverX * 4 - x * .09, 5);
     portrait.style.transform = `translate3d(${-50 + dx}%, 0, 0) scale(${1 + Math.abs(dx) * .012})`;
+    const art = openPainting();
+    if (art) setPaintingPose(art, hoverX, hoverY, x, y, spin);
   }
 
   function scheduleReflection() {
@@ -85,7 +103,9 @@ export function attachLanyard(node, activate, bump) {
     if (!event.isPrimary || event.button !== 0) return;
     dragged = false;
     if (!enabled) return;
-    const width = node.getBoundingClientRect().width;
+    const bounds = node.getBoundingClientRect();
+    const width = bounds.width;
+    if (event.pointerType !== "mouse") respond(openPainting(), event, 0, bounds);
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY, startX: x, startY: y, unit: 100 / width, time: event.timeStamp };
     vx = vy = hoverX = hoverY = 0;
     node.setPointerCapture(event.pointerId);
@@ -99,12 +119,20 @@ export function attachLanyard(node, activate, bump) {
       hoverX = 2 * (event.clientX - rect.left) / rect.width - 1;
       hoverY = 2 * (event.clientY - rect.top) / rect.height - 1;
       scheduleReflection();
+      respond(openPainting(), event, 0, rect);
       return;
     }
     if (drag.id !== event.pointerId) return;
     const dx = event.clientX - drag.x;
     const dy = event.clientY - drag.y;
     if (!dragged && Math.hypot(dx, dy) < 6) return;
+    if (!dragged) {
+      const art = openPainting();
+      if (art) {
+        playCue("drag");
+        respond(art, event, Math.sign(dx || 1) * .54);
+      }
+    }
     dragged = true;
     node.classList.add("is-swinging");
     const nextX = clamp(drag.startX + dx * drag.unit * .75, 49);
@@ -126,6 +154,13 @@ export function attachLanyard(node, activate, bump) {
   function end(event) {
     if (!drag || event.pointerId !== drag.id) return;
     if (event.timeStamp - drag.time > 70) vx = vy = 0;
+    if (dragged) {
+      const art = openPainting();
+      if (art) {
+        playCue("release");
+        respond(art, event, clamp((vx || x * 3) / 150, 1) || .18);
+      }
+    }
     drag = null;
     wake();
   }
@@ -161,9 +196,6 @@ export function attachLanyard(node, activate, bump) {
       node.style.setProperty("--team-pose", `translate3d(${x}, ${y}, 0) rotateZ(${lean}) scale(${scale})`);
       tilt.style.rotate = `y calc(${-65 * turn}deg + var(--lean) * ${entry * 6})`;
     },
-    pan(offset) {
-      rails.style.transform = `translateX(${(-1.9 * offset).toFixed(2)}%) scaleX(1.045)`;
-    },
     enable(value) {
       enabled = value;
       if (enabled) return;
@@ -173,7 +205,6 @@ export function attachLanyard(node, activate, bump) {
       frame = x = y = vx = vy = roll = spin = hoverX = hoverY = 0;
       drag = null;
       node.classList.remove("is-swinging");
-      rails.style.removeProperty("transform");
       render();
     },
     nudge(direction) {
