@@ -1,6 +1,7 @@
 <script>
   import { onMount, tick } from "svelte";
   import TeamBackArt from "./TeamBackArt.svelte";
+  import TeamCardImage from "./TeamCardImage.svelte";
   import TeamWorkflowGuide from "./TeamWorkflowGuide.svelte";
   import TeamWorkflowCard from "./TeamWorkflowCard.svelte";
   import { createTeamWorkflowAudio } from "./team-workflow-audio.js";
@@ -9,13 +10,13 @@
   let { paused = false, reduce = false, section = $bindable() } = $props();
 
   const members = [
-    { id: "naila", short: "Naila", name: "Naila Fauziah Hasanah", role: "Project Lead", portrait: "anggota-01.png",
+    { id: "naila", short: "Naila", name: "Naila Fauziah Hasanah", role: "Project Lead", portrait: "anggota-01.webp",
       contribution: "Menentukan prioritas dan membagi pekerjaan tim di setiap tahap proyek." },
-    { id: "ridho", short: "Ridho", name: "Ahmad Ridho Ramadhan", role: "Software Engineer", portrait: "anggota-02.png",
+    { id: "ridho", short: "Ridho", name: "Ahmad Ridho Ramadhan", role: "Software Engineer", portrait: "anggota-02.webp",
       contribution: "Menghubungkan antarmuka dengan server dan basis data KontribusiQ." },
-    { id: "sabil", short: "Sabil", name: "Sabil Ahmad", role: "UI/UX Visual Designer", portrait: "anggota-03.png",
+    { id: "sabil", short: "Sabil", name: "Sabil Ahmad", role: "UI/UX Visual Designer", portrait: "anggota-03.webp",
       contribution: "Merancang warna, tipografi, dan tata letak setiap halaman." },
-    { id: "raihan", short: "Raihan", name: "Muhammad Raihan Suryadani", role: "UI/UX Interaction Designer", portrait: "anggota-04.png",
+    { id: "raihan", short: "Raihan", name: "Muhammad Raihan Suryadani", role: "UI/UX Interaction Designer", portrait: "anggota-04.webp",
       contribution: "Merancang alur dari membuat tugas sampai menilai kontribusi rekan." },
   ];
   const line = "M50 100 C50 76 50 42 50 14 V-500";
@@ -25,6 +26,7 @@
   let stage;
   let frame = 0;
   let inRange = $state(false);
+  let loadCardImages = $state(false);
   let mounted = $state(false);
   let scene = $state(0);
   let flipped = $state(false);
@@ -198,6 +200,7 @@
     document.addEventListener("visibilitychange", updatePageVisibility);
     const observer = new IntersectionObserver(([entry]) => {
       inRange = entry.isIntersecting;
+      if (entry.isIntersecting) loadCardImages = true;
       scheduleCamera();
     }, { rootMargin: "400px 0px" });
     observer.observe(section);
@@ -266,7 +269,9 @@
                     <span class="team-slot"></span>
                     <img class="team-mark" src="/logo.svg" alt="" width="28" height="28" draggable="false" />
                     <span class="team-number">0{index + 1}</span>
-                    <img class="team-face" src={`/img/team/${person.portrait}`} alt="" width="682" height="1024" loading="lazy" decoding="async" draggable="false" />
+                    <TeamCardImage className="team-face" preview={person.portrait.replace(".webp", "")}
+                      src={loadCardImages || member === person ? `/img/team/${person.portrait}` : undefined}
+                      width={682} height={1024} />
                   </span>
                   <span class="team-seal">
                     <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round">
@@ -289,9 +294,8 @@
                 </span>
                 <span class="team-pass team-back">
                   <span class="team-slot"></span>
-                  {#if member === person}
-                    <TeamBackArt memberId={person.id} playing={paintingRunning} {reduce} />
-                  {/if}
+                  <TeamBackArt memberId={person.id} active={member === person} prefetch={loadCardImages}
+                    playing={member === person && paintingRunning} {reduce} />
                   <TeamWorkflowCard {index} />
                 </span>
               </span>
