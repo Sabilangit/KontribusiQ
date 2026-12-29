@@ -128,7 +128,7 @@ export function attachLanyard(node, activate, bump, playCue) {
     if (!dragged && Math.hypot(dx, dy) < 6) return;
     if (!dragged) {
       const art = openPainting();
-      if (art) {
+      if (art || node.querySelector(".river-paper")) {
         playCue("drag");
         respond(art, event, Math.sign(dx || 1) * .54);
       }
@@ -156,7 +156,7 @@ export function attachLanyard(node, activate, bump, playCue) {
     if (event.timeStamp - drag.time > 70) vx = vy = 0;
     if (dragged) {
       const art = openPainting();
-      if (art) {
+      if (art || node.querySelector(".river-paper")) {
         playCue("release");
         respond(art, event, clamp((vx || x * 3) / 150, 1) || .18);
       }
