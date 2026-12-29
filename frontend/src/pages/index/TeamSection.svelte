@@ -1,6 +1,6 @@
 <script>
   import { onMount, tick } from "svelte";
-  import TeamBackArt from "./TeamBackArt.svelte";
+  import TeamPressFilm from "./TeamPressFilm.svelte";
   import TeamCardImage from "./TeamCardImage.svelte";
   import TeamWorkflowGuide from "./TeamWorkflowGuide.svelte";
   import TeamWorkflowCard from "./TeamWorkflowCard.svelte";
@@ -31,11 +31,10 @@
   let scene = $state(0);
   let flipped = $state(false);
   let portraitLayout = $state(false);
-  let sketch = $state(false);
+  let openPress = $state(false);
   let pulled = $state();
-  const river = $derived(scene === lastScene && !workflow);
-  const panorama = $derived(portraitLayout ? "river-tall" : "river-wide");
-  const riverMoving = $derived(river && moving && pageVisible && stageVisible && !sketch);
+  const playback = { time: 0 };
+  const panorama = $derived(portraitLayout ? "tall" : "wide");
   let workflow = $state(false);
   let stageVisible = $state(false);
   let pageVisible = $state(true);
@@ -55,8 +54,10 @@
   const member = $derived(members[scene - 1]);
   const scrollDriven = $derived(mounted && !reduce);
   const moving = $derived(scrollDriven && !paused);
+  const press = $derived(scene === lastScene && !workflow);
+  const pressRunning = $derived(press && moving && pageVisible && stageVisible);
   const guideRunning = $derived(workflow && moving && stageVisible && pageVisible);
-  const paintingRunning = $derived(!!member && flipped && moving && stageVisible && pageVisible);
+  const profileRunning = $derived(!!member && flipped && moving && stageVisible && pageVisible);
 
   // Beri jeda di setiap profil agar nama tetap terbaca di sela transisi.
   function ease(value) {
@@ -79,7 +80,7 @@
     if (next === scene) return;
     if (!next || next === lastScene) flipped = false;
     workflow = false;
-    sketch = false;
+    openPress = false;
     pulled = undefined;
     guideStep = -1;
 
@@ -88,7 +89,7 @@
 
   function flip() {
     flipped = !flipped;
-    if (soundOn && moving && stageVisible && pageVisible) sound.paintingCue("flip");
+    if (soundOn && moving && stageVisible && pageVisible) sound.cardCue("flip");
     lanyards[scene - 1].nudge(flipped ? -1 : 1);
   }
 
@@ -131,7 +132,7 @@
   }
 
   function toggleWorkflow() {
-    sketch = false;
+    openPress = false;
     pulled = undefined;
     workflow = !workflow;
     guideStep = -1;
@@ -155,7 +156,7 @@
     if (soundOn) {
       soundOn = false;
       sound.stop();
-      sound.stopPainting();
+      sound.stopCards();
       return;
     }
     soundLoading = true;
@@ -172,12 +173,22 @@
 
   $effect(() => {
     if (!guideRunning || !soundOn) sound.stop();
-    if (!moving || !stageVisible || !pageVisible || !soundOn) sound.stopPainting();
-    else sound.painting(paintingRunning ? member.id : riverMoving ? "sabil" : undefined);
+    if (!moving || !stageVisible || !pageVisible || !soundOn || workflow) sound.stopCards();
   });
 
+  function filmCue(cue) {
+    if (!pressRunning && !profileRunning) return;
+    if (cue === "lock" && !pulled && !openPress) lanyards[3].nudge(.26);
+    if (soundOn) sound.cardCue(cue);
+  }
+
+  function togglePress() {
+    openPress = !openPress;
+    if (soundOn && pressRunning) sound.cardCue(openPress ? "drag" : "release");
+  }
+
   function bump(index, direction, strength) {
-    if (member || workflow || river) return;
+    if (member || workflow || press) return;
     const neighbor = index + direction;
     const stacked = stage.clientWidth <= stage.clientHeight * 1.1;
     if (stacked && Math.floor(neighbor / 2) !== Math.floor(index / 2)) return;
@@ -189,11 +200,14 @@
       if (member) flip();
       else selectScene(index + 1, keyboard);
     }, (direction, strength) => bump(index, direction, strength), (cue) => {
-      if (river) {
-        if (cue === "drag") pulled = members[index];
-        if (cue === "release" && pulled === members[index]) pulled = undefined;
+      if (press) {
+        if (cue === "drag") {
+          openPress = false;
+          pulled = members[index];
+        }
+        if (cue !== "drag" && pulled === members[index]) pulled = undefined;
       }
-      if (soundOn && (paintingRunning || riverMoving)) sound.paintingCue(cue);
+      if (cue !== "cancel" && soundOn && stageVisible && pageVisible && moving && !workflow) sound.cardCue(cue);
     });
     lanyards[index] = lanyard;
     $effect(() => lanyard.enable(moving && inRange));
@@ -241,7 +255,7 @@
 </script>
 
 {#snippet soundControl(compact)}
-  <button type="button" class="team-action team-sound" class:team-paint-sound={compact} onclick={toggleSound} aria-pressed={soundOn}
+  <button type="button" class="team-action team-sound" class:team-compact-sound={compact} onclick={toggleSound} aria-pressed={soundOn}
     disabled={soundLoading} aria-label={soundOn ? "Matikan efek suara" : "Aktifkan efek suara"}
     title={soundOn ? "Matikan efek suara" : "Aktifkan efek suara"}>
     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -256,7 +270,7 @@
 
 <section class="team-section" id="tim" aria-labelledby="tim-heading" class:team-track={scrollDriven} bind:this={section}>
   <div class="team-stage" class:is-profile={!!member} class:is-moving={moving}
-    class:is-workflow={workflow} class:is-river={river} class:is-sketch={sketch} class:river-moving={riverMoving} bind:this={stage}>
+    class:is-workflow={workflow} class:is-press={press} class:is-open={openPress} bind:this={stage}>
     <div class="team-cast">
       {#each members as person, index (person.id)}
         {@const strap = "tali-" + person.id}
@@ -266,22 +280,23 @@
           data-member={person.id}
           class:is-front={member === person}
           class:is-guided={workflow && guideStep === index}
-          class:is-flipped={river || workflow || (member === person && flipped)}
+          class:is-flipped={press || workflow || (member === person && flipped)}
           aria-label={member === person ? (flipped ? "Tampilkan foto " : "Balik kartu ") + person.short : `${person.name}, ${person.role}`}
           inert={!!member && member !== person}
           bind:this={passes[index]}
           use:swing={index}
         >
-          {#if river}
-            <span class="river-paper" aria-hidden="true">
-              <TeamCardImage className="river-image" preview={panorama + "-pencil"} src={"/img/team/" + panorama + "-pencil.webp"}
-                width={portraitLayout ? 1086 : 2172} height={portraitLayout ? 1448 : 724} />
-            </span>
-          {/if}
           <svg class="team-ribbon" viewBox="0 0 100 100" aria-hidden="true">
+            <defs>
+              <linearGradient id={strap + "-weave"} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0.6" y2="1.2" spreadMethod="repeat">
+                <stop stop-color="#1946bf" />
+                <stop offset=".48" stop-color="#306aff" />
+                <stop offset="1" stop-color="#1845bc" />
+              </linearGradient>
+            </defs>
             <path d={line} stroke="#163b92" stroke-width="12" fill="none" />
             <path d={line} stroke="#a9c8ff" stroke-width="10" stroke-dasharray="1.3 1" fill="none" />
-            <path id={strap} d={line} stroke="#1952eb" stroke-width="9" fill="none" />
+            <path id={strap} d={line} stroke={"url(#" + strap + "-weave)"} stroke-width="9" fill="none" />
             <text dy="2.4"><textPath href={"#" + strap} startOffset="9">KontribusiQ　 KontribusiQ　 KontribusiQ</textPath></text>
           </svg>
           <span class="team-swing" aria-hidden="true">
@@ -317,23 +332,16 @@
                   </span>
                 </span>
                 <span class="team-pass team-back">
-                  <span class="team-slot"></span>
-                  <TeamBackArt memberId={person.id} active={member === person} prefetch={loadCardImages}
-                    playing={member === person && paintingRunning} {reduce} />
-                  {#if river}
-                    <TeamCardImage className="river-image" preview={panorama} src={"/img/team/" + panorama + ".webp"}
-                      width={portraitLayout ? 1086 : 2172} height={portraitLayout ? 1448 : 724} />
-                    {#if index === 0 || index === 3}
-                      <span class="river-leaves"><i></i><i></i><i></i></span>
-                    {:else if index === 1}
-                      <span class="river-spray"></span>
-                    {:else}
-                      <svg class="river-ring" viewBox="0 0 100 100" aria-hidden="true">
-                        <circle cx="46" cy="50" r="34" />
-                        <path d="M46 58l16 14 32-38"/>
-                      </svg>
-                    {/if}
+                  {#if !press}
+                    <TeamPressFilm name={person.id} active={member === person && !reduce}
+                      prefetch={loadCardImages} running={member === person && profileRunning} oncue={filmCue} />
                   {/if}
+                  <span class="press-cover">
+                    <TeamCardImage className="press-housing" preview={"press-" + person.id + "-cover"}
+                      src={loadCardImages || press || member === person ? "/img/team/press/" + person.id + "-cover.webp" : undefined}
+                      width={400} height={544} />
+                    <span class="press-name">{person.short}</span>
+                  </span>
                   <TeamWorkflowCard {index} />
                 </span>
               </span>
@@ -341,8 +349,11 @@
           </span>
         </button>
       {/each}
-      {#if river && !reduce}
-        <div class="river-flight" aria-hidden="true"><span></span></div>
+      {#if press}
+        {#key panorama}
+          <TeamPressFilm name={panorama} prefetch={true} active={!reduce} running={pressRunning}
+            oncue={filmCue} resume={playback} />
+        {/key}
       {/if}
       {#if workflow}
         <TeamWorkflowGuide running={guideRunning} onstep={showGuideStep} onfootstep={() => playGuideCue("footstep")} />
@@ -350,16 +361,20 @@
     </div>
 
     <div class="team-intro">
-      {#if river}
-        <h2 id="tim-heading">Empat tangan, <span>satu lukisan.</span></h2>
-        <p class="river-note">
+      {#if press}
+        <h2 id="tim-heading">Cetak <span>Malam</span></h2>
+        <p class="team-reader">Film empat mesin. Naila memilih lembar kartu, Ridho mengatur jalurnya,
+          Sabil mencetak logo, dan Raihan memasang kait.</p>
+        <p class="press-note">
           {#if pulled}{pulled.short} · {pulled.contribution}
-          {:else if sketch}Sketsa di balik lukisan tim KontribusiQ.
-          {:else if reduce}Bangau, naga, koi, dan rubah dalam satu lanskap.
-          {:else}Tarik satu kartu untuk melihat sketsanya.{/if}
+          {:else if openPress}Empat mesin mencetak satu kartu KontribusiQ.
+          {:else if reduce}Dari baki kertas hingga pemasangan kait kartu tim.
+          {:else}Tarik kartu untuk mengintip mesin di baliknya.{/if}
         </p>
         <div class="team-controls">
-          <button type="button" class="team-action" onclick={() => sketch = !sketch}>{sketch ? "Lihat lukisan" : "Lihat sketsa"}</button>
+          <button type="button" class="team-action" onclick={togglePress} aria-pressed={openPress}>
+            {openPress ? "Tutup mesin" : "Buka mesin"}
+          </button>
           <button type="button" class="team-action" onclick={(event) => selectScene(0, event.detail === 0)}>Lihat tim</button>
           <button type="button" class="team-action" onclick={toggleWorkflow}>Alur kerja</button>
           {#if !reduce}{@render soundControl(true)}{/if}
@@ -368,9 +383,12 @@
         {#if workflow}<p class="team-work-example">{guideCopy[guideStep] ?? "Contoh proyek kelompok"}</p>{/if}
         <h2 id="tim-heading">{#if workflow}Dari tugas <span>ke laporan.</span>{:else}Di balik <span>KontribusiQ.</span>{/if}</h2>
         <div class="team-controls">
+          {#if !workflow}
+            <button type="button" class="team-action" onclick={(event) => selectScene(lastScene, event.detail === 0)}>Satukan kartu</button>
+          {/if}
           <button type="button" class="team-action" onclick={toggleWorkflow} aria-pressed={workflow}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h7v16H3zM14 4h7v16h-7z" /></svg>
-            {workflow ? (scene === lastScene ? "Lihat lukisan" : "Lihat tim") : "Lihat alur kerja"}
+            {workflow ? (scene === lastScene ? "Cetak Malam" : "Lihat tim") : "Lihat alur kerja"}
           </button>
           {#if workflow}
             {#if !reduce}
@@ -382,7 +400,6 @@
               Unduh ringkasan kontribusi sebagai PDF atau Excel.
             </p>
           {:else}
-            <button type="button" class="team-action" onclick={(event) => selectScene(lastScene, event.detail === 0)}>Satukan kartu</button>
             <button type="button" class="team-action" onclick={(event) => selectScene(1, event.detail === 0)}>
               Kenali tim
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17m-7-7 7 7 7-7" /></svg>
@@ -420,7 +437,6 @@
           </button>
           {#if !reduce && (flipped || soundOn)}{@render soundControl(true)}{/if}
         </div>
-
       </div>
     {/if}
   </div>

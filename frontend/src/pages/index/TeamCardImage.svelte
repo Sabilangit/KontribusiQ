@@ -1,7 +1,7 @@
 <script>
   let { preview, src, width, height, className } = $props();
 
-  const previews = import.meta.glob("./team-previews/*.webp", {
+  const previews = import.meta.glob("./team-previews/{anggota-*,press-*}.webp", {
     eager: true, query: "?inline", import: "default",
   });
   const thumbnail = $derived(previews[`./team-previews/${preview}.webp`]);

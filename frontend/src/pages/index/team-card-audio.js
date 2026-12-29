@@ -1,17 +1,25 @@
-const beds = { naila: 0, ridho: 6, sabil: 12, raihan: 18 };
-const cues = { flip: 24, drag: 24.5, release: 25 };
+// Trimmed card foley followed by the twelve-second printing press recording.
+// Each entry contains a start time, duration and relative volume.
+const cues = {
+  flip: [0, .48, .5],
+  drag: [.5, .48, .28],
+  release: [1, .46, .27],
+  paper: [1.77, 1.48, .82],
+  pins: [3.82, .68, .61],
+  ink: [7.05, 1.33, .83],
+  pull: [9.25, .72, .33],
+  lock: [11.42, .27, .72],
+};
 
 export function createTeamCardAudio(context) {
   let buffer;
   let loading;
-  let ambience;
-  let activeMember;
   const effects = new Set();
   const lastCue = new Map();
 
   function prepare() {
     if (buffer) return Promise.resolve();
-    loading ??= fetch("/audio/team-paintings.mp3")
+    loading ??= fetch("/audio/team-press.mp3")
       .then((response) => {
         if (!response.ok) throw new Error("Cannot load card audio");
         return response.arrayBuffer();
@@ -44,30 +52,6 @@ export function createTeamCardAudio(context) {
     return { source, gain };
   }
 
-  function setMember(memberId) {
-    if (ambience && activeMember !== memberId) {
-      release(ambience, .18);
-      ambience = undefined;
-      activeMember = undefined;
-    }
-    if (!memberId || ambience || !buffer || context.state !== "running") return;
-    const now = context.currentTime;
-    const channel = useBuffer();
-    const start = beds[memberId];
-    channel.source.loop = true;
-    channel.source.loopStart = start;
-    channel.source.loopEnd = start + 6;
-    channel.gain.gain.setValueAtTime(0, now);
-    channel.gain.gain.linearRampToValueAtTime(.29, now + .37);
-    channel.source.onended = () => {
-      channel.source.disconnect();
-      channel.gain.disconnect();
-    };
-    channel.source.start(now, start);
-    ambience = channel;
-    activeMember = memberId;
-  }
-
   function play(cue) {
     if (!buffer || context.state !== "running") return;
     const now = context.currentTime;
@@ -75,22 +59,22 @@ export function createTeamCardAudio(context) {
     lastCue.set(cue, now);
     const channel = useBuffer();
     effects.add(channel);
-    channel.gain.gain.value = cue === "flip" ? .52 : .34;
+    const [offset, duration, gain] = cues[cue];
+    channel.gain.gain.setValueAtTime(gain, now);
+    channel.gain.gain.setValueAtTime(gain, now + duration - .04);
+    channel.gain.gain.linearRampToValueAtTime(0, now + duration);
     channel.source.onended = () => {
       effects.delete(channel);
       channel.source.disconnect();
       channel.gain.disconnect();
     };
-    channel.source.start(now, cues[cue], .49);
+    channel.source.start(now, offset, duration);
   }
 
-  function stop(includeEffects = true) {
-    setMember(undefined);
-    if (includeEffects) {
-      for (const channel of effects) release(channel, .04);
-      effects.clear();
-    }
+  function stop() {
+    for (const channel of effects) release(channel, .04);
+    effects.clear();
   }
 
-  return { prepare, setMember, play, stop };
+  return { prepare, play, stop };
 }
