@@ -1023,3 +1023,198 @@
   .team-work-meta, .team-work-attachment, .team-work-metric { font-size: 7.4cqw; }
   .team-work-formats { font-size: 7cqw; }
 }
+
+/* Empat bidang di satu lembar kertas. Sketsa tetap di belakang engsel. */
+.team-profile .team-contribution { position: static; margin-top: 1.4cqh; }
+.team-details .team-roster { margin-top: 1.8cqh; }
+.is-river .team-cast {
+  --width: min(22cqw, 35cqh);
+  --center: 41%;
+}
+.team-stage.is-river .team-rig {
+  top: var(--center);
+  transform: translate(-50%, -50%) translateX(calc(var(--column) * 101%));
+}
+.is-river.is-moving .team-rig {
+  transition: transform .65s cubic-bezier(.2,.7,.17,1.04);
+}
+.is-river.is-moving .team-flip {
+  transition: transform .54s cubic-bezier(.35,.05,.2,1) calc(var(--step) * 55ms);
+}
+.river-paper {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 3cqw;
+  background: #f4e7d2;
+  box-shadow: 0 .7cqw 1.6cqw #31260b20;
+}
+.is-moving .river-paper, .is-moving .river-flight { animation: paper-in .25s .52s both; }
+@keyframes paper-in { from { opacity: 0; } }
+.is-river .team-back {
+  padding: 0;
+  border: 0;
+  border-radius: 3cqw;
+  box-shadow: 0 2px 0 #756554, 0 5px 9px #311e0830;
+}
+.is-river .team-back::after { display: none; }
+.is-river .team-slot { z-index: 2; }
+.is-river .team-back-art { visibility: hidden; }
+.river-image {
+  position: absolute;
+  width: 400%;
+  height: 100%;
+  top: 0;
+  left: calc(var(--step) * -100%);
+}
+.river-image img { object-fit: fill; }
+.is-river .is-swinging .team-back { box-shadow: 1cqw 5cqw 8cqw #23150855; }
+.is-sketch .team-tilt, .is-sketch .river-flight { visibility: hidden; }
+.is-river .team-intro { bottom: 4%; }
+.is-river .team-intro h2 { font-size: min(5.4cqw, 8cqh); }
+.river-note {
+  margin: 1.6cqh auto 0;
+  color: #435373;
+  font: 600 clamp(.8rem, 1.2cqw, 1rem)/1.3 var(--d);
+  max-width: 90%;
+}
+.river-flight {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  width: calc(4.03 * var(--width));
+  aspect-ratio: 2.962;
+  top: var(--center);
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+.river-flight span {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  animation: river-wind 9s infinite paused;
+}
+.river-flight span::before {
+  content: "";
+  display: block;
+  width: 3.6%;
+  aspect-ratio: 1;
+  background: url(/img/team/river-petal.webp) left center / 4800% 100%;
+  filter: drop-shadow(1px 4px 3px #49160d75);
+  animation: petal-turn 2.25s steps(48) infinite paused;
+}
+@keyframes petal-turn { to { background-position: 102.12766% 0; } }
+@keyframes river-wind {
+  0%,100% { transform: translate(9%,12%); }
+  21% { transform: translate(24%,54%); }
+  34% { transform: translate(42%,33%); }
+  49% { transform: translate(60%,55%); }
+  62% { transform: translate(68%,47%); }
+  74% { transform: translate(87%,62%); }
+  85% { transform: translate(76%,4%); }
+  93% { transform: translate(45%,10%); }
+}
+.river-ring {
+  position: absolute;
+  width: 29%;
+  left: 33%;
+  top: 50%;
+  fill: none;
+  stroke: #fff1b7;
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0;
+  animation: river-wave 9s infinite paused;
+}
+.river-ring path { animation: river-reflection 9s infinite paused; }
+@keyframes river-wave {
+  0%,48% { opacity: 0; transform: scale(.18); }
+  53% { opacity: .86; }
+  67%,100% { opacity: 0; transform: scale(2.2,1.6); }
+}
+@keyframes river-reflection {
+  0%,50%,59%,100% { opacity: 0; }
+  52%,56% { opacity: 1; }
+}
+.river-moving :is(.river-ring,.river-ring path,.river-flight span),
+.river-moving .river-flight span::before { animation-play-state: running; }
+@container (max-aspect-ratio: 11/10) {
+  .team-intro .team-controls { gap: 3.5cqw; }
+  .team-intro .team-action { font-size: min(3.5cqw, .93rem); }
+  .is-river .team-cast { --width: min(42cqw, 19cqh); --center: 42%; }
+  .team-stage.is-river .team-rig {
+    --pair: -.5;
+    transform: translate(-50%, -50%) translate(calc(var(--column) * 101%),calc(var(--pair) * 101%));
+  }
+  .team-stage.is-river .team-rig:nth-child(n+3) { --pair: .5; }
+  .river-image { width: 200%; height: 200%; left: calc((var(--column) + .5) * -100%); top: calc((var(--pair) + .5) * -100%); }
+  .river-flight { width: calc(var(--width) * 2.01); aspect-ratio: .735; }
+  .river-flight span { animation-name: river-fall; }
+  .river-flight span::before { width: 8%; }
+  .river-ring { left: 34%; top: 41%; }
+  .is-river .team-intro h2 { font-size: min(7.2cqw, 5.6cqh); }
+  .river-note { min-height: 2.6em; margin-top: 1cqh; }
+  .team-details { top: 61%; }
+}
+@keyframes river-fall {
+  0%,100% { transform: translate(15%,7%); }
+  20% { transform: translate(41%,26%); }
+  33% { transform: translate(72%,24%); }
+  49% { transform: translate(20%,73%); }
+  67% { transform: translate(65%,81%); }
+  77% { transform: translate(87%,63%); }
+  91% { transform: translate(40%,47%); }
+}
+@container (max-aspect-ratio: 11/10) and (max-height: 740px) {
+  .team-cast { --zoom: 1.46; }
+  .team-details { top: 57%; }
+  .team-profile h3 { font-size: min(9cqw, 5.3cqh); }
+  .team-profile p, .team-profile .team-contribution, .team-details .team-roster { margin-top: .6cqh; }
+  .team-details .team-action { margin-top: 0; }
+  .is-river .team-cast { --width: min(42cqw, 17cqh); --center: 42%; }
+  .is-river .team-intro { bottom: 4%; }
+}
+
+.river-leaves i {
+  position: absolute;
+  left: 24%;
+  top: 10%;
+  width: 7%;
+  aspect-ratio: 1;
+  opacity: 0;
+  background: url(/img/team/diorama/naila-particle.webp) center / contain no-repeat;
+  animation: river-drift 9s linear infinite paused;
+}
+[data-member="raihan"] .river-leaves i {
+  left: 65%;
+  background-image: url(/img/team/diorama/raihan-particle.webp);
+  animation-delay: -3s;
+}
+.river-leaves i:nth-child(2) { margin-left: 15%; animation-duration: 6s; width: 5%; }
+.river-leaves i:nth-child(3) { margin-left: -12%; animation-duration: 4.5s; }
+@keyframes river-drift {
+  0% { transform: translate(0,0) rotate(25deg); }
+  16% { opacity: 1; }
+  35% { transform: translate(-230%,460%) rotate(-90deg); }
+  60% { opacity: .92; }
+  82%,100% { opacity: 0; transform: translate(280%,1100%) rotate(160deg); }
+}
+.river-spray {
+  position: absolute;
+  left: 53%;
+  top: 74%;
+  width: 1.1%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: #fffaeb;
+  box-shadow: -6cqw -4cqw, 8cqw 3cqw, 5cqw -3cqw, -4cqw -6cqw, 1cqw 8cqw, -4cqw 5cqw;
+  opacity: 0;
+  animation: wave-crest 3s infinite paused;
+}
+@keyframes wave-crest {
+  from { transform: scale(.1); }
+  26% { opacity: .92; }
+  60%,to { opacity: 0; transform: translate(7cqw,-15cqw) scale(1.6); }
+}
+.river-moving :is(.river-leaves i,.river-spray) { animation-play-state: running; }
+.is-river .team-sound-error { color: #91331c; }
