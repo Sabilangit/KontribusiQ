@@ -74,9 +74,8 @@ export function createTeamWorkflowAudio() {
 
   return {
     enable, play, stop,
-    painting(memberId) { card?.setMember(memberId); },
-    paintingCue(cue) { card?.play(cue); },
-    stopPainting() { card?.stop(); },
+    cardCue(cue) { card?.play(cue); },
+    stopCards() { card?.stop(); },
     destroy() {
       closed = true;
       stop();
