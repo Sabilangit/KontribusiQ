@@ -1,5 +1,5 @@
 <script>
-  let { index } = $props();
+  let { index, altScore = false } = $props();
 
   const steps = [
     { title: "Bagi tugas", detail: "Tetapkan PIC dan bobot pekerjaan." },
@@ -30,10 +30,14 @@
         </span>
       </span>
     {:else if index === 2}
-      <span class="team-work-chart">
-        <span class="team-work-metric"><span>Tugas</span><b>40%</b><i></i></span>
-        <span class="team-work-metric"><span>Ketepatan waktu</span><b>20%</b><i></i></span>
-        <span class="team-work-metric"><span>Penilaian rekan</span><b>40%</b><i></i></span>
+      <span class="team-work-chart" class:is-alt-score={altScore}>
+        <span class="team-work-metric"><span>Tugas</span><b>{altScore ? "26/40" : "37/40"}</b><i></i></span>
+        <span class="team-work-metric"><span>Ketepatan waktu</span><b>{altScore ? "12/20" : "19/20"}</b><i></i></span>
+        <span class="team-work-metric"><span>Penilaian rekan</span><b>{altScore ? "30/40" : "36/40"}</b><i></i></span>
+        <span class="team-work-score-pill">
+          <span>{altScore ? "Deni · Perlu ditinjau" : "Alya · Kontribusi aktif"}</span>
+          <b>{altScore ? "68" : "92"}</b>
+        </span>
       </span>
     {:else}
       <span class="team-work-printer">

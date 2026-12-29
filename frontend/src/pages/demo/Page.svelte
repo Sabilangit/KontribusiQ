@@ -26,10 +26,10 @@
     avatarTone,
   } from "./demo-utils.js";
 
-  const namaAnggota = (id) => DEMO_MEMBERS.find((m) => m.id === id)?.nama || "?";
-  const labelAnggota = (m) => `${m.nama} (${m.peran_proyek})`;
-
   // State simulasi. Reset mengembalikan semuanya ke kondisi awal, kecuali peran dan tab yang sedang dibuka.
+  let members = $state(salin(DEMO_MEMBERS));
+  const namaAnggota = (id) => members.find((m) => m.id === id)?.nama || "?";
+  const labelAnggota = (m) => `${m.nama} (${m.peran_proyek})`;
   let role = $state("dosen");
   let activePanel = $state("panelSkor");
   let selectedRaterId = $state(1);
@@ -48,6 +48,15 @@
   let theme = $state(getOptionalRuntimeApi("UI")?.getTheme() ?? "light");
 
   onMount(() => {
+    const params = new URLSearchParams(window.location.search);
+    const namaTamu = (params.get("nama") || "").trim().slice(0, 28);
+    const peranTamu = params.get("peran") || "";
+    if (namaTamu) {
+      const slot = peranTamu === "lead" ? 0 : 1;
+      members[slot].nama = namaTamu;
+      role = peranTamu === "lead" ? "ketua" : "anggota";
+      getOptionalRuntimeApi("UI")?.toast(`Kartu #05 atas nama ${namaTamu} aktif di ruang demo.`, "success");
+    }
     const sinkronTema = () => {
       theme = getRuntimeApi("UI").getTheme();
     };
@@ -57,7 +66,7 @@
 
   const viewer = $derived(viewerFor(role));
   const raterId = $derived(role === "ketua" ? 1 : role === "anggota" ? 2 : selectedRaterId);
-  const rows = $derived(hitungKontribusi(DEMO_MEMBERS, tasks, ratings, viewer));
+  const rows = $derived(hitungKontribusi(members, tasks, ratings, viewer));
   const adaTersembunyi = $derived(rows.some((r) => r.penilaian.tersembunyi_anonim));
   const proyek = $derived(hitungProgresProyek(tasks));
   const selesaiCount = $derived(tasks.filter((t) => t.persen >= 100).length);
@@ -87,7 +96,7 @@
     },
   ]);
 
-  const others = $derived(DEMO_MEMBERS.filter((m) => m.id !== raterId));
+  const others = $derived(members.filter((m) => m.id !== raterId));
 
   function nilaiDari(targetId) {
     return ratings.find((r) => r.rater_id === raterId && r.ratee_id === targetId)?.skor ?? 0;
@@ -359,7 +368,7 @@
           <div class="field">
             <label class="field-label" for="demoPicTugas">Penanggung jawab (PIC)</label>
             <select class="input" id="demoPicTugas" name="pic_id" bind:value={picBaru}>
-              {#each DEMO_MEMBERS as m (m.id)}
+              {#each members as m (m.id)}
                 <option value={String(m.id)}>{labelAnggota(m)}</option>
               {/each}
             </select>
@@ -422,7 +431,7 @@
         <div class="demo-rater-picker" id="raterPickerWrap" hidden={role !== "dosen"}>
           <label class="field-label" for="demoRaterSelect">Simulasikan penilai:</label>
           <select class="input" id="demoRaterSelect" value={String(raterId)} onchange={(e) => (selectedRaterId = Number(e.currentTarget.value) || 1)}>
-            {#each DEMO_MEMBERS as m (m.id)}
+            {#each members as m (m.id)}
               <option value={String(m.id)}>{labelAnggota(m)}</option>
             {/each}
           </select>

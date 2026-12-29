@@ -4,6 +4,7 @@ const cues = {
   flip: [0, .48, .5],
   drag: [.5, .48, .28],
   release: [1, .46, .27],
+  clack: [11.44, .18, .34],
   paper: [1.77, 1.48, .82],
   pins: [3.82, .68, .61],
   ink: [7.05, 1.33, .83],
@@ -52,14 +53,18 @@ export function createTeamCardAudio(context) {
     return { source, gain };
   }
 
-  function play(cue) {
+  function play(cue, rate = 1) {
     if (!buffer || context.state !== "running") return;
+    const entry = cues[cue];
+    if (!entry) return;
     const now = context.currentTime;
-    if (now - (lastCue.get(cue) ?? -1) < .18) return;
+    const minGap = cue === "clack" ? .055 : .18;
+    if (now - (lastCue.get(cue) ?? -1) < minGap) return;
     lastCue.set(cue, now);
     const channel = useBuffer();
     effects.add(channel);
-    const [offset, duration, gain] = cues[cue];
+    const [offset, duration, gain] = entry;
+    channel.source.playbackRate.value = Math.max(.75, Math.min(1.5, rate));
     channel.gain.gain.setValueAtTime(gain, now);
     channel.gain.gain.setValueAtTime(gain, now + duration - .04);
     channel.gain.gain.linearRampToValueAtTime(0, now + duration);

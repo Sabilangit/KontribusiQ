@@ -4,21 +4,55 @@
   import TeamCardImage from "./TeamCardImage.svelte";
   import TeamWorkflowGuide from "./TeamWorkflowGuide.svelte";
   import TeamWorkflowCard from "./TeamWorkflowCard.svelte";
+  import TeamCustomCard from "./TeamCustomCard.svelte";
   import { createTeamWorkflowAudio } from "./team-workflow-audio.js";
   import { attachLanyard } from "./lanyard.js";
 
   let { paused = false, reduce = false, section = $bindable() } = $props();
 
   const members = [
-    { id: "naila", short: "Naila", name: "Naila Fauziah Hasanah", role: "Project Lead", portrait: "anggota-01.webp",
-      contribution: "Menentukan prioritas dan membagi pekerjaan tim di setiap tahap proyek." },
-    { id: "ridho", short: "Ridho", name: "Ahmad Ridho Ramadhan", role: "Software Engineer", portrait: "anggota-02.webp",
-      contribution: "Menghubungkan antarmuka dengan server dan basis data KontribusiQ." },
-    { id: "sabil", short: "Sabil", name: "Sabil Ahmad", role: "UI/UX Visual Designer", portrait: "anggota-03.webp",
-      contribution: "Merancang warna, tipografi, dan tata letak setiap halaman." },
-    { id: "raihan", short: "Raihan", name: "Muhammad Raihan Suryadani", role: "UI/UX Interaction Designer", portrait: "anggota-04.webp",
-      contribution: "Merancang alur dari membuat tugas sampai menilai kontribusi rekan." },
+    {
+      id: "naila", short: "Naila", name: "Naila Fauziah Hasanah", role: "Project Lead", portrait: "anggota-01.webp",
+      contribution: "Menentukan prioritas dan membagi pekerjaan tim di setiap tahap proyek.",
+      review: {
+        from: "Ridho",
+        role: "Software Engineer",
+        quote: "Naila jaga ritme kerja tetap terukur—tiap target jelas PIC dan bobotnya sebelum mulai.",
+      },
+      links: [],
+    },
+    {
+      id: "ridho", short: "Ridho", name: "Ahmad Ridho Ramadhan", role: "Software Engineer", portrait: "anggota-02.webp",
+      contribution: "Menghubungkan antarmuka dengan server dan basis data KontribusiQ.",
+      review: {
+        from: "Sabil",
+        role: "UI/UX Visual Designer",
+        quote: "Detail kecil dari rancangan selalu dijaga Ridho sampai lolos build dan responsif di server.",
+      },
+      links: [],
+    },
+    {
+      id: "sabil", short: "Sabil", name: "Sabil Ahmad", role: "UI/UX Visual Designer", portrait: "anggota-03.webp",
+      contribution: "Merancang warna, tipografi, dan tata letak setiap halaman.",
+      review: {
+        from: "Raihan",
+        role: "UI/UX Interaction Designer",
+        quote: "Sabil nggak berhenti di 'kelihatan bagus'—setiap warna, kontras, dan tipografi punya alasan.",
+      },
+      links: [],
+    },
+    {
+      id: "raihan", short: "Raihan", name: "Muhammad Raihan Suryadani", role: "UI/UX Interaction Designer", portrait: "anggota-04.webp",
+      contribution: "Merancang alur dari membuat tugas sampai menilai kontribusi rekan.",
+      review: {
+        from: "Naila",
+        role: "Project Lead",
+        quote: "Raihan bikin alur rumit seperti skor 40/20/40 terasa ringan dan langsung dipahami mahasiswa.",
+      },
+      links: [],
+    },
   ];
+  const workflowLabels = ["Bagi tugas", "Catat progres", "Tinjau skor", "Ekspor laporan"];
   const line = "M50 100 C50 76 50 42 50 14 V-500";
   const lastScene = members.length + 1;
   const passes = [];
@@ -44,6 +78,35 @@
   let soundError = $state(false);
   const sound = createTeamWorkflowAudio();
   const stepSounds = ["task", "evidence", "score", "report"];
+  const pressStages = [
+    "01 Naila · Memilih lembar kartu",
+    "02 Ridho · Mengatur jalur cetak",
+    "03 Sabil · Mencetak logo & warna",
+    "04 Raihan · Memasang kait & tali",
+  ];
+  const pressCueMap = {
+    paper: { station: 0, nudges: [[0, .22]] },
+    pins: { station: 1, nudges: [[1, -.22]] },
+    ink: { station: 2, nudges: [[2, .24]] },
+    pull: { station: 3, nudges: [[2, .12], [3, -.16]] },
+    lock: { station: 3, nudges: [[3, .26]] },
+  };
+  const sceneNav = [
+    { label: "Tim", short: "Tim" },
+    { label: "01 Naila", short: "01" },
+    { label: "02 Ridho", short: "02" },
+    { label: "03 Sabil", short: "03" },
+    { label: "04 Raihan", short: "04" },
+    { label: "Cetak Malam", short: "Cetak" },
+  ];
+  let pressStation = $state(-1);
+  let customPhase = $state("closed");
+  let printStepLabel = $state("");
+  let printTimers = [];
+  let guideJump = $state(null);
+  let guideSeq = 0;
+  let altScore = $state(false);
+  let hasWaved = false;
   const guideCopy = [
     "Alya menangani riset referensi.",
     "Tautan hasil riset masuk ke catatan progres.",
@@ -76,13 +139,66 @@
     }
   }
 
+  function clearPrintTimers() {
+    printTimers.forEach(clearTimeout);
+    printTimers = [];
+  }
+
+  function closeCustomMaker() {
+    clearPrintTimers();
+    customPhase = "closed";
+    printStepLabel = "";
+  }
+
+  function openCustomMaker() {
+    openPress = false;
+    pulled = undefined;
+    clearPrintTimers();
+    printStepLabel = "";
+    customPhase = "form";
+  }
+
+  function startCustomPrint({ name }) {
+    clearPrintTimers();
+    openPress = false;
+    pulled = undefined;
+    if (reduce || paused || !moving) {
+      printStepLabel = "";
+      customPhase = "ready";
+      return;
+    }
+    customPhase = "printing";
+    const relay = [
+      { at: 0, station: 0, cue: "paper", nudge: .42, label: `01 Naila · Menyiapkan lembar untuk ${name}...` },
+      { at: 390, station: 1, cue: "pins", nudge: -.42, label: "02 Ridho · Mengatur jalur kartu #05..." },
+      { at: 780, station: 2, cue: "ink", nudge: .45, label: "03 Sabil · Mencetak monogram & segel foil..." },
+      { at: 1170, station: 3, cue: "lock", nudge: .48, label: "04 Raihan · Memasang kait lanyard #05..." },
+    ];
+    for (const step of relay) {
+      printTimers.push(setTimeout(() => {
+        if (customPhase !== "printing") return;
+        pressStation = step.station;
+        printStepLabel = step.label;
+        lanyards[step.station]?.nudge(step.nudge, 3);
+        if (soundOn) sound.cardCue(step.cue);
+      }, step.at));
+    }
+    printTimers.push(setTimeout(() => {
+      if (customPhase !== "printing") return;
+      printStepLabel = "";
+      customPhase = "ready";
+    }, 1580));
+  }
+
   function setScene(next) {
     if (next === scene) return;
     if (!next || next === lastScene) flipped = false;
     workflow = false;
     openPress = false;
     pulled = undefined;
+    pressStation = -1;
     guideStep = -1;
+    closeCustomMaker();
 
     scene = next;
   }
@@ -134,9 +250,24 @@
   function toggleWorkflow() {
     openPress = false;
     pulled = undefined;
+    closeCustomMaker();
     workflow = !workflow;
     guideStep = -1;
+    guideJump = null;
+    altScore = false;
     if (workflow && moving && stageVisible && soundOn) sound.play("turn");
+  }
+
+  function selectGuideStep(step) {
+    if (!workflow) return;
+    if (step === 2 && guideStep === 2) {
+      altScore = !altScore;
+      lanyards[2]?.nudge(.22, 3);
+      playGuideCue("score");
+      return;
+    }
+    altScore = false;
+    guideJump = { step, seq: ++guideSeq };
   }
 
   function playGuideCue(cue) {
@@ -176,10 +307,31 @@
     if (!moving || !stageVisible || !pageVisible || !soundOn || workflow) sound.stopCards();
   });
 
+  $effect(() => {
+    if (!pressRunning) pressStation = -1;
+  });
+
+  $effect(() => {
+    if (hasWaved || !mounted || !moving || !stageVisible || scene !== 0 || workflow) return;
+    hasWaved = true;
+    const timers = members.map((_, index) => setTimeout(() => {
+      if (moving && scene === 0 && !workflow) lanyards[index]?.nudge(.42 - index * .04, 3);
+    }, 140 + index * 95));
+    return () => timers.forEach(clearTimeout);
+  });
+
   function filmCue(cue) {
     if (!pressRunning && !profileRunning) return;
-    if (cue === "lock" && !pulled && !openPress) lanyards[3].nudge(.26);
-    if (soundOn) sound.cardCue(cue);
+    if (pressRunning && customPhase === "closed") {
+      const hit = pressCueMap[cue];
+      if (hit) {
+        pressStation = hit.station;
+        if (!pulled && !openPress) {
+          for (const [idx, force] of hit.nudges) lanyards[idx]?.nudge(force, 3);
+        }
+      }
+    }
+    if (soundOn && customPhase === "closed") sound.cardCue(cue);
   }
 
   function togglePress() {
@@ -187,19 +339,20 @@
     if (soundOn && pressRunning) sound.cardCue(openPress ? "drag" : "release");
   }
 
-  function bump(index, direction, strength) {
-    if (member || workflow || press) return;
+  function bump(index, direction, strength, depth = 0) {
+    if (member || workflow || press || depth > 3) return;
     const neighbor = index + direction;
     const stacked = stage.clientWidth <= stage.clientHeight * 1.1;
     if (stacked && Math.floor(neighbor / 2) !== Math.floor(index / 2)) return;
-    lanyards[neighbor]?.nudge(direction * strength);
+    lanyards[neighbor]?.nudge(direction * strength, depth);
   }
 
   function swing(node, index) {
     const lanyard = attachLanyard(node, (keyboard) => {
       if (member) flip();
+      else if (workflow) selectGuideStep(index);
       else selectScene(index + 1, keyboard);
-    }, (direction, strength) => bump(index, direction, strength), (cue) => {
+    }, (direction, strength, depth) => bump(index, direction, strength, depth), (cue, rate) => {
       if (press) {
         if (cue === "drag") {
           openPress = false;
@@ -207,7 +360,7 @@
         }
         if (cue !== "drag" && pulled === members[index]) pulled = undefined;
       }
-      if (cue !== "cancel" && soundOn && stageVisible && pageVisible && moving && !workflow) sound.cardCue(cue);
+      if (cue !== "cancel" && soundOn && stageVisible && pageVisible && moving && !workflow) sound.cardCue(cue, rate);
     });
     lanyards[index] = lanyard;
     $effect(() => lanyard.enable(moving && inRange));
@@ -242,6 +395,7 @@
     window.addEventListener("scroll", scheduleCamera, { passive: true });
     window.addEventListener("resize", scheduleCamera);
     return () => {
+      clearPrintTimers();
       layout.disconnect();
       sound.destroy();
       document.removeEventListener("visibilitychange", updatePageVisibility);
@@ -270,7 +424,9 @@
 
 <section class="team-section" id="tim" aria-labelledby="tim-heading" class:team-track={scrollDriven} bind:this={section}>
   <div class="team-stage" class:is-profile={!!member} class:is-moving={moving}
-    class:is-workflow={workflow} class:is-press={press} class:is-open={openPress} bind:this={stage}>
+    class:is-workflow={workflow} class:is-press={press} class:is-open={openPress}
+    class:has-custom-overlay={customPhase === "form" || customPhase === "ready"}
+    class:is-printing-custom={customPhase === "printing"} bind:this={stage}>
     <div class="team-cast">
       {#each members as person, index (person.id)}
         {@const strap = "tali-" + person.id}
@@ -280,8 +436,13 @@
           data-member={person.id}
           class:is-front={member === person}
           class:is-guided={workflow && guideStep === index}
+          class:is-press-beat={press && pressStation === index}
           class:is-flipped={press || workflow || (member === person && flipped)}
-          aria-label={member === person ? (flipped ? "Tampilkan foto " : "Balik kartu ") + person.short : `${person.name}, ${person.role}`}
+          aria-label={workflow
+            ? `Langkah ${index + 1}: ${workflowLabels[index]}`
+            : member === person
+              ? (flipped ? "Tampilkan foto " : "Balik kartu ") + person.short
+              : `${person.name}, ${person.role}`}
           inert={!!member && member !== person}
           bind:this={passes[index]}
           use:swing={index}
@@ -342,7 +503,7 @@
                       width={400} height={544} />
                     <span class="press-name">{person.short}</span>
                   </span>
-                  <TeamWorkflowCard {index} />
+                  <TeamWorkflowCard {index} {altScore} />
                 </span>
               </span>
             </span>
@@ -356,7 +517,14 @@
         {/key}
       {/if}
       {#if workflow}
-        <TeamWorkflowGuide running={guideRunning} onstep={showGuideStep} onfootstep={() => playGuideCue("footstep")} />
+        <TeamWorkflowGuide
+          running={guideRunning}
+          jump={guideJump}
+          currentStep={guideStep}
+          onselect={selectGuideStep}
+          onstep={showGuideStep}
+          onfootstep={() => playGuideCue("footstep")}
+        />
       {/if}
     </div>
 
@@ -366,13 +534,18 @@
         <p class="team-reader">Film empat mesin. Naila memilih lembar kartu, Ridho mengatur jalurnya,
           Sabil mencetak logo, dan Raihan memasang kait.</p>
         <p class="press-note">
-          {#if pulled}{pulled.short} · {pulled.contribution}
+          {#if customPhase === "printing"}<span class="press-note-live">{printStepLabel || "Menyiapkan cetak kartu #05..."}</span>
+          {:else if pulled}{pulled.short} · {pulled.contribution}
+          {:else if pressStation >= 0}<span class="press-note-live">{pressStages[pressStation]}</span>{#if !openPress && !reduce} <span class="press-note-hint">· Tarik kartu untuk mengintip</span>{/if}
           {:else if openPress}Empat mesin mencetak satu kartu KontribusiQ.
           {:else if reduce}Dari baki kertas hingga pemasangan kait kartu tim.
           {:else}Tarik kartu untuk mengintip mesin di baliknya.{/if}
         </p>
         <div class="team-controls">
-          <button type="button" class="team-action" onclick={togglePress} aria-pressed={openPress}>
+          <button type="button" class="team-action team-action-mint" onclick={openCustomMaker} disabled={customPhase === "printing"}>
+            Cetak kartumu
+          </button>
+          <button type="button" class="team-action" onclick={togglePress} aria-pressed={openPress} disabled={customPhase === "printing"}>
             {openPress ? "Tutup mesin" : "Buka mesin"}
           </button>
           <button type="button" class="team-action" onclick={(event) => selectScene(0, event.detail === 0)}>Lihat tim</button>
@@ -380,7 +553,10 @@
           {#if !reduce}{@render soundControl(true)}{/if}
         </div>
       {:else}
-        {#if workflow}<p class="team-work-example">{guideCopy[guideStep] ?? "Contoh proyek kelompok"}</p>{/if}
+        {#if workflow}<p class="team-work-example">
+          {#if guideStep === 2}{altScore ? "Skor Deni (68) ditandai perlu ditinjau · Klik kartu untuk kembali ke Alya." : "Skor Alya (92) dari bobot 40/20/40 · Klik kartu #3 untuk bandingkan."}
+          {:else}{guideCopy[guideStep] ?? "Klik kartu atau titik langkah untuk memandu karakter."}{/if}
+        </p>{/if}
         <h2 id="tim-heading">{#if workflow}Dari tugas <span>ke laporan.</span>{:else}Di balik <span>KontribusiQ.</span>{/if}</h2>
         <div class="team-controls">
           {#if !workflow}
@@ -404,6 +580,7 @@
               Kenali tim
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17m-7-7 7 7 7-7" /></svg>
             </button>
+            {#if !reduce}{@render soundControl(true)}{/if}
           {/if}
         </div>
       {/if}
@@ -417,6 +594,18 @@
               <h3>{member.name}</h3>
               <p>{member.role}</p>
               <div class="team-contribution">{member.contribution}</div>
+              <figure class="team-peer">
+                <span class="team-peer-tag">Kata Rekan · 40%</span>
+                <blockquote>“{member.review.quote}”</blockquote>
+                <figcaption>— {member.review.from}, {member.review.role}</figcaption>
+              </figure>
+              {#if member.links?.length}
+                <div class="team-links">
+                  {#each member.links as link (link.href)}
+                    <a href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a>
+                  {/each}
+                </div>
+              {/if}
             </div>
           {/key}
         </div>
@@ -439,5 +628,31 @@
         </div>
       </div>
     {/if}
+    {#if press && customPhase !== "closed"}
+      <TeamCustomCard
+        phase={customPhase}
+        {moving}
+        {reduce}
+        onclose={closeCustomMaker}
+        onprint={startCustomPrint}
+        onedit={openCustomMaker}
+        oncue={(cue, rate) => { if (soundOn && moving && stageVisible && pageVisible) sound.cardCue(cue, rate); }}
+      />
+    {/if}
+
+    <nav class="team-rail" aria-label="Navigasi adegan tim">
+      {#each sceneNav as item, i (item.label)}
+        <button
+          type="button"
+          class="team-rail-dot"
+          aria-label={item.label}
+          aria-current={!workflow && scene === i ? "step" : undefined}
+          onclick={(event) => selectScene(i, event.detail === 0)}
+        >
+          <span class="team-rail-tip" aria-hidden="true">{item.label}</span>
+          <i aria-hidden="true"></i>
+        </button>
+      {/each}
+    </nav>
   </div>
 </section>
