@@ -84,9 +84,6 @@
 }
 .team-stage .team-rig:active { cursor: grabbing; }
 .team-stage .team-rig[inert] { pointer-events: none; }
-.is-moving .team-rig {
-  transition: transform 200ms cubic-bezier(.18,.72,.25,1);
-}
 .team-swing,
 .team-tilt,
 .team-flip,
@@ -106,11 +103,9 @@
   transform-style: preserve-3d;
   transform-origin: 50% 6%;
 }
-.is-moving .team-tilt { transition: transform 105ms ease-out, rotate 160ms ease-out; }
-.is-moving .team-face { transition: transform 175ms ease-out; transform-origin: bottom; }
-.is-swinging .team-tilt, .is-swinging .team-face { transition: none; }
+.team-face { transform-origin: bottom; }
 .is-moving .team-flip {
-  transition: transform 680ms cubic-bezier(.3, .06, .16, 1.12);
+  transition: transform 620ms cubic-bezier(.3,.06,.18,1.055);
 }
 .is-flipped .team-flip { transform: rotateY(180deg); }
 .team-flip::before,
@@ -322,7 +317,9 @@
   object-position: inherit;
 }
 .team-card-image:not(.is-ready) .team-card-full-image,
-.team-card-image.is-ready .team-card-thumbnail { visibility: hidden; }
+.team-card-image.is-ready .team-card-thumbnail { opacity: 0; }
+.is-moving .team-card-image img,
+.is-moving .press-screen video { transition: opacity 180ms ease-out; }
 .team-face {
   position: absolute;
   bottom: 0;
@@ -387,6 +384,7 @@
 }
 .team-action:hover { color: var(--bl); }
 .is-profile .team-intro {
+  opacity: 0;
   visibility: hidden;
 }
 .team-details {
@@ -407,23 +405,32 @@
   color: #174bd6;
 }
 .team-contribution {
-  position: absolute;
-  inset: calc(100% + .65rem) 0 auto;
+  margin-top: 1.4cqh;
   color: #435373;
   font: 600 clamp(.82rem, 1.28cqw, 1rem)/1.32 var(--d);
   text-wrap: pretty;
 }
 .team-contribution p { margin: 0; }
-.is-moving .team-profile {
-  animation: team-name 370ms cubic-bezier(.2,.76,.25,1) both;
+/* Reserve the tallest profile so the controls stay under the pointer. */
+.team-profiles { display: grid; }
+.team-profile {
+  grid-area: 1 / 1;
+  align-self: center;
+  opacity: 0;
+  transform: translateY(-6px);
 }
-@keyframes team-name {
-  from { opacity: 0; transform: translateY(1rem); }
+.team-profile.is-current { opacity: 1; transform: none; }
+.is-moving .team-profile { transition: opacity 140ms ease-out, transform 180ms ease-out; }
+.is-moving .team-profile.is-current {
+  transition: opacity 230ms ease-out 65ms, transform 310ms cubic-bezier(.2,.76,.25,1);
+}
+@starting-style {
+  .is-moving .team-profile.is-current { opacity: 0; transform: translateY(10px); }
 }
 .team-roster {
   display: flex;
   gap: min(3cqw, 2rem);
-  margin-top: 5cqh;
+  margin-top: 1.8cqh;
   border-bottom: 1px solid #c7d0df;
 }
 .team-roster button {
@@ -431,6 +438,7 @@
   font: 700 1rem var(--d);
   border-bottom: 2px solid transparent;
 }
+.is-moving .team-roster button { transition: color .18s, border-color .18s; }
 .team-roster button:hover,
 .team-roster button[aria-current] {
   border-bottom-color: var(--bl);
@@ -442,9 +450,9 @@
     --width: min(39cqw, 19cqh);
     --gap: min(46cqw, 24cqh);
     --focus-x: 0cqw;
-    --focus-y: -14cqh;
+    --focus-y: -17cqh;
     --travel: 39cqw;
-    --zoom: 1.68;
+    --zoom: 1.54;
   }
   .team-rig:nth-child(odd) { --column: -.5; }
   .team-rig:nth-child(even) { --column: .5; }
@@ -455,33 +463,25 @@
   .team-intro h2 { font-size: min(8.5cqw, 6.8cqh); }
   .team-stage .team-action { margin-top: 1cqh; }
   .team-details {
-    top: 63%;
+    top: auto;
+    bottom: 2.5cqh;
     width: 92%;
     left: 4%;
     text-align: center;
     transform: none;
   }
-  .team-profile h3 { font-size: min(10.8cqw, 6.2cqh); }
-  .team-profile p { font-size: min(5.1cqw, 3cqh); margin-top: .45em; }
-  .team-roster { margin-top: 1.75cqh; justify-content: space-around; }
+  .team-profile h3 { font-size: min(9cqw, 4.6cqh); }
+  .team-profile p { margin-top: .45cqh; font-size: min(4.8cqw, 2.45cqh); }
+  .team-contribution { margin-top: .65cqh; }
+  .team-details .team-action { margin-top: 0; }
+  .team-roster { margin-top: .6cqh; justify-content: space-around; }
   .team-roster button { font-size: .9rem; }
   .team-controls { justify-content: center; gap: 6cqw; }
   .team-controls .team-action { font-size: min(4cqw, .93rem); gap: .35rem; }
 }
-@container (max-aspect-ratio: 11/10) and (max-height: 700px) {
-  .team-details { top: 59.5%; }
-  .team-profile h3 { font-size: min(9.7cqw, 5.4cqh); }
-  .team-profile p { font-size: min(4.6cqw, 2.8cqh); }
-  .team-roster { margin-top: 1cqh; }
-  .team-contribution { top: calc(100% + .35rem); }
-}
 @media (max-height: 575px) {
   .team-section.team-track { min-height: 0; }
   .team-stage { position: relative; }
-}
-@container (max-aspect-ratio: 11/10) and (max-height: 580px) {
-  .team-cast { --zoom: 1.56; }
-  .team-details { top: 58.3%; }
 }
 
 /* Empat lanyard menjadi urutan kerja proyek kelompok. */
@@ -500,7 +500,8 @@
 .is-workflow .team-controls .team-action:first-child { color: #a6c9ff; }
 .is-workflow .team-controls .team-action:hover { color: #fff; }
 .is-moving::before { transition: opacity .55s; }
-.is-moving .team-intro,
+.is-moving .team-intro { transition: opacity .22s, color .4s, visibility 0s; }
+.is-moving.is-profile .team-intro { transition: opacity .14s, visibility 0s .14s; }
 .is-moving .team-intro h2 span,
 .is-moving .team-intro .team-action { transition: color .4s; }
 .team-intro .team-controls { justify-content: center; }
@@ -552,11 +553,8 @@
 .team-stage.is-workflow .team-rig {
   transform: translate(-50%, -50%) translate3d(calc(var(--column) * var(--width) * 1.055), -8cqh, 0);
 }
-.is-workflow.is-moving .team-rig {
-  transition: transform 760ms cubic-bezier(.25,.04,.1,1.08) calc(var(--step) * 55ms);
-}
 .is-workflow.is-moving .team-flip {
-  transition: transform 790ms cubic-bezier(.32,.05,.14,1.05) calc(var(--step) * 75ms);
+  transition: transform 700ms cubic-bezier(.32,.05,.14,1.05) calc(var(--step) * 45ms);
 }
 .is-workflow.is-moving .is-swinging .team-flip {
   transform: rotateY(0deg);
@@ -705,13 +703,14 @@
 .team-work-metric i::after {
   content: "";
   display: block;
-  width: 40%;
+  width: 100%;
   height: 100%;
   border-radius: inherit;
   background: var(--work-accent);
+  scale: var(--score) 1;
+  transition: scale .35s ease;
   transform-origin: left;
 }
-.team-work-metric:nth-child(2) i::after { width: 20%; }
 .team-work-printer {
   position: relative;
   width: 94%;
@@ -968,8 +967,6 @@
 }
 
 /* Cetak Malam */
-.team-profile .team-contribution { position: static; margin-top: 1.4cqh; }
-.team-details .team-roster { margin-top: 1.8cqh; }
 
 .press-screen, .press-screen video, .press-still, .press-cover, .press-housing {
   position: absolute;
@@ -987,7 +984,7 @@
 .is-press.is-moving .team-swing, .is-press .is-swinging .team-tilt { will-change: transform; }
 .is-press .team-pass:first-child { visibility: hidden; }
 .is-press.is-moving .team-pass:first-child {
-  transition: visibility 0s calc(.27s + var(--step) * 55ms);
+  transition: visibility 0s calc(.3s + var(--step) * 45ms);
 }
 .press-name {
   position: absolute;
@@ -999,19 +996,30 @@
   letter-spacing: .15em;
   text-indent: .15em;
 }
-.is-workflow .press-cover, .is-workflow .press-screen { visibility: hidden; }
+.is-workflow .team-back .press-screen { visibility: hidden; }
+.is-workflow .press-cover { opacity: 0; }
+.is-moving.is-workflow .team-work-card { transition: opacity 220ms ease-out; }
 .team-stage.is-press::before { opacity: 1; }
-.is-press .team-rig .team-tilt { transition: none; }
-.is-press .team-cast {
-  --width: min(22cqw, 35cqh);
+/* Keep the rig box fixed. Only its transform changes when docking. */
+.team-cast {
+  --dock-width: var(--width);
+  --dock-scale: 1;
   --center: 41%;
   --columns: 4;
   --rows: 1;
 }
+@supports (scale: calc(1px / 1px)) {
+  .team-cast {
+    --dock-width: min(22cqw, 35cqh);
+    --dock-scale: calc(var(--dock-width) / var(--width));
+  }
+}
 .press-wall {
+  opacity: 0;
+  visibility: hidden;
   inset: var(--center) auto auto 50%;
-  width: calc(var(--columns) * var(--width));
-  height: calc(var(--rows) * var(--width) / .735);
+  width: calc(var(--columns) * var(--dock-width));
+  height: calc(var(--rows) * var(--dock-width) / .735);
   transform: translate(-50%, -50%);
   border-radius: calc(var(--width) * .04);
   box-shadow: 0 1.3rem 2rem #03091678;
@@ -1024,9 +1032,8 @@
   background-size: calc(100% / var(--columns)) 100%;
 }
 .team-stage.is-press .team-rig {
-  top: var(--center);
   z-index: 1;
-  transform: translate(-50%, -50%) translateX(calc(var(--column) * 100%));
+  transform: translate(-50%, -50%) translate3d(calc(var(--column) * var(--dock-width)), -9cqh, 0) scale(var(--dock-scale));
 }
 .is-press .team-rig.is-swinging { z-index: 3; }
 .is-press .team-back {
@@ -1041,14 +1048,16 @@
   background: #acdbff12;
   box-shadow: inset 0 0 0 .55cqw #ffffff69;
 }
-.is-moving.is-press .team-rig {
-  transition: transform .6s cubic-bezier(.2,.7,.17,1.04);
+.is-press.is-moving .team-cast .team-flip {
+  transition: transform .6s cubic-bezier(.35,.05,.2,1) calc(var(--step) * 45ms);
 }
-.is-press.is-moving .team-flip {
-  transition: transform .52s cubic-bezier(.35,.05,.2,1) calc(var(--step) * 55ms);
+.is-moving .press-wall { transition: opacity .22s, visibility 0s .22s; }
+.is-press .press-wall { opacity: 1; visibility: visible; }
+.is-press.is-moving .press-wall { transition: opacity .32s .12s, visibility 0s; }
+@starting-style {
+  .is-press.is-moving .press-wall { opacity: 0; }
 }
-.is-press.is-moving .press-wall { animation: press-in .3s .12s both; }
-@keyframes press-in { from { opacity: 0; } }
+.is-press .team-back .press-screen { visibility: hidden; }
 .is-press .team-intro { bottom: 4%; color: #fff4df; }
 .is-press .team-intro h2 { font-size: min(6.1cqw, 8.6cqh); }
 .is-press .team-intro h2 span { color: #ffb843; }
@@ -1062,13 +1071,17 @@
 }
 .is-moving .press-cover { transition: transform .4s, opacity .4s; }
 .is-open .press-cover { transform: translateY(-8%); opacity: 0; }
-.is-open .team-clasp, .is-open .team-ribbon { visibility: hidden; }
+.is-moving .team-clasp, .is-moving .team-ribbon { transition: opacity .26s; }
+.is-open .team-clasp, .is-open .team-ribbon { opacity: 0; }
 .is-open .team-rig { cursor: pointer; }
 @container (max-aspect-ratio: 11/10) {
   .team-intro .team-controls { gap: 3.5cqw; }
+  .is-press .team-controls { padding-inline: 3cqw; gap: 2cqw; }
   .team-intro .team-action { font-size: min(3.5cqw, .93rem); }
-  .is-press .team-cast {
-    --width: min(43cqw, 20cqh);
+  @supports (scale: calc(1px / 1px)) {
+    .team-cast { --dock-width: min(43cqw, 20cqh); }
+  }
+  .team-cast {
     --center: 42%;
     --columns: 2;
     --rows: 2;
@@ -1079,7 +1092,7 @@
   }
   .team-stage.is-press .team-rig {
     --pair: -.5;
-    transform: translate(-50%, -50%) translate(calc(var(--column) * 100%),calc(var(--pair) * 100%));
+    transform: translate(-50%, -50%) translate3d(calc(var(--column) * var(--dock-width)), calc(-8cqh + var(--pair) * var(--dock-width) / .735), 0) scale(var(--dock-scale));
   }
   .team-stage.is-press .team-rig:nth-child(n+3) { --pair: .5; }
   .is-press .team-rig[data-member=sabil] { --column: .5; }
@@ -1094,15 +1107,14 @@
   .is-press .team-rig:nth-child(n+3) .team-clasp { height: 4.6%; top: -2.2%; }
   .is-press .team-intro h2 { font-size: min(10cqw, 6cqh); }
   .press-note { min-height: 2.6em; margin-top: 1cqh; }
-  .team-details { top: 61%; }
 }
 @container (max-aspect-ratio: 11/10) and (max-height: 740px) {
-  .team-cast { --zoom: 1.46; }
-  .team-details { top: 57%; }
-  .team-profile h3 { font-size: min(9cqw, 5.3cqh); }
-  .team-profile p, .team-profile .team-contribution, .team-details .team-roster { margin-top: .6cqh; }
-  .team-details .team-action { margin-top: 0; }
-  .is-press .team-cast { --width: min(42cqw, 17cqh); --center: 42%; }
+  .team-cast { --zoom: 1.36; }
+  .team-details { bottom: 1cqh; }
+  .team-profile h3 { font-size: min(8.5cqw, 4.3cqh); }
+  @supports (scale: calc(1px / 1px)) {
+    .team-cast { --dock-width: min(42cqw, 17cqh); }
+  }
   .is-press .team-intro { bottom: 4%; }
 }
 
@@ -1181,7 +1193,7 @@
   height: 7px;
   border-radius: 999px;
   background: #8a9bb8;
-  transition: transform .22s ease, background-color .22s ease, height .22s ease;
+  transition: transform .22s ease, background-color .22s ease;
 }
 .team-rail-dot:hover i,
 .team-rail-dot:focus-visible i {
@@ -1189,7 +1201,7 @@
   transform: scale(1.35);
 }
 .team-rail-dot[aria-current="step"] i {
-  height: 22px;
+  transform: scaleY(3);
   background: #174bd6;
 }
 .team-rail-tip {
@@ -1253,8 +1265,7 @@
     padding: 0;
   }
   .team-rail-dot[aria-current="step"] i {
-    height: 7px;
-    width: 20px;
+    transform: scaleX(2.85);
   }
   .team-rail-tip {
     display: none;
@@ -1318,12 +1329,12 @@
 .team-work-metric b {
   font-size: 6.4cqw;
 }
-.team-work-metric:nth-child(1) i::after { width: 92%; transition: width .35s ease; }
-.team-work-metric:nth-child(2) i::after { width: 95%; transition: width .35s ease; }
-.team-work-metric:nth-child(3) i::after { width: 90%; transition: width .35s ease; }
-.team-work-chart.is-alt-score .team-work-metric:nth-child(1) i::after { width: 65%; }
-.team-work-chart.is-alt-score .team-work-metric:nth-child(2) i::after { width: 60%; }
-.team-work-chart.is-alt-score .team-work-metric:nth-child(3) i::after { width: 75%; }
+.team-work-metric:nth-child(1) { --score: .92; }
+.team-work-metric:nth-child(2) { --score: .95; }
+.team-work-metric:nth-child(3) { --score: .90; }
+.team-work-chart.is-alt-score .team-work-metric:nth-child(1) { --score: .65; }
+.team-work-chart.is-alt-score .team-work-metric:nth-child(2) { --score: .60; }
+.team-work-chart.is-alt-score .team-work-metric:nth-child(3) { --score: .75; }
 .team-work-score-pill {
   display: flex;
   align-items: center;
@@ -1444,6 +1455,14 @@
   background: radial-gradient(ellipse at 50% 42%, #1a2c4fd9, #091121f2 85%);
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
+}
+.is-moving .press-maker-sheet,
+.is-moving .press-result-stage {
+  animation: team-arrive 360ms cubic-bezier(.2,.75,.2,1);
+}
+.is-moving .press-result-stage { animation-duration: 520ms; }
+@keyframes team-arrive {
+  from { transform: translateY(1.25rem) scale(.97); }
 }
 .press-maker-sheet {
   width: min(460px, 100%);
@@ -1642,15 +1661,6 @@
   visibility: visible;
   top: -10%;
   height: 8%;
-}
-.press-result-overlay .custom-pass-rig .team-tilt {
-  transition: transform 105ms ease-out;
-}
-.press-result-overlay .custom-pass-rig.is-swinging .team-tilt {
-  transition: none;
-}
-.press-result-overlay .custom-pass-rig .team-flip {
-  transition: transform 680ms cubic-bezier(.3, .06, .16, 1.12);
 }
 .press-result-overlay .custom-pass-rig .team-back {
   padding: 13cqw 6.8cqw 6.5cqw;

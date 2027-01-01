@@ -66,7 +66,7 @@
       if (dt < manual.walkMs) {
         const p = ease(dt / manual.walkMs);
         const nextX = manual.fromX + (manual.toX - manual.fromX) * p;
-        const op = manual.fadeIn ? Math.min(1, p * 3) : 1;
+        const op = manual.opacity + (1 - manual.opacity) * Math.min(1, p * 3);
         draw(walk(dt), nextX, op);
         return;
       }
@@ -130,11 +130,11 @@
       select(req.step);
       return;
     }
-    const visibleNow = currentOpacity > .15;
+    const visibleNow = currentOpacity > 0;
     const fromX = visibleNow ? currentX : toX - 1;
     const walkMs = Math.max(240, Math.min(920, Math.abs(toX - fromX) * 520));
     facingLeft = toX < fromX - .01;
-    manual = { fromX, toX, step: req.step, started: elapsed, walkMs, holdMs: 2600, fadeIn: !visibleNow, triggered: false };
+    manual = { fromX, toX, step: req.step, started: elapsed, walkMs, holdMs: 2600, opacity: currentOpacity, triggered: false };
     select(-1);
   });
 
@@ -143,7 +143,7 @@
     let request;
     let last;
     function frame(now) {
-      if (last !== undefined) elapsed += now - last;
+      if (last !== undefined) elapsed += Math.min(64, now - last);
       last = now;
       animate();
       request = requestAnimationFrame(frame);
