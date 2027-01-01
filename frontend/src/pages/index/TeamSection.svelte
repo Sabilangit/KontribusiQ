@@ -7,6 +7,7 @@
   import TeamWorkflowCard from "./TeamWorkflowCard.svelte";
   import TeamCustomCard from "./TeamCustomCard.svelte";
   import { createTeamWorkflowAudio } from "./team-workflow-audio.js";
+  import { activeScene } from "./landing-motion.js";
   import { attachLanyard } from "./lanyard.js";
 
   let { paused = false, reduce = false, section = $bindable() } = $props();
@@ -66,6 +67,7 @@
   let targetProgress = 0;
   let targetEntry = 0;
   let measure = true;
+  let stageHeight = 0;
   let transitions = [];
   let wallLoaded = $state(false);
   let inRange = $state(false);
@@ -248,7 +250,7 @@
     if (measure) {
       measure = false;
       const bounds = section.getBoundingClientRect();
-      const height = stage.offsetHeight;
+      const height = stageHeight || stage.offsetHeight;
       const distance = bounds.height - height;
       if (!scrollDriven || distance < 1) {
         camera = scene;
@@ -270,7 +272,7 @@
     if (Math.abs(targetEntry - cameraEntry) < .0005) cameraEntry = targetEntry;
 
     // A small dead band prevents repeated scene changes near half steps.
-    const next = moving && Math.abs(camera - scene) < .55 ? scene : Math.round(camera);
+    const next = moving ? activeScene(camera, scene) : Math.round(camera);
     if (next !== scene && (workflow || press || next === lastScene)) blendLayout(620);
     setScene(next);
     arrange(moving && !press ? camera : scene, moving ? cameraEntry : 0);
@@ -449,7 +451,9 @@
   onMount(() => {
     mounted = true;
     const layout = new ResizeObserver(([entry]) => {
-      portraitLayout = entry.contentRect.width <= entry.contentRect.height * 1.1;
+      stageHeight = entry.contentRect.height;
+      portraitLayout = entry.contentRect.width <= stageHeight * 1.1;
+      scheduleCamera();
     });
     layout.observe(stage);
     const updatePageVisibility = () => { pageVisible = !document.hidden; };

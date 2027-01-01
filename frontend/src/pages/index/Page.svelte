@@ -1,5 +1,7 @@
 <script>
   import { onMount, mount, unmount, tick } from "svelte";
+  import { slide } from "svelte/transition";
+  import { approach, sceneProgress, activeScene, layoutBox, followPointer } from "./landing-motion.js";
   import Ripple from "./Ripple.svelte";
   import TeamSection from "./TeamSection.svelte";
   import { createMusic } from "./music.js";
@@ -88,7 +90,6 @@
   const media = (q) => typeof matchMedia === "function" && matchMedia(q).matches;
   const canHover = media("(hover:hover)");
   const cl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-  const clampIdx = (v, max) => Math.min(max, Math.max(0, Math.round(v)));
 
   const STATEMENT = "Pembagian kerja kelompok dan tenggat tugas pribadi sering tersebar di banyak percakapan. Tanpa catatan yang utuh, proses di balik hasil akhir sulit dipahami bersama. KontribusiQ menyatukan proyek kelompok, tugas individu, dan evaluasi dalam satu ruang kerja terstruktur.";
   const WORDS = STATEMENT.split(" ");
@@ -128,9 +129,10 @@
   let heroRx = $state(null);
   let heroRy = $state(null);
   let l3 = $state(Array.from({ length: 3 + faqItems.length }, () => ({ t: null, o: null })));
-  let tiltMode = $state(Array.from({ length: 3 + faqItems.length }, () => null));
+  let visible = $state(true);
+  const still = $derived(reduce || paused || !visible || vidPhase !== "closed");
   let faqOpen = $state(faqItems.map(() => false));
-  let faqFold = $state(faqItems.map(() => false));
+  let faqExpanded = $state(faqItems.map(() => false));
 
   // Animasi peran dan figur: posisi kartu, rotasi kubus, goyangan dinding, dan tinggi batang skor.
   let pos = $state(0);
@@ -138,39 +140,29 @@
   let wy = $state(null);
   let bh = $state([null, null, null]);
   let hx = $state(0);
-  let tab = $state(0);
+  let lastScore = -1;
   let tbBox = $state(null);
   let musOn = $state(false);
   let vidPhase = $state("closed");
   let vidErrShown = $state(false);
 
-  const cur = $derived(clampIdx(pos, 2));
-  const stepIdx = $derived(clampIdx(-cpos / 90, 3));
+  let cur = $state(0);
+  let stepIdx = $state(0);
   const navTargetIdx = $derived(hovNav >= 0 ? hovNav : navIdx);
   const indOn = $derived(navTargetIdx >= 0 && navGeom[navTargetIdx] ? 1 : 0);
   const vidCls = $derived(vidPhase === "open" ? "is-open" : vidPhase === "closing" ? "is-closing" : "");
 
   // Referensi DOM dan penampung non-reaktif.
-  let stmEl, ctaEl, peranEl, alurEl, mobNavEl, navBtn, playVidBtn, playVidMob;
+  let heroEl, stmEl, ctaEl, peranEl, alurEl, mobNavEl, navBtn, playVidBtn, playVidMob;
   let vidEl, vidSkip, vidErrClose;
   let hPr, hSk, hFq, hCta;
   const secs = [];
   const navLinks = [];
   const tabBtns = [];
   const l3Els = [];
-  const tilts = Array.from({ length: 3 + faqItems.length }, () => ({ tx: 0, ty: 0 }));
-  const tiltTimers = [];
-  const faqTimers = [];
   const timers = [];
-  let tgt = 0;
-  let ctgt = 0;
-  let twy = -30;
-  let tbh = [0.001, 0.001, 0.001];
   let mounted = $state(false);
-  let scheduled = false;
   let frameId = 0;
-  let running = false;
-  let animId = 0;
   let music = null;
   let vidScrollY = 0;
   let vidTrigger = null;
@@ -183,158 +175,143 @@
   function artCss(i) {
     const d = i - pos;
     const ad = Math.abs(d);
-    return `transform:translateX(${d >= 0 ? d * 56 : d * 42}%) translateZ(${-ad * 240}px) rotateY(${-d * 38}deg) scale(${1 - ad * 0.1});opacity:${ad < 0.5 ? 1 : Math.max(0, 1 - ad * 0.82)};--dm:${Math.min(0.78, ad * 0.75)};z-index:${10 - Math.round(ad * 3)};pointer-events:${ad < 0.5 ? "auto" : "none"};--fy:${-26 + hx * 60 - d * 30}deg`;
-  }
-
-  function tiltCss(i) {
-    if (tiltMode[i] === "move") return "none";
-    if (tiltMode[i] === "leave") return "transform .5s cubic-bezier(.16,1,.3,1)";
-    return null;
+    // Pertahankan konteks 3D saat kartu aktif. Opacity di bawah 1 meratakan turunannya.
+    const opacity = cl(1 - Math.max(0, ad - .55) * 1.82);
+    return `transform:translateX(${d >= 0 ? d * 56 : d * 42}%) translateZ(${-ad * 240}px) rotateY(${-d * 38}deg) scale(${1 - ad * 0.1});opacity:${opacity};--dm:${Math.min(0.78, ad * 0.75)};z-index:${10 - Math.round(ad * 3)};pointer-events:${ad < 0.5 ? "auto" : "none"}`;
   }
 
   function measureTab() {
     const b = tabBtns[tab];
-    if (b) tbBox = { w: b.offsetWidth, x: b.offsetLeft };
+    if (b) tbBox = { w: b.offsetWidth, x: b.offsetLeft, y: b.offsetTop, h: b.offsetHeight };
   }
 
   function measureNav() {
     navGeom = navLinks.map((a) => ({ w: a.offsetWidth, x: a.offsetLeft }));
   }
 
+  let layout;
+  let teamOnly = false;
+  let dirty = true;
+  let visualY;
+  let previousTime = 0;
+  let destination = null;
+  let selectedTab = $state(null);
+  const tab = $derived(selectedTab ?? cur);
+
+  function invalidate() {
+    dirty = true;
+    teamOnly = false;
+    req();
+  }
+
+  function measureLayout() {
+    const nav = [secs[0], secs[1], alurEl, peranEl, secs[4], secs[5]].map(layoutBox);
+    layout = {
+      nav, hero: layoutBox(heroEl), text: layoutBox(stmEl), cta: layoutBox(ctaEl),
+      cards: l3Els.map(layoutBox), max: Math.max(1, document.documentElement.scrollHeight - innerHeight),
+    };
+    dirty = false;
+  }
+
   function req() {
-    if (scheduled) return;
-    scheduled = true;
-    frameId = requestAnimationFrame(frame);
+    if (!frameId && !document.hidden) frameId = requestAnimationFrame(frame);
   }
 
-  function kick() {
-    if (running) return;
-    running = true;
-    animId = requestAnimationFrame(anim);
-  }
-
-  // Interpolasi posisi menuju target. Berhenti saat selisih kecil.
-  function anim() {
-    animId = 0;
-    // Saat langsung membuka #tim, kubus dan grafik di atas sudah di luar layar.
-    const settle = reduce || paused || navIdx === 5;
-    const k = settle || flat ? 1 : 0.1;
-    pos = pos + (tgt - pos) * k;
-    wy = wy + (twy - wy) * k;
-    cpos = cpos + (ctgt - cpos) * (settle ? 1 : 0.075);
-    let m = Math.abs(tgt - pos) + Math.abs(twy - wy) + Math.abs(ctgt - cpos);
-    const nb = bh.map((b, i) => b + (tbh[i] - b) * k);
-    nb.forEach((b, i) => {
-      m += Math.abs(tbh[i] - b);
-    });
-    bh = nb;
-    if (m > 0.005) animId = requestAnimationFrame(anim);
-    else running = false;
-  }
-
-  // Posisi dan gaya kartu FAQ/skor/bagian yang bergantung pada posisi gulir.
-  // Dibaca dulu (tanpa menulis state), lalu semua state ditulis sekali.
-  function l3Calc(i, r, vh) {
-    if (reduce || paused || flat) return { t: "", o: 1 };
-    const tl = tilts[i];
-    const k = i >= 3;
-    const p = k ? cl((vh * 1.05 - r.top) / (vh * 0.22)) : cl((vh * 0.98 - r.top) / (vh * 0.45));
+  function cardPose(i, top, vh) {
+    const faq = i >= 3;
+    const p = flat || paused ? 1 : cl((vh * (faq ? 1.05 : .98) - top) / (vh * (faq ? .22 : .45)));
+    if (l3[i].progress === p) return;
     const q = 1 - p;
-    const base = k
-      ? `perspective(1100px) translateY(${q * 24}px) rotateX(${-q * 10}deg)`
-      : `perspective(1200px) translateY(${q * 50}px) rotateX(${-q * 75}deg) translateZ(${-q * 140}px)`;
-    return {
-      t: `${base} rotateX(${tl.ty * -4}deg) rotateY(${tl.tx * 5}deg)`,
-      o: 0.15 + 0.85 * cl(p * 1.4),
+    l3[i] = {
+      progress: p,
+      t: !q ? "none" : faq
+        ? `perspective(1100px) translateY(${q * 20}px) rotateX(${-q * 9}deg)`
+        : `perspective(1200px) translateY(${q * 38}px) rotateX(${-q * 42}deg) translateZ(${-q * 90}px)`,
+      o: .15 + .85 * cl(p * 1.4),
     };
   }
 
-  function frame() {
+  function frame(now) {
     frameId = 0;
-    scheduled = false;
-    if (!mounted) return;
+    if (!mounted || document.hidden) return;
+    if (dirty) measureLayout();
+    const { nav, hero, text, cta, cards, max } = layout;
+    const [, score, steps, roles] = nav;
     const vh = innerHeight;
     const sy = scrollY;
-    const max = Math.max(1, document.documentElement.scrollHeight - vh);
-    const progress = cl(sy / max);
-    const fl2 = flat;
-    const teamRect = secs[5].getBoundingClientRect();
-    pc = progress;
-    // Saat tim sudah menutupi layar, animasi bagian sebelumnya sudah mencapai
-    // posisi akhir. Tetap hitung satu frame penuh saat navigasi melompat ke sini.
-    if (teamRect.top <= 0 && navIdx === 5 && !dkNav && !dkCnt) return;
-
-    const stR = stmEl.getBoundingClientRect();
-    const s0 = secs[1].getBoundingClientRect();
-    const c0 = ctaEl.getBoundingClientRect();
-    const p2 = !fl2 ? peranEl.getBoundingClientRect() : null;
-    const pr = !fl2 ? alurEl.getBoundingClientRect() : null;
-    const navRects = [
-      ...[secs[0], secs[1], alurEl, peranEl, secs[4]].map((s) => s.getBoundingClientRect()),
-      teamRect,
-    ];
-    const l3Rects = l3Els.map((el) => el.getBoundingClientRect());
-    let navTarget = -1;
-    navRects.forEach((nr, i) => {
-      if (nr.top < vh * 0.4 && nr.bottom > vh * 0.4) navTarget = i;
-    });
-
-    const p = cl((vh * 0.82 - stR.top) / (stR.height + vh * 0.25));
-    wordsOn = Math.round(p * WORDS.length);
-
-    const sp = cl((vh * 0.9 - s0.top) / (vh * 0.9));
-    const instant = fl2 || reduce || paused;
-    const q = SKOR.map((_, i) => (instant ? 1 : cl(sp * 1.5 - i * 0.18)));
-    skQ = q;
-    tbh = q.map((v) => Math.max(0.001, v));
-
-    const ek = cl((vh - s0.top) / (vh * 0.75));
-    skClip = fl2 || paused ? null : `inset(${(1 - ek) * 5}vw round ${(1 - ek) * 44}px)`;
-    ctaQr = fl2 || paused ? "0deg" : `${(1 - cl((vh - c0.top) / (vh * 1.1))) * 100}deg`;
-
-    const on = (r, y) => r.top < y && r.bottom > y;
-    dkNav = on(s0, 60) || on(c0, 60);
-    dkCnt = on(s0, vh - 30) || on(c0, vh - 30);
-
-    if (p2) {
-      const pp = cl(-p2.top / (p2.height - vh));
-      const t = Math.min(pp * 2.6, 2);
-      const r = Math.round(t);
-      tgt = r + (t - r) * 0.55;
-      gy = `${pp * 260}px`;
+    const dt = previousTime ? now - previousTime : 16;
+    // Scroll native menentukan navigasi. Hanya visual lokal yang diredam.
+    if (still || (mobile && sy >= hero.height) || visualY == null || Math.abs(sy - visualY) > vh || sy >= nav[5].top) {
+      visualY = sy;
+    } else {
+      visualY = approach(visualY, sy, dt);
     }
-    twy = paused ? -30 : -42 + sp * 84;
-    kick();
+    previousTime = visualY === sy ? 0 : now;
+    if (visualY !== sy) req();
 
-    l3 = l3Rects.map((r, i) => l3Calc(i, r, vh));
+    const contains = (r, y) => r.top <= y && r.top + r.height > y;
+    const progress = cl(sy / max);
+    if (pc !== progress) {
+      pc = progress;
+      music?.bright(progress);
+    }
     hdSm = sy > 40;
-    navIdx = navTarget;
+    navIdx = nav.findIndex(r => contains(r, sy + vh * .4));
+    dkNav = contains(score, sy + 60) || contains(cta, sy + 60);
+    dkCnt = contains(score, sy + vh - 30) || contains(cta, sy + vh - 30);
 
-    const hp = cl(sy / vh);
-    heroG = 64 + hp * 130;
-    heroRz = -38 + sy * 0.05;
+    const y = visualY;
+    // Saat track Tim aktif, hanya bar progres dan navigasi global yang perlu diperbarui.
+    if (y >= nav[5].top && teamOnly) return;
+    teamOnly = y >= nav[5].top;
+    if (y < hero.top + hero.height || paused || reduce) {
+      const hp = paused || reduce ? 0 : cl(y / hero.height);
+      heroG = 64 + hp * 130;
+      heroRz = -38 + hp * 45;
+    }
+    const words = cl((y + vh * .82 - text.top) / (text.height + vh * .25));
+    wordsOn = flat || paused ? WORDS.length : Math.round(words * WORDS.length);
+    cards.forEach((r, i) => cardPose(i, r.top - y, vh));
 
-    if (pr) {
-      const pp = cl(-pr.top / (pr.height - vh));
-      const xc = Math.min(pp * 4, 3);
-      const r = Math.round(xc);
-      ctgt = -(r + (xc - r) * 0.55) * 90;
-      railP = pp;
+    const sp = flat || paused ? 1 : cl((y + vh * .9 - score.top) / (vh * .9));
+    if (sp !== lastScore) {
+      lastScore = sp;
+      skQ = SKOR.map((_, i) => cl(sp * 1.5 - i * .18));
+      bh = skQ.map(v => Math.max(.001, v));
+    }
+    wy = flat || paused ? -30 : -42 + sp * 84;
+    const inset = 1 - cl((y + vh - score.top) / (vh * .75));
+    skClip = flat || paused || !inset ? null : `inset(${inset * 5}vw round ${inset * 44}px)`;
+    ctaQr = flat || paused ? "0deg" : `${(1 - cl((y + vh - cta.top) / (vh * 1.1))) * 100}deg`;
+
+    if (!flat) {
+      const track = r => cl((y - r.top) / Math.max(1, r.height - vh));
+      railP = track(steps);
+      cpos = -90 * sceneProgress(railP * 4, 3);
+      stepIdx = activeScene(-cpos / 90, stepIdx);
+      const pp = track(roles);
+      pos = sceneProgress(pp * 2.6, 2);
+      cur = activeScene(pos, cur);
+      gy = `${pp * 46}px`;
+      if (destination !== null && Math.abs(sy - destination) < 2 && cur === selectedTab) releaseTab();
     }
   }
 
-  // Pilih tab peran. Di layar lebar, klik menggulir ke bagian peran; di layar kecil, langsung berpindah.
+  function releaseTab() {
+    destination = null;
+    selectedTab = null;
+  }
+
   function selectTab(i) {
-    tab = i;
-    if (!flat) {
-      const r = peranEl.getBoundingClientRect();
-      const top = r.top + scrollY;
-      const h = r.height - innerHeight;
-      scrollTo({ top: top + h * (i / 2.6 + 0.01), behavior: "smooth" });
-    } else {
-      pos = i;
-      tgt = i;
+    if (flat) {
+      cur = pos = i;
+      return;
     }
+    const r = layoutBox(peranEl);
+    destination = r.top + Math.max(0, r.height - innerHeight) * (i / 2.6 + .01);
+    selectedTab = i;
+    window.scrollTo({ top: destination, behavior: paused ? "instant" : "smooth" });
+    req();
   }
 
   function tabKey(e) {
@@ -345,7 +322,7 @@
     e.preventDefault();
     const next =
       k === "Home" ? 0 : k === "End" ? tabBtns.length - 1 : (idx + (k === "ArrowRight" ? 1 : -1) + tabBtns.length) % tabBtns.length;
-    tabBtns[next].focus();
+    tabBtns[next].focus({ preventScroll: true });
     tabBtns[next].click();
   }
 
@@ -359,66 +336,30 @@
     navOpen = false;
   }
 
-  function headMove(e) {
-    const r = e.currentTarget.getBoundingClientRect();
-    headSx = ((e.clientX - r.left) / r.width) * 100;
-  }
-
-  function heroMove(e) {
-    if (!canHover || paused) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    heroRx = ((e.clientX - r.left) / r.width - 0.5) * 18;
-    heroRy = ((e.clientY - r.top) / r.height - 0.5) * -14;
-  }
-
-  function peranMove(e) {
-    if (!canHover || paused) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    hx = (e.clientX - r.left) / r.width - 0.5;
-  }
-
-  function tiltMove(i, e) {
-    if (!canHover || paused) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    tilts[i] = {
-      tx: ((e.clientX - r.left) / r.width - 0.5) * 2,
-      ty: ((e.clientY - r.top) / r.height - 0.5) * 2,
-    };
-    tiltMode[i] = "move";
-    req();
-  }
-
-  function tiltLeave(i) {
-    if (!canHover) return;
-    tilts[i] = { tx: 0, ty: 0 };
-    tiltMode[i] = "leave";
-    req();
-    clearTimeout(tiltTimers[i]);
-    tiltTimers[i] = setTimeout(() => {
-      if (tiltMode[i] === "leave") tiltMode[i] = null;
-    }, 520);
-  }
-
-  // FAQ: buka satu item dan tutup yang lain. Penutupan memainkan animasi lipat 430 ms sebelum benar-benar tertutup.
-  function faqClose(i) {
-    faqFold[i] = true;
-    clearTimeout(faqTimers[i]);
-    faqTimers[i] = setTimeout(() => {
-      faqOpen[i] = false;
-      faqFold[i] = false;
-    }, 430);
-  }
-
-  function faqClick(i, e) {
-    e.preventDefault();
-    if (faqOpen[i]) {
-      faqClose(i);
-      return;
-    }
-    faqOpen.forEach((o, j) => {
-      if (o && j !== i) faqClose(j);
+  function trackPointer(node, type) {
+    $effect(() => {
+      if (still || !canHover || (type === "card" && flat)) return;
+      return followPointer(node, (x, y, w, h) => {
+        switch (type) {
+          case "header": headSx = 50 + x / w * 100; break;
+          case "hero": heroRx = x / w * 18; heroRy = -y / h * 14; break;
+          case "role": hx = x / w; break;
+          case "card":
+            node.style.rotate = x || y ? `${-y / h} ${x / w} 0 ${Math.hypot(x / w, y / h) * 7}deg` : "";
+            break;
+          case "button": node.style.translate = x || y ? `${x * .15}px ${y * .22}px` : ""; break;
+        }
+      });
     });
-    faqOpen[i] = true;
+  }
+
+  // Tetap buka elemen native selama outro agar klik kedua bisa membalik animasi.
+  function faqClick(i, event) {
+    event.preventDefault();
+    const opening = !faqExpanded[i];
+    faqExpanded = faqExpanded.map((_, j) => opening && j === i);
+    if (opening) faqOpen[i] = true;
+    if (still) faqOpen = [...faqExpanded];
   }
 
   function togglePause() {
@@ -455,7 +396,7 @@
       musOn = music.on;
     }
     vidErrShown = false;
-    if (reduce) {
+    if (reduce || paused) {
       vidPhase = "open";
     } else {
       rafA = requestAnimationFrame(() => {
@@ -499,11 +440,12 @@
         musOn = music.on;
       }
     };
-    if (reduce) finish();
+    if (reduce || paused) finish();
     else vidCloseTimer = setTimeout(finish, 340);
   }
 
   function onKey(e) {
+    if (["ArrowUp", "ArrowDown", "PageDown", "PageUp", "Home", "End", " "].includes(e.key)) releaseTab();
     if (navOpen && e.key === "Escape") {
       navOpen = false;
       navBtn?.focus();
@@ -523,31 +465,16 @@
     }
   }
 
-  function onScroll() {
-    req();
-    music?.bright(cl(scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight)));
-  }
-
   function onResize() {
     if (navOpen && !matchMedia("(max-width:1120px)").matches) navOpen = false;
-    req();
-    requestAnimationFrame(() => {
-      measureTab();
-      measureNav();
-    });
+    releaseTab();
+    invalidate();
   }
 
-  // Tombol: efek magnet saat kursor mendekat (hanya perangkat dengan hover, tanpa reduced motion) dan riak saat diklik.
   function fx(node) {
-    const magnetic = (e) => {
-      if (paused) return;
-      const r = node.getBoundingClientRect();
-      node.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * 0.18}px,${(e.clientY - r.top - r.height / 2) * 0.3}px)`;
-    };
-    const leave = () => {
-      node.style.transform = "";
-    };
+    trackPointer(node, "button");
     const ripple = (e) => {
+      if (still || !e.detail) return;
       const r = node.getBoundingClientRect();
       const z = Math.max(r.width, r.height) * 2;
       const inst = mount(Ripple, {
@@ -556,15 +483,9 @@
       });
       setTimeout(() => unmount(inst), 620);
     };
-    if (canHover && !reduce) {
-      node.addEventListener("mousemove", magnetic);
-      node.addEventListener("mouseleave", leave);
-    }
     node.addEventListener("click", ripple);
     return {
       destroy() {
-        node.removeEventListener("mousemove", magnetic);
-        node.removeEventListener("mouseleave", leave);
         node.removeEventListener("click", ripple);
       },
     };
@@ -577,19 +498,14 @@
     h.classList.toggle("p3", !flat);
     h.classList.toggle("paused", paused);
     h.classList.toggle("vid-lock", vidPhase !== "closed");
-    req();
-  });
-
-  $effect(() => {
-    cur;
-    tab = cur;
+    h.classList.toggle("motion-hidden", !visible || vidPhase !== "closed");
+    invalidate();
   });
 
   $effect(() => {
     tab;
     flat;
     measureTab();
-    measureNav();
   });
 
   $effect(() => {
@@ -606,13 +522,10 @@
     const mqs = matchMedia("(max-width:860px)");
     const rmq = matchMedia("(prefers-reduced-motion:reduce)");
     const onMedia = () => {
+      releaseTab();
       mobile = mqs.matches;
       reduce = rmq.matches;
-      requestAnimationFrame(() => {
-        measureTab();
-        measureNav();
-      });
-      req();
+      invalidate();
     };
     mqs.addEventListener("change", onMedia);
     rmq.addEventListener("change", onMedia);
@@ -638,11 +551,36 @@
     );
     for (const el of keys.keys()) io.observe(el);
 
+    const layoutObserver = new ResizeObserver(invalidate);
+    for (const el of [heroEl, ...secs.filter(Boolean), alurEl, peranEl, ctaEl, document.body]) {
+      layoutObserver.observe(el);
+    }
+    const controls = new ResizeObserver(() => {
+      measureTab();
+      measureNav();
+    });
+    for (const el of [...tabBtns, ...navLinks, tabBtns[0].parentElement]) controls.observe(el);
+
+    const activity = new IntersectionObserver(entries => {
+      for (const entry of entries) entry.target.classList.toggle("in-view", entry.isIntersecting);
+    });
+    for (const el of [heroEl, alurEl, peranEl]) activity.observe(el);
+    const visibility = () => {
+      visible = !document.hidden;
+      if (!visible) {
+        cancelAnimationFrame(frameId);
+        frameId = previousTime = 0;
+      } else invalidate();
+    };
+    document.addEventListener("visibilitychange", visibility);
+    visibility();
+
     music = createMusic({ onChange: () => (musOn = music.on) });
     music.setLevel(1.5);
     music.auto();
 
     const onLoad = () => {
+      invalidate();
       measureTab();
       measureNav();
     };
@@ -657,36 +595,39 @@
 
     measureTab();
     measureNav();
-    req();
+    invalidate();
 
     // Prerender belum menerapkan tinggi bagian animasi desktop ketika browser
     // pertama kali menempatkan fragmen. Selaraskan posisi setelah layout aktif.
-    const teamAnchorFrame = location.hash === "#tim" ? requestAnimationFrame(() => {
-      if (location.hash === "#tim") secs[5]?.scrollIntoView({ behavior: "instant" });
+    const anchor = document.getElementById(location.hash.slice(1));
+    const anchorFrame = anchor?.matches("main section") ? requestAnimationFrame(() => {
+      if (location.hash === "#" + anchor.id) anchor.scrollIntoView({ behavior: "instant" });
     }) : 0;
 
     return () => {
       mounted = false;
-      cancelAnimationFrame(teamAnchorFrame);
+      cancelAnimationFrame(anchorFrame);
       mqs.removeEventListener("change", onMedia);
       rmq.removeEventListener("change", onMedia);
       io.disconnect();
       timers.forEach(clearTimeout);
-      tiltTimers.forEach(clearTimeout);
-      faqTimers.forEach(clearTimeout);
       clearTimeout(vidCloseTimer);
       cancelAnimationFrame(rafA);
       cancelAnimationFrame(rafB);
       cancelAnimationFrame(frameId);
-      cancelAnimationFrame(animId);
+      removeEventListener("load", onLoad);
+      layoutObserver.disconnect();
+      controls.disconnect();
+      activity.disconnect();
+      document.removeEventListener("visibilitychange", visibility);
       music?.dispose();
       const h = document.documentElement;
-      h.classList.remove("flat", "p3", "paused", "vid-lock");
+      h.classList.remove("flat", "p3", "paused", "vid-lock", "motion-hidden");
     };
   });
 </script>
 
-<svelte:window onscroll={onScroll} onresize={onResize} onkeydown={onKey} />
+<svelte:window onscroll={req} onwheel={releaseTab} ontouchstart={releaseTab} onpointerdown={releaseTab} onresize={onResize} onkeydown={onKey} />
 <svelte:document onclick={outsideNav} />
 
 <svelte:head>
@@ -722,14 +663,14 @@
 
 <a class="skip-link" href="#konten">Lewati ke konten utama</a>
 <div id="bar" style:transform={pc == null ? null : `scaleX(${pc})`}></div><div id="cnt" aria-hidden="true" class:dk={dkCnt}>{Math.round(pc * 100)} %</div>
-<header class="hd" role="presentation" class:over-team={navIdx === 5} class:dk={dkNav} class:sm={hdSm} style:--sx={headSx == null ? null : `${headSx}%`} onmousemove={headMove}><a class="br" href="#start" aria-label="KontribusiQ, kembali ke atas"><img class="br-logo" src="/logo.svg" alt="" width="28" height="28" /><span>Kontribusi<b>Q</b></span></a>
-<nav aria-label="Navigasi utama"><i class="ind" class:on={indOn} style:width={indBox ? `${indBox.w}px` : null} style:transform={indBox ? `translateX(${indBox.x}px)` : null}></i><a href="#masalah" bind:this={navLinks[0]} onmouseenter={() => (hovNav = 0)} onmouseleave={() => (hovNav = -1)}>Masalah</a><a href="#skor" bind:this={navLinks[1]} onmouseenter={() => (hovNav = 1)} onmouseleave={() => (hovNav = -1)}>Skor</a><a href="#alur" bind:this={navLinks[2]} onmouseenter={() => (hovNav = 2)} onmouseleave={() => (hovNav = -1)}>Cara kerja</a><a href="#peran" bind:this={navLinks[3]} onmouseenter={() => (hovNav = 3)} onmouseleave={() => (hovNav = -1)}>Peran</a><a href="#faq" bind:this={navLinks[4]} onmouseenter={() => (hovNav = 4)} onmouseleave={() => (hovNav = -1)}>FAQ</a><a href="#tim" bind:this={navLinks[5]} onmouseenter={() => (hovNav = 5)} onmouseleave={() => (hovNav = -1)}>Tim</a><a href="demo" bind:this={navLinks[6]} onmouseenter={() => (hovNav = 6)} onmouseleave={() => (hovNav = -1)}>Demo</a><button class="bt vid-btn" id="playVidBtn" type="button" aria-haspopup="dialog" aria-controls="vidModal" bind:this={playVidBtn} onclick={(e) => openVideo(e.currentTarget)} use:fx><svg class="vid-ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="7 5 19 12 7 19 7 5"/></svg><span class="vid-lbl">Putar Video</span></button><a class="bt" href="masuk" use:fx>Masuk</a><a class="bt p" href="daftar" use:fx>Daftar</a></nav><div class="hd-ctl"><button class="ctl" id="mot" type="button" class:on={paused} aria-pressed={paused} aria-label={paused ? "Lanjutkan animasi" : "Jeda animasi"} onclick={togglePause}><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ps" d="M8 6v12M16 6v12"/><path class="pl-ico" d="M8 6l10 6-10 6z"/></svg></button><button class="ctl mus" id="mus" type="button" class:on={musOn} aria-pressed={musOn} aria-label={musOn ? "Matikan musik" : "Putar musik"} onclick={toggleMusic}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="sl" d="M4 4l16 16"/></svg></button><button class="ctl nav-tog" id="navBtn" type="button" bind:this={navBtn} aria-expanded={navOpen} aria-controls="mobNav" aria-label={navOpen ? "Tutup menu navigasi" : "Buka menu navigasi"} onclick={toggleNav}><svg viewBox="0 0 24 24" aria-hidden="true"><path class="mn-o" d="M4 7h16M4 12h16M4 17h16"/><path class="mn-x" d="M6 6l12 12M18 6l-12 12"/></svg></button></div></header>
-<nav class="mob-nav" class:dk={dkNav} id="mobNav" aria-label="Menu mobile" hidden={!navOpen} bind:this={mobNavEl}>
+<header class="hd" role="presentation" class:over-team={navIdx === 5} class:dk={dkNav} class:sm={hdSm} style:--sx={headSx == null ? null : `${headSx}%`} use:trackPointer={"header"}><a class="br" href="#start" aria-label="KontribusiQ, kembali ke atas"><img class="br-logo" src="/logo.svg" alt="" width="28" height="28" /><span>Kontribusi<b>Q</b></span></a>
+<nav aria-label="Navigasi utama"><i class="ind" class:on={indOn} style:transform={indBox ? `translateX(${indBox.x}px) scaleX(${indBox.w / 100})` : null}></i><a href="#masalah" bind:this={navLinks[0]} onmouseenter={() => (hovNav = 0)} onmouseleave={() => (hovNav = -1)}>Masalah</a><a href="#skor" bind:this={navLinks[1]} onmouseenter={() => (hovNav = 1)} onmouseleave={() => (hovNav = -1)}>Skor</a><a href="#alur" bind:this={navLinks[2]} onmouseenter={() => (hovNav = 2)} onmouseleave={() => (hovNav = -1)}>Cara kerja</a><a href="#peran" bind:this={navLinks[3]} onmouseenter={() => (hovNav = 3)} onmouseleave={() => (hovNav = -1)}>Peran</a><a href="#faq" bind:this={navLinks[4]} onmouseenter={() => (hovNav = 4)} onmouseleave={() => (hovNav = -1)}>FAQ</a><a href="#tim" bind:this={navLinks[5]} onmouseenter={() => (hovNav = 5)} onmouseleave={() => (hovNav = -1)}>Tim</a><a href="demo" bind:this={navLinks[6]} onmouseenter={() => (hovNav = 6)} onmouseleave={() => (hovNav = -1)}>Demo</a><button class="bt vid-btn" id="playVidBtn" type="button" aria-haspopup="dialog" aria-controls="vidModal" bind:this={playVidBtn} onclick={(e) => openVideo(e.currentTarget)} use:fx><svg class="vid-ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="7 5 19 12 7 19 7 5"/></svg><span class="vid-lbl">Putar Video</span></button><a class="bt" href="masuk" use:fx>Masuk</a><a class="bt p" href="daftar" use:fx>Daftar</a></nav><div class="hd-ctl"><button class="ctl" id="mot" type="button" class:on={paused} aria-pressed={paused} aria-label={paused ? "Lanjutkan animasi" : "Jeda animasi"} onclick={togglePause}><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ps" d="M8 6v12M16 6v12"/><path class="pl-ico" d="M8 6l10 6-10 6z"/></svg></button><button class="ctl mus" id="mus" type="button" class:on={musOn} aria-pressed={musOn} aria-label={musOn ? "Matikan musik" : "Putar musik"} onclick={toggleMusic}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="sl" d="M4 4l16 16"/></svg></button><button class="ctl nav-tog" id="navBtn" type="button" bind:this={navBtn} aria-expanded={navOpen} aria-controls="mobNav" aria-label={navOpen ? "Tutup menu navigasi" : "Buka menu navigasi"} onclick={toggleNav}><svg viewBox="0 0 24 24" aria-hidden="true"><path class="mn-o" d="M4 7h16M4 12h16M4 17h16"/><path class="mn-x" d="M6 6l12 12M18 6l-12 12"/></svg></button></div></header>
+<nav class="mob-nav" class:dk={dkNav} id="mobNav" aria-label="Menu mobile" hidden={!navOpen} inert={!navOpen} bind:this={mobNavEl}>
   <div class="mob-links"><a href="#masalah" onclick={() => (navOpen = false)}>Masalah</a><a href="#skor" onclick={() => (navOpen = false)}>Skor</a><a href="#alur" onclick={() => (navOpen = false)}>Cara kerja</a><a href="#peran" onclick={() => (navOpen = false)}>Peran</a><a href="#faq" onclick={() => (navOpen = false)}>FAQ</a><a href="#tim" onclick={() => (navOpen = false)}>Tim</a><a href="demo" onclick={() => (navOpen = false)}>Coba Demo</a></div>
   <div class="mob-acts"><button class="bt mob-vid" id="playVidMob" type="button" aria-haspopup="dialog" aria-controls="vidModal" bind:this={playVidMob} onclick={(e) => openVideo(e.currentTarget)} use:fx><svg class="vid-ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="7 5 19 12 7 19 7 5"/></svg>Putar Video</button><button class="bt mob-mot" id="motMob" type="button" aria-pressed={paused} class:on={paused} onclick={togglePause} use:fx>{paused ? "Lanjutkan animasi" : "Jeda animasi"}</button><div class="mob-auth"><a class="bt" href="masuk" use:fx>Masuk</a><a class="bt p" href="daftar" use:fx>Buat akun</a></div></div>
 </nav>
 <main id="konten">
-<section class="hero" id="start" role="presentation" onmousemove={heroMove}><div class="sc" aria-hidden="true"><div class="st3" id="st3" style:--g={heroG == null ? null : `${heroG}px`} style:--rz={heroRz == null ? null : `${heroRz}deg`} style:--rx={heroRx == null ? null : `${heroRx}deg`} style:--ry={heroRy == null ? null : `${heroRy}deg`}><div class="pl pl-0"><div class="pl-hd"><span>Tugas</span><b class="pl-tag">Bobot 8</b></div><div class="pl-row">Rancangan sistem</div><div class="pl-meta">PIC: Raka · 100%</div></div><div class="pl pl-1"><div class="pl-hd"><span>Individu</span><b class="pl-tag">Kanban · .ics</b></div><div class="pl-row">Resume Basis Data</div><div class="pl-meta">3/3 sub-tugas · Berulang</div></div><div class="pl pl-2"><div class="pl-hd"><span>Bukti</span><b class="pl-tag">Screenshot</b></div><div class="pl-row">screenshot-ui.png</div><div class="pl-meta">PNG/JPG/WEBP · Tautan</div></div><div class="pl pl-3"><div class="pl-hd"><span>Laporan</span><b class="pl-tag">Skor 88</b></div><div class="pl-row">40% Tugas · 20% Waktu · 40% Rekan</div><div class="pl-meta">Ekspor PDF / XLSX</div></div></div></div><div class="w">
+<section class="hero" id="start" role="presentation" bind:this={heroEl} use:trackPointer={"hero"}><div class="sc" aria-hidden="true"><div class="st3" id="st3" style:--rz={heroRz == null ? null : `${heroRz}deg`} style:--rx={heroRx == null ? null : `${heroRx}deg`} style:--ry={heroRy == null ? null : `${heroRy}deg`}><div class="pl pl-0"><div class="pl-hd"><span>Tugas</span><b class="pl-tag">Bobot 8</b></div><div class="pl-row">Rancangan sistem</div><div class="pl-meta">PIC: Raka · 100%</div></div><div class="pl pl-1" style:transform={heroG == null ? null : `translateZ(${heroG}px)`}><div class="pl-hd"><span>Individu</span><b class="pl-tag">Kanban · .ics</b></div><div class="pl-row">Resume Basis Data</div><div class="pl-meta">3/3 sub-tugas · Berulang</div></div><div class="pl pl-2" style:transform={heroG == null ? null : `translateZ(${2 * heroG}px)`}><div class="pl-hd"><span>Bukti</span><b class="pl-tag">Screenshot</b></div><div class="pl-row">screenshot-ui.png</div><div class="pl-meta">PNG/JPG/WEBP · Tautan</div></div><div class="pl pl-3" style:transform={heroG == null ? null : `translateZ(${3 * heroG}px)`}><div class="pl-hd"><span>Laporan</span><b class="pl-tag">Skor 88</b></div><div class="pl-row">40% Tugas · 20% Waktu · 40% Rekan</div><div class="pl-meta">Ekspor PDF / XLSX</div></div></div></div><div class="w">
   <p class="cap">Ruang kerja akademik · Proyek &amp; Tugas Individu</p>
   <h1 class="mega" id="mega" aria-label="Kontribusi tim terukur."><span class="ln" class:in={lnCount > 0}><span>Kontribusi tim</span></span><span class="ln" class:in={lnCount > 1}><span>terukur<b>.</b></span></span></h1>
   <div class="hb"><div><p><strong>Proyek kelompok transparan, tugas pribadi tetap terkendali.</strong> Bagi tugas berbobot dengan rekomendasi skor 40/20/40 dan ekspor PDF/Excel, sekaligus kelola tugas individu lewat Kanban, pengingat tenggat, dan kalender .ics.</p>
@@ -741,9 +682,9 @@
   <h2 class="stm-h">Mengapa kerja kelompok sering tidak seimbang.</h2>
   <p id="stm" bind:this={stmEl}>{#each WORDS as w, i (i)}{#if i > 0} {/if}<span class="wd" class:on={i < wordsOn}>{w}</span>{/each}</p>
   <div class="iss">
-    <div role="presentation" bind:this={l3Els[0]} style:transform={l3[0].t} style:opacity={l3[0].o} style:transition={tiltCss(0)} onmousemove={(e) => tiltMove(0, e)} onmouseleave={() => tiltLeave(0)}><span class="iss-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></span><h3>Pembagian tidak jelas</h3><p>Siapa mengerjakan apa mudah terlupakan saat hanya dibicarakan lewat chat.</p></div>
-    <div role="presentation" bind:this={l3Els[1]} style:transform={l3[1].t} style:opacity={l3[1].o} style:transition={tiltCss(1)} onmousemove={(e) => tiltMove(1, e)} onmouseleave={() => tiltLeave(1)}><span class="iss-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></span><h3>Progres sulit dipantau</h3><p>Perkembangan, diskusi, dan hambatan tugas tidak selalu terlihat oleh seluruh tim.</p></div>
-    <div role="presentation" bind:this={l3Els[2]} style:transform={l3[2].t} style:opacity={l3[2].o} style:transition={tiltCss(2)} onmousemove={(e) => tiltMove(2, e)} onmouseleave={() => tiltLeave(2)}><span class="iss-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/></svg></span><h3>Kontribusi tak terlihat</h3><p>Hasil akhir kelompok belum tentu menggambarkan usaha setiap anggota.</p></div>
+    <div role="presentation" bind:this={l3Els[0]} style:transform={l3[0].t} style:opacity={l3[0].o} use:trackPointer={"card"}><span class="iss-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></span><h3>Pembagian tidak jelas</h3><p>Siapa mengerjakan apa mudah terlupakan saat hanya dibicarakan lewat chat.</p></div>
+    <div role="presentation" bind:this={l3Els[1]} style:transform={l3[1].t} style:opacity={l3[1].o} use:trackPointer={"card"}><span class="iss-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg></span><h3>Progres sulit dipantau</h3><p>Perkembangan, diskusi, dan hambatan tugas tidak selalu terlihat oleh seluruh tim.</p></div>
+    <div role="presentation" bind:this={l3Els[2]} style:transform={l3[2].t} style:opacity={l3[2].o} use:trackPointer={"card"}><span class="iss-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/></svg></span><h3>Kontribusi tak terlihat</h3><p>Hasil akhir kelompok belum tentu menggambarkan usaha setiap anggota.</p></div>
   </div>
 </div></section>
 
@@ -763,8 +704,8 @@
 
 <section class="pr" id="peran" bind:this={peranEl}><div class="rs"><div class="w">
   <h2 bind:this={hPr} class:in={revealed.pr}>{@render fwords(["Tanggung", "jawab", "yang", "jelas", "untuk", "setiap", "peran."], 0)}</h2>
-  <div class="tabs" role="tablist" tabindex="0" aria-label="Sorot peran" onkeydown={tabKey}><i class="tbi" style:width={tbBox ? `${tbBox.w}px` : null} style:transform={tbBox ? `translateX(${tbBox.x}px)` : null}></i><button class="tb" class:on={tab === 0} type="button" role="tab" aria-selected={tab === 0} data-t="0" bind:this={tabBtns[0]} onclick={() => selectTab(0)}>Mahasiswa</button><button class="tb" class:on={tab === 1} type="button" role="tab" aria-selected={tab === 1} data-t="1" bind:this={tabBtns[1]} onclick={() => selectTab(1)}>Ketua</button><button class="tb" class:on={tab === 2} type="button" role="tab" aria-selected={tab === 2} data-t="2" bind:this={tabBtns[2]} onclick={() => selectTab(2)}>Dosen</button></div>
-  <div class="pm" id="pm" role="presentation" style:--gy={gy} onmousemove={peranMove}><div class="prm" id="prm"><article class="pa pa-k0" class:act={cur === 0} style={mounted ? artCss(0) : null}><span class="rb">PERAN 01</span><b class="pl2" aria-hidden="true">M</b><h3>Mahasiswa</h3><dl><dt>Fokus</dt><dd>Tugas proyek kelompok &amp; tugas individu sendiri</dd><dt>Bisa</dt><dd>Mencatat progres berbukti, berdiskusi di tugas, menilai rekan, serta mengelola tugas individu (Kanban, sub-tugas, berulang, ekspor .ics)</dd><dt>Catatan</dt><dd>Penilaian rekan dijaga anonimitasnya; pengingat tenggat tersedia di browser</dd></dl><div class="fg3">{@render figParts(FIGS[0], 0)}</div></article><article class="pa pa-k1" class:act={cur === 1} style={mounted ? artCss(1) : null}><span class="rb">PERAN 02</span><b class="pl2" aria-hidden="true">K</b><h3>Ketua Kelompok</h3><dl><dt>Fokus</dt><dd>Jalannya proyek kelompok</dd><dt>Bisa</dt><dd>Membuat proyek, menambah anggota, membagikan tugas berbobot, memantau diskusi &amp; bukti progres, serta mengekspor laporan</dd><dt>Catatan</dt><dd>Tugas punya bobot, tenggat, dan log aktivitas yang tercatat</dd></dl><div class="fg3">{@render figParts(FIGS[1], 1)}</div></article><article class="pa pa-k2" class:act={cur === 2} style={mounted ? artCss(2) : null}><span class="rb">PERAN 03</span><b class="pl2" aria-hidden="true">D</b><h3>Dosen</h3><dl><dt>Fokus</dt><dd>Proses kerja dan laporan</dd><dt>Bisa</dt><dd>Memantau pekerjaan kelompok dan meninjau laporan kontribusi PDF atau Excel</dd><dt>Catatan</dt><dd>Skor 40/20/40 hanya rekomendasi; keputusan nilai akhir tetap pada dosen</dd></dl><div class="fg3">{@render figParts(FIGS[2], 2)}</div></article></div></div>
+  <div class="tabs" role="tablist" tabindex="0" aria-label="Sorot peran" onkeydown={tabKey}><i class="tbi" style:height={tbBox ? `${tbBox.h}px` : null} style:transform={tbBox ? `translate(${tbBox.x}px,${tbBox.y}px) scaleX(${tbBox.w / 100})` : null}></i><button class="tb" class:on={tab === 0} type="button" role="tab" aria-selected={tab === 0} data-t="0" bind:this={tabBtns[0]} onclick={() => selectTab(0)}>Mahasiswa</button><button class="tb" class:on={tab === 1} type="button" role="tab" aria-selected={tab === 1} data-t="1" bind:this={tabBtns[1]} onclick={() => selectTab(1)}>Ketua</button><button class="tb" class:on={tab === 2} type="button" role="tab" aria-selected={tab === 2} data-t="2" bind:this={tabBtns[2]} onclick={() => selectTab(2)}>Dosen</button></div>
+  <div class="pm" id="pm" role="presentation" style:--gy={gy} use:trackPointer={"role"}><div class="prm" id="prm"><article class="pa pa-k0" class:act={cur === 0} style={mounted ? artCss(0) : null}><span class="rb">PERAN 01</span><b class="pl2" aria-hidden="true">M</b><h3>Mahasiswa</h3><dl><dt>Fokus</dt><dd>Tugas proyek kelompok &amp; tugas individu sendiri</dd><dt>Bisa</dt><dd>Mencatat progres berbukti, berdiskusi di tugas, menilai rekan, serta mengelola tugas individu (Kanban, sub-tugas, berulang, ekspor .ics)</dd><dt>Catatan</dt><dd>Penilaian rekan dijaga anonimitasnya; pengingat tenggat tersedia di browser</dd></dl><div class="fg3" style:--fy={mounted ? `${-26 + hx * 60 - (0 - pos) * 30}deg` : null}>{@render figParts(FIGS[0], 0)}</div></article><article class="pa pa-k1" class:act={cur === 1} style={mounted ? artCss(1) : null}><span class="rb">PERAN 02</span><b class="pl2" aria-hidden="true">K</b><h3>Ketua Kelompok</h3><dl><dt>Fokus</dt><dd>Jalannya proyek kelompok</dd><dt>Bisa</dt><dd>Membuat proyek, menambah anggota, membagikan tugas berbobot, memantau diskusi &amp; bukti progres, serta mengekspor laporan</dd><dt>Catatan</dt><dd>Tugas punya bobot, tenggat, dan log aktivitas yang tercatat</dd></dl><div class="fg3" style:--fy={mounted ? `${-26 + hx * 60 - (1 - pos) * 30}deg` : null}>{@render figParts(FIGS[1], 1)}</div></article><article class="pa pa-k2" class:act={cur === 2} style={mounted ? artCss(2) : null}><span class="rb">PERAN 03</span><b class="pl2" aria-hidden="true">D</b><h3>Dosen</h3><dl><dt>Fokus</dt><dd>Proses kerja dan laporan</dd><dt>Bisa</dt><dd>Memantau pekerjaan kelompok dan meninjau laporan kontribusi PDF atau Excel</dd><dt>Catatan</dt><dd>Skor 40/20/40 hanya rekomendasi; keputusan nilai akhir tetap pada dosen</dd></dl><div class="fg3" style:--fy={mounted ? `${-26 + hx * 60 - (2 - pos) * 30}deg` : null}>{@render figParts(FIGS[2], 2)}</div></article></div></div>
 </div></div><div class="w rtb"><table id="tb" class="t{tab}"><thead><tr><td></td><th scope="col" data-c="0">Mahasiswa</th><th scope="col" data-c="1">Ketua Kelompok</th><th scope="col" data-c="2">Dosen</th></tr></thead><tbody>
   <tr><th scope="row">Fokus</th><td data-c="0">Tugas proyek kelompok &amp; tugas individu sendiri</td><td data-c="1">Jalannya proyek kelompok</td><td data-c="2">Proses kerja dan laporan</td></tr>
   <tr><th scope="row">Bisa</th><td data-c="0">Mencatat progres berbukti, berdiskusi di tugas, menilai rekan, serta mengelola tugas individu (Kanban, sub-tugas, berulang, ekspor .ics)</td><td data-c="1">Membuat proyek, menambah anggota, membagikan tugas berbobot, memantau diskusi &amp; bukti progres, serta mengekspor laporan</td><td data-c="2">Memantau pekerjaan kelompok dan meninjau laporan kontribusi PDF atau Excel</td></tr>
@@ -772,12 +713,21 @@
 
 <section class="fq" id="faq" bind:this={secs[4]}><div class="w w-faq"><h2 bind:this={hFq} class:in={revealed.fq}>{@render fwords(["Pertanyaan", "umum."], 0)}</h2>
   {#each faqItems as faq, i (faq.question)}
-    <details bind:this={l3Els[3 + i]} open={faqOpen[i]} style:transform={l3[3 + i].t} style:opacity={l3[3 + i].o} style:transition={tiltCss(3 + i)} onmousemove={(e) => tiltMove(3 + i, e)} onmouseleave={() => tiltLeave(3 + i)}><summary onclick={(e) => faqClick(i, e)}>{faq.question}</summary><p class:fold={faqFold[i]}>{faq.answer}</p></details>
+    <details bind:this={l3Els[3 + i]} open={faqOpen[i]} style:transform={l3[3 + i].t}
+      style:opacity={l3[3 + i].o} use:trackPointer={"card"}>
+      <summary aria-expanded={faqExpanded[i]} onclick={(e) => faqClick(i, e)}>{faq.question}</summary>
+      {#if faqExpanded[i]}
+        <div transition:slide={{ duration: still ? 0 : 340 }}
+          onoutroend={() => { if (!faqExpanded[i]) faqOpen[i] = false; }}>
+          <p>{faq.answer}</p>
+        </div>
+      {/if}
+    </details>
   {/each}
 </div></section>
 
 <section class="cta" bind:this={ctaEl} style:--qr={ctaQr}><div class="w"><h2 bind:this={hCta} class:in={revealed.cta}>{@render fwords(["Setiap", "kontribusi", "layak", "terlihat."], 0)}</h2><p>Bangun proses kerja kelompok yang transparan sekaligus jaga tugas individu tetap rapi dalam satu ruang kerja.</p><div class="acts"><a class="bt p" href="daftar" use:fx>Buat akun</a><a class="bt" href="demo" use:fx>Coba demo</a><a class="bt" href="masuk" use:fx>Masuk</a></div></div></section>
-<TeamSection {paused} {reduce} bind:section={secs[5]} />
+<TeamSection paused={paused || vidPhase !== "closed"} {reduce} bind:section={secs[5]} />
 </main>
 <footer><div class="w"><span>© <span id="yr">{year}</span> KontribusiQ. Ruang kerja akademik untuk proyek kelompok &amp; tugas individu.</span><span>Mendukung PWA · Dibuat untuk kolaborasi akademik.</span></div></footer>
 <div class="vid-ov {vidCls}" id="vidModal" role="dialog" aria-modal="true" aria-label="Video intro cinematic KontribusiQ" hidden={vidPhase === "closed"}>

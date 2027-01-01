@@ -15,6 +15,7 @@ export function attachLanyard(node, activate, bump, playCue) {
   let pointer = null;
   let hoverTargetX = 0, hoverTargetY = 0;
   let lastLine = "";
+  let wasAtRest = false;
   let last = 0;
   let x = 0, y = 0, vx = 0, vy = 0;
   let roll = 0, spin = 0;
@@ -58,6 +59,13 @@ export function attachLanyard(node, activate, bump, playCue) {
   }
 
   function render() {
+    // Saat hanya hover, tali dan pengait tidak perlu dihitung ulang.
+    const atRest = !(x || y || vx || roll || hinge);
+    if (atRest && wasAtRest) {
+      reflect();
+      return;
+    }
+    wasAtRest = atRest;
     // Ujung atas tetap terikat. Saat tali mengendur, lengkungannya bertambah.
     const bend = clamp(vx * .045, 12) + Math.min(y, 0) * (x < 0 ? -.65 : .65);
     const mid = 50 + x * .49 + bend;
@@ -81,7 +89,6 @@ export function attachLanyard(node, activate, bump, playCue) {
     const dx = clamp(hoverX * 4 - x * .09, 5);
     if (portrait) portrait.style.transform = `translate3d(${-50 + dx}%, 0, 0) scale(${1 + Math.abs(dx) * .012})`;
     tilt.style.setProperty("--glint", (50 + clamp(yaw * 2.4, 45)).toFixed(1) + "%");
-    pivot.style.setProperty("--lift", Math.min(1, (Math.abs(x) + Math.abs(y)) / 36).toFixed(2));
   }
 
   function updateHover(dt) {

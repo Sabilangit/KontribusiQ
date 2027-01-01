@@ -1123,7 +1123,7 @@
 .team-tilt .team-pass:first-child::after { background-position: var(--glint,50%) center; }
 .team-rig.is-swinging .team-pass:first-child,
 .is-profile .team-rig.is-swinging .team-back {
-  box-shadow: 0 1cqw 0 #adbbcb, 1cqw calc(3cqw + var(--lift,0)*6cqw) calc(5cqw + var(--lift,0)*6cqw) #0a1d3852;
+  box-shadow: 0 1cqw 0 #adbbcb, 1cqw 6cqw 8cqw #0a1d3852;
 }
 
 /* Gelombang A: Beat sync Cetak Malam, kontras tombol suara, & Scene Progress Rail. */
