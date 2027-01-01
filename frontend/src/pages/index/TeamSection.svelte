@@ -1,5 +1,6 @@
 <script>
   import { onMount, tick } from "svelte";
+  import { fade } from "svelte/transition";
   import TeamPressFilm from "./TeamPressFilm.svelte";
   import TeamCardImage from "./TeamCardImage.svelte";
   import TeamWorkflowGuide from "./TeamWorkflowGuide.svelte";
@@ -59,6 +60,14 @@
   const selectors = [];
   let stage;
   let frame = 0;
+  let lastFrame = 0;
+  let camera = 0;
+  let cameraEntry = 0;
+  let targetProgress = 0;
+  let targetEntry = 0;
+  let measure = true;
+  let transitions = [];
+  let wallLoaded = $state(false);
   let inRange = $state(false);
   let loadCardImages = $state(false);
   let mounted = $state(false);
@@ -200,6 +209,8 @@
     guideStep = -1;
     closeCustomMaker();
 
+    // Keep the panorama mounted after its first use. Only playback follows the scene.
+    if (next === lastScene) wallLoaded = true;
     scene = next;
   }
 
@@ -209,31 +220,84 @@
     lanyards[scene - 1].nudge(flipped ? -1 : 1);
   }
 
-  function updateCamera() {
-    frame = 0;
-    const bounds = section.getBoundingClientRect();
-    const distance = bounds.height - stage.offsetHeight;
-    if (!scrollDriven || distance < 1) {
-      arrange(scene);
-      return;
+  function stopTransitions() {
+    for (const animation of transitions) animation.cancel();
+    transitions = [];
+  }
+
+  // Hanya perpindahan diskret yang memakai animasi waktu. Ambil pose yang
+  // sedang terlihat sebelum kelas berubah, termasuk saat arah dibalik.
+  function blendLayout(duration, stagger = 0) {
+    if (!moving || !stageVisible || !pageVisible) return;
+    const poses = passes.map((rig) => {
+      const tilt = rig.querySelector(".team-tilt");
+      return { rig, tilt, transform: getComputedStyle(rig).transform, rotate: getComputedStyle(tilt).rotate };
+    });
+    stopTransitions();
+    for (const [index, { rig, tilt, transform, rotate }] of poses.entries()) {
+      const timing = { duration, delay: index * stagger, fill: "backwards", easing: "cubic-bezier(.22,.68,.18,1)" };
+      // The implicit final keyframe follows the underlying scroll pose.
+      transitions.push(rig.animate([{ offset: 0, transform }], timing),
+        tilt.animate([{ offset: 0, rotate }], timing));
     }
-    const progress = Math.max(0, Math.min(lastScene, -bounds.top / distance * lastScene));
-    const next = Math.round(progress);
+  }
+
+  function updateCamera(now) {
+    frame = 0;
+    if (!inRange || !pageVisible) return;
+    if (measure) {
+      measure = false;
+      const bounds = section.getBoundingClientRect();
+      const height = stage.offsetHeight;
+      const distance = bounds.height - height;
+      if (!scrollDriven || distance < 1) {
+        camera = scene;
+        cameraEntry = 0;
+        arrange(scene);
+        return;
+      }
+      targetProgress = Math.max(0, Math.min(lastScene, -bounds.top / distance * lastScene));
+      targetEntry = Math.max(0, Math.min(1, bounds.top / height));
+    }
+
+    // Redaman eksponensial independen dari refresh rate. Jangan membaca
+    // layout lagi selama sisa gerak setelah scroll berhenti.
+    const dt = lastFrame ? Math.min(64, now - lastFrame) : 16;
+    const weight = moving && stageVisible ? 1 - Math.exp(-dt / 45) : 1;
+    camera += (targetProgress - camera) * weight;
+    cameraEntry += (targetEntry - cameraEntry) * weight;
+    if (Math.abs(targetProgress - camera) < .0005) camera = targetProgress;
+    if (Math.abs(targetEntry - cameraEntry) < .0005) cameraEntry = targetEntry;
+
+    // A small dead band prevents repeated scene changes near half steps.
+    const next = moving && Math.abs(camera - scene) < .55 ? scene : Math.round(camera);
+    if (next !== scene && (workflow || press || next === lastScene)) blendLayout(620);
     setScene(next);
-    arrange(moving && next !== lastScene ? progress : scene, moving ? Math.max(0, bounds.top / stage.offsetHeight) : 0);
+    arrange(moving && !press ? camera : scene, moving ? cameraEntry : 0);
+    const settling = camera !== targetProgress || cameraEntry !== targetEntry;
+    lastFrame = settling ? now : 0;
+    if (settling) frame = requestAnimationFrame(updateCamera);
   }
 
   function scheduleCamera() {
-    if (!frame && inRange) frame = requestAnimationFrame(updateCamera);
+    measure = true;
+    if (!frame && inRange && pageVisible) frame = requestAnimationFrame(updateCamera);
   }
 
   async function selectScene(next, keyboard) {
     const previous = scene;
+    if (workflow || next !== previous || Math.abs(camera - next) > .01) {
+      blendLayout(press || next === lastScene ? 720 : 520);
+    }
+    if (workflow && next === previous) workflow = false;
     setScene(next);
+    camera = targetProgress = next;
+    cameraEntry = targetEntry = lastFrame = 0;
     lanyards[next - 1]?.nudge(Math.sign(next - previous));
     const bounds = section.getBoundingClientRect();
     const distance = bounds.height - stage.offsetHeight;
     if (scrollDriven && distance >= 1) {
+      // Sync the sticky track without visiting every intermediate profile.
       window.scrollTo({
         top: window.scrollY + bounds.top + distance * next / lastScene,
         behavior: "instant",
@@ -248,6 +312,7 @@
   }
 
   function toggleWorkflow() {
+    blendLayout(640, workflow ? 0 : 45);
     openPress = false;
     pulled = undefined;
     closeCustomMaker();
@@ -315,7 +380,7 @@
     if (hasWaved || !mounted || !moving || !stageVisible || scene !== 0 || workflow) return;
     hasWaved = true;
     const timers = members.map((_, index) => setTimeout(() => {
-      if (moving && scene === 0 && !workflow) lanyards[index]?.nudge(.42 - index * .04, 3);
+      if (moving && stageVisible && pageVisible && scene === 0 && !workflow) lanyards[index]?.nudge(.42 - index * .04, 3);
     }, 140 + index * 95));
     return () => timers.forEach(clearTimeout);
   });
@@ -342,8 +407,7 @@
   function bump(index, direction, strength, depth = 0) {
     if (member || workflow || press || depth > 3) return;
     const neighbor = index + direction;
-    const stacked = stage.clientWidth <= stage.clientHeight * 1.1;
-    if (stacked && Math.floor(neighbor / 2) !== Math.floor(index / 2)) return;
+    if (portraitLayout && Math.floor(neighbor / 2) !== Math.floor(index / 2)) return;
     lanyards[neighbor]?.nudge(direction * strength, depth);
   }
 
@@ -363,14 +427,23 @@
       if (cue !== "cancel" && soundOn && stageVisible && pageVisible && moving && !workflow) sound.cardCue(cue, rate);
     });
     lanyards[index] = lanyard;
-    $effect(() => lanyard.enable(moving && inRange));
+    $effect(() => lanyard.enable(moving && stageVisible && pageVisible));
     return { destroy: lanyard.destroy };
   }
 
   $effect(() => {
-    if (!moving || !inRange) pulled = undefined;
+    if (!moving || !stageVisible || !pageVisible) {
+      pulled = undefined;
+      stopTransitions();
+    }
     if (mounted && moving) scheduleCamera();
-    else if (mounted) arrange(scene);
+    else if (mounted) {
+      cancelAnimationFrame(frame);
+      frame = lastFrame = 0;
+      camera = scene;
+      cameraEntry = 0;
+      arrange(scene);
+    }
   });
 
   onMount(() => {
@@ -396,6 +469,7 @@
     window.addEventListener("resize", scheduleCamera);
     return () => {
       clearPrintTimers();
+      stopTransitions();
       layout.disconnect();
       sound.destroy();
       document.removeEventListener("visibilitychange", updatePageVisibility);
@@ -493,10 +567,8 @@
                   </span>
                 </span>
                 <span class="team-pass team-back">
-                  {#if !press}
-                    <TeamPressFilm name={person.id} active={member === person && !reduce}
-                      prefetch={loadCardImages} running={member === person && profileRunning} oncue={filmCue} />
-                  {/if}
+                  <TeamPressFilm name={person.id} active={member === person && !reduce}
+                    prefetch={loadCardImages} running={member === person && profileRunning} oncue={filmCue} />
                   <span class="press-cover">
                     <TeamCardImage className="press-housing" preview={"press-" + person.id + "-cover"}
                       src={loadCardImages || press || member === person ? "/img/team/press/" + person.id + "-cover.webp" : undefined}
@@ -510,7 +582,7 @@
           </span>
         </button>
       {/each}
-      {#if press}
+      {#if wallLoaded}
         {#key panorama}
           <TeamPressFilm name={panorama} prefetch={true} active={!reduce} running={pressRunning}
             oncue={filmCue} resume={playback} />
@@ -528,7 +600,7 @@
       {/if}
     </div>
 
-    <div class="team-intro">
+    <div class="team-intro" inert={!!member}>
       {#if press}
         <h2 id="tim-heading">Cetak <span>Malam</span></h2>
         <p class="team-reader">Film empat mesin. Naila memilih lembar kartu, Ridho mengatur jalurnya,
@@ -587,27 +659,27 @@
     </div>
 
     {#if member}
-      <div class="team-details">
-        <div aria-live="polite" aria-atomic="true">
-          {#key member.id}
-            <div class="team-profile">
-              <h3>{member.name}</h3>
-              <p>{member.role}</p>
-              <div class="team-contribution">{member.contribution}</div>
+      <div class="team-details" transition:fade={{ duration: moving ? 160 : 0 }}>
+        <div class="team-profiles" aria-live="polite" aria-atomic="true">
+          {#each members as person (person.id)}
+            <div class="team-profile" class:is-current={member === person} inert={member !== person} aria-hidden={member !== person}>
+              <h3>{person.name}</h3>
+              <p>{person.role}</p>
+              <div class="team-contribution">{person.contribution}</div>
               <figure class="team-peer">
                 <span class="team-peer-tag">Kata Rekan · 40%</span>
-                <blockquote>“{member.review.quote}”</blockquote>
-                <figcaption>— {member.review.from}, {member.review.role}</figcaption>
+                <blockquote>“{person.review.quote}”</blockquote>
+                <figcaption>— {person.review.from}, {person.review.role}</figcaption>
               </figure>
-              {#if member.links?.length}
+              {#if person.links?.length}
                 <div class="team-links">
-                  {#each member.links as link (link.href)}
+                  {#each person.links as link (link.href)}
                     <a href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a>
                   {/each}
                 </div>
               {/if}
             </div>
-          {/key}
+          {/each}
         </div>
         <nav class="team-roster" aria-label="Pilih anggota tim">
           {#each members as person, index (person.id)}
@@ -631,7 +703,7 @@
     {#if press && customPhase !== "closed"}
       <TeamCustomCard
         phase={customPhase}
-        {moving}
+        moving={moving && stageVisible && pageVisible}
         {reduce}
         onclose={closeCustomMaker}
         onprint={startCustomPrint}

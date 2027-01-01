@@ -12,7 +12,9 @@ export function attachLanyard(node, activate, bump, playCue) {
   let drag = null;
   let dragged = false;
   let frame = 0;
-  let reflectFrame = 0;
+  let pointer = null;
+  let hoverTargetX = 0, hoverTargetY = 0;
+  let lastLine = "";
   let last = 0;
   let x = 0, y = 0, vx = 0, vy = 0;
   let roll = 0, spin = 0;
@@ -59,10 +61,13 @@ export function attachLanyard(node, activate, bump, playCue) {
     // Ujung atas tetap terikat. Saat tali mengendur, lengkungannya bertambah.
     const bend = clamp(vx * .045, 12) + Math.min(y, 0) * (x < 0 ? -.65 : .65);
     const mid = 50 + x * .49 + bend;
-    const line = `M${50 + x} ${100 + y} Q${50 + x + hinge * .36} ${79 + y} ${mid} 57 T50 14 V-500`;
+    const line = `M${(50 + x).toFixed(2)} ${(100 + y).toFixed(2)} Q${(50 + x + hinge * .36).toFixed(2)} ${(79 + y).toFixed(2)} ${mid.toFixed(2)} 57 T50 14 V-500`;
     if (clasp) clasp.style.transform = `rotateZ(${hinge - roll}deg)`;
 
-    for (const path of strands) path.setAttribute("d", line);
+    if (line !== lastLine) {
+      for (const path of strands) path.setAttribute("d", line);
+      lastLine = line;
+    }
     pivot.style.transform = `translate(${x}cqw, ${y}cqw) rotateZ(${roll}deg)`;
     reflect();
   }
@@ -79,12 +84,21 @@ export function attachLanyard(node, activate, bump, playCue) {
     pivot.style.setProperty("--lift", Math.min(1, (Math.abs(x) + Math.abs(y)) / 36).toFixed(2));
   }
 
-  function scheduleReflection() {
-    if (reflectFrame) return;
-    reflectFrame = requestAnimationFrame(() => {
-      reflectFrame = 0;
-      reflect();
-    });
+  function updateHover(dt) {
+    // Coalesce high-frequency pointer events into one read per frame.
+    if (pointer) {
+      const rect = node.getBoundingClientRect();
+      hoverTargetX = clamp(2 * (pointer.x - rect.left) / rect.width - 1, 1);
+      hoverTargetY = clamp(2 * (pointer.y - rect.top) / rect.height - 1, 1);
+      pointer = null;
+    }
+    const weight = 1 - Math.exp(-dt / .048);
+    hoverX += (hoverTargetX - hoverX) * weight;
+    hoverY += (hoverTargetY - hoverY) * weight;
+    if (Math.abs(hoverTargetX - hoverX) + Math.abs(hoverTargetY - hoverY) > .002) return false;
+    hoverX = hoverTargetX;
+    hoverY = hoverTargetY;
+    return true;
   }
 
   function wake() {
@@ -97,12 +111,13 @@ export function attachLanyard(node, activate, bump, playCue) {
   function step(now) {
     frame = 0;
     // Integrasi dalam langkah kecil agar ayunan stabil pada frame rate rendah.
-    let remaining = Math.min(.064, (now - last) / 1000);
+    let remaining = Math.max(0, Math.min(.064, (now - last) / 1000));
+    const hoverSettled = updateHover(remaining);
     last = now;
     while (remaining > 0) {
       const dt = Math.min(1 / 120, remaining);
       if (!drag) {
-        vx -= (120 * x + 6.6 * vx) * dt;
+        vx -= (120 * x + 7.6 * vx) * dt;
         vy -= (250 * y + 14 * vy) * dt;
         x += vx * dt;
         y += vy * dt;
@@ -135,7 +150,7 @@ export function attachLanyard(node, activate, bump, playCue) {
     }
     const settled = Math.abs(roll - targetRoll()) + Math.abs(spin) * .1 < .06 &&
       Math.abs(hinge + .54 * x) + Math.abs(hingeSpeed) * .05 < .06;
-    if (settled && (drag || Math.abs(x) + Math.abs(y) + .1 * (Math.abs(vx) + Math.abs(vy)) < .06)) {
+    if (hoverSettled && settled && (drag || Math.abs(x) + Math.abs(y) + .1 * (Math.abs(vx) + Math.abs(vy)) < .06)) {
       if (!drag) x = y = vx = vy = 0;
       roll = targetRoll();
       hinge = -.54 * x;
@@ -167,7 +182,9 @@ export function attachLanyard(node, activate, bump, playCue) {
       left,
       right,
     };
-    vx = vy = hoverX = hoverY = 0;
+    pointer = null;
+    vx = vy = hoverTargetX = hoverTargetY = 0;
+    wake();
     node.setPointerCapture(event.pointerId);
   }
 
@@ -175,10 +192,8 @@ export function attachLanyard(node, activate, bump, playCue) {
     if (!enabled || !event.isPrimary) return;
     if (!drag) {
       if (event.pointerType !== "mouse" || inPressWall()) return;
-      const rect = node.getBoundingClientRect();
-      hoverX = 2 * (event.clientX - rect.left) / rect.width - 1;
-      hoverY = 2 * (event.clientY - rect.top) / rect.height - 1;
-      scheduleReflection();
+      pointer = { x: event.clientX, y: event.clientY };
+      wake();
       return;
     }
     if (drag.id !== event.pointerId) return;
@@ -190,10 +205,12 @@ export function attachLanyard(node, activate, bump, playCue) {
     dragged = true;
     node.classList.add("is-swinging");
     const nextX = clamp(drag.startX + dx * drag.unit * .75, 49);
-    const nextY = clamp(drag.startY + dy * drag.unit * .48, 17) - nextX ** 2 / 155;
+    const startHeight = drag.startY + drag.startX ** 2 / 155;
+    const nextY = clamp(startHeight + dy * drag.unit * .48, 17) - nextX ** 2 / 155;
     const dt = Math.max(.008, (event.timeStamp - drag.time) / 1000);
-    vx = clamp((nextX - x) / dt, 245);
-    vy = clamp((nextY - y) / dt, 140);
+    const weight = 1 - Math.exp(-dt / .022);
+    vx += (clamp((nextX - x) / dt, 245) - vx) * weight;
+    vy += (clamp((nextY - y) / dt, 140) - vy) * weight;
     x = nextX;
     y = nextY;
     // Teruskan sebagian momentum sekali saat tepi kartu menyentuh tetangganya.
@@ -208,7 +225,9 @@ export function attachLanyard(node, activate, bump, playCue) {
 
   function end(event) {
     if (!drag || event.pointerId !== drag.id) return;
-    if (event.timeStamp - drag.time > 70) vx = vy = 0;
+    const decay = Math.exp(-Math.max(0, event.timeStamp - drag.time - 16) / 32);
+    vx *= decay;
+    vy *= decay;
     if (event.type === "pointercancel") vx = vy = 0;
     if (dragged) playCue?.(event.type === "pointercancel" ? "cancel" : "release");
     drag = null;
@@ -217,8 +236,9 @@ export function attachLanyard(node, activate, bump, playCue) {
 
   function leave() {
     if (!enabled || drag) return;
-    hoverX = hoverY = 0;
-    scheduleReflection();
+    pointer = null;
+    hoverTargetX = hoverTargetY = 0;
+    wake();
   }
 
   function click(event) {
@@ -250,8 +270,8 @@ export function attachLanyard(node, activate, bump, playCue) {
       enabled = value;
       if (enabled) return;
       cancelAnimationFrame(frame);
-      cancelAnimationFrame(reflectFrame);
-      reflectFrame = 0;
+      pointer = null;
+      hoverTargetX = hoverTargetY = 0;
       frame = x = y = vx = vy = roll = spin = hinge = hingeSpeed = hoverX = hoverY = 0;
       chainDepth = swingBumpSide = 0;
       contactLeft = contactRight = Infinity;
@@ -271,8 +291,8 @@ export function attachLanyard(node, activate, bump, playCue) {
     },
     destroy() {
       cancelAnimationFrame(frame);
-      cancelAnimationFrame(reflectFrame);
-      reflectFrame = 0;
+      pointer = null;
+      hoverTargetX = hoverTargetY = 0;
       for (const [type, listener] of Object.entries(events)) node.removeEventListener(type, listener);
     },
   };

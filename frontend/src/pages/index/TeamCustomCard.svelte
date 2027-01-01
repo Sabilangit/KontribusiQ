@@ -1,5 +1,6 @@
 <script>
   import { tick } from "svelte";
+  import { fade } from "svelte/transition";
   import { attachLanyard } from "./lanyard.js";
   import { CUSTOM_ROLES, initialsFromName, exportCustomCardPng } from "./team-card-export.js";
 
@@ -99,7 +100,7 @@
 <svelte:window onkeydown={onKeydown} />
 
 {#if phase === "form"}
-  <div class="press-maker-backdrop" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) onclose?.(); }}>
+  <div class="press-maker-backdrop" transition:fade|global={{ duration: moving ? 180 : 0 }} role="presentation" onclick={(e) => { if (e.target === e.currentTarget) onclose?.(); }}>
     <div class="press-maker-sheet" role="dialog" aria-modal="true" aria-labelledby="custom-pass-title">
       <form class="press-maker-form" onsubmit={submitPrint}>
         <div class="press-maker-head">
@@ -152,7 +153,7 @@
     </div>
   </div>
 {:else if phase === "ready"}
-  <div class="press-result-overlay" role="dialog" aria-modal="true" aria-labelledby="custom-pass-ready-title">
+  <div class="press-result-overlay" transition:fade|global={{ duration: moving ? 180 : 0 }} role="dialog" aria-modal="true" aria-labelledby="custom-pass-ready-title">
     <div class="press-result-stage">
       <button
         type="button"
